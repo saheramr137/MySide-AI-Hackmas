@@ -1,6 +1,6 @@
 # API and integrations progress
 
-**Next:** MS-D03-01.
+**Next:** MS-D03-01. Begin with the requirements check, because it can change the deployment plan.
 
 | Task      | Status  | Branch |
 | --------- | ------- | ------ |
@@ -15,6 +15,8 @@
 
 - `GET /api/orders` currently returns an in-memory fixture with no authentication, from
   `apps/api/src/modules/orders`. It is safe only because the data is synthetic.
+- Request and response schemas for every planned endpoint, with rules and examples:
+  [contracts](../contracts.md).
 - Errors: `apps/api/src/middleware/errors.ts`. Environment: `apps/api/src/config/env.ts`.
 
 ## Verification evidence

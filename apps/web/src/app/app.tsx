@@ -9,9 +9,9 @@ import { TasksPage } from "./tasks-page";
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
 const router = createBrowserRouter([
-  { path: "/tasks", element: <TasksPage /> },
   { path: "/orders", element: <OrdersPage /> },
-  { path: "*", element: <Navigate to="/tasks" replace /> },
+  { path: "/tasks", element: <TasksPage /> },
+  { path: "*", element: <Navigate to="/orders" replace /> },
 ]);
 
 export function App() {

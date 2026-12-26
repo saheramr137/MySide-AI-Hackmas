@@ -6,9 +6,17 @@ import { DatasetPage } from "./dataset-page";
 
 export function TasksPage() {
   const i18n = useI18n();
+  const { t, formatNumber } = i18n;
+  const urgent = genericTasks.filter((task) => task.priority === "urgent").length;
   return (
     <DatasetPage
-      dataset={tasksToDataset(genericTasks, i18n.t)}
+      workspace="tasks"
+      dataset={tasksToDataset(genericTasks, i18n)}
+      brief={
+        <p className="text-xl font-semibold text-balance">
+          {t.tasks.brief(t.units.tasks(genericTasks.length, formatNumber), formatNumber(urgent))}
+        </p>
+      }
       agent={createSampleAgent("tasks", i18n)}
     />
   );

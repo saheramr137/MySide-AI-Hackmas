@@ -39,6 +39,7 @@ describe("API", () => {
     expect(res.status).toBe(200);
     expect(OrdersResponseSchema.parse(await res.json())).toEqual({
       demoClock: "16:40",
+      recordsVersion: 1,
       orders: [
         { id: "sarah-001", customer: "Sarah", quantity: 4, completed: 0, pickupTime: "16:55" },
         { id: "john-001", customer: "John", quantity: 10, completed: 0, pickupTime: "17:00" },

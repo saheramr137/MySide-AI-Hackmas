@@ -1,53 +1,66 @@
+import { useEffect, useRef } from "react";
+import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/i18n/i18n";
 import type { AgentPort } from "./agent-port";
 import { Composer } from "./composer";
-import type { AgentRequest } from "./use-agent-request";
+import { ConversationLog } from "./conversation-log";
+import { Suggestions } from "./suggestions";
+import type { Conversation } from "./use-conversation";
 
 interface AgentPanelProps {
   agent: AgentPort;
-  request: AgentRequest;
-  /** The request whose proposal is being reviewed in the workspace. */
-  reviewing: string | null;
+  conversation: Conversation;
 }
 
-export function AgentPanel({ agent, request, reviewing }: AgentPanelProps) {
+export function AgentPanel({ agent, conversation }: AgentPanelProps) {
   const { t } = useI18n();
+  const { turns, isThinking, send } = conversation;
 
-  if (reviewing !== null) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <p className="text-sm text-muted-foreground">{t.agent.asked}</p>
-        <p className="font-medium">
-          <bdi>{reviewing}</bdi>
-        </p>
-        <p className="mt-3 text-muted-foreground">{t.agent.reviewing}</p>
-      </div>
-    );
-  }
+  // Keep the newest answer in sight, as it grows from "working" to a result.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight });
+  }, [turns]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <Composer agent={agent} request={request} />
-      {agent.examples.length > 0 && (
-        <div>
-          <p className="mb-1 text-sm text-muted-foreground">{t.agent.examples}</p>
-          <ul className="divide-y border-y">
-            {agent.examples.map((example) => (
-              <li key={example}>
-                <button
-                  type="button"
-                  disabled={request.status.phase === "thinking"}
-                  onClick={() => request.send(example)}
-                  className="min-h-11 w-full rounded-sm py-2.5 text-start underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
-                >
-                  {example}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {agent.notice && <p className="text-sm text-muted-foreground">{agent.notice}</p>}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scroller}
+        role="region"
+        aria-label={t.agent.conversation}
+        tabIndex={0}
+        className="focus-ring min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-6 -outline-offset-2!"
+      >
+        {turns.length === 0 ? (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <p className="text-xl font-semibold text-balance">{t.agent.welcome}</p>
+              <p className="text-muted-foreground">{t.agent.promise}</p>
+            </div>
+            <Suggestions
+              label={t.agent.examples}
+              items={agent.examples}
+              disabled={isThinking}
+              onChoose={(example) => send(example)}
+            />
+            {agent.sample && (
+              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+                <Badge>{agent.sample.label}</Badge>
+                <p>{agent.sample.notice}</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <ConversationLog
+            conversation={conversation}
+            examples={agent.examples}
+            sampleLabel={agent.sample?.label}
+          />
+        )}
+      </div>
+      <div className="px-4 pb-4">
+        <Composer agent={agent} conversation={conversation} />
+      </div>
     </div>
   );
 }

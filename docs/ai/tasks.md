@@ -3,39 +3,46 @@
 Initial roadmap prepared in MS-00. This area may reorder or refine it; design choices here are not
 final. Status and next task: [progress](progress.md). Scenario IDs: [product](../product.md#acceptance-scenarios).
 
-## MS-D02-01 — ViewSpec schema
+Schemas and hand-written expected results already exist: see [contracts](../contracts.md) and
+`packages/contracts/src/fixtures/previews.ts`. The code belongs in `apps/api/src/modules/`, as pure
+functions that no route or provider is needed to test.
 
-Depends on: MS-00. **Blocks MS-D01-02 and MS-D03-03, so do this first.**
+## MS-D02-01 — Confirm ViewSpec
 
-- A Zod ViewSpec in `packages/contracts` can describe the task and bakery views, including table and
-  card layouts, sorting, visibility rules and exceptions.
-- It is data only: no field can carry markup, code or free-form expressions.
-- Tests cover valid examples and rejection of unknown components, unknown fields and unsafe values.
-- The Web and API areas agree, and its status becomes approved in [contracts](../contracts.md).
+Depends on: MS-00. Blocks nothing: the baseline is already in use.
+
+- Every request in the demonstration can be expressed as a `ViewSpec`, or the gap is proposed as a change.
+- A provider's structured output can be produced from the schema. Rules that JSON Schema cannot express,
+  such as repeated fields, are checked after parsing.
+- Its status becomes approved in [contracts](../contracts.md).
 
 ## MS-D02-02 — Allocation
 
-Depends on: MS-00. Does not need ViewSpec or a model.
+Depends on: MS-00. **Start here.** Does not need a model, database or session.
 
-- A pure, deterministic function allocates open quantities to trays, earliest pickup first.
-- Capacity six gives six, six and two; capacity five gives five, five and four (A1, A7).
+- `modules/trays/allocate.ts`: a pure, deterministic function from open orders and a capacity to `Tray[]`,
+  earliest pickup first.
+- Capacity six gives six, six and two; capacity five gives five, five and four. The result equals the
+  `traysOfSix` and `traysOfFive` fixtures (A1, A7).
 - It reports each order's share of each tray, as A2 requires.
-- Tie-breaking, invalid capacity and empty input are defined and tested.
+- Tie-breaking, partly baked orders, invalid capacity and empty input are defined and tested.
 
 ## MS-D02-03 — Simulation, risks and alternatives
 
-Depends on: MS-D02-01, MS-D02-02.
+Depends on: MS-D02-02.
 
-- A proposed view is simulated without changing its input (A6).
-- Full trays only shows twelve and hides two, reported as a risk (A4).
-- The thirty-minute exception is offered as a safer alternative and shows all fourteen (A5).
-- Proposal, risk and alternative contracts are agreed with the Web and API areas.
+- `assess(viewSpec, records, clock, confirmedCapacity)` returns an `AssessedView` without changing its
+  input (A6), for all three sources.
+- Full trays only shows twelve, hides two and is blocked, equal to `fullTraysPreview.requested` (A4).
+- The thirty-minute exception is offered as the alternative and shows all fourteen (A5).
+- Each risk kind is tested at its boundary: exactly 30 minutes, 31 minutes, and overdue.
 
 ## MS-D02-04 — AI interpretation
 
 Depends on: MS-D02-03. Needs a team decision on the model provider.
 
-- English and Arabic requests become a validated ViewSpec or a clear request for clarification.
+- English and Arabic requests become a validated ViewSpec, a question, or a failure with a reason, as
+  `PreviewResponse` defines.
 - Invalid model output is rejected or retried within a limit, and never reaches the renderer.
 - Model input contains only authorized fields, with a test that financial data is absent (A9).
 - Tests run without network access. Live checks are separate and optional.

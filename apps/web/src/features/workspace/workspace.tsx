@@ -1,83 +1,92 @@
-import { useEffect, useRef } from "react";
+import { sumQuantity } from "@myside/contracts";
+import { RotateCcw } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { PresentedView } from "@/adapters/assessed-view";
 import { Button } from "@/components/ui/button";
 import { DataView } from "@/features/renderer/data-view";
-import { describePlan } from "@/features/renderer/render-plan";
 import { useI18n } from "@/i18n/i18n";
 import { ProposalReview } from "./proposal-review";
-import type { Proposal, ProposalOption, ShownView } from "./record-view";
-import { WorkspaceFrame, WorkspaceTitle } from "./workspace-frame";
+import type { Review, Stage } from "./use-review";
+import { WorkspaceTitle } from "./workspace-title";
 
 interface WorkspaceProps {
   title: string;
-  shown: ShownView;
-  kept: ShownView;
+  /** What matters about these records right now. Makes way for a proposal while one is reviewed. */
+  brief?: ReactNode;
+  shown: PresentedView;
   isOriginal: boolean;
-  review: { proposal: Proposal; option: ProposalOption } | null;
-  onChoose: (optionId: string) => void;
+  review: Review | null;
+  sampleLabel?: string | undefined;
+  onChoose: (stage: Stage) => void;
   onKeep: () => void;
   onCancel: () => void;
   onRestore: () => void;
 }
 
 export function Workspace(props: WorkspaceProps) {
-  const { title, shown, kept, isOriginal, review } = props;
+  const { title, brief, shown, isOriginal, review } = props;
   const { t, formatNumber } = useI18n();
-  const describe = (view: ShownView) =>
-    view.title ?? describePlan(view.resolved.plan, view.dataset, t);
+  const isPreview = review !== null && review.selected.stage !== "now";
+
   const status = () => {
-    if (isReviewing) return t.view.previewing(describe(shown));
-    const { coverage } = shown;
-    const showing = t.view.showing(describe(shown));
-    if (!coverage || coverage.shown === coverage.total) return showing;
-    const { shown: count, total, unit } = coverage;
-    return `${showing} ${t.proposal.coverage(formatNumber(count), formatNumber(total), unit)}.`;
+    if (isPreview) return t.view.previewing(shown.title);
+    const showing = t.view.showing(shown.title);
+    const { simulation } = shown;
+    if (!simulation || simulation.hidden.length === 0) return showing;
+    const hidden = t.units[simulation.unit](sumQuantity(simulation.hidden), formatNumber);
+    return `${showing} ${t.proposal.hides(hidden)}.`;
   };
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
   const wasReviewing = useRef(false);
-  const isReviewing = review !== null;
+  const proposal = review?.proposal;
 
   // The control that was used disappears in both directions, so focus must be placed deliberately.
   useEffect(() => {
-    if (isReviewing) reviewRef.current?.focus();
+    if (proposal) reviewRef.current?.focus();
     else if (wasReviewing.current) titleRef.current?.focus();
-    wasReviewing.current = isReviewing;
-  }, [isReviewing]);
+    wasReviewing.current = proposal !== undefined;
+  }, [proposal]);
+
+  const records = <DataView dataset={shown.dataset} resolved={shown.resolved} />;
 
   return (
-    <section aria-labelledby="workspace-title">
+    <section aria-labelledby="workspace-title" className="@container">
       <WorkspaceTitle ref={titleRef}>{title}</WorkspaceTitle>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 text-muted-foreground">
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
         <p role="status">{status()}</p>
-        {!isReviewing && !isOriginal && (
+        {!review && !isOriginal && (
           <Button
             variant="link"
-            className="h-auto p-0 max-sm:h-11"
+            size="inline"
             onClick={() => {
               titleRef.current?.focus();
               props.onRestore();
             }}
           >
+            <RotateCcw aria-hidden />
             {t.proposal.restore}
           </Button>
         )}
       </div>
-      <WorkspaceFrame proposed={isReviewing}>
-        {review && (
-          <ProposalReview
-            ref={reviewRef}
-            proposal={review.proposal}
-            option={review.option}
-            currentView={describe(kept)}
-            canKeep={shown.resolved.problem === null}
-            onChoose={props.onChoose}
-            onKeep={props.onKeep}
-            onCancel={props.onCancel}
-          />
-        )}
-        <DataView dataset={shown.dataset} resolved={shown.resolved} />
-      </WorkspaceFrame>
+      {review ? (
+        <ProposalReview
+          ref={reviewRef}
+          review={review}
+          sampleLabel={props.sampleLabel}
+          onChoose={props.onChoose}
+          onKeep={props.onKeep}
+          onCancel={props.onCancel}
+        >
+          {records}
+        </ProposalReview>
+      ) : (
+        <>
+          {brief && <div className="mt-8">{brief}</div>}
+          <div className="mt-8 overflow-hidden rounded-xl border">{records}</div>
+        </>
+      )}
     </section>
   );
 }

@@ -1,5 +1,7 @@
+import { ListChecks, ShoppingBag, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
+import { Mark } from "@/components/mark";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
@@ -13,42 +15,54 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+/**
+ * Desktop: a rail, the workspace as a raised page, and the agent beside it; each scrolls on its own.
+ * Small screens: a top bar and one scrolling page, with the agent in a sheet.
+ */
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
-      <header className="flex h-16 items-center justify-between ps-5 pe-3 lg:px-8">
-        <div className="flex items-center gap-4 sm:gap-8">
-          <Wordmark />
-          <nav aria-label={t.nav.label} className="flex gap-1">
-            <WorkspaceLink to="/tasks">{t.tasks.label}</WorkspaceLink>
-            <WorkspaceLink to="/orders">{t.orders.label}</WorkspaceLink>
+      <header className="flex h-16 shrink-0 items-center justify-between gap-2 ps-4 pe-2 lg:h-auto lg:w-22 lg:flex-col lg:px-2 lg:py-5">
+        <div className="flex items-center gap-3 lg:flex-col lg:gap-7">
+          <p>
+            <Mark className="size-7 lg:size-8" />
+            <span className="sr-only">MySide</span>
+          </p>
+          <nav aria-label={t.nav.label} className="flex gap-1 lg:flex-col lg:gap-2">
+            <WorkspaceLink to="/orders" icon={ShoppingBag}>
+              {t.orders.label}
+            </WorkspaceLink>
+            <WorkspaceLink to="/tasks" icon={ListChecks}>
+              {t.tasks.label}
+            </WorkspaceLink>
           </nav>
         </div>
-        <div className="flex">
+        <div className="flex lg:flex-col lg:gap-1">
           <LanguageToggle />
           <ThemeToggle />
         </div>
       </header>
-      <div className="flex flex-1">
-        <main className="min-w-0 flex-1 px-5 pt-6 pb-28 lg:px-8 lg:pb-12">
-          <div className="mx-auto max-w-5xl">{children}</div>
-        </main>
-        {agent && (
-          <aside
-            aria-labelledby="agent-title"
-            className="hidden w-96 shrink-0 border-s px-6 pt-6 pb-12 lg:block"
-          >
-            <h2 id="agent-title" className="mb-4 text-lg font-semibold">
-              {t.agent.title}
-            </h2>
-            {agent}
-          </aside>
-        )}
-      </div>
+      <main className="min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised">
+        {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
+        <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
+          {children}
+        </div>
+      </main>
+      {agent && (
+        <aside
+          aria-labelledby="agent-title"
+          className="hidden w-88 shrink-0 2xl:w-96 flex-col lg:flex"
+        >
+          <h2 id="agent-title" className="px-5 pt-6 pb-4 font-semibold">
+            {t.agent.title}
+          </h2>
+          {agent}
+        </aside>
+      )}
       {agentSheet && (
-        <div className="fixed inset-x-0 bottom-0 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 bg-linear-to-t from-card from-70% to-transparent p-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
           {agentSheet}
         </div>
       )}
@@ -56,26 +70,20 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
   );
 }
 
-function WorkspaceLink({ to, children }: { to: string; children: string }) {
+interface WorkspaceLinkProps {
+  to: string;
+  icon: LucideIcon;
+  children: string;
+}
+
+function WorkspaceLink({ to, icon: Icon, children }: WorkspaceLinkProps) {
   return (
     <NavLink
       to={to}
-      className="flex h-11 items-center rounded-md px-3 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+      className="focus-ring flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground lg:h-auto lg:w-18 lg:flex-col lg:gap-1.5 lg:px-1 lg:py-2.5 lg:text-xs"
     >
+      <Icon aria-hidden className="size-5 shrink-0 max-sm:hidden" />
       {children}
     </NavLink>
-  );
-}
-
-/** One square, two sides: the same thing seen from different places. */
-function Wordmark() {
-  return (
-    <p className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-      <span aria-hidden className="flex h-5 gap-0.5">
-        <span className="w-2 rounded-s-sm bg-foreground" />
-        <span className="w-2 rounded-e-sm bg-primary" />
-      </span>
-      <span className="max-sm:sr-only">MySide</span>
-    </p>
   );
 }

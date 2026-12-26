@@ -1,20 +1,48 @@
+type Format = (value: number) => string;
+
+const count = (one: string, many: string) => (value: number, format: Format) =>
+  `${format(value)} ${value === 1 ? one : many}`;
+const minutes = count("minute", "minutes");
+
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
   nav: { label: "Workspaces" },
   theme: { useLight: "Use light theme", useDark: "Use dark theme" },
   agent: {
-    title: "Change your view",
-    sheetDescription: "Ask for a change, then review it before you keep it.",
+    title: "MySide agent",
+    open: "Change how this looks",
     close: "Close",
+    conversation: "Conversation",
+    welcome: "How do you want to work?",
+    promise:
+      "Describe a view in your own words. It's tried on your records first, and nothing changes until you keep it.",
     label: "What would you like to change?",
-    placeholder: "Describe how you want to work",
+    placeholder: "Describe the view you need",
     send: "Send",
-    thinking: "Working on your request…",
     stop: "Stop",
-    failed: "The agent couldn't answer. Your request is still here, so you can send it again.",
+    retry: "Try again",
+    asked: "You asked:",
+    thinking: "Trying it on your records…",
+    unreachable: "MySide couldn't reach the agent. Your request is saved here.",
     examples: "Try asking",
-    reviewing: "Review the proposal in your workspace.",
-    asked: "You asked",
+    answers: "Choose one, or type your answer",
+    failure: {
+      not_understood:
+        "MySide didn't understand that. Try naming what you want to see, and in what order.",
+      not_supported: "MySide can't show that yet. These work now:",
+      not_permitted: "Your account doesn't have access to that information.",
+    },
+    findsAll: (amount: string) => `Your preview is ready. It shows all ${amount}.`,
+    findsHidden: (amount: string) => `That view would hide ${amount}.`,
+    findsSafer: "There's a safer version that keeps everything urgent in sight.",
+    canKeep: "Safe to keep",
+    cannotKeep: "Can't be kept",
+    reviewing: "Compare and decide in your workspace.",
+    outcome: {
+      kept: "You kept a view from this preview.",
+      cancelled: "You cancelled this. Nothing changed.",
+      replaced: "You moved on to another request.",
+    },
   },
   voice: {
     start: "Speak",
@@ -42,19 +70,40 @@ export const en = {
     cannotShow: "MySide can't show this view, so your records are in a table instead.",
     notSet: "Not set",
     progress: (done: string, total: string) => `${done} of ${total}`,
+    hidden: "Hidden by this view",
+    full: "Full",
+    free: (count: string) => `${count} free`,
+    timeLeft: (left: number, format: Format) =>
+      left < 0 ? "overdue" : left === 0 ? "now" : `in ${format(left)} min`,
+  },
+  units: {
+    tasks: count("task", "tasks"),
+    cookies: count("cookie", "cookies"),
+    minutes,
   },
   proposal: {
-    versions: "Choose a version",
-    now: (view: string) => `Now: ${view}.`,
-    coverage: (shown: string, total: string, unit: string) => `Shows ${shown} of ${total} ${unit}`,
-    nothingHidden: "Nothing is hidden",
-    hides: (items: string) => `Hides ${items}`,
-    keepHiding: (count: string) => `Keep with ${count} hidden`,
-    restore: "Restore original view",
     label: "Proposed view",
-    note: "This is a preview. Your view has not changed.",
-    cancel: "Cancel",
+    versions: "Compare versions",
+    stages: { now: "Your view now", requested: "As you asked", alternative: "Safer version" },
+    hides: (amount: string) => `Hides ${amount}`,
+    showsAll: (amount: string) => `Shows all ${amount}`,
+    nowTitle: "This is your view today. It stays like this unless you keep another version.",
+    safeTitle: "Nothing is hidden.",
+    saferTitle: "Everything urgent stays in sight.",
+    ordersUnchanged: "Only your view would change. The records stay exactly as they are.",
+    blockedTitle: "This view can't be kept. It hides urgent work.",
+    warningTitle: "This view hides work that is due later.",
+    outOfSight: (amount: string, customer: string, time: string) =>
+      `${amount} for ${customer} would be out of sight, with pickup at ${time}.`,
+    ovenTooSmall: (capacity: string) =>
+      `These trays are larger than the ${capacity} you confirmed for your oven.`,
     keep: "Keep this view",
+    keepHiding: (hidden: string) => `Keep with ${hidden} hidden`,
+    showSafer: "Show the safer version",
+    showProposed: "Show the proposed view",
+    cancel: "Cancel",
+    note: "Your view hasn't changed yet.",
+    restore: "Restore original view",
   },
   failure: {
     help: "MySide can't reach the server. Check your connection, then try again.",
@@ -63,6 +112,7 @@ export const en = {
   },
   tasks: {
     label: "Tasks",
+    brief: (tasks: string, urgent: string) => `${tasks}, ${urgent} urgent.`,
     record: "Task",
     empty: "There are no tasks here yet.",
     priority: "Priority",
@@ -73,6 +123,17 @@ export const en = {
   },
   orders: {
     label: "Orders",
+    brief: (cookies: string, left: number, format: Format) =>
+      `${cookies} left to bake. ${
+        left < 0
+          ? "A pickup is overdue."
+          : left === 0
+            ? "The next pickup is now."
+            : `Next pickup in ${minutes(left, format)}.`
+      }`,
+    allBaked: "Everything is baked.",
+    schedule: "Upcoming pickups",
+    now: "Now",
     record: "Customer",
     empty: "There are no open orders.",
     loading: "Loading your orders…",
@@ -84,39 +145,32 @@ export const en = {
     fewestLeftFirst: "fewest left to bake first",
     mostLeftFirst: "most left to bake first",
   },
+  trays: {
+    label: "Trays",
+    record: "Tray",
+    empty: "There are no trays to bake.",
+    name: (number: string) => `Tray ${number}`,
+    portion: (customer: string) => `Cookies for ${customer}`,
+    contents: "Contents",
+    filled: "Filled",
+    fullestFirst: "fullest first",
+    emptiestFirst: "emptiest first",
+    all: (capacity: string) => `trays of ${capacity}`,
+    fullOnly: "full trays only",
+    fullPlusSoon: (left: string) => `full trays, plus pickups in ${left} min`,
+  },
   sample: {
+    label: "Sample answer",
     notice:
-      "This is a sample agent. It only answers the examples, and views you keep last until you reload the page.",
-    unknown: "The sample agent only knows the examples below.",
-    urgentCards: {
-      request: "Show my tasks as cards, urgent ones first",
-      title: "Cards, urgent tasks first",
+      "No AI is connected yet. The agent answers these examples with prepared results, and a view you keep lasts until you reload the page.",
+    question: "What would help most right now?",
+    requests: {
+      fullTrays: "Only show full trays",
+      traysOfFive: "My oven only fits five at a time",
+      focus: "Help me focus",
+      biggestOrders: "Show the biggest orders first, as cards",
+      urgentTasks: "Show my tasks as cards, urgent ones first",
     },
-    biggestFirst: {
-      request: "Show the biggest orders first, as cards",
-      title: "Cards, most left to bake first",
-    },
-    fullTrays: {
-      request: "Only show full trays",
-      title: "Only full trays",
-      alternative: "Full trays, plus pickups within 30 minutes",
-      hidden: (count: string, customer: string, time: string) =>
-        `${count} cookies for ${customer}, pickup ${time}`,
-    },
-    trays: {
-      label: "Trays",
-      record: "Tray",
-      name: (number: string) => `Tray ${number}`,
-      contents: "For",
-      contentsAsc: "by customer, A to Z",
-      contentsDesc: "by customer, Z to A",
-      share: (customer: string, count: string) => `${customer} ${count}`,
-      separator: ", ",
-      filled: "Filled",
-      fullestFirst: "fullest first",
-      emptiestFirst: "emptiest first",
-    },
-    units: { tasks: "tasks", cookies: "cookies" },
   },
 };
 

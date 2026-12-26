@@ -1,9 +1,7 @@
 import { z } from "zod";
+import { ClockTimeSchema, VersionSchema } from "./primitives.js";
 
-/** 24-hour wall-clock time, "HH:MM". */
-export const ClockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
-
-/** PROVISIONAL, owner API. Contains no financial fields; strict so none can leak in. */
+/** Contains no financial fields; strict so none can leak in. */
 export const OrderSchema = z
   .strictObject({
     id: z.string().min(1),
@@ -18,9 +16,11 @@ export const OrderSchema = z
   });
 export type Order = z.infer<typeof OrderSchema>;
 
-/** PROVISIONAL, owner API. GET /api/orders */
+/** GET /api/orders */
 export const OrdersResponseSchema = z.strictObject({
   demoClock: ClockTimeSchema,
+  /** Increases whenever any order changes. */
+  recordsVersion: VersionSchema,
   orders: z.array(OrderSchema),
   totalQuantity: z.int().nonnegative(),
 });

@@ -4,10 +4,9 @@ import type { DataRecord, Dataset, FieldValue } from "./dataset";
 import { isComponentName, type ComponentName } from "./registry";
 
 /**
- * The renderer's own input: which component, which fields, what order. It is internal to the web app
- * and is NOT the ViewSpec contract, which belongs to the AI area (MS-D02-01). Once ViewSpec is
- * approved, one mapping turns it into a plan. Do not add visibility rules, exceptions or tray logic
- * here; those are ViewSpec and simulation concerns.
+ * The renderer's own input: which component, which fields, what order. It is internal to the web app.
+ * `adapters/assessed-view.ts` maps ViewSpec to it. Visibility rules and trays never appear here: the
+ * server applies them before the data arrives.
  */
 const RenderPlanSchema = z.strictObject({
   component: z.string(),
@@ -40,8 +39,8 @@ export function resolvePlan(input: unknown, dataset: Dataset): ResolvedPlan {
   const { component, fields, sort } = parsed.data;
   if (!isComponentName(component)) return reject("unknown-component");
 
-  const known = new Set(dataset.fields.map((field) => field.key));
-  if (![...fields, ...(sort ? [sort.field] : [])].every((key) => known.has(key))) {
+  const find = (key: string) => dataset.fields.find((field) => field.key === key);
+  if (!fields.every(find) || (sort && !find(sort.field)?.sortLabels)) {
     return reject("unknown-field");
   }
   return { plan: { ...parsed.data, component }, problem: null };
@@ -74,6 +73,8 @@ function sortKey(value: FieldValue): number {
       return Number(value.value.replace(":", ""));
     case "progress":
       return value.total - value.done;
+    case "slots":
+      return value.capacity - value.groups.reduce((sum, group) => sum + group.count, 0);
   }
 }
 
@@ -85,5 +86,7 @@ export function describePlan(
 ): string {
   const shape = t.components[component];
   const field = dataset.fields.find(({ key }) => key === sort?.field);
-  return sort && field ? t.sorted(shape, field.sortLabels[sort.direction]) : t.originalOrder(shape);
+  return sort && field?.sortLabels
+    ? t.sorted(shape, field.sortLabels[sort.direction])
+    : t.originalOrder(shape);
 }

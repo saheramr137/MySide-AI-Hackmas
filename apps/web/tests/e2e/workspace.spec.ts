@@ -13,12 +13,12 @@ const proposal = (page: Page) => page.getByRole("group", { name: "Proposed view"
 test("previewing shows urgent cards, and cancelling restores the original table", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/tasks");
   await expect(rows(page)).toHaveText(ORIGINAL);
 
   await page.getByRole("button", { name: URGENT_REQUEST }).click();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Previewing: Cards, urgent tasks first.");
+  await expect(page.getByRole("status")).toHaveText("Previewing: cards, urgent first.");
 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(rows(page)).toHaveText(ORIGINAL);
@@ -27,29 +27,31 @@ test("previewing shows urgent cards, and cancelling restores the original table"
 });
 
 test("the whole flow works by keyboard, and focus is never lost", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/tasks");
   await page.getByRole("button", { name: URGENT_REQUEST }).focus();
   await page.keyboard.press("Enter");
   await expect(proposal(page)).toBeFocused();
 
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio", { name: /^As you asked/ })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Keep this view" })).toBeFocused();
   await page.keyboard.press("Enter");
 
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeFocused();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Showing: Cards, urgent tasks first.");
+  await expect(page.getByRole("status")).toHaveText("Showing: cards, urgent first.");
 });
 
 test("on a 320 px phone the agent opens as a sheet and hands over to the preview", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
-  const trigger = page.getByRole("button", { name: "Change your view" });
+  await page.goto("/tasks");
+  const trigger = page.getByRole("button", { name: "Change how this looks" });
 
   await trigger.click();
-  await expect(page.getByRole("dialog", { name: "Change your view" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "MySide agent" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
 
@@ -70,7 +72,7 @@ test("on a 320 px phone the agent opens as a sheet and hands over to the preview
 
 test("the theme choice survives a reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
+  await page.goto("/tasks");
   await page.getByRole("button", { name: "Use dark theme" }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -82,7 +84,7 @@ test("orders use the same preview flow, and each workspace keeps its own view", 
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/orders");
-  await page.getByRole("button", { name: "Change your view" }).click();
+  await page.getByRole("button", { name: "Change how this looks" }).click();
   await page.getByRole("button", { name: BIGGEST_REQUEST }).click();
   await page.getByRole("button", { name: "Keep this view" }).click();
 

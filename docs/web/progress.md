@@ -1,17 +1,32 @@
 # Web and workspace progress
 
-**Next:** connect real services as they arrive. The first is ViewSpec (MS-D02-01), which completes
-MS-D01-02. Then implement `AgentPort` with the real endpoints, which completes MS-D01-03.
+**Next:** MS-D01-03, real services. Once `POST /api/agent/preview` exists (MS-D03-04), implement `AgentPort`
+with `apiRequest` in `features/agent`, use it in the two pages, and delete `features/agent/sample` and the
+`sample` messages. Until then, the part of MS-D01-05 that is free to start is the manual screen reader pass.
 
 | Task      | Status   | Branch                                                             |
 | --------- | -------- | ------------------------------------------------------------------ |
 | MS-00     | Verified | `main`                                                             |
 | MS-D01-01 | Verified | `main`                                                             |
-| MS-D01-02 | Blocked  | `main`: waiting for ViewSpec (AI area)                             |
+| MS-D01-02 | Verified | `main`                                                             |
 | MS-D01-03 | Blocked  | `main`: interface done; needs the real agent and transcription     |
 | MS-D01-04 | Planned  |                                                                    |
 | MS-D01-05 | Blocked  | `main`: independent parts done; the rest needs sign-in and storage |
 | MS-D01-06 | Planned  |                                                                    |
+
+## MS-00 — Contract baseline and design refinement
+
+Done 2026-12-27, before parallel development, on the project owner's instruction.
+
+| Part                                 | Evidence                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Contracts for every planned exchange | 49 contract tests: each example parses, and unsafe or contradictory payloads are rejected |
+| Unsafe views cannot be kept          | Unit tests for each risk, and a browser test of the full-trays request                    |
+| Interface built on the contracts     | The sample agent answers with contract payloads, parsed as a real response would be       |
+| Boundaries and design rules in lint  | Checked with a deliberately wrong file: every violation was reported                      |
+| Design refinement                    | Reviewed at 1440, 1280 and 390 px, across both themes and languages                       |
+
+This replaced "Keep with 2 hidden" for urgent work: that button used to approve the unsafe view.
 
 ## MS-D01-03 — Agent panel, voice and approval
 
@@ -20,16 +35,15 @@ transcription yet, so this task is not complete.**
 
 | Part                        | Evidence                                                                                  |
 | --------------------------- | ----------------------------------------------------------------------------------------- |
+| Conversation                | Unit tests: proposal, question, impossible request, unreachable agent with retry, stop    |
 | Recording                   | Browser test with a simulated microphone. Unit tests confirm it is released on every exit |
 | Transcript editing          | Unit test with a fake transcription service                                               |
 | Failures                    | Unit tests: denied, missing, unsupported, failed, not connected. Typing works after each  |
-| Proposal, risk, alternative | Browser test: full trays shows 12 of 14 and names the 2 hidden; the alternative shows 14  |
+| Proposal, risk, alternative | Browser test: full trays shows 12 of 14 and the 2 hidden; the alternative shows 14        |
 | Approve, choose, cancel     | Browser tests. Cancelling leaves `GET /api/orders` unchanged                              |
-| Hidden records stay visible | Browser test: a kept view keeps stating how much it shows                                 |
 
-To connect the real agent, implement `features/agent/agent-port.ts`, use it in the two pages, and delete
-`features/agent/sample` and the `sample` messages. The tray numbers there are written out by hand from
-scenario A1; nothing is allocated or simulated.
+The sample's numbers are the contract fixtures, written by hand from the scenarios. Nothing is allocated or
+simulated.
 
 Not tested: a physical microphone, and browsers other than Chromium.
 
@@ -49,15 +63,15 @@ A fluent Arabic reader should review the wording in `apps/web/src/i18n/ar.ts`.
 
 ## MS-D01-02 — Dynamic renderer and domain adapters
 
-Everything that does not depend on ViewSpec is implemented and tested (2026-12-27).
+Verified 2026-12-27.
 
-| Criterion                             | State                                                                                        |
-| ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| One renderer, separate adapters (A11) | Demonstrated by unit and browser tests with tasks and with orders from `/api/orders`         |
-| Validation and a fixed registry       | Demonstrated for the internal render plan, with eight kinds of invalid input                 |
-| Contained fallback (A12)              | Demonstrated for unknown components, unknown fields and a component that crashes             |
-| No generated markup or code executed  | Demonstrated: markup in data appears as text, and extra configuration properties are refused |
-| ViewSpec mapping                      | **Blocked** by MS-D02-01                                                                     |
+| Criterion                             | Evidence                                                                               |
+| ------------------------------------- | -------------------------------------------------------------------------------------- |
+| One renderer, separate adapters (A11) | Unit and browser tests with tasks, orders and trays. Lint keeps domains out            |
+| ViewSpec mapping                      | Unit tests for each source, both visibility rules and both languages                   |
+| Validation and a fixed registry       | Eight kinds of invalid plan; the registry must match the contract's layouts to compile |
+| Contained fallback (A12)              | Unknown components, unknown fields and a component that crashes                        |
+| No generated markup or code executed  | Markup in data appears as text, and extra configuration properties are refused         |
 
 Temporary parts, not finished functionality:
 
@@ -69,13 +83,13 @@ Temporary parts, not finished functionality:
 
 Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
 
-| Criterion                                | Evidence                                                                           |
-| ---------------------------------------- | ---------------------------------------------------------------------------------- |
-| Design decisions made, both themes       | [Design system](design-system.md). Text contrast measured at 5.9:1 or higher       |
-| Workspace, desktop panel, phone sheet    | Browser test at 320 px; screens reviewed at 1280 and 360 px in both themes         |
-| Table to urgent-first cards, then cancel | Browser test: the original order and all three tasks return                        |
-| Temporary local configuration            | `features/workspace/local-view.ts`, marked temporary; no shared contract was added |
-| Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                                     |
+| Criterion                                | Evidence                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| Design decisions made, both themes       | [Design system](design-system.md). Text contrast measured at 5.9:1 or higher |
+| Workspace, desktop panel, phone sheet    | Browser test at 320 px; screens reviewed at 1280 and 360 px in both themes   |
+| Table to urgent-first cards, then cancel | Browser test: the original order and all three tasks return                  |
+| Temporary local configuration            | Since replaced by ViewSpec                                                   |
+| Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                               |
 
 A kept view lasts only until reload.
 

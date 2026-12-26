@@ -1,26 +1,24 @@
 import type { Order } from "@myside/contracts";
 import type { Dataset } from "@/features/renderer/dataset";
-import type { Messages } from "@/i18n/en";
+import type { I18n } from "@/i18n/i18n";
+import { pickupField, pickupValue } from "./pickup";
 
 export function ordersToDataset(
   orders: readonly Readonly<Order>[],
-  { orders: t }: Messages,
+  clock: string,
+  { t }: Pick<I18n, "t">,
 ): Dataset {
   return {
     id: "orders",
-    label: t.label,
-    titleLabel: t.record,
-    emptyMessage: t.empty,
+    label: t.orders.label,
+    titleLabel: t.orders.record,
+    emptyMessage: t.orders.empty,
     fields: [
-      {
-        key: "pickup",
-        label: t.pickup,
-        sortLabels: { asc: t.earliestFirst, desc: t.latestFirst },
-      },
+      pickupField(t),
       {
         key: "baked",
-        label: t.baked,
-        sortLabels: { asc: t.fewestLeftFirst, desc: t.mostLeftFirst },
+        label: t.orders.baked,
+        sortLabels: { asc: t.orders.fewestLeftFirst, desc: t.orders.mostLeftFirst },
       },
     ],
     records: orders.map((order) => ({
@@ -28,7 +26,7 @@ export function ordersToDataset(
       title: order.customer,
       emphasized: false,
       values: {
-        pickup: { kind: "time", value: order.pickupTime },
+        pickup: pickupValue(order.pickupTime, clock),
         baked: { kind: "progress", done: order.completed, total: order.quantity },
       },
     })),

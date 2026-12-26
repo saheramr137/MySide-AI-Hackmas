@@ -1,20 +1,22 @@
-import type { Proposal } from "@/features/workspace/record-view";
+import type { PreviewResponse } from "@myside/contracts";
 
-export type AgentReply =
-  | { kind: "proposal"; proposal: Proposal }
-  /** The agent needs something else from the person, in its own words. */
-  | { kind: "message"; text: string };
+export interface AgentQuery {
+  request: string;
+  /** The question being answered, when the request answers one. */
+  answersPreviewId?: string | undefined;
+}
 
 /**
- * Everything the interface needs from an agent. It is internal to the web app and is not a proposal
- * for the shared contracts. Once the preview and transcription endpoints exist, an implementation
- * that calls them replaces `sample/`, and nothing else in the interface changes.
+ * Everything the interface needs from an agent. `sample/` implements it today. Once the preview and
+ * transcription endpoints exist, an implementation that calls them through `apiRequest` replaces it,
+ * and nothing else in the interface changes.
  */
 export interface AgentPort {
-  /** Shown under the request box. */
+  /** Requests a person can start from. */
   examples: string[];
-  notice?: string;
-  propose: (request: string, signal: AbortSignal) => Promise<AgentReply>;
+  /** Present while answers are samples. The interface labels every answer with it. */
+  sample?: { label: string; notice: string };
+  preview: (query: AgentQuery, signal: AbortSignal) => Promise<PreviewResponse>;
   /** Rejects with `VoiceUnavailableError` when there is no transcription service. */
   transcribe: (recording: Blob, signal: AbortSignal) => Promise<string>;
 }

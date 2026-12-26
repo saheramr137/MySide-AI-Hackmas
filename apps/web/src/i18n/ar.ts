@@ -1,21 +1,52 @@
 import type { Messages } from "./en";
 
+/** Arabic nouns take a different form after 1, 2, 3 to 10, and 11 or more. */
+const count =
+  (one: string, two: string, few: string, many: string) =>
+  (value: number, format: (value: number) => string) => {
+    if (value === 1) return one;
+    if (value === 2) return two;
+    const lastTwo = value % 100;
+    return `${format(value)} ${lastTwo >= 3 && lastTwo <= 10 ? few : many}`;
+  };
+const minutes = count("دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة");
+
 export const ar: Messages = {
   nav: { label: "مساحات العمل" },
   theme: { useLight: "استخدام المظهر الفاتح", useDark: "استخدام المظهر الداكن" },
   agent: {
-    title: "غيّر طريقة العرض",
-    sheetDescription: "اطلب تغييرًا، ثم راجعه قبل الاحتفاظ به.",
+    title: "مساعد MySide",
+    open: "غيّر طريقة العرض",
     close: "إغلاق",
+    conversation: "المحادثة",
+    welcome: "كيف تريد أن تعمل؟",
+    promise: "صف العرض الذي تريده بكلماتك. نجرّبه على سجلاتك أولًا، ولا يتغير شيء حتى تحتفظ به.",
     label: "ماذا تريد أن تغيّر؟",
-    placeholder: "صف الطريقة التي تريد العمل بها",
+    placeholder: "صف العرض الذي تحتاجه",
     send: "إرسال",
-    thinking: "جارٍ العمل على طلبك…",
     stop: "إيقاف",
-    failed: "لم يتمكن المساعد من الرد. طلبك ما زال هنا، ويمكنك إرساله مرة أخرى.",
+    retry: "إعادة المحاولة",
+    asked: "طلبك:",
+    thinking: "جارٍ تجربته على سجلاتك…",
+    unreachable: "تعذّر على MySide الوصول إلى المساعد. طلبك محفوظ هنا.",
     examples: "جرّب أن تطلب",
-    reviewing: "راجع المقترح في مساحة عملك.",
-    asked: "طلبك",
+    answers: "اختر إجابة، أو اكتب إجابتك",
+    failure: {
+      not_understood: "لم يفهم MySide الطلب. اذكر ما تريد رؤيته وبأي ترتيب.",
+      not_supported: "لا يستطيع MySide عرض ذلك بعد. يمكنك تجربة ما يلي:",
+      not_permitted: "لا يملك حسابك صلاحية الاطلاع على هذه المعلومات.",
+    },
+    findsAll: (amount) => `المعاينة جاهزة، وتعرض ${amount} دون إخفاء شيء.`,
+    findsHidden: (amount) => `هذا العرض يخفي ${amount}.`,
+    findsSafer: "توجد صيغة أكثر أمانًا تُبقي كل ما هو عاجل ظاهرًا.",
+    canKeep: "يمكن الاحتفاظ به",
+    cannotKeep: "لا يمكن الاحتفاظ به",
+    reviewing: "قارن وقرّر في مساحة عملك.",
+    outcome: {
+      kept: "احتفظت بعرض من هذه المعاينة.",
+      cancelled: "ألغيت هذا الطلب. لم يتغير شيء.",
+      replaced: "انتقلت إلى طلب آخر.",
+    },
   },
   voice: {
     start: "تحدث",
@@ -41,19 +72,39 @@ export const ar: Messages = {
     cannotShow: "يتعذر على MySide إظهار هذا العرض، لذلك تظهر سجلاتك في جدول.",
     notSet: "غير محدد",
     progress: (done, total) => `${done} من ${total}`,
+    hidden: "مخفي في هذا العرض",
+    full: "ممتلئة",
+    free: (count) => `المتاح ${count}`,
+    timeLeft: (left, format) =>
+      left < 0 ? "متأخر" : left === 0 ? "الآن" : `بعد ${format(left)} د`,
+  },
+  units: {
+    tasks: count("مهمة واحدة", "مهمتين", "مهام", "مهمة"),
+    cookies: count("قطعة كوكيز واحدة", "قطعتي كوكيز", "قطع كوكيز", "قطعة كوكيز"),
+    minutes,
   },
   proposal: {
-    versions: "اختر إحدى الصيغتين",
-    now: (view) => `الآن: ${view}.`,
-    coverage: (shown, total, unit) => `يعرض ${shown} من ${total} ${unit}`,
-    nothingHidden: "لا شيء مخفي",
-    hides: (items) => `يخفي ${items}`,
-    keepHiding: (count) => `الاحتفاظ مع إخفاء ${count}`,
-    restore: "استعادة العرض الأصلي",
     label: "العرض المقترح",
-    note: "هذه معاينة. لم يتغير العرض الخاص بك.",
-    cancel: "إلغاء",
+    versions: "قارن بين الصيغ",
+    stages: { now: "عرضك الآن", requested: "كما طلبت", alternative: "صيغة أكثر أمانًا" },
+    hides: (amount) => `يخفي ${amount}`,
+    showsAll: (amount) => `لا يخفي شيئًا من ${amount}`,
+    nowTitle: "هذا عرضك اليوم، ويبقى كما هو ما لم تحتفظ بصيغة أخرى.",
+    safeTitle: "لا شيء مخفي.",
+    saferTitle: "كل ما هو عاجل يبقى ظاهرًا.",
+    ordersUnchanged: "يتغير عرضك فقط، وتبقى السجلات كما هي تمامًا.",
+    blockedTitle: "لا يمكن الاحتفاظ بهذا العرض لأنه يخفي عملًا عاجلًا.",
+    warningTitle: "هذا العرض يخفي عملًا موعده لاحق.",
+    outOfSight: (amount, customer, time) =>
+      `لن ترى ${amount} لـ ${customer}، وموعد الاستلام ${time}.`,
+    ovenTooSmall: (capacity) => `هذه الصواني أكبر من السعة التي أكدتها لفرنك، وهي ${capacity}.`,
     keep: "الاحتفاظ بهذا العرض",
+    keepHiding: (hidden) => `الاحتفاظ مع إخفاء ${hidden}`,
+    showSafer: "أظهر الصيغة الأكثر أمانًا",
+    showProposed: "أظهر العرض المقترح",
+    cancel: "إلغاء",
+    note: "لم يتغير عرضك بعد.",
+    restore: "استعادة العرض الأصلي",
   },
   failure: {
     help: "يتعذر على MySide الوصول إلى الخادم. تحقق من اتصالك ثم حاول مرة أخرى.",
@@ -62,6 +113,7 @@ export const ar: Messages = {
   },
   tasks: {
     label: "المهام",
+    brief: (tasks, urgent) => `تضم القائمة ${tasks}، والعاجل منها ${urgent}.`,
     record: "المهمة",
     empty: "لا توجد مهام هنا بعد.",
     priority: "الأولوية",
@@ -72,6 +124,17 @@ export const ar: Messages = {
   },
   orders: {
     label: "الطلبات",
+    brief: (cookies, left, format) =>
+      `بقي خبز ${cookies}. ${
+        left < 0
+          ? "يوجد استلام متأخر."
+          : left === 0
+            ? "موعد الاستلام التالي الآن."
+            : `الاستلام التالي بعد ${minutes(left, format)}.`
+      }`,
+    allBaked: "تم خبز كل الطلبات.",
+    schedule: "مواعيد الاستلام القادمة",
+    now: "الآن",
     record: "العميل",
     empty: "لا توجد طلبات مفتوحة.",
     loading: "جارٍ تحميل طلباتك…",
@@ -83,37 +146,31 @@ export const ar: Messages = {
     fewestLeftFirst: "الأقل تبقيًا للخبز أولًا",
     mostLeftFirst: "الأكثر تبقيًا للخبز أولًا",
   },
+  trays: {
+    label: "الصواني",
+    record: "الصينية",
+    empty: "لا توجد صوانٍ للخبز.",
+    name: (number) => `صينية ${number}`,
+    portion: (customer) => `كوكيز ${customer}`,
+    contents: "المحتويات",
+    filled: "الممتلئ",
+    fullestFirst: "الأكثر امتلاءً أولًا",
+    emptiestFirst: "الأقل امتلاءً أولًا",
+    all: (capacity) => `صوانٍ سعتها ${capacity}`,
+    fullOnly: "الصواني الممتلئة فقط",
+    fullPlusSoon: (left) => `الممتلئة، مع ما يُستلم خلال ${left} د`,
+  },
   sample: {
+    label: "إجابة تجريبية",
     notice:
-      "هذا مساعد تجريبي. يجيب عن الأمثلة فقط، والعروض التي تحتفظ بها تبقى حتى تعيد تحميل الصفحة.",
-    unknown: "المساعد التجريبي يعرف الأمثلة أدناه فقط.",
-    urgentCards: {
-      request: "اعرض مهامي كبطاقات، العاجلة أولًا",
-      title: "بطاقات، المهام العاجلة أولًا",
+      "لم يتم توصيل الذكاء الاصطناعي بعد. يجيب المساعد عن هذه الأمثلة بنتائج معدّة مسبقًا، ويبقى العرض الذي تحتفظ به حتى تعيد تحميل الصفحة.",
+    question: "ما الذي يساعدك أكثر الآن؟",
+    requests: {
+      fullTrays: "اعرض الصواني الممتلئة فقط",
+      traysOfFive: "فرني يتسع لخمس قطع فقط في المرة",
+      focus: "ساعدني على التركيز",
+      biggestOrders: "اعرض أكبر الطلبات أولًا كبطاقات",
+      urgentTasks: "اعرض مهامي كبطاقات، العاجلة أولًا",
     },
-    biggestFirst: {
-      request: "اعرض أكبر الطلبات أولًا كبطاقات",
-      title: "بطاقات، الأكثر تبقيًا للخبز أولًا",
-    },
-    fullTrays: {
-      request: "اعرض الصواني الممتلئة فقط",
-      title: "الصواني الممتلئة فقط",
-      alternative: "الصواني الممتلئة، مع ما يُستلم خلال ٣٠ دقيقة",
-      hidden: (count, customer, time) => `${count} من الكوكيز لـ ${customer}، الاستلام ${time}`,
-    },
-    trays: {
-      label: "الصواني",
-      record: "الصينية",
-      name: (number) => `صينية ${number}`,
-      contents: "لمن",
-      contentsAsc: "حسب العميل تصاعديًا",
-      contentsDesc: "حسب العميل تنازليًا",
-      share: (customer, count) => `${customer} ${count}`,
-      separator: "، ",
-      filled: "الممتلئ",
-      fullestFirst: "الأكثر امتلاءً أولًا",
-      emptiestFirst: "الأقل امتلاءً أولًا",
-    },
-    units: { tasks: "مهام", cookies: "من الكوكيز" },
   },
 };

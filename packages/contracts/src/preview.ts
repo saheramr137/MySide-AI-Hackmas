@@ -1,0 +1,74 @@
+import { z } from "zod";
+import { AssessedViewSchema, canApply } from "./assessed-view.js";
+import { ClockTimeSchema, LocaleSchema, VersionSchema } from "./primitives.js";
+import { WorkspaceIdSchema } from "./view-spec.js";
+
+/** POST /api/agent/transcribe. The request body is the audio itself. */
+export const TranscribeResponseSchema = z.strictObject({ text: z.string().trim().min(1) });
+export type TranscribeResponse = z.infer<typeof TranscribeResponseSchema>;
+
+/** POST /api/agent/preview. Never changes a view or a record. */
+export const PreviewRequestSchema = z.strictObject({
+  workspace: WorkspaceIdSchema,
+  request: z.string().trim().min(1).max(500),
+  locale: LocaleSchema,
+  /** The question being answered, when this request answers one. */
+  answersPreviewId: z.string().min(1).optional(),
+});
+export type PreviewRequest = z.infer<typeof PreviewRequestSchema>;
+
+const previewId = z.string().min(1);
+
+/** What a preview was calculated from. Applying it is refused if any of this has moved on. */
+const basedOn = z.strictObject({
+  viewVersion: VersionSchema,
+  recordsVersion: VersionSchema,
+  clock: ClockTimeSchema,
+});
+
+export const PreviewResponseSchema = z.discriminatedUnion("status", [
+  /** The request was unclear. Text is in the request's language. */
+  z.strictObject({
+    status: z.literal("question"),
+    previewId,
+    question: z.string().min(1),
+    /** Ready-made answers; the person can also type their own. */
+    choices: z.array(z.string().min(1)).max(4),
+  }),
+  z
+    .strictObject({
+      status: z.literal("success"),
+      previewId,
+      basedOn,
+      requested: AssessedViewSchema,
+    })
+    .refine(({ requested }) => requested.risks.length === 0, {
+      message: "a view with risks is a warning",
+      path: ["requested", "risks"],
+    }),
+  z
+    .strictObject({
+      status: z.literal("warning"),
+      previewId,
+      basedOn,
+      /** What was asked for. It can be applied only if `canApply` allows it. */
+      requested: AssessedViewSchema,
+      /** A tested version that can be applied, or null when none was found. */
+      alternative: AssessedViewSchema.nullable(),
+    })
+    .refine(({ requested }) => requested.risks.length > 0, {
+      message: "a view without risks is a success",
+      path: ["requested", "risks"],
+    })
+    .refine(({ alternative }) => alternative === null || canApply(alternative), {
+      message: "an alternative must be safe to apply",
+      path: ["alternative", "risks"],
+    }),
+  /** Understood by the server, but there is nothing to propose. Outages are HTTP errors instead. */
+  z.strictObject({
+    status: z.literal("failure"),
+    reason: z.enum(["not_understood", "not_supported", "not_permitted"]),
+  }),
+]);
+export type PreviewResponse = z.infer<typeof PreviewResponseSchema>;
+export type Proposal = Extract<PreviewResponse, { status: "success" | "warning" }>;

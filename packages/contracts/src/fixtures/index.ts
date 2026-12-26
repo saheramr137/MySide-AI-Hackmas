@@ -1,16 +1,4 @@
 // Synthetic demo data only. Expected outcomes for these fixtures: docs/product.md
-import type { Order } from "../orders.js";
-import type { Task } from "../tasks.js";
-
-export const DEMO_CLOCK = "16:40";
-
-export const bakeryOrders: readonly Readonly<Order>[] = [
-  { id: "sarah-001", customer: "Sarah", quantity: 4, completed: 0, pickupTime: "16:55" },
-  { id: "john-001", customer: "John", quantity: 10, completed: 0, pickupTime: "17:00" },
-];
-
-export const genericTasks: readonly Readonly<Task>[] = [
-  { id: "task-001", title: "Prepare notes", priority: "normal" },
-  { id: "task-002", title: "Review proposal", priority: "urgent" },
-  { id: "task-003", title: "Update tracker", priority: "normal" },
-];
+export * from "./previews.js";
+export * from "./records.js";
+export * from "./responses.js";

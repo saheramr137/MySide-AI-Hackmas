@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { LocaleSchema, VersionSchema } from "./primitives.js";
+import { TrayCapacitySchema } from "./trays.js";
+
+export const PermissionSchema = z.enum(["orders.read", "trays.complete", "finance.read"]);
+export type Permission = z.infer<typeof PermissionSchema>;
+
+/**
+ * GET /api/me. Tells the interface what to offer. The server decides permissions from its own session
+ * on every request and never trusts these values when they come back.
+ */
+export const MeResponseSchema = z.strictObject({
+  user: z.strictObject({ id: z.string().min(1), name: z.string().min(1) }),
+  role: z.enum(["owner", "baker"]),
+  permissions: z.array(PermissionSchema),
+});
+export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+/** Values the person has confirmed. Null means not set. */
+export const PreferencesSchema = z.strictObject({
+  ovenCapacity: TrayCapacitySchema.nullable(),
+  locale: LocaleSchema.nullable(),
+});
+export type Preferences = z.infer<typeof PreferencesSchema>;
+
+/** GET and PATCH /api/preferences. Always the signed-in person's own; there is no user parameter. */
+export const PreferencesResponseSchema = z.strictObject({
+  version: VersionSchema,
+  preferences: PreferencesSchema,
+});
+export type PreferencesResponse = z.infer<typeof PreferencesResponseSchema>;
+
+export const UpdatePreferencesRequestSchema = z.strictObject({
+  expectedVersion: VersionSchema,
+  changes: PreferencesSchema.partial().refine((changes) => Object.keys(changes).length > 0, {
+    message: "at least one change is required",
+  }),
+});
+export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequestSchema>;

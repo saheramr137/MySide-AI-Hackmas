@@ -30,7 +30,11 @@ If it is blocked, record the blocker, do any part that is not blocked, and repor
 
 - Stay inside your area's ownership ([map](docs/team-workflow.md#ownership)). Never complete,
   re-scope or approve another area's task. Request a change instead.
-- Shared Zod schemas live only in `packages/contracts`. Do not treat a provisional contract as final.
+- Shared Zod schemas live only in `packages/contracts`. Build against the
+  [baseline](docs/contracts.md) and its fixtures; a breaking change needs every consumer's agreement.
+- Anything visible follows the [design system](docs/web/design-system.md), including its acceptance list.
+  Reuse its components and tokens; do not work around the lint rules that enforce it.
+- Nothing may apply a view that `canApply` refuses, and changing a view never changes an order.
 - Never execute or render model-generated HTML, JavaScript or code. Model output is data to validate.
 - Provider SDKs and secrets stay in `apps/api`. Never commit credentials; use synthetic data only.
 - Keep dependencies minimal: npm only, one root lockfile, no new framework without team agreement.

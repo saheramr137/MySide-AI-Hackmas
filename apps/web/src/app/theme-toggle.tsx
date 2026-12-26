@@ -8,7 +8,14 @@ export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   const label = theme === "dark" ? t.theme.useLight : t.theme.useDark;
   return (
-    <Button variant="ghost" className="size-11" aria-label={label} title={label} onClick={toggle}>
+    <Button
+      variant="ghost"
+      size="icon"
+      className="lg:self-center"
+      aria-label={label}
+      title={label}
+      onClick={toggle}
+    >
       {theme === "dark" ? <Sun aria-hidden /> : <Moon aria-hidden />}
     </Button>
   );

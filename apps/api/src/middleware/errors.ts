@@ -1,18 +1,20 @@
-import type { ApiErrorResponse } from "@myside/contracts";
+import { ERROR_STATUS, type ApiErrorResponse, type ErrorCode } from "@myside/contracts";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 
 /** Throw from any route or service to return a safe, structured error. */
 export class HttpError extends Error {
+  readonly status: number;
+
   constructor(
-    readonly status: number,
-    readonly code: string,
+    readonly code: ErrorCode,
     message: string,
   ) {
     super(message);
+    this.status = ERROR_STATUS[code];
   }
 }
 
-const body = (code: string, message: string): ApiErrorResponse => ({ error: { code, message } });
+const body = (code: ErrorCode, message: string): ApiErrorResponse => ({ error: { code, message } });
 
 export const notFound: RequestHandler = (_req, res) => {
   res.status(404).json(body("NOT_FOUND", "Not found"));

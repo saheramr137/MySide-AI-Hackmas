@@ -8,43 +8,70 @@ An npm workspaces monorepo with one root lockfile.
 | `apps/api`           | HTTP API; also serves the built web app     | Express 5                                                      |
 | `packages/contracts` | Shared Zod schemas, types and demo fixtures | Zod only                                                       |
 
-The apps depend on contracts and never on each other. ESLint enforces this for the web app and for
-the contracts package.
+The apps depend on contracts and never on each other. ESLint enforces every boundary on this page that is
+marked **(lint)**.
 
 ## Where code goes
 
 Create a directory when it has its first file.
 
 - `apps/web/src`: `app/` (providers, routes), `features/<name>/`, `components/ui/` (shadcn/ui),
-  `adapters/` (domain data to renderer), `hooks/`, `lib/`, `i18n/`, `styles/`.
+  `components/` (shared, no feature knowledge), `adapters/` (domain data to renderer), `hooks/`, `lib/`,
+  `i18n/`, `styles/`.
 - `apps/api/src`: `modules/<name>/` (`*.routes.ts` for HTTP, `*.service.ts` for logic), `middleware/`,
   `config/`, `integrations/<provider>/`, `infrastructure/` (database, static serving), `lib/`.
 - Tests: `tests/` in each workspace. The web app separates `tests/unit` from `tests/e2e`.
 
+### Dependency direction
+
+```text
+web:  app -> features -> adapters -> features/renderer -> components, i18n, lib -> contracts
+api:  server -> app -> modules/*.routes -> modules/*.service -> infrastructure, integrations -> contracts
+```
+
+- Nothing imports `app/`, and the renderer imports no adapter or other feature **(lint)**.
+- The API never imports the web app or React, and the web app never imports the API **(lint)**.
+- Contracts import only Zod and each other **(lint)**.
+- Features do not import each other. A page in `app/` composes them, as `dataset-page.tsx` does with the
+  agent and the workspace. Both may use the renderer and the adapters.
+
+### Extending it
+
+| To add                        | Do this                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| An endpoint                   | Schema in contracts, `modules/<name>` with routes and a service, mount it in `app.ts`, test it |
+| A page                        | `features/<name>`, a page in `app/`, a route in `app.tsx`, text in both languages              |
+| A field to an existing source | The field name in `ViewSpec`, then the matching adapter                                        |
+| A new kind of record          | A `source` in `ViewSpec` and `ViewData`, an adapter, and a case in `adapters/assessed-view.ts` |
+| A layout                      | `LayoutSchema`, then a block in the registry; type checking fails until both exist             |
+| A provider                    | `integrations/<provider>` in the API, its variables in `config/env.ts`, the SDK only then      |
+
 ## Rendering
 
 ```text
-records --> adapter --> Dataset ----+
-                                    +--> resolvePlan --> registry component
-configuration --> RenderPlan -------+
+AssessedView (view, data, simulation, risks) --> adapters/assessed-view --> Dataset + RenderPlan
+                                                                                  |
+                                              registry component <-- resolvePlan -+
 ```
 
-- **Adapters** (`apps/web/src/adapters`) are the only code that knows a domain. To show a new kind of
-  record, add an adapter; the renderer does not change.
-- **`RenderPlan`** is internal to the web app: a component, its fields and a sort order. It is not
-  ViewSpec. When ViewSpec is approved, one mapping will turn it into a plan. Visibility rules,
-  exceptions and trays are applied before that, by the AI area's code.
+- **The server decides, the web app presents.** Allocation, visibility rules, simulation and risks are
+  the AI area's code in the API. The browser receives the records that remain and what was hidden.
+- **Adapters** (`apps/web/src/adapters`) are the only code that knows a domain. `assessed-view.ts` is the
+  only place where ViewSpec becomes something the renderer understands.
+- **`RenderPlan`** is internal to the web app: a component, its fields and a sort order.
 - **`resolvePlan`** treats every plan as untrusted. An invalid one is replaced by a plain table with an
   explanation, and it cannot be kept. A component that crashes is contained in the same way.
-- **The registry** (`features/renderer/registry.ts`) is the full list of components a configuration can
-  select. Data is always rendered as text, never as markup.
+- **The registry** (`features/renderer/registry.ts`) has one component for each layout in the contract.
+  Data is always rendered as text, never as markup.
 
 ## The agent interface
 
-The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`),
-which has two operations: propose a change, and transcribe a recording. Like `RenderPlan`, it is internal
-and does not define a shared contract. A labelled sample implements it today; one that calls the API will
-replace it. A proposal is held apart from the kept view, so cancelling never has to undo anything.
+The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`):
+`preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text. A
+labelled sample implements it today with the example payloads from contracts. To connect the real agent,
+implement both methods with `apiRequest` and delete `features/agent/sample`.
+
+A proposal is held apart from the kept view, so cancelling never has to undo anything.
 
 ## Conventions
 
@@ -53,7 +80,8 @@ replace it. A proposal is held apart from the kept view, so cancelling never has
 - **Text:** interface text lives in `apps/web/src/i18n`. `en.ts` defines the shape and `ar.ts` must match
   it, so a missing translation fails type checking. Use `useI18n` for text, numbers and times, logical
   classes (`ps-`, `end-`) for layout, and `<bdi>` around text that comes from data.
-- **Errors:** throw `HttpError` in the API. Anything else becomes a generic 500 and is logged.
+- **Errors:** throw `new HttpError(code, message)` in the API. The status follows from the code, which
+  comes from `ERROR_STATUS` in contracts. Anything else becomes a generic 500 and is logged.
 - **Configuration:** the API validates environment variables at startup in `config/env.ts`. Add each
   new variable there and to `.env.example`. The browser receives no configuration or secrets.
 - **Providers:** each sits behind one small adapter in `apps/api/src/integrations`. Install an SDK
