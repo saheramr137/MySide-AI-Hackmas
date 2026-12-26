@@ -15,12 +15,14 @@ Depends on: MS-00. Implemented; evidence is in [progress](progress.md).
 
 ## MS-D01-02 — Dynamic renderer and domain adapters
 
-Depends on: MS-D01-01. Needs MS-D02-01 (ViewSpec) to finish; adapters and the component registry can start earlier.
+Depends on: MS-D01-01. Needs MS-D02-01 (ViewSpec) to finish. Everything except the ViewSpec mapping is
+implemented; see [progress](progress.md).
 
 - One renderer displays tasks and bakery orders through separate adapters, with no bakery logic in it (A11).
 - Configuration is validated before rendering. Components come from a fixed registry.
 - An unknown component or invalid configuration shows a contained fallback and the rest stays usable (A12).
 - No generated markup or code is ever executed.
+- An approved ViewSpec is mapped to a render plan, with tests for each ViewSpec feature the web app supports.
 
 ## MS-D01-03 — Agent panel, voice and approval
 

@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("the web app loads and reaches the API on its own origin", async ({ page }) => {
-  const health = page.waitForResponse((response) => response.url().endsWith("/api/health"));
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
-  expect(await (await health).json()).toEqual({ status: "ok" });
+test("a client route loads directly and shows records from the API on its own origin", async ({
+  page,
+}) => {
+  await page.goto("/orders");
+  const orders = page.getByRole("table", { name: "Orders" }).getByRole("rowheader");
+  await expect(orders).toHaveText(["Sarah", "John"]);
 });

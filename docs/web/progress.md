@@ -1,17 +1,35 @@
 # Web and workspace progress
 
-**Next:** MS-D01-02, after the MS-D01-01 pull request is merged. The component registry and domain
-adapters can start now; finishing needs the ViewSpec contract (MS-D02-01).
+**Next:** the independent parts of MS-D01-05 (Arabic and accessibility checks), because MS-D01-02 waits
+for ViewSpec (MS-D02-01) and MS-D01-03 waits for the transcription and proposal contracts.
 
-| Task      | Status   | Branch                        |
-| --------- | -------- | ----------------------------- |
-| MS-00     | Verified | `main`                        |
-| MS-D01-01 | Verified | `feature/ms-d01-01-app-shell` |
-| MS-D01-02 | Planned  |                               |
-| MS-D01-03 | Planned  |                               |
-| MS-D01-04 | Planned  |                               |
-| MS-D01-05 | Planned  |                               |
-| MS-D01-06 | Planned  |                               |
+| Task      | Status   | Branch                                 |
+| --------- | -------- | -------------------------------------- |
+| MS-00     | Verified | `main`                                 |
+| MS-D01-01 | Verified | `main`                                 |
+| MS-D01-02 | Blocked  | `main`: waiting for ViewSpec (AI area) |
+| MS-D01-03 | Planned  |                                        |
+| MS-D01-04 | Planned  |                                        |
+| MS-D01-05 | Planned  |                                        |
+| MS-D01-06 | Planned  |                                        |
+
+## MS-D01-02 — Dynamic renderer and domain adapters
+
+Everything that does not depend on ViewSpec is implemented and tested (2026-12-27).
+
+| Criterion                             | State                                                                                        |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| One renderer, separate adapters (A11) | Demonstrated by unit and browser tests with tasks and with orders from `/api/orders`         |
+| Validation and a fixed registry       | Demonstrated for the internal render plan, with eight kinds of invalid input                 |
+| Contained fallback (A12)              | Demonstrated for unknown components, unknown fields and a component that crashes             |
+| No generated markup or code executed  | Demonstrated: markup in data appears as text, and extra configuration properties are refused |
+| ViewSpec mapping                      | **Blocked** by MS-D02-01                                                                     |
+
+Temporary parts, not finished functionality:
+
+- `features/agent` offers one fixed suggestion. MS-D01-03 replaces it.
+- `features/workspace/kept-views.tsx` remembers views until reload. MS-D01-04 replaces it.
+- Tasks come from a fixture. Orders come from the API, which still serves a fixture.
 
 ## MS-D01-01 — Design system, app shell and first task view
 

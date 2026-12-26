@@ -15,7 +15,7 @@ test("previewing shows urgent cards, and cancelling restores the original table"
 
   await page.getByRole("button", { name: "Preview this change" }).click();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Previewing cards with urgent tasks first.");
+  await expect(page.getByRole("status")).toHaveText("Previewing cards, urgent first.");
 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(rows(page)).toHaveText(ORIGINAL);
@@ -37,7 +37,7 @@ test("the whole flow works by keyboard, and focus is never lost", async ({ page 
 
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeFocused();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Showing cards with urgent tasks first.");
+  await expect(page.getByRole("status")).toHaveText("Showing cards, urgent first.");
 });
 
 test("on a 320 px phone the agent opens as a sheet and hands over to the preview", async ({
@@ -74,4 +74,36 @@ test("the theme choice survives a reload", async ({ page }) => {
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.getByRole("button", { name: "Use light theme" })).toBeVisible();
+});
+
+test("orders use the same preview flow, and each workspace keeps its own view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "Change your view" }).click();
+  await page.getByRole("button", { name: "Preview this change" }).click();
+  await page.getByRole("button", { name: "Keep this view" }).click();
+
+  const orderCards = page.getByRole("list", { name: "Orders" }).getByRole("heading");
+  await expect(orderCards).toHaveText(["John", "Sarah"]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+
+  await page.getByRole("link", { name: "Tasks" }).click();
+  await expect(rows(page)).toHaveText(ORIGINAL);
+  await page.getByRole("link", { name: "Orders" }).click();
+  await expect(orderCards).toHaveText(["John", "Sarah"]);
+});
+
+test("when orders cannot load, the page explains it and recovers on retry", async ({ page }) => {
+  await page.route("**/api/orders", (route) => route.abort());
+  await page.goto("/orders");
+  await expect(page.getByRole("status")).toHaveText("Your orders could not be loaded.");
+
+  await page.unroute("**/api/orders");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
 });

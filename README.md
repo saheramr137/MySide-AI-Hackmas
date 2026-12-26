@@ -4,8 +4,9 @@
 to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
-**Current stage:** the design system, app shell and a first task view work with synthetic data. View
-changes can be previewed, kept until reload, or cancelled. The API serves synthetic orders. There is no AI, database, authentication or partner integration yet.
+**Current stage:** one renderer shows tasks and bakery orders, and view changes can be previewed, kept
+until reload, or cancelled. The data is synthetic. The agent area is a placeholder: there is no AI,
+voice, saved view, database, authentication or partner integration yet.
 
 ## Setup
 
@@ -18,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. You should see the Tasks workspace, with no connection warning. Vite forwards `/api` to the API on port 3000.
+Open <http://127.0.0.1:5173>. Tasks and Orders should both list records; Orders come from the API. Vite forwards `/api` to the API on port 3000.
 
 Defaults work without configuration. To change them, copy `.env.example` to `.env`.
 
