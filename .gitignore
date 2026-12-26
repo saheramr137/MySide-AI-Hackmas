@@ -1,0 +1,28 @@
+node_modules/
+dist/
+.npm-cache/
+*.log
+*.tsbuildinfo
+*.tmp
+
+# secrets and local data
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# test output
+coverage/
+playwright-report/
+test-results/
+
+.DS_Store
+Thumbs.db
+# machine-local npm config
+.npmrc
+# personal agent settings
+.claude/settings.local.json
+CLAUDE.local.md

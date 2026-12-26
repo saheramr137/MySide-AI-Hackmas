@@ -1,0 +1,42 @@
+{
+  "name": "myside-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MySide AI - a personal AI workspace over shared business data.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24.14 <25",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "dev": "npm run build:contracts && concurrently -k -n contracts,api,web \"npm:dev:contracts\" \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:contracts": "npm run dev -w @myside/contracts",
+    "dev:api": "npm run dev -w @myside/api",
+    "dev:web": "npm run dev -w @myside/web",
+    "build": "npm run build:contracts && npm run build -w @myside/api && npm run build -w @myside/web",
+    "build:contracts": "npm run build -w @myside/contracts",
+    "start": "npm run start -w @myside/api",
+    "lint": "npm run build:contracts && eslint . --max-warnings 0",
+    "typecheck": "npm run build:contracts && npm run typecheck --workspaces",
+    "test": "npm run build:contracts && npm run test --workspaces",
+    "test:e2e": "npm run build && npm run test:e2e -w @myside/web",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}
