@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="A personal AI workspace over shared business data." />
     <title>MySide AI</title>
+    <script>
+      // Apply the theme before first paint. Key shared with src/hooks/use-theme.ts.
+      try {
+        var saved = localStorage.getItem("myside-theme");
+      } catch (e) {}
+      if (saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) {
+        document.documentElement.classList.add("dark");
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

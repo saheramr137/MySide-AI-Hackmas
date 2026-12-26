@@ -4,7 +4,7 @@ Status and next task: [progress](progress.md). Scenario IDs: [product](../produc
 
 ## MS-D01-01 — Design system, app shell and first task view
 
-Depends on: MS-00.
+Depends on: MS-00. Implemented; evidence is in [progress](progress.md).
 
 - The decisions listed in the [design direction](design-system.md) are made, and tokens cover light and dark.
 - The app shell has a workspace area and a place for the agent: a panel on desktop, a sheet on mobile.

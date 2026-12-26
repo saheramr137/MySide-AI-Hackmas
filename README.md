@@ -4,8 +4,8 @@
 to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
-**Current stage:** engineering foundation. The web app is a placeholder page and the API serves
-synthetic orders. There is no AI, database, authentication or partner integration yet.
+**Current stage:** the design system, app shell and a first task view work with synthetic data. View
+changes can be previewed, kept until reload, or cancelled. The API serves synthetic orders. There is no AI, database, authentication or partner integration yet.
 
 ## Setup
 
@@ -18,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. It should say "API connected". Vite forwards `/api` to the API on port 3000.
+Open <http://127.0.0.1:5173>. You should see the Tasks workspace, with no connection warning. Vite forwards `/api` to the API on port 3000.
 
 Defaults work without configuration. To change them, copy `.env.example` to `.env`.
 
@@ -33,16 +33,16 @@ npm start          # http://127.0.0.1:3000
 
 Run these from the repository root.
 
-| Command             | Purpose                                                       |
-| ------------------- | ------------------------------------------------------------- |
-| `npm run dev`       | Contracts, API and web in watch mode                          |
-| `npm run build`     | Build all workspaces                                          |
-| `npm run check`     | Formatting, lint, types, tests and build; run before a PR     |
-| `npm test`          | Unit and API tests                                            |
-| `npm run test:e2e`  | Browser smoke test against the dev proxy and production build |
-| `npm run lint`      | ESLint                                                        |
-| `npm run typecheck` | TypeScript                                                    |
-| `npm run format`    | Apply Prettier                                                |
+| Command             | Purpose                                                   |
+| ------------------- | --------------------------------------------------------- |
+| `npm run dev`       | Contracts, API and web in watch mode                      |
+| `npm run build`     | Build all workspaces                                      |
+| `npm run check`     | Formatting, lint, types, tests and build; run before a PR |
+| `npm test`          | Unit and API tests                                        |
+| `npm run test:e2e`  | Browser tests against the dev proxy and production build  |
+| `npm run lint`      | ESLint                                                    |
+| `npm run typecheck` | TypeScript                                                |
+| `npm run format`    | Apply Prettier                                            |
 
 Before the first `test:e2e`, install its browser: `npx playwright install --only-shell chromium`.
 
