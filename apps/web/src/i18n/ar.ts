@@ -1,0 +1,60 @@
+import type { Messages } from "./en";
+
+export const ar: Messages = {
+  nav: { label: "مساحات العمل" },
+  theme: { useLight: "استخدام المظهر الفاتح", useDark: "استخدام المظهر الداكن" },
+  agent: {
+    title: "غيّر طريقة العرض",
+    intro:
+      "ستتمكن من طلب التغييرات هنا بالصوت أو الكتابة. هذه الميزة غير متاحة بعد، فجرّب تغييرًا جاهزًا. إذا احتفظت به فسيبقى حتى تعيد تحميل الصفحة.",
+    sheetDescription: "عاين التغيير قبل الاحتفاظ به.",
+    show: (view) => `عرض ${view}`,
+    preview: "معاينة هذا التغيير",
+    previewing: "قيد المعاينة الآن",
+    close: "إغلاق",
+  },
+  view: {
+    showing: (view) => `العرض الحالي: ${view}.`,
+    previewing: (view) => `معاينة: ${view}.`,
+    originalOrder: (component) => `${component} بالترتيب الأصلي`,
+    sorted: (component, order) => `${component}، ${order}`,
+    components: { table: "جدول", cards: "بطاقات" },
+    cannotShow: "يتعذر على MySide إظهار هذا العرض، لذلك تظهر سجلاتك في جدول.",
+    notSet: "غير محدد",
+    progress: (done, total) => `${done} من ${total}`,
+  },
+  proposal: {
+    label: "العرض المقترح",
+    note: "هذه معاينة. لم يتغير العرض الخاص بك.",
+    cancel: "إلغاء",
+    keep: "الاحتفاظ بهذا العرض",
+  },
+  failure: {
+    help: "يتعذر على MySide الوصول إلى الخادم. تحقق من اتصالك ثم حاول مرة أخرى.",
+    retry: "إعادة المحاولة",
+    retrying: "جارٍ إعادة المحاولة…",
+  },
+  tasks: {
+    label: "المهام",
+    record: "المهمة",
+    empty: "لا توجد مهام هنا بعد.",
+    priority: "الأولوية",
+    urgent: "عاجلة",
+    normal: "عادية",
+    urgentFirst: "العاجلة أولًا",
+    urgentLast: "العاجلة أخيرًا",
+  },
+  orders: {
+    label: "الطلبات",
+    record: "العميل",
+    empty: "لا توجد طلبات مفتوحة.",
+    loading: "جارٍ تحميل طلباتك…",
+    failed: "تعذّر تحميل طلباتك.",
+    pickup: "الاستلام",
+    earliestFirst: "الأقرب استلامًا أولًا",
+    latestFirst: "الأبعد استلامًا أولًا",
+    baked: "تم خبزه",
+    fewestLeftFirst: "الأقل تبقيًا للخبز أولًا",
+    mostLeftFirst: "الأكثر تبقيًا للخبز أولًا",
+  },
+};

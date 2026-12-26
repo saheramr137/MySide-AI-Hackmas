@@ -2,6 +2,8 @@ import { bakeryOrders, genericTasks } from "@myside/contracts/fixtures";
 import { describe, expect, test } from "vitest";
 import { ordersToDataset } from "@/adapters/orders";
 import { tasksToDataset } from "@/adapters/tasks";
+import { ar } from "@/i18n/ar";
+import { en } from "@/i18n/en";
 import type { Dataset } from "@/features/renderer/dataset";
 import {
   arrangeRecords,
@@ -11,8 +13,8 @@ import {
   type RenderPlan,
 } from "@/features/renderer/render-plan";
 
-const tasks = tasksToDataset(genericTasks);
-const orders = ordersToDataset(bakeryOrders);
+const tasks = tasksToDataset(genericTasks, en);
+const orders = ordersToDataset(bakeryOrders, en);
 const titles = (dataset: Dataset, plan: RenderPlan) =>
   arrangeRecords(dataset, plan).map((record) => record.title);
 const sorted = (field: string, direction: "asc" | "desc"): RenderPlan => ({
@@ -62,6 +64,8 @@ describe("arrangeRecords", () => {
 });
 
 test("describes plans in plain words", () => {
-  expect(describePlan(defaultPlan(tasks), tasks)).toBe("a table in the original order");
-  expect(describePlan(sorted("priority", "asc"), tasks)).toBe("cards, urgent first");
+  expect(describePlan(defaultPlan(tasks), tasks, en)).toBe("a table in the original order");
+  expect(describePlan(sorted("priority", "asc"), tasks, en)).toBe("cards, urgent first");
+  const arabicTasks = tasksToDataset(genericTasks, ar);
+  expect(describePlan(sorted("priority", "asc"), arabicTasks, ar)).toBe("بطاقات، العاجلة أولًا");
 });

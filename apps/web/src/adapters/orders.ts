@@ -1,22 +1,26 @@
 import type { Order } from "@myside/contracts";
 import type { Dataset } from "@/features/renderer/dataset";
+import type { Messages } from "@/i18n/en";
 
-export function ordersToDataset(orders: readonly Readonly<Order>[]): Dataset {
+export function ordersToDataset(
+  orders: readonly Readonly<Order>[],
+  { orders: t }: Messages,
+): Dataset {
   return {
     id: "orders",
-    label: "Orders",
-    titleLabel: "Customer",
-    emptyMessage: "There are no open orders.",
+    label: t.label,
+    titleLabel: t.record,
+    emptyMessage: t.empty,
     fields: [
       {
         key: "pickup",
-        label: "Pickup",
-        sortLabels: { asc: "earliest pickup first", desc: "latest pickup first" },
+        label: t.pickup,
+        sortLabels: { asc: t.earliestFirst, desc: t.latestFirst },
       },
       {
         key: "baked",
-        label: "Baked",
-        sortLabels: { asc: "fewest left to bake first", desc: "most left to bake first" },
+        label: t.baked,
+        sortLabels: { asc: t.fewestLeftFirst, desc: t.mostLeftFirst },
       },
     ],
     records: orders.map((order) => ({

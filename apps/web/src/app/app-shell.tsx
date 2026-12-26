@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
+import { useI18n } from "@/i18n/i18n";
+import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
 
 interface AppShellProps {
@@ -12,18 +14,22 @@ interface AppShellProps {
 }
 
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-dvh flex-col">
       <title>{`${title} | MySide AI`}</title>
       <header className="flex h-16 items-center justify-between ps-5 pe-3 lg:px-8">
         <div className="flex items-center gap-4 sm:gap-8">
           <Wordmark />
-          <nav aria-label="Workspaces" className="flex gap-1">
-            <WorkspaceLink to="/tasks">Tasks</WorkspaceLink>
-            <WorkspaceLink to="/orders">Orders</WorkspaceLink>
+          <nav aria-label={t.nav.label} className="flex gap-1">
+            <WorkspaceLink to="/tasks">{t.tasks.label}</WorkspaceLink>
+            <WorkspaceLink to="/orders">{t.orders.label}</WorkspaceLink>
           </nav>
         </div>
-        <ThemeToggle />
+        <div className="flex">
+          <LanguageToggle />
+          <ThemeToggle />
+        </div>
       </header>
       <div className="flex flex-1">
         <main className="min-w-0 flex-1 px-5 pt-6 pb-28 lg:px-8 lg:pb-12">
@@ -34,7 +40,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           className="hidden w-88 shrink-0 border-s px-6 pt-6 lg:block"
         >
           <h2 id="agent-title" className="mb-3 text-lg font-semibold">
-            Change your view
+            {t.agent.title}
           </h2>
           {agent}
         </aside>

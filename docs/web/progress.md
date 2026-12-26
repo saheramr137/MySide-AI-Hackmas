@@ -1,17 +1,32 @@
 # Web and workspace progress
 
-**Next:** the independent parts of MS-D01-05 (Arabic and accessibility checks), because MS-D01-02 waits
-for ViewSpec (MS-D02-01) and MS-D01-03 waits for the transcription and proposal contracts.
+**Next:** the ViewSpec mapping that completes MS-D01-02, once MS-D02-01 is approved. Nothing else in the
+web area can be finished before then: MS-D01-03 needs the transcription and proposal contracts, and
+MS-D01-04 needs sessions and storage.
 
-| Task      | Status   | Branch                                 |
-| --------- | -------- | -------------------------------------- |
-| MS-00     | Verified | `main`                                 |
-| MS-D01-01 | Verified | `main`                                 |
-| MS-D01-02 | Blocked  | `main`: waiting for ViewSpec (AI area) |
-| MS-D01-03 | Planned  |                                        |
-| MS-D01-04 | Planned  |                                        |
-| MS-D01-05 | Planned  |                                        |
-| MS-D01-06 | Planned  |                                        |
+| Task      | Status      | Branch                                 |
+| --------- | ----------- | -------------------------------------- |
+| MS-00     | Verified    | `main`                                 |
+| MS-D01-01 | Verified    | `main`                                 |
+| MS-D01-02 | Blocked     | `main`: waiting for ViewSpec (AI area) |
+| MS-D01-03 | Planned     |                                        |
+| MS-D01-04 | Planned     |                                        |
+| MS-D01-05 | In progress | `main`: the independent parts are done |
+| MS-D01-06 | Planned     |                                        |
+
+## MS-D01-05 — Settings, Arabic, themes and resilience
+
+Only the parts that need no other area are done (2026-12-27).
+
+| Criterion                                   | State                                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Languages, themes, desktop and mobile (A13) | Demonstrated for the current screens, including mirrored layout and Arabic digits       |
+| Automated accessibility checks              | axe finds no problems in the table, preview and sheet, in both languages and themes     |
+| Loading, empty and failed states (A12)      | Demonstrated for orders. Offline is treated as a failed request                         |
+| Sign-in, sessions and personal settings     | Planned; needs MS-D03-02 and MS-D01-04                                                  |
+| Manual accessibility pass                   | Planned. Keyboard flow is covered by a browser test, but no screen reader has been used |
+
+A fluent Arabic reader should review the wording in `apps/web/src/i18n/ar.ts`.
 
 ## MS-D01-02 — Dynamic renderer and domain adapters
 
@@ -43,8 +58,7 @@ Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
 | Temporary local configuration            | `features/workspace/local-view.ts`, marked temporary; no shared contract was added |
 | Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                                     |
 
-Not covered: Arabic has not been tested, and no automated accessibility scan has been run. Both belong
-to MS-D01-05. A kept view lasts only until reload.
+A kept view lasts only until reload.
 
 ## MS-00 — Engineering foundation
 

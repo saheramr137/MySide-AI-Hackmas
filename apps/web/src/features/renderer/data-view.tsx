@@ -1,4 +1,5 @@
 import { ErrorBoundary } from "@/components/error-boundary";
+import { useI18n } from "@/i18n/i18n";
 import type { Dataset } from "./dataset";
 import { registry } from "./registry";
 import { arrangeRecords, defaultPlan, type RenderPlan, type ResolvedPlan } from "./render-plan";
@@ -10,13 +11,14 @@ interface DataViewProps {
 
 /** Renders any dataset. Whatever goes wrong with the plan, the records stay visible. */
 export function DataView({ dataset, resolved: { plan, problem } }: DataViewProps) {
+  const { t } = useI18n();
   if (dataset.records.length === 0) {
     return <p className="px-5 py-10 text-muted-foreground">{dataset.emptyMessage}</p>;
   }
   const fallback = (
     <>
       <p role="alert" className="border-b px-5 py-4">
-        MySide can't show this view, so your records are in a table instead.
+        {t.view.cannotShow}
       </p>
       <Planned dataset={dataset} plan={defaultPlan(dataset)} />
     </>

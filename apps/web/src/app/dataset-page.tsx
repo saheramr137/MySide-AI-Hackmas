@@ -4,6 +4,7 @@ import type { Dataset } from "@/features/renderer/dataset";
 import { defaultPlan, describePlan, type RenderPlan } from "@/features/renderer/render-plan";
 import { useViewPreview } from "@/features/workspace/use-view-preview";
 import { Workspace } from "@/features/workspace/workspace";
+import { useI18n } from "@/i18n/i18n";
 import { AppShell } from "./app-shell";
 
 interface DatasetPageProps {
@@ -13,11 +14,12 @@ interface DatasetPageProps {
 }
 
 export function DatasetPage({ dataset, alternative }: DatasetPageProps) {
+  const { t } = useI18n();
   const { kept, resolved, isPreviewing, preview, keep, cancel } = useViewPreview(dataset);
 
   const next = kept.plan.component === alternative.component ? defaultPlan(dataset) : alternative;
   const suggestion: SuggestedChange = {
-    description: describePlan(next, dataset),
+    description: describePlan(next, dataset, t),
     apply: () => preview(next),
   };
 

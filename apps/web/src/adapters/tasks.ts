@@ -1,29 +1,29 @@
 import type { Task } from "@myside/contracts";
 import type { Dataset } from "@/features/renderer/dataset";
+import type { Messages } from "@/i18n/en";
 
-const PRIORITY = {
-  urgent: { label: "Urgent", rank: 0, tone: "attention" },
-  normal: { label: "Normal", rank: 1, tone: "neutral" },
-} as const;
-
-export function tasksToDataset(tasks: readonly Readonly<Task>[]): Dataset {
+export function tasksToDataset(tasks: readonly Readonly<Task>[], { tasks: t }: Messages): Dataset {
+  const priority = {
+    urgent: { kind: "status", label: t.urgent, rank: 0, tone: "attention" },
+    normal: { kind: "status", label: t.normal, rank: 1, tone: "neutral" },
+  } as const;
   return {
     id: "tasks",
-    label: "Tasks",
-    titleLabel: "Task",
-    emptyMessage: "There are no tasks here yet.",
+    label: t.label,
+    titleLabel: t.record,
+    emptyMessage: t.empty,
     fields: [
       {
         key: "priority",
-        label: "Priority",
-        sortLabels: { asc: "urgent first", desc: "urgent last" },
+        label: t.priority,
+        sortLabels: { asc: t.urgentFirst, desc: t.urgentLast },
       },
     ],
     records: tasks.map((task) => ({
       id: task.id,
       title: task.title,
       emphasized: task.priority === "urgent",
-      values: { priority: { kind: "status", ...PRIORITY[task.priority] } },
+      values: { priority: priority[task.priority] },
     })),
   };
 }
