@@ -43,6 +43,9 @@ configuration --> RenderPlan -------+
 
 - **Requests:** the web app calls the API through `apiRequest` in `apps/web/src/lib/api-client.ts`,
   which validates each response against its contract.
+- **Text:** interface text lives in `apps/web/src/i18n`. `en.ts` defines the shape and `ar.ts` must match
+  it, so a missing translation fails type checking. Use `useI18n` for text, numbers and times, logical
+  classes (`ps-`, `end-`) for layout, and `<bdi>` around text that comes from data.
 - **Errors:** throw `HttpError` in the API. Anything else becomes a generic 500 and is logged.
 - **Configuration:** the API validates environment variables at startup in `config/env.ts`. Add each
   new variable there and to `.env.example`. The browser receives no configuration or secrets.

@@ -1,9 +1,8 @@
 import { genericTasks } from "@myside/contracts/fixtures";
 import { tasksToDataset } from "@/adapters/tasks";
 import type { RenderPlan } from "@/features/renderer/render-plan";
+import { useI18n } from "@/i18n/i18n";
 import { DatasetPage } from "./dataset-page";
-
-const dataset = tasksToDataset(genericTasks);
 
 const urgentCards: RenderPlan = {
   component: "cards",
@@ -12,5 +11,6 @@ const urgentCards: RenderPlan = {
 };
 
 export function TasksPage() {
-  return <DatasetPage dataset={dataset} alternative={urgentCards} />;
+  const { t } = useI18n();
+  return <DatasetPage dataset={tasksToDataset(genericTasks, t)} alternative={urgentCards} />;
 }

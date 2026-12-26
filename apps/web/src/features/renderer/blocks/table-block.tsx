@@ -27,7 +27,7 @@ export function TableBlock({ dataset, fields, records }: BlockProps) {
             style={{ viewTransitionName: transitionName(dataset, record) }}
           >
             <th scope="row" className={`${cell} py-4 font-medium wrap-anywhere`}>
-              {record.title}
+              <bdi>{record.title}</bdi>
             </th>
             {fields.map((field) => (
               <td key={field.key} className={`${cell} py-4 text-sm`}>

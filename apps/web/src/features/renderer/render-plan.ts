@@ -1,6 +1,7 @@
 import { z } from "zod";
+import type { Messages } from "@/i18n/en";
 import type { DataRecord, Dataset, FieldValue } from "./dataset";
-import { isComponentName, registry, type ComponentName } from "./registry";
+import { isComponentName, type ComponentName } from "./registry";
 
 /**
  * The renderer's own input: which component, which fields, what order. It is internal to the web app
@@ -70,10 +71,12 @@ function sortKey(value: FieldValue): number {
 }
 
 /** The plan in plain words, e.g. "cards, urgent first". */
-export function describePlan({ component, sort }: RenderPlan, dataset: Dataset): string {
-  const shape = registry[component].description;
+export function describePlan(
+  { component, sort }: RenderPlan,
+  dataset: Dataset,
+  { view: t }: Messages,
+): string {
+  const shape = t.components[component];
   const field = dataset.fields.find(({ key }) => key === sort?.field);
-  return sort && field
-    ? `${shape}, ${field.sortLabels[sort.direction]}`
-    : `${shape} in the original order`;
+  return sort && field ? t.sorted(shape, field.sortLabels[sort.direction]) : t.originalOrder(shape);
 }

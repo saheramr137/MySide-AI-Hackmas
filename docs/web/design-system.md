@@ -57,7 +57,8 @@ The source of truth is `apps/web/src/styles/index.css`.
 
 - **Type:** Readex Pro for everything. It covers Latin and Arabic in one family and is served by the
   app, so no font service is contacted. Page title 30 px semibold, section title 18 px, body 16 px,
-  secondary 14 px. Use sentence case; do not use all-caps labels.
+  secondary 14 px. Use sentence case; do not use all-caps labels. Tighten
+  letter spacing only with `ltr:`, because it breaks the joins between Arabic letters.
 - **Density:** table rows are about 56 px. Primary touch targets on phones are 44 px high.
 - **Shape:** 16 px corners on the workspace, 10 px on cards, 8 px on controls. Borders separate
   surfaces, not shadows.

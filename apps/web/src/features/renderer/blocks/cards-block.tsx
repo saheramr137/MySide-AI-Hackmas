@@ -11,7 +11,9 @@ export function CardsBlock({ dataset, fields, records }: BlockProps) {
           className="flex min-h-32 flex-col justify-between gap-6 rounded-lg border p-4 data-emphasized:border-transparent data-emphasized:bg-urgent-surface"
           style={{ viewTransitionName: transitionName(dataset, record) }}
         >
-          <h2 className="text-lg leading-snug font-medium wrap-anywhere">{record.title}</h2>
+          <h2 className="text-lg leading-snug font-medium wrap-anywhere">
+            <bdi>{record.title}</bdi>
+          </h2>
           {fields.length > 0 && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               {fields.map((field) => (

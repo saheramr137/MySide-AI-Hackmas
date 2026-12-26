@@ -1,9 +1,10 @@
 import { CircleAlert } from "lucide-react";
-import { formatClockTime } from "@/lib/format";
+import { useI18n } from "@/i18n/i18n";
 import type { FieldValue } from "../dataset";
 
 export function FieldValueView({ value }: { value: FieldValue | undefined }) {
-  if (!value) return <span className="text-muted-foreground">Not set</span>;
+  const { t, formatClockTime } = useI18n();
+  if (!value) return <span className="text-muted-foreground">{t.view.notSet}</span>;
 
   switch (value.kind) {
     case "status":
@@ -27,11 +28,12 @@ export function FieldValueView({ value }: { value: FieldValue | undefined }) {
 }
 
 function Progress({ done, total }: { done: number; total: number }) {
+  const { t, formatNumber } = useI18n();
   const percent = total > 0 ? Math.min(100, (done / total) * 100) : 0;
   return (
     <span className="flex items-center gap-3">
       <span className="whitespace-nowrap tabular-nums">
-        {done} of {total}
+        {t.view.progress(formatNumber(done), formatNumber(total))}
       </span>
       <span
         aria-hidden

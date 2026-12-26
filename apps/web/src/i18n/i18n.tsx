@@ -1,0 +1,70 @@
+import { createContext, use, useState, type ReactNode } from "react";
+import { ar } from "./ar";
+import { en, type Messages } from "./en";
+
+const LOCALES = {
+  en: { messages: en, dir: "ltr", formatting: "en-US" },
+  ar: { messages: ar, dir: "rtl", formatting: "ar-EG" },
+} as const;
+
+export type Locale = keyof typeof LOCALES;
+
+interface I18n {
+  locale: Locale;
+  t: Messages;
+  /** "16:55" becomes "4:55 PM" or "٤:٥٥ م". */
+  formatClockTime: (value: string) => string;
+  formatNumber: (value: number) => string;
+  setLocale: (locale: Locale) => void;
+}
+
+// index.html applies the saved or browser language before first paint, using the same key.
+const STORAGE_KEY = "myside-locale";
+
+const I18nContext = createContext<I18n | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(() =>
+    document.documentElement.lang === "ar" ? "ar" : "en",
+  );
+  const { messages, formatting } = LOCALES[locale];
+
+  // Wall-clock times have no time zone, so none is applied.
+  const clock = new Intl.DateTimeFormat(formatting, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  const number = new Intl.NumberFormat(formatting);
+
+  function setLocale(next: Locale) {
+    document.documentElement.lang = next;
+    document.documentElement.dir = LOCALES[next].dir;
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // Storage can be unavailable; the choice then lasts until reload.
+    }
+    setLocaleState(next);
+  }
+
+  return (
+    <I18nContext
+      value={{
+        locale,
+        t: messages,
+        formatClockTime: (value) => clock.format(new Date(`1970-01-01T${value}:00Z`)),
+        formatNumber: (value) => number.format(value),
+        setLocale,
+      }}
+    >
+      {children}
+    </I18nContext>
+  );
+}
+
+export function useI18n(): I18n {
+  const context = use(I18nContext);
+  if (!context) throw new Error("useI18n needs an I18nProvider");
+  return context;
+}

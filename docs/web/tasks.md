@@ -45,7 +45,8 @@ Depends on: MS-D01-03, MS-D03-01, MS-D03-02. Needs a team decision on where pref
 
 ## MS-D01-05 — Settings, Arabic, themes and resilience
 
-Depends on: MS-D01-04.
+Depends on: MS-D01-04. Arabic, themes and accessibility checks were done early because they are independent;
+each later screen must keep them passing.
 
 - Sign-in state, an expired session and sign-out are handled.
 - Personal settings show and change confirmed preferences.

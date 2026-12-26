@@ -1,5 +1,6 @@
 import { bakeryOrders, genericTasks } from "@myside/contracts/fixtures";
-import { render, screen, within } from "@testing-library/react";
+import { render as renderBare, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { expect, test, vi } from "vitest";
 import { ordersToDataset } from "@/adapters/orders";
 import { tasksToDataset } from "@/adapters/tasks";
@@ -7,10 +8,13 @@ import { DataView } from "@/features/renderer/data-view";
 import type { Dataset } from "@/features/renderer/dataset";
 import { registry } from "@/features/renderer/registry";
 import { resolvePlan } from "@/features/renderer/render-plan";
+import { en } from "@/i18n/en";
+import { I18nProvider } from "@/i18n/i18n";
 import { Workspace } from "@/features/workspace/workspace";
 
-const tasks = tasksToDataset(genericTasks);
-const orders = ordersToDataset(bakeryOrders);
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: I18nProvider });
+const tasks = tasksToDataset(genericTasks, en);
+const orders = ordersToDataset(bakeryOrders, en);
 
 const show = (dataset: Dataset, plan: unknown) =>
   render(<DataView dataset={dataset} resolved={resolvePlan(plan, dataset)} />);
@@ -45,7 +49,7 @@ test("a component that crashes is contained and the records stay visible", () =>
 
 test("markup inside data is shown as text and never becomes an element", () => {
   const title = '<img src="x" onerror="alert(1)">';
-  const { container } = show(tasksToDataset([{ id: "t", title, priority: "normal" }]), {
+  const { container } = show(tasksToDataset([{ id: "t", title, priority: "normal" }], en), {
     component: "table",
     fields: [],
   });
@@ -54,7 +58,7 @@ test("markup inside data is shown as text and never becomes an element", () => {
 });
 
 test("an empty dataset says so", () => {
-  show(ordersToDataset([]), { component: "table", fields: [] });
+  show(ordersToDataset([], en), { component: "table", fields: [] });
   expect(screen.getByText("There are no open orders.")).toBeTruthy();
 });
 
