@@ -42,7 +42,7 @@ const trayView = (capacity: number, visibility: TrayView["visibility"]): TrayVie
   schemaVersion: 1,
   source: "trays",
   layout: "cards",
-  fields: ["contents", "filled", "pickup"],
+  fields: ["contents", "pickup"],
   capacity,
   visibility,
 });
