@@ -17,16 +17,25 @@ test("a risky request shows what it hides, and the safer version hides nothing",
   await page.getByRole("textbox").fill("only show full trays.");
   await page.keyboard.press("Enter");
 
-  const requested = page.getByRole("radio", { name: /^Only full trays/ });
-  await expect(requested).toBeChecked();
-  await expect(trays(page)).toHaveText(["Tray 1", "Tray 2"]);
-  await expect(page.getByText("Shows 12 of 14 cookies")).toBeVisible();
-  await expect(page.getByText("Hides 2 cookies for John, pickup 5:00 PM")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Keep with 2 hidden" })).toBeVisible();
+  const stage = (name: RegExp) => page.getByRole("radio", { name });
+  await expect(stage(/^As you asked/)).toBeChecked();
+  await expect(trays(page)).toHaveText(["Tray 1", "Tray 2", "Cookies for John"]);
+  const hidden = page.getByRole("listitem").filter({ hasText: "Cookies for John" });
+  await expect(hidden).toContainText("Hidden by this view");
+  await expect(hidden).toContainText("5:00 PM");
+  await expect(stage(/^As you asked.*Hides 2 cookies/)).toBeVisible();
+  await expect(page.getByText("This view can't be kept.")).toBeVisible();
 
-  await requested.press("ArrowDown");
+  // An unsafe view is never offered for approval; the way forward is the tested alternative.
+  await expect(page.getByRole("button", { name: /^Keep/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show the safer version" }).click();
+  await expect(stage(/^Safer version.*Shows all 14 cookies/)).toBeChecked();
   await expect(trays(page)).toHaveText(["Tray 1", "Tray 2", "Tray 3"]);
   await expect(page.getByRole("button", { name: "Keep this view" })).toBeVisible();
+
+  // The view in use stays one step away, for comparison.
+  await stage(/^Your view now/).check();
+  await expect(orders(page)).toHaveText(["Sarah", "John"]);
 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(orders(page)).toHaveText(["Sarah", "John"]);
@@ -36,7 +45,7 @@ test("a risky request shows what it hides, and the safer version hides nothing",
 test("the safer version can be kept, and the original restored", async ({ page }) => {
   await page.goto("/orders");
   await page.getByRole("button", { name: "Only show full trays" }).click();
-  await page.getByRole("radio", { name: /pickups within 30 minutes/ }).check();
+  await page.getByRole("radio", { name: /^Safer version/ }).check();
   await page.getByRole("button", { name: "Keep this view" }).click();
   await expect(page.getByRole("group", { name: "Proposed view" })).toHaveCount(0);
   await expect(trays(page)).toHaveCount(3);
@@ -45,13 +54,13 @@ test("the safer version can be kept, and the original restored", async ({ page }
   await expect(orders(page)).toHaveText(["Sarah", "John"]);
 });
 
-test("a kept view that hides records keeps saying so", async ({ page }) => {
+test("the agent asks when a request is unclear, and one press answers it", async ({ page }) => {
   await page.goto("/orders");
-  await page.getByRole("button", { name: "Only show full trays" }).click();
-  await page.getByRole("button", { name: "Keep with 2 hidden" }).click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Showing: Only full trays. Shows 12 of 14 cookies.",
-  );
+  await page.getByRole("button", { name: "Help me focus" }).click();
+  await expect(page.getByText("What would help most right now?")).toBeVisible();
+  await page.getByRole("button", { name: "Show the biggest orders first, as cards" }).click();
+  const cards = page.getByRole("list", { name: "Orders" }).getByRole("heading");
+  await expect(cards).toHaveText(["John", "Sarah"]);
 });
 
 test("a real recording ends with a clear message, and typing still works", async ({ page }) => {
@@ -65,5 +74,5 @@ test("a real recording ends with a clear message, and typing still works", async
   await expect(page.getByRole("textbox")).toBeFocused();
   await page.keyboard.type("Something else");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("only knows the examples below")).toBeVisible();
+  await expect(page.getByText("MySide can't show that yet")).toBeVisible();
 });

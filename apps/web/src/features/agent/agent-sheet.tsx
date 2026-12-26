@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Mark } from "@/components/mark";
 import {
   Sheet,
   SheetContent,
@@ -15,19 +15,21 @@ export function AgentSheet({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
     <Sheet>
-      <SheetTrigger asChild>
-        <Button className="h-11 w-full">{t.agent.title}</Button>
+      <SheetTrigger className="focus-ring flex h-12 w-full cursor-pointer items-center gap-3 rounded-lg border border-input bg-card px-4 text-start shadow-raised">
+        <Mark className="size-5" />
+        {t.agent.open}
       </SheetTrigger>
       <SheetContent
         side="bottom"
         closeLabel={t.agent.close}
-        className="max-h-[90dvh] gap-0 overflow-y-auto rounded-t-xl pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="h-[85dvh] gap-0 rounded-t-xl pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <SheetHeader className="px-5 pt-5 pb-3">
-          <SheetTitle className="text-lg">{t.agent.title}</SheetTitle>
-          <SheetDescription className="sr-only">{t.agent.sheetDescription}</SheetDescription>
+        <SheetHeader className="flex-row items-center gap-2.5 px-5 pt-5 pb-4">
+          <Mark className="size-5" />
+          <SheetTitle>{t.agent.title}</SheetTitle>
+          <SheetDescription className="sr-only">{t.agent.promise}</SheetDescription>
         </SheetHeader>
-        <div className="px-5 pb-6">{children}</div>
+        {children}
       </SheetContent>
     </Sheet>
   );

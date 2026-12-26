@@ -17,7 +17,7 @@ test("switching to Arabic mirrors the page, formats values, and survives a reloa
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page).toHaveTitle("الطلبات | MySide AI");
   const table = page.getByRole("table", { name: "الطلبات" });
-  await expect(table.getByRole("cell").first()).toHaveText("٤:٥٥ م");
+  await expect(table.getByRole("cell").first()).toContainText("٤:٥٥ م");
   await expect(table.getByText("٠ من ١٠")).toBeVisible();
 
   // The agent panel sits at the inline end: right in English, left in Arabic.
@@ -38,7 +38,7 @@ test.describe("a phone with an Arabic browser", () => {
     await page.goto("/tasks");
     await page.getByRole("button", { name: "غيّر طريقة العرض" }).click();
     await page.getByRole("button", { name: "اعرض مهامي كبطاقات، العاجلة أولًا" }).click();
-    await expect(page.getByRole("status")).toHaveText("معاينة: بطاقات، المهام العاجلة أولًا.");
+    await expect(page.getByRole("status")).toHaveText("معاينة: بطاقات، العاجلة أولًا.");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
@@ -67,6 +67,10 @@ for (const [locale, colorScheme] of [
       await page.getByRole("complementary").getByRole("listitem").first().click();
       await expect(page.getByRole("group").first()).toBeFocused();
       await expectAccessible(page, "preview");
+
+      await page.getByRole("group").getByRole("button").first().click();
+      await expect(page.getByRole("radio").last()).toBeChecked();
+      await expectAccessible(page, "safer version");
 
       await page.getByRole("group").getByRole("button").last().click();
       await page.setViewportSize({ width: 360, height: 680 });

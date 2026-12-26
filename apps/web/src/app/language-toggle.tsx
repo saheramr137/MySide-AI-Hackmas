@@ -8,12 +8,7 @@ export function LanguageToggle() {
   const [next, name] =
     locale === "en" ? (["ar", "العربية"] as const) : (["en", "English"] as const);
   return (
-    <Button
-      variant="ghost"
-      className="h-11 min-w-11 px-3"
-      lang={next}
-      onClick={() => setLocale(next)}
-    >
+    <Button variant="ghost" className="px-3 lg:text-xs" lang={next} onClick={() => setLocale(next)}>
       <Languages aria-hidden className="sm:hidden" />
       <span className="max-sm:sr-only">{name}</span>
     </Button>

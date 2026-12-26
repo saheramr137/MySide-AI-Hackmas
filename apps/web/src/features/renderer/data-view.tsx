@@ -12,12 +12,12 @@ interface DataViewProps {
 /** Renders any dataset. Whatever goes wrong with the plan, the records stay visible. */
 export function DataView({ dataset, resolved: { plan, problem } }: DataViewProps) {
   const { t } = useI18n();
-  if (dataset.records.length === 0) {
+  if (dataset.records.length === 0 && !dataset.omitted?.length) {
     return <p className="px-5 py-10 text-muted-foreground">{dataset.emptyMessage}</p>;
   }
   const fallback = (
     <>
-      <p role="alert" className="border-b px-5 py-4">
+      <p role="alert" className="border-b bg-urgent-surface px-5 py-4 text-sm">
         {t.view.cannotShow}
       </p>
       <Planned dataset={dataset} plan={defaultPlan(dataset)} />

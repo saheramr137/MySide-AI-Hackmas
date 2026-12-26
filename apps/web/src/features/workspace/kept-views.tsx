@@ -1,19 +1,25 @@
+import type { AssessedView, WorkspaceId } from "@myside/contracts";
 import { createContext, use, useState, type ReactNode } from "react";
-import type { RecordView } from "./record-view";
 
-type KeptViews = Readonly<Partial<Record<string, RecordView>>>;
+/** The same content as a saved view from `GET /api/view`. */
+export interface KeptView {
+  view: AssessedView;
+  clock: string;
+}
+
+type KeptViews = Readonly<Partial<Record<WorkspaceId, KeptView | undefined>>>;
 
 const KeptViewsContext = createContext<{
   views: KeptViews;
   /** Pass undefined to return to the original view. */
-  keep: (datasetId: string, view: RecordView | undefined) => void;
+  keep: (workspace: WorkspaceId, view: KeptView | undefined) => void;
 } | null>(null);
 
 /** TEMPORARY: remembers kept views until reload. MS-D01-04 replaces it with the saved view API. */
 export function KeptViewsProvider({ children }: { children: ReactNode }) {
   const [views, setViews] = useState<KeptViews>({});
-  const keep = (datasetId: string, view: RecordView | undefined) =>
-    setViews((current) => ({ ...current, [datasetId]: view }));
+  const keep = (workspace: WorkspaceId, view: KeptView | undefined) =>
+    setViews((current) => ({ ...current, [workspace]: view }));
   return <KeptViewsContext value={{ views, keep }}>{children}</KeptViewsContext>;
 }
 

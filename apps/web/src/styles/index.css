@@ -2,84 +2,121 @@
 @import "tw-animate-css";
 
 /* Design tokens. Rationale and usage: docs/web/design-system.md
-   Components use token utilities, never raw colors. */
+   Components use token utilities, never raw colors. ESLint enforces this. */
 @custom-variant dark (&:is(.dark *));
 
 :root {
   color-scheme: light;
-  --radius: 0.625rem;
 
-  --background: #edf1ef;
-  --foreground: #14211d;
-  --card: #ffffff;
-  --card-foreground: #14211d;
+  --background: #f0eeea;
+  --foreground: #1e1c18;
+  --card: #fdfcfa;
+  --card-foreground: #1e1c18;
   --popover: #ffffff;
-  --popover-foreground: #14211d;
-  --primary: #2a45c9;
+  --popover-foreground: #1e1c18;
+  --subtle: #f5f3ef;
+  --primary: #2c46cf;
   --primary-foreground: #ffffff;
-  --secondary: #e0e7e3;
-  --secondary-foreground: #14211d;
-  --muted: #e0e7e3;
-  --muted-foreground: #4f5f59;
-  --accent: #e0e7e3;
-  --accent-foreground: #14211d;
-  --destructive: #b3261e;
-  --border: #d0d9d5;
-  --input: #75857e;
-  --ring: #2a45c9;
+  --muted: #e6e3dc;
+  --muted-foreground: #625d54;
+  --accent: #e6e3dc;
+  --accent-foreground: #1e1c18;
+  --destructive: #a82a20;
+  --border: #dedad2;
+  --input: #8a8478;
+  --ring: #2c46cf;
 
-  --proposed: #e4e9fd;
-  --proposed-foreground: #14211d;
+  --proposed: #e9ecfc;
   --urgent: #963a00;
-  --urgent-surface: #fdeee3;
+  --urgent-surface: #fbeee1;
+  --safe: #1b6641;
+  --safe-surface: #e5f1e8;
+
+  --unit-1: #c6cffa;
+  --unit-2: #ecd2a6;
+  --unit-3: #bfdccb;
+  --unit-4: #ebc6d2;
+
+  --shadow-raised: 0 1px 2px rgb(50 42 26 / 0.06), 0 12px 32px -16px rgb(50 42 26 / 0.18);
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #0f1715;
-  --foreground: #e6edea;
-  --card: #17211e;
-  --card-foreground: #e6edea;
-  --popover: #1c2824;
-  --popover-foreground: #e6edea;
-  --primary: #a9b8ff;
-  --primary-foreground: #101a4a;
-  --secondary: #26332e;
-  --secondary-foreground: #e6edea;
-  --muted: #26332e;
-  --muted-foreground: #9dada6;
-  --accent: #26332e;
-  --accent-foreground: #e6edea;
-  --destructive: #ff8a80;
-  --border: #2d3a35;
-  --input: #6f8079;
-  --ring: #a9b8ff;
+  --background: #131312;
+  --foreground: #eceae5;
+  --card: #1b1b19;
+  --card-foreground: #eceae5;
+  --popover: #21211f;
+  --popover-foreground: #eceae5;
+  --subtle: #232321;
+  --primary: #a6b3ff;
+  --primary-foreground: #131a45;
+  --muted: #2c2b28;
+  --muted-foreground: #a7a297;
+  --accent: #2c2b28;
+  --accent-foreground: #eceae5;
+  --destructive: #ff9287;
+  --border: #302f2b;
+  --input: #7c766b;
+  --ring: #a6b3ff;
 
-  --proposed: #222c57;
-  --proposed-foreground: #e6edea;
-  --urgent: #ffb27d;
-  --urgent-surface: #38271a;
+  --proposed: #212540;
+  --urgent: #ffb27e;
+  --urgent-surface: #35251a;
+  --safe: #86d3a6;
+  --safe-surface: #1a2c21;
+
+  --unit-1: #3e4a94;
+  --unit-2: #6d5327;
+  --unit-3: #2f5b44;
+  --unit-4: #6f3c4d;
+
+  --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.02), 0 16px 40px -20px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
-  --font-sans: "Readex Pro Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Each script gets the face drawn for it: Instrument Sans has no Arabic, so Arabic falls through. */
+  --font-sans:
+    "Instrument Sans Variable", "Readex Pro Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 6px);
+  /* The whole type scale. Replaces Tailwind's, so every text-* utility stays on it. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.2;
 
+  --radius-*: initial;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  --shadow-*: initial;
+  --shadow-raised: var(--shadow-raised);
+
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-scrim: rgb(12 11 9 / 0.55);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-subtle: var(--subtle);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -89,26 +126,63 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-proposed: var(--proposed);
-  --color-proposed-foreground: var(--proposed-foreground);
   --color-urgent: var(--urgent);
   --color-urgent-surface: var(--urgent-surface);
+  --color-safe: var(--safe);
+  --color-safe-surface: var(--safe-surface);
+  --color-unit-1: var(--unit-1);
+  --color-unit-2: var(--unit-2);
+  --color-unit-3: var(--unit-3);
+  --color-unit-4: var(--unit-4);
+
+  --animate-arrive: arrive 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sides: sides 1.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 0.375rem;
+    }
+  }
+  @keyframes sides {
+    50% {
+      transform: rotate(180deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-base text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* The one focus style. Every interactive element uses it. */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
 /* Records keep their identity when the view changes: each one moves from its old place to its new. */
 ::view-transition-group(*) {
-  animation-duration: 320ms;
+  animation-duration: 380ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 160ms;
+  animation-duration: 180ms;
 }

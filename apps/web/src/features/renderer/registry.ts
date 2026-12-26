@@ -1,14 +1,14 @@
+import type { Layout } from "@myside/contracts";
 import type { ComponentType } from "react";
-import type { Messages } from "@/i18n/en";
 import { CardsBlock } from "./blocks/cards-block";
 import { TableBlock } from "./blocks/table-block";
 import type { BlockProps } from "./blocks/block-props";
 
-/** The only components a configuration can select. Each is named in `view.components` of every language. */
+/** The only components a view can select: one for each layout in the contract, and no others. */
 export const registry = {
   table: { Block: TableBlock },
   cards: { Block: CardsBlock },
-} satisfies Record<keyof Messages["view"]["components"], { Block: ComponentType<BlockProps> }>;
+} satisfies Record<Layout, { Block: ComponentType<BlockProps> }>;
 
 export type ComponentName = keyof typeof registry;
 
