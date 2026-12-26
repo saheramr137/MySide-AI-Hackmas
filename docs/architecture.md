@@ -21,6 +21,24 @@ Create a directory when it has its first file.
   `config/`, `integrations/<provider>/`, `infrastructure/` (database, static serving), `lib/`.
 - Tests: `tests/` in each workspace. The web app separates `tests/unit` from `tests/e2e`.
 
+## Rendering
+
+```text
+records --> adapter --> Dataset ----+
+                                    +--> resolvePlan --> registry component
+configuration --> RenderPlan -------+
+```
+
+- **Adapters** (`apps/web/src/adapters`) are the only code that knows a domain. To show a new kind of
+  record, add an adapter; the renderer does not change.
+- **`RenderPlan`** is internal to the web app: a component, its fields and a sort order. It is not
+  ViewSpec. When ViewSpec is approved, one mapping will turn it into a plan. Visibility rules,
+  exceptions and trays are applied before that, by the AI area's code.
+- **`resolvePlan`** treats every plan as untrusted. An invalid one is replaced by a plain table with an
+  explanation, and it cannot be kept. A component that crashes is contained in the same way.
+- **The registry** (`features/renderer/registry.ts`) is the full list of components a configuration can
+  select. Data is always rendered as text, never as markup.
+
 ## Conventions
 
 - **Requests:** the web app calls the API through `apiRequest` in `apps/web/src/lib/api-client.ts`,

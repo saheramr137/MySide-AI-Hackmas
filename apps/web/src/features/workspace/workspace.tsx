@@ -1,47 +1,37 @@
-import type { Task } from "@myside/contracts";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { describeView, type LocalView } from "./local-view";
-import { TaskList } from "./task-list";
+import { DataView } from "@/features/renderer/data-view";
+import type { Dataset } from "@/features/renderer/dataset";
+import { describePlan, type ResolvedPlan } from "@/features/renderer/render-plan";
+import { WorkspaceFrame, WorkspaceTitle } from "./workspace-frame";
 
 interface WorkspaceProps {
-  tasks: readonly Readonly<Task>[];
-  view: LocalView;
+  dataset: Dataset;
+  resolved: ResolvedPlan;
   isPreviewing: boolean;
   onKeep: () => void;
   onCancel: () => void;
 }
 
-export function Workspace({ tasks, view, isPreviewing, onKeep, onCancel }: WorkspaceProps) {
-  const headingRef = useRef<HTMLHeadingElement>(null);
+export function Workspace({ dataset, resolved, isPreviewing, onKeep, onCancel }: WorkspaceProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const wasPreviewing = useRef(false);
 
   // The control that was used disappears in both directions, so focus must be placed deliberately.
   useEffect(() => {
     if (isPreviewing) previewRef.current?.focus();
-    else if (wasPreviewing.current) headingRef.current?.focus();
+    else if (wasPreviewing.current) titleRef.current?.focus();
     wasPreviewing.current = isPreviewing;
   }, [isPreviewing]);
 
   return (
     <section aria-labelledby="workspace-title">
-      <h1
-        id="workspace-title"
-        ref={headingRef}
-        tabIndex={-1}
-        className="w-fit rounded-sm text-3xl font-semibold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        Tasks
-      </h1>
+      <WorkspaceTitle ref={titleRef}>{dataset.label}</WorkspaceTitle>
       <p role="status" className="mt-1.5 text-muted-foreground">
-        {isPreviewing ? "Previewing" : "Showing"} {describeView(view)}.
+        {isPreviewing ? "Previewing" : "Showing"} {describePlan(resolved.plan, dataset)}.
       </p>
-
-      <div
-        data-previewing={isPreviewing || undefined}
-        className="mt-6 overflow-hidden rounded-xl border bg-card text-card-foreground data-previewing:border-primary data-previewing:ring-1 data-previewing:ring-primary"
-      >
+      <WorkspaceFrame proposed={isPreviewing}>
         {isPreviewing && (
           <div
             ref={previewRef}
@@ -55,12 +45,12 @@ export function Workspace({ tasks, view, isPreviewing, onKeep, onCancel }: Works
               <Button variant="outline" onClick={onCancel}>
                 Cancel
               </Button>
-              <Button onClick={onKeep}>Keep this view</Button>
+              {!resolved.problem && <Button onClick={onKeep}>Keep this view</Button>}
             </div>
           </div>
         )}
-        <TaskList tasks={tasks} view={view} />
-      </div>
+        <DataView dataset={dataset} resolved={resolved} />
+      </WorkspaceFrame>
     </section>
   );
 }

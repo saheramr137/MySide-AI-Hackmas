@@ -1,22 +1,27 @@
 import { useState } from "react";
+import type { Dataset } from "@/features/renderer/dataset";
+import { defaultPlan, resolvePlan } from "@/features/renderer/render-plan";
 import { withViewTransition } from "@/lib/view-transition";
-import { originalView, type LocalView } from "./local-view";
+import { useKeptViews } from "./kept-views";
 
-/** Holds the kept view and, separately, a proposed one, so cancelling never needs to undo anything. */
-export function useViewPreview() {
-  const [kept, setKept] = useState<LocalView>(originalView);
-  const [proposed, setProposed] = useState<LocalView | null>(null);
+/** Holds a proposed view apart from the kept one, so cancelling never needs to undo anything. */
+export function useViewPreview(dataset: Dataset) {
+  const { views, keep } = useKeptViews();
+  const [proposal, setProposal] = useState<{ view: unknown } | null>(null);
+
+  const kept = resolvePlan(views[dataset.id] ?? defaultPlan(dataset), dataset);
+  const resolved = proposal ? resolvePlan(proposal.view, dataset) : kept;
 
   return {
     kept,
-    view: proposed ?? kept,
-    isPreviewing: proposed !== null,
-    preview: (next: LocalView) => withViewTransition(() => setProposed(next)),
-    cancel: () => withViewTransition(() => setProposed(null)),
+    resolved,
+    isPreviewing: proposal !== null,
+    preview: (view: unknown) => withViewTransition(() => setProposal({ view })),
+    cancel: () => withViewTransition(() => setProposal(null)),
     keep: () => {
-      if (!proposed) return;
-      setKept(proposed);
-      setProposed(null);
+      if (!proposal || resolved.problem) return;
+      keep(dataset.id, resolved.plan);
+      setProposal(null);
     },
   };
 }

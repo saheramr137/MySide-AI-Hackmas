@@ -1,0 +1,79 @@
+import { z } from "zod";
+import type { DataRecord, Dataset, FieldValue } from "./dataset";
+import { isComponentName, registry, type ComponentName } from "./registry";
+
+/**
+ * The renderer's own input: which component, which fields, what order. It is internal to the web app
+ * and is NOT the ViewSpec contract, which belongs to the AI area (MS-D02-01). Once ViewSpec is
+ * approved, one mapping turns it into a plan. Do not add visibility rules, exceptions or tray logic
+ * here; those are ViewSpec and simulation concerns.
+ */
+const RenderPlanSchema = z.strictObject({
+  component: z.string(),
+  fields: z.array(z.string()).refine((keys) => new Set(keys).size === keys.length),
+  sort: z.strictObject({ field: z.string(), direction: z.enum(["asc", "desc"]) }).optional(),
+});
+
+export type RenderPlan = z.infer<typeof RenderPlanSchema> & { component: ComponentName };
+
+export type PlanProblem = "malformed" | "unknown-component" | "unknown-field";
+
+export interface ResolvedPlan {
+  /** Always safe to render. When there is a problem, this is the default plan. */
+  plan: RenderPlan;
+  problem: PlanProblem | null;
+}
+
+/** Every record and field in a table, in the source order. Valid for any dataset. */
+export function defaultPlan(dataset: Dataset): RenderPlan {
+  return { component: "table", fields: dataset.fields.map((field) => field.key) };
+}
+
+/** Treats a plan as untrusted input and never throws. */
+export function resolvePlan(input: unknown, dataset: Dataset): ResolvedPlan {
+  const reject = (problem: PlanProblem) => ({ plan: defaultPlan(dataset), problem });
+
+  const parsed = RenderPlanSchema.safeParse(input);
+  if (!parsed.success) return reject("malformed");
+
+  const { component, fields, sort } = parsed.data;
+  if (!isComponentName(component)) return reject("unknown-component");
+
+  const known = new Set(dataset.fields.map((field) => field.key));
+  if (![...fields, ...(sort ? [sort.field] : [])].every((key) => known.has(key))) {
+    return reject("unknown-field");
+  }
+  return { plan: { ...parsed.data, component }, problem: null };
+}
+
+/** Returns records in display order without changing the dataset. Ties keep their source order. */
+export function arrangeRecords(dataset: Dataset, { sort }: RenderPlan): readonly DataRecord[] {
+  if (!sort) return dataset.records;
+  const sign = sort.direction === "asc" ? 1 : -1;
+  return dataset.records.toSorted((a, b) => {
+    const [left, right] = [a.values[sort.field], b.values[sort.field]];
+    // Records without a value go last in either direction.
+    if (!left || !right) return Number(!left) - Number(!right);
+    return sign * (sortKey(left) - sortKey(right));
+  });
+}
+
+function sortKey(value: FieldValue): number {
+  switch (value.kind) {
+    case "status":
+      return value.rank;
+    case "time":
+      return Number(value.value.replace(":", ""));
+    case "progress":
+      return value.total - value.done;
+  }
+}
+
+/** The plan in plain words, e.g. "cards, urgent first". */
+export function describePlan({ component, sort }: RenderPlan, dataset: Dataset): string {
+  const shape = registry[component].description;
+  const field = dataset.fields.find(({ key }) => key === sort?.field);
+  return sort && field
+    ? `${shape}, ${field.sortLabels[sort.direction]}`
+    : `${shape} in the original order`;
+}
