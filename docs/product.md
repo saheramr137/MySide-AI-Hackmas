@@ -11,6 +11,8 @@ is its main demonstration.
 
 - Changing a view never changes an order quantity or another person's configuration.
 - Every change is rehearsed before it is applied, and can be cancelled.
+- A view that would hide urgent work, or plan trays larger than the confirmed oven, cannot be applied. Its
+  effect is still shown, with a tested alternative when there is one.
 - The model produces configuration data, never code. Unvalidated output is never rendered.
 - A person's confirmed preferences are private to them.
 - People, and the model acting for them, see only data they are authorized to see.
@@ -38,7 +40,7 @@ the original fixture unless it says otherwise.
 | A1  | Oven capacity six produces trays of six, six and two.                                                                                                                            |
 | A2  | Completing the first of those trays makes Sarah 4/4 and John 2/10, with eight remaining.                                                                                         |
 | A3  | Retrying the same completion action ID never repeats the mutation.                                                                                                               |
-| A4  | A full-trays-only preview shows twelve cookies and hides two.                                                                                                                    |
+| A4  | A full-trays-only preview shows twelve cookies and hides two that are due soon, so it cannot be applied.                                                                         |
 | A5  | Adding a thirty-minute pickup exception to A4 shows all fourteen.                                                                                                                |
 | A6  | Preview and cancellation leave live order quantities unchanged.                                                                                                                  |
 | A7  | Oven capacity five produces trays of five, five and four.                                                                                                                        |

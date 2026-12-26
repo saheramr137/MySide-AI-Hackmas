@@ -1,6 +1,7 @@
 # AI and simulation progress
 
-**Next:** MS-D02-01. It blocks the Web and API areas.
+**Next:** MS-D02-02, allocation. It needs no provider, and its expected results are already fixtures.
+Confirm ViewSpec (MS-D02-01) alongside it.
 
 | Task      | Status  | Branch |
 | --------- | ------- | ------ |
@@ -14,7 +15,8 @@
 ## Useful starting points
 
 - Fixtures: `packages/contracts/src/fixtures`. Contract conventions: [contracts](../contracts.md).
-- Suggested location for allocation, simulation and interpretation: modules in `apps/api/src/modules`.
+- Expected results to compare with: `previews.ts` in the fixtures. They are written by hand, not computed.
+- The browser never allocates or simulates; it shows the `AssessedView` it receives.
 
 ## Verification evidence
 

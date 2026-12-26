@@ -4,9 +4,11 @@
 to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
-**Current stage:** one renderer shows tasks and bakery orders, and view changes can be previewed, kept
-until reload, or cancelled. The data is synthetic. The agent is a labelled sample that answers a few
-fixed requests, and voice can be recorded but not transcribed. There is no AI, saved view, database, authentication or partner integration yet.
+**Current stage:** the interface and the contracts between all parts are ready; the services behind them
+are not. Tasks and bakery orders can be previewed in a new view, compared with a safer version, kept until
+reload, or cancelled, in English and Arabic. The data is synthetic. The agent is a labelled sample that
+answers a few fixed requests with prepared results, and voice can be recorded but not transcribed. There is
+no AI, simulation engine, saved view, database, authentication or partner integration yet.
 
 ## Setup
 
@@ -55,15 +57,15 @@ The root commands do this for you.
 | Method | Path          | Response                                          |
 | ------ | ------------- | ------------------------------------------------- |
 | GET    | `/api/health` | `{"status":"ok"}`                                 |
-| GET    | `/api/orders` | Demo clock, orders and total quantity (synthetic) |
+| GET    | `/api/orders` | Demo clock, orders, version and total (synthetic) |
 
-Errors use `{"error":{"code","message"}}`.
+Errors use `{"error":{"code","message"}}`. The endpoints still to be built are in [contracts](docs/contracts.md).
 
 ## Documentation
 
 - [Product and acceptance scenarios](docs/product.md)
 - [Architecture](docs/architecture.md)
-- [Contracts and their approval status](docs/contracts.md)
+- [Contracts: status, rules and examples](docs/contracts.md)
 - [Team ownership and workflow](docs/team-workflow.md)
 - Web and workspace: [tasks](docs/web/tasks.md), [progress](docs/web/progress.md), [design system](docs/web/design-system.md)
 - AI and simulation: [tasks](docs/ai/tasks.md), [progress](docs/ai/progress.md)

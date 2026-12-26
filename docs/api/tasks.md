@@ -11,9 +11,8 @@ Depends on: MS-00.
   official sources and recorded with links. This includes how Sprites, persistent SQLite and one
   application deployment fit together.
 - SQLite schema and repeatable seed data hold the bakery fixture. Tests use a separate database.
-- `GET /api/orders` reads the database through a shared order service and keeps its current response,
-  unless the contract is changed by agreement.
-- Orders carry a version so stale changes can be detected.
+- `GET /api/orders` reads the database through a shared order service and keeps its current response.
+- `recordsVersion` increases in the same transaction as any order change.
 
 ## MS-D03-02 — Authentication and permissions
 
@@ -26,11 +25,12 @@ Depends on: MS-D03-01.
 
 ## MS-D03-03 — Tray completion and view changes
 
-Depends on: MS-D03-02, MS-D02-01, MS-D02-02.
+Depends on: MS-D03-02, MS-D02-02. Applying a view also needs MS-D02-03. Rules: [contracts](../contracts.md#rules).
 
 - `POST /api/trays/complete` is atomic: the first tray makes Sarah 4/4 and John 2/10 (A2).
 - Repeating an action ID, including at the same time, changes nothing further (A3).
-- `POST /api/view/apply` saves only the current user's view (A8).
+- `POST /api/view/apply` saves only the current user's view (A8), from a stored preview, and refuses one
+  that `canApply` rejects.
 - Both reject a stale version without partial changes (A10).
 
 ## MS-D03-04 — Agent endpoints
@@ -38,7 +38,8 @@ Depends on: MS-D03-02, MS-D02-01, MS-D02-02.
 Depends on: MS-D03-02. Preview also needs MS-D02-03 and, for real requests, MS-D02-04.
 
 - `POST /api/agent/transcribe` uses Deepgram for English and Egyptian Arabic, with size, type and time limits.
-- `POST /api/agent/preview` returns the AI area's proposal and never changes live data (A6).
+- `POST /api/agent/preview` returns the AI area's proposal as a parsed `PreviewResponse`, stores it for
+  the current person, and never changes live data (A6).
 - Provider failures return safe errors, and provider keys never reach the browser or logs.
 
 ## MS-D03-05 — Sprites and deployment

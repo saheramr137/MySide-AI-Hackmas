@@ -31,9 +31,11 @@ This allocation takes precedence over older product briefs.
 
 ### Cross-area dependencies
 
+The schemas between areas already exist as a [baseline](contracts.md) with fixtures, so no area waits for
+another to start. What remains is behavior:
+
 | Interface                                                                    | Provider | Consumer |
 | ---------------------------------------------------------------------------- | -------- | -------- |
-| ViewSpec schema, which the renderer reads and persistence stores             | AI       | Web, API |
 | Interpretation, simulation and risk functions called by `/api/agent/preview` | AI       | API      |
 | Allocation function called by `/api/trays/complete`                          | AI       | API      |
 | Session, view storage and preference storage used by the workspace APIs      | API      | Web      |

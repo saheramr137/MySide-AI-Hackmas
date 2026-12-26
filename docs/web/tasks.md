@@ -18,13 +18,13 @@ Depends on: MS-00.
 
 ## MS-D01-02 — Dynamic renderer and domain adapters
 
-Depends on: MS-D01-01. Needs MS-D02-01 (ViewSpec) to finish.
+Depends on: MS-D01-01.
 
 - [x] One renderer displays tasks and bakery orders through separate adapters, with no bakery logic in it (A11).
 - [x] Configuration is validated before rendering. Components come from a fixed registry.
 - [x] An unknown component or invalid configuration shows a contained fallback and the rest stays usable (A12).
 - [x] No generated markup or code is ever executed.
-- [ ] An approved ViewSpec is mapped to a render plan, with tests for each ViewSpec feature the web app supports.
+- [x] ViewSpec is mapped to a render plan, with tests for each source and visibility rule.
 
 ## MS-D01-03 — Agent panel, voice and approval
 
@@ -35,6 +35,7 @@ to finish.
 - [x] Microphone denial, an unsupported browser and a failed transcription all leave typing usable (A12).
 - [x] The interface can show current against proposed, hidden records and a safer alternative.
 - [x] Approve, choose the alternative and cancel all work. Cancelling restores the previous view.
+- [x] A view with a blocking risk cannot be approved.
 - [ ] A recording is transcribed by the real endpoint, in English and Egyptian Arabic.
 - [ ] Proposals, risks and alternatives come from the real agent (A4, A5, A6), and `features/agent/sample` is deleted.
 
@@ -42,8 +43,9 @@ to finish.
 
 Depends on: MS-D01-03, MS-D03-01, MS-D03-02. Needs a team decision on where preferences are stored.
 
-- [ ] `GET /api/me`, `GET /api/view`, and `GET` and `PATCH /api/preferences` use approved contracts and
+- [ ] `GET /api/me`, `GET /api/view`, and `GET` and `PATCH /api/preferences` use the shared contracts and
       the API area's session and storage services.
+- [ ] `GET /api/view` assesses the saved view again, and the workspace shows a risk that has appeared since.
 - [ ] One user cannot read or change another's view or preferences, with tests (A8, A14).
 - [ ] A stale version is rejected, and the interface offers a way to recover (A10).
 - [ ] The web app uses real endpoints; fixtures remain only in tests.

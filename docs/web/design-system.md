@@ -1,68 +1,136 @@
-# Design direction
+# Design system
 
-The direction, and the system built from it in MS-D01-01.
+The standard for every screen, including ones that do not exist yet. Tokens live in
+`apps/web/src/styles/index.css`, which is the source of truth for values.
 
-**Character:** a calm, precise, original workspace that feels like a professional tool. Linear,
-Raycast and Attio set the quality bar; do not copy their interfaces. It must not look like a bakery
-dashboard or a generic AI template.
+**Character:** a calm, precise tool with one memorable idea. Linear, Raycast and Attio set the quality
+bar; do not copy their interfaces.
 
-## Principles
+**The idea: one mark per unit.** Every real unit of work is one dot. The same dots count what is baked,
+fill a tray, stand on the pickup line, and show what a view would hide. The brand mark is one dot seen from
+two sides. Quantities come from data, always; a dot that stands for nothing is a defect.
 
-- **Hierarchy from type and space.** Use size, weight and spacing before borders, boxes or color.
-- **Color carries meaning.** Neutral surfaces, one accent, and separate colors for risk and success.
-  Never rely on color alone.
-- **Semantic tokens only.** Components use tokens such as `bg-background` and
-  `text-muted-foreground`, defined for both themes in `apps/web/src/styles/index.css`.
-- **Motion explains change.** Animate a workspace as it transforms so records can be followed. Respect
-  reduced-motion settings.
-- **No filler.** No decorative gradients, meaningless badges or invented statistics.
+## Tokens
+
+Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physical directions (`ml-`,
+`text-left`) fail lint, and utilities outside the scales below do not exist.
+
+| Token                       | Use                                                                         |
+| --------------------------- | --------------------------------------------------------------------------- |
+| `background`                | The canvas: rail and agent                                                  |
+| `card`                      | The workspace page, cards, inputs                                           |
+| `subtle`, `muted`, `accent` | Table heads and neutral notices; wells and own messages; hover, current     |
+| `muted-foreground`          | Secondary text                                                              |
+| `border`, `input`           | Separation; the edge of something to interact with (3:1)                    |
+| `primary`                   | The main action, selection, focus and the frame of a proposal. Nothing else |
+| `proposed`                  | Head of a proposal: not approved yet                                        |
+| `urgent`, `urgent-surface`  | Due soon, hidden, or blocked                                                |
+| `safe`, `safe-surface`      | Tested, and nothing urgent hidden                                           |
+| `destructive`               | Something failed. Not for risks                                             |
+| `unit-1` to `unit-4`        | Whose unit it is, only through `seriesColor`                                |
+
+- **Themes:** light is warm paper, dark is warm graphite. Define every token in both. Never write `dark:` in
+  a feature; if it seems necessary, a token is missing.
+- **Meaning is never color alone.** Add an icon and words.
+- **Type:** Instrument Sans for Latin and Readex Pro for Arabic, chosen per character by the font stack.
+  `text-2xl` page title, `text-xl` the main statement, `text-lg` card title, `text-base` body, `text-sm`
+  secondary, `text-xs` badges and rail labels. Weights: 400, 500, 600. Sentence case. Use `tabular-nums` for
+  numbers, and `ltr:` with `tracking-*`, because spacing breaks Arabic joins.
+- **Shape:** `rounded-xl` page and frames, `lg` cards and inputs, `md` controls, `sm` badges, full for units.
+- **Elevation:** borders separate. `shadow-raised` is only for the workspace page, the composer and sheets.
+- **Space:** 8 within a group, 16 within a card, 32 between sections (`gap-2`, `p-4`, `mt-8`).
+
+## Components
+
+Reuse these before writing anything new. shadcn/ui is the only component source; restyle what it generates
+to these tokens and delete variants nobody uses.
+
+| Component        | Rule                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`         | One `default` per decision; `outline` beside it; `ghost` in toolbars; `link` in text. Sizes include the touch target, so never set a height |
+| `Badge`          | A fact about its neighbour: `neutral`, `urgent` or `safe`                                                                                   |
+| `Notice`         | All inline feedback: what happened, then what it means or what to do                                                                        |
+| `Units`, `Slots` | Quantities and containers. Always with the number in text                                                                                   |
+| `Sheet`          | Secondary surfaces on small screens                                                                                                         |
+| `Mark`           | The brand; `working` while the agent works                                                                                                  |
+| `focus-ring`     | The one focus style, on everything interactive                                                                                              |
 
 ## Layout
 
-- **Desktop:** the workspace with an adjacent agent panel, so a proposal and its effect are visible together.
-- **Mobile:** the workspace at full width, with the agent in an accessible sheet.
-- Use logical spacing (`ms-`, `pe-`, `text-start`) from the beginning so Arabic mirrors correctly.
+- **From 1024 px:** rail, workspace page, agent. Each scrolls alone.
+- **Below:** top bar, one page, and the agent behind a bar at the bottom.
+- The workspace is a container (`@container`). Its content responds to its own width (`@2xl:`), not the
+  screen's.
+- **Page order:** title, a sentence naming the current view, the brief, the records. The brief is one
+  true statement about what matters now, with a picture only if it adds something. Never a row of statistics.
+- Leave space empty rather than fill it. If a page looks bare, give its real content more presence.
+- Sign-in and settings use the same page surface with one column of at most 28 rem.
 
-## Signature moments
+**Right to left:** logical classes only; `rtl:-scale-x-100` on icons that point; `<bdi>` around data;
+`dir="auto"` on free text. Numbers and times come from `useI18n`. Arabic counts use `units`, which handles
+the dual and plural forms.
 
-These deserve the most design effort.
+**Forms:** label above, always present (visually hidden only for the composer). Hint below. An error replaces
+the hint, uses `text-destructive` with an icon, says how to fix it, and is linked with `aria-describedby`.
+Never clear what a person typed.
 
-1. **Proposal comparison:** current and proposed views, what becomes hidden, the risk, and the safer
-   alternative. Approve and cancel are equally easy to find.
-2. **Voice recording:** clear idle, recording, transcribing and failed states, an editable transcript,
-   and typing always available.
+**Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step.
+Confirm by showing the changed thing, not with a toast.
 
-## Quality bar
+## The agent
 
-- Contrast meets WCAG 2.2 AA in both themes.
-- Everything works by keyboard with visible focus, and focus moves sensibly through panels and sheets.
-- Every data view has designed loading, empty and error states.
+| State        | Presentation                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| Empty        | A question, the promise that nothing changes until kept, and examples                     |
+| Request      | The person's words, at the inline end                                                     |
+| Recording    | Replaces the composer: live level, time, discard, done                                    |
+| Processing   | The mark turns; the request can be stopped and returns to the box                         |
+| Question     | Answers that take one press, or typing                                                    |
+| Proposal     | The finding in words, coverage in units, whether it can be kept. Decided in the workspace |
+| Not possible | Why, and examples that work                                                               |
+| Unreachable  | The request is kept, with a retry                                                         |
+| Decided      | The proposal stays in the conversation with its outcome                                   |
 
-## The system
+While answers are samples, `AgentPort.sample` labels every one, in the conversation and the workspace.
 
-The source of truth is `apps/web/src/styles/index.css`.
+## The transformation
 
-- **Idea:** the same records, seen differently. The workspace states its current view in a plain
-  sentence, a proposed view puts a colored frame around the workspace, and each record moves from its
-  old place to its new one.
-- **Color:** cool green-grey neutrals with one ultramarine accent.
+The signature interaction (`features/workspace/proposal-review.tsx`). Protect it.
 
-  | Token                      | Use                                                         |
-  | -------------------------- | ----------------------------------------------------------- |
-  | `background`, `card`       | The page, and the surface that holds records                |
-  | `primary`                  | The main action, and the frame around a proposal            |
-  | `proposed`                 | Background of the proposal bar; only for unapproved changes |
-  | `urgent`, `urgent-surface` | Urgent records, always with an icon and the word            |
-  | `destructive`              | Errors                                                      |
+1. The same records in up to three stages: **your view now**, **as you asked**, **safer version**. Choosing one
+   moves the records to their new places.
+2. Each stage states its coverage in units. Hidden work stays on screen as a dashed card in its own place.
+3. A verdict names the people affected, not the rule that was broken.
+4. When a view is blocked there is no keep button. The main action shows the safer version, which is then
+   approved separately. Cancel is always beside it.
 
-- **Type:** Readex Pro for everything. It covers Latin and Arabic in one family and is served by the
-  app, so no font service is contacted. Page title 30 px semibold, section title 18 px, body 16 px,
-  secondary 14 px. Use sentence case; do not use all-caps labels. Tighten
-  letter spacing only with `ltr:`, because it breaks the joins between Arabic letters.
-- **Density:** table rows are about 56 px. Primary touch targets on phones are 44 px high.
-- **Shape:** 16 px corners on the workspace, 10 px on cards, 8 px on controls. Borders separate
-  surfaces, not shadows.
-- **Motion:** 320 ms for records, through the browser's View Transitions API (`withViewTransition`).
-  Without support, or with reduced motion requested, changes apply at once.
-- **Focus:** when a control disappears after use, move focus on purpose: to the proposal when a preview
-  starts, and to the page title when it ends.
+## Motion
+
+Only to show what changed: records moving (380 ms, `withViewTransition`), a message arriving (220 ms), the
+mark turning while work is in progress. No entrance animation on load and no hover movement. Every animation
+stops for `prefers-reduced-motion`.
+
+## Accessibility
+
+WCAG 2.2 AA in both themes. Everything works by keyboard. When a control disappears after use, move focus on
+purpose: to the proposal when a preview starts, to the page title when it ends. Touch targets are 44 px below
+1024 px. Status changes use `role="status"`, `log` or `alert`, once each.
+
+## Do not
+
+- Add gradients, glows, glass, stock illustrations or emoji as decoration.
+- Show a number, badge, chart or avatar that no data supports.
+- Put every group of content in a card, or a card inside a card.
+- Use all-caps labels, dot-separated meta text, or arrows on buttons that do not move anywhere.
+- Add a second accent, font, icon set, component library or local copy of a token.
+- Present a sample or a planned feature as working.
+
+## Acceptance
+
+A screen is finished when all of these hold.
+
+- [ ] Reviewed at 1440, 1280 and 390 px, in light and dark, in English and Arabic.
+- [ ] No sideways scrolling at 320 px, and the main action is reachable without hunting.
+- [ ] The first thing the eye reaches is the thing that matters most.
+- [ ] Loading, empty, failed and long-content states are designed.
+- [ ] `npm run check` passes, and its accessibility test is in `tests/e2e`.
