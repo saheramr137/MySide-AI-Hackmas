@@ -6,7 +6,7 @@ import { ThemeToggle } from "./theme-toggle";
 
 interface AppShellProps {
   title: string;
-  /** The agent's content. On small screens the page offers it through `agentSheet` instead. */
+  /** The agent's content, or null while there is nothing to change. Small screens use `agentSheet`. */
   agent: ReactNode;
   /** Pass null to hide the bar while a proposal needs the person's decision. */
   agentSheet: ReactNode;
@@ -35,15 +35,17 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
         <main className="min-w-0 flex-1 px-5 pt-6 pb-28 lg:px-8 lg:pb-12">
           <div className="mx-auto max-w-5xl">{children}</div>
         </main>
-        <aside
-          aria-labelledby="agent-title"
-          className="hidden w-88 shrink-0 border-s px-6 pt-6 lg:block"
-        >
-          <h2 id="agent-title" className="mb-3 text-lg font-semibold">
-            {t.agent.title}
-          </h2>
-          {agent}
-        </aside>
+        {agent && (
+          <aside
+            aria-labelledby="agent-title"
+            className="hidden w-96 shrink-0 border-s px-6 pt-6 pb-12 lg:block"
+          >
+            <h2 id="agent-title" className="mb-4 text-lg font-semibold">
+              {t.agent.title}
+            </h2>
+            {agent}
+          </aside>
+        )}
       </div>
       {agentSheet && (
         <div className="fixed inset-x-0 bottom-0 border-t bg-background p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
