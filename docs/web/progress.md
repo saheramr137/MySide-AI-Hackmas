@@ -1,16 +1,32 @@
 # Web and workspace progress
 
-**Next:** MS-D01-01.
+**Next:** MS-D01-02, after the MS-D01-01 pull request is merged. The component registry and domain
+adapters can start now; finishing needs the ViewSpec contract (MS-D02-01).
 
-| Task      | Status   | Branch |
-| --------- | -------- | ------ |
-| MS-00     | Verified | `main` |
-| MS-D01-01 | Planned  |        |
-| MS-D01-02 | Planned  |        |
-| MS-D01-03 | Planned  |        |
-| MS-D01-04 | Planned  |        |
-| MS-D01-05 | Planned  |        |
-| MS-D01-06 | Planned  |        |
+| Task      | Status   | Branch                        |
+| --------- | -------- | ----------------------------- |
+| MS-00     | Verified | `main`                        |
+| MS-D01-01 | Verified | `feature/ms-d01-01-app-shell` |
+| MS-D01-02 | Planned  |                               |
+| MS-D01-03 | Planned  |                               |
+| MS-D01-04 | Planned  |                               |
+| MS-D01-05 | Planned  |                               |
+| MS-D01-06 | Planned  |                               |
+
+## MS-D01-01 — Design system, app shell and first task view
+
+Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
+
+| Criterion                                | Evidence                                                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| Design decisions made, both themes       | [Design system](design-system.md). Text contrast measured at 5.9:1 or higher       |
+| Workspace, desktop panel, phone sheet    | Browser test at 320 px; screens reviewed at 1280 and 360 px in both themes         |
+| Table to urgent-first cards, then cancel | Browser test: the original order and all three tasks return                        |
+| Temporary local configuration            | `features/workspace/local-view.ts`, marked temporary; no shared contract was added |
+| Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                                     |
+
+Not covered: Arabic has not been tested, and no automated accessibility scan has been run. Both belong
+to MS-D01-05. A kept view lasts only until reload.
 
 ## MS-00 — Engineering foundation
 
@@ -24,13 +40,14 @@ image from a clean copy using `npm ci`.
 | Production build                                   | Passed  | Passed |
 | Browser smoke test: dev proxy and production build | Passed  | Passed |
 
+Hosted CI also passed on this repository's first commit (`5708d05`).
+
 This repository starts from a snapshot of the completed foundation. The earlier history and its
 contributor record are kept in a private archive.
 
 Open points:
 
 - The team should review [unresolved ownership](../team-workflow.md#unresolved-ownership).
-- Dark theme tokens exist, but nothing switches to them yet.
 
 ## Decisions
 

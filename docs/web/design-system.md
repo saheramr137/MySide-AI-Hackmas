@@ -1,7 +1,6 @@
 # Design direction
 
-Status: planned. MS-00 added only neutral starter tokens and one shadcn/ui button. MS-D01-01 turns
-this direction into a system.
+The direction, and the system built from it in MS-D01-01.
 
 **Character:** a calm, precise, original workspace that feels like a professional tool. Linear,
 Raycast and Attio set the quality bar; do not copy their interfaces. It must not look like a bakery
@@ -39,6 +38,30 @@ These deserve the most design effort.
 - Everything works by keyboard with visible focus, and focus moves sensibly through panels and sheets.
 - Every data view has designed loading, empty and error states.
 
-## Decide in MS-D01-01
+## The system
 
-Typefaces (Latin and Arabic), accent color, type scale, density, corner radius and motion timing.
+The source of truth is `apps/web/src/styles/index.css`.
+
+- **Idea:** the same records, seen differently. The workspace states its current view in a plain
+  sentence, a proposed view puts a colored frame around the workspace, and each record moves from its
+  old place to its new one.
+- **Color:** cool green-grey neutrals with one ultramarine accent.
+
+  | Token                      | Use                                                         |
+  | -------------------------- | ----------------------------------------------------------- |
+  | `background`, `card`       | The page, and the surface that holds records                |
+  | `primary`                  | The main action, and the frame around a proposal            |
+  | `proposed`                 | Background of the proposal bar; only for unapproved changes |
+  | `urgent`, `urgent-surface` | Urgent records, always with an icon and the word            |
+  | `destructive`              | Errors                                                      |
+
+- **Type:** Readex Pro for everything. It covers Latin and Arabic in one family and is served by the
+  app, so no font service is contacted. Page title 30 px semibold, section title 18 px, body 16 px,
+  secondary 14 px. Use sentence case; do not use all-caps labels.
+- **Density:** table rows are about 56 px. Primary touch targets on phones are 44 px high.
+- **Shape:** 16 px corners on the workspace, 10 px on cards, 8 px on controls. Borders separate
+  surfaces, not shadows.
+- **Motion:** 320 ms for records, through the browser's View Transitions API (`withViewTransition`).
+  Without support, or with reduced motion requested, changes apply at once.
+- **Focus:** when a control disappears after use, move focus on purpose: to the proposal when a preview
+  starts, and to the page title when it ends.

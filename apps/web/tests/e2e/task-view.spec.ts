@@ -1,0 +1,77 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const ORIGINAL = ["Prepare notes", "Review proposal", "Update tracker"];
+const URGENT_FIRST = ["Review proposal", "Prepare notes", "Update tracker"];
+
+const rows = (page: Page) => page.getByRole("table", { name: "Tasks" }).getByRole("rowheader");
+const cards = (page: Page) => page.getByRole("list", { name: "Tasks" }).getByRole("heading");
+const proposal = (page: Page) => page.getByRole("group", { name: "Proposed view" });
+
+test("previewing shows urgent cards, and cancelling restores the original table", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(rows(page)).toHaveText(ORIGINAL);
+
+  await page.getByRole("button", { name: "Preview this change" }).click();
+  await expect(cards(page)).toHaveText(URGENT_FIRST);
+  await expect(page.getByRole("status")).toHaveText("Previewing cards with urgent tasks first.");
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(rows(page)).toHaveText(ORIGINAL);
+  await expect(cards(page)).toHaveCount(0);
+  await expect(proposal(page)).toHaveCount(0);
+});
+
+test("the whole flow works by keyboard, and focus is never lost", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Preview this change" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(proposal(page)).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Keep this view" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeFocused();
+  await expect(cards(page)).toHaveText(URGENT_FIRST);
+  await expect(page.getByRole("status")).toHaveText("Showing cards with urgent tasks first.");
+});
+
+test("on a 320 px phone the agent opens as a sheet and hands over to the preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Change your view" });
+
+  await trigger.click();
+  await expect(page.getByRole("dialog", { name: "Change your view" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await page.getByRole("button", { name: "Preview this change" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(proposal(page)).toBeFocused();
+  await expect(cards(page)).toHaveText(URGENT_FIRST);
+
+  // Only the proposal's own actions compete for attention during a preview.
+  await expect(trigger).toHaveCount(0);
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
+
+test("the theme choice survives a reload", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Use dark theme" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByRole("button", { name: "Use light theme" })).toBeVisible();
+});
