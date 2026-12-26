@@ -63,15 +63,29 @@ test("an empty dataset says so", () => {
 });
 
 test("a proposal that cannot be shown can be cancelled but not kept", () => {
+  const kept = { dataset: tasks, resolved: resolvePlan(null, tasks) };
+  const option = {
+    id: "requested",
+    title: "Hologram",
+    coverage: { shown: 3, total: 3, unit: "tasks" },
+    hidden: [],
+  };
   render(
     <Workspace
-      dataset={tasks}
-      resolved={resolvePlan({ component: "hologram", fields: [] }, tasks)}
-      isPreviewing
+      title="Tasks"
+      kept={kept}
+      shown={{
+        dataset: tasks,
+        resolved: resolvePlan({ component: "hologram", fields: [] }, tasks),
+      }}
+      isOriginal
+      review={{ proposal: { request: "Show a hologram", requested: option }, option }}
+      onChoose={vi.fn()}
       onKeep={vi.fn()}
       onCancel={vi.fn()}
+      onRestore={vi.fn()}
     />,
   );
   expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Keep this view" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Keep/ })).toBeNull();
 });

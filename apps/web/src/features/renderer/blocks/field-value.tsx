@@ -7,6 +7,8 @@ export function FieldValueView({ value }: { value: FieldValue | undefined }) {
   if (!value) return <span className="text-muted-foreground">{t.view.notSet}</span>;
 
   switch (value.kind) {
+    case "text":
+      return <bdi>{value.text}</bdi>;
     case "status":
       return value.tone === "attention" ? (
         <span className="flex items-center gap-1.5 font-medium text-urgent">

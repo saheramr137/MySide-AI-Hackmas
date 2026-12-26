@@ -9,12 +9,14 @@ const LOCALES = {
 
 export type Locale = keyof typeof LOCALES;
 
-interface I18n {
+export interface I18n {
   locale: Locale;
   t: Messages;
   /** "16:55" becomes "4:55 PM" or "٤:٥٥ م". */
   formatClockTime: (value: string) => string;
   formatNumber: (value: number) => string;
+  /** 65 becomes "1:05" or "١:٠٥". */
+  formatDuration: (seconds: number) => string;
   setLocale: (locale: Locale) => void;
 }
 
@@ -36,6 +38,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     timeZone: "UTC",
   });
   const number = new Intl.NumberFormat(formatting);
+  const twoDigits = new Intl.NumberFormat(formatting, { minimumIntegerDigits: 2 });
 
   function setLocale(next: Locale) {
     document.documentElement.lang = next;
@@ -55,6 +58,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         t: messages,
         formatClockTime: (value) => clock.format(new Date(`1970-01-01T${value}:00Z`)),
         formatNumber: (value) => number.format(value),
+        formatDuration: (seconds) =>
+          `${number.format(Math.floor(seconds / 60))}:${twoDigits.format(seconds % 60)}`,
         setLocale,
       }}
     >

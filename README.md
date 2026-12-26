@@ -5,8 +5,8 @@ to work. It proposes a personal workspace view, rehearses it against shared data
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
 **Current stage:** one renderer shows tasks and bakery orders, and view changes can be previewed, kept
-until reload, or cancelled. The data is synthetic. The agent area is a placeholder: there is no AI,
-voice, saved view, database, authentication or partner integration yet.
+until reload, or cancelled. The data is synthetic. The agent is a labelled sample that answers a few
+fixed requests, and voice can be recorded but not transcribed. There is no AI, saved view, database, authentication or partner integration yet.
 
 ## Setup
 

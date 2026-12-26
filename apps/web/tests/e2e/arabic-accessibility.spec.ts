@@ -37,8 +37,8 @@ test.describe("a phone with an Arabic browser", () => {
   }) => {
     await page.goto("/tasks");
     await page.getByRole("button", { name: "غيّر طريقة العرض" }).click();
-    await page.getByRole("button", { name: "معاينة هذا التغيير" }).click();
-    await expect(page.getByRole("status")).toHaveText("معاينة: بطاقات، العاجلة أولًا.");
+    await page.getByRole("button", { name: "اعرض مهامي كبطاقات، العاجلة أولًا" }).click();
+    await expect(page.getByRole("status")).toHaveText("معاينة: بطاقات، المهام العاجلة أولًا.");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
@@ -63,11 +63,12 @@ for (const [locale, colorScheme] of [
       await expect(page.getByRole("table")).toBeVisible();
       await expectAccessible(page, "table");
 
-      await page.getByRole("complementary").getByRole("button").click();
-      await expect(page.getByRole("group")).toBeFocused();
+      // The first example is the one with a risk and a safer alternative.
+      await page.getByRole("complementary").getByRole("listitem").first().click();
+      await expect(page.getByRole("group").first()).toBeFocused();
       await expectAccessible(page, "preview");
 
-      await page.getByRole("group").getByRole("button").first().click();
+      await page.getByRole("group").getByRole("button").last().click();
       await page.setViewportSize({ width: 360, height: 680 });
       await page.getByRole("button").last().click();
       const sheet = page.getByRole("dialog");

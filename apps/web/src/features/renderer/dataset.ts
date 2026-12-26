@@ -1,6 +1,7 @@
 /** What the renderer can display. Adapters produce it; nothing in the renderer knows the domain. */
 
 export type FieldValue =
+  | { kind: "text"; text: string }
   /** `rank` orders values when sorting; "attention" adds an icon and color to the label. */
   | { kind: "status"; label: string; rank: number; tone: "neutral" | "attention" }
   /** 24-hour "HH:MM", formatted for the reader's locale. */

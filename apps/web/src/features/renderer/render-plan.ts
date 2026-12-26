@@ -55,12 +55,19 @@ export function arrangeRecords(dataset: Dataset, { sort }: RenderPlan): readonly
     const [left, right] = [a.values[sort.field], b.values[sort.field]];
     // Records without a value go last in either direction.
     if (!left || !right) return Number(!left) - Number(!right);
-    return sign * (sortKey(left) - sortKey(right));
+    return sign * compareValues(left, right);
   });
+}
+
+function compareValues(left: FieldValue, right: FieldValue): number {
+  if (left.kind === "text" && right.kind === "text") return left.text.localeCompare(right.text);
+  return sortKey(left) - sortKey(right);
 }
 
 function sortKey(value: FieldValue): number {
   switch (value.kind) {
+    case "text":
+      return 0;
     case "status":
       return value.rank;
     case "time":

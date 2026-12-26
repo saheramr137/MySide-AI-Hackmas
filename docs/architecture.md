@@ -39,6 +39,13 @@ configuration --> RenderPlan -------+
 - **The registry** (`features/renderer/registry.ts`) is the full list of components a configuration can
   select. Data is always rendered as text, never as markup.
 
+## The agent interface
+
+The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`),
+which has two operations: propose a change, and transcribe a recording. Like `RenderPlan`, it is internal
+and does not define a shared contract. A labelled sample implements it today; one that calls the API will
+replace it. A proposal is held apart from the kept view, so cancelling never has to undo anything.
+
 ## Conventions
 
 - **Requests:** the web app calls the API through `apiRequest` in `apps/web/src/lib/api-client.ts`,

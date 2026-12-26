@@ -5,6 +5,9 @@ const URGENT_FIRST = ["Review proposal", "Prepare notes", "Update tracker"];
 
 const rows = (page: Page) => page.getByRole("table", { name: "Tasks" }).getByRole("rowheader");
 const cards = (page: Page) => page.getByRole("list", { name: "Tasks" }).getByRole("heading");
+const URGENT_REQUEST = "Show my tasks as cards, urgent ones first";
+const BIGGEST_REQUEST = "Show the biggest orders first, as cards";
+
 const proposal = (page: Page) => page.getByRole("group", { name: "Proposed view" });
 
 test("previewing shows urgent cards, and cancelling restores the original table", async ({
@@ -13,9 +16,9 @@ test("previewing shows urgent cards, and cancelling restores the original table"
   await page.goto("/");
   await expect(rows(page)).toHaveText(ORIGINAL);
 
-  await page.getByRole("button", { name: "Preview this change" }).click();
+  await page.getByRole("button", { name: URGENT_REQUEST }).click();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Previewing cards, urgent first.");
+  await expect(page.getByRole("status")).toHaveText("Previewing: Cards, urgent tasks first.");
 
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(rows(page)).toHaveText(ORIGINAL);
@@ -25,19 +28,17 @@ test("previewing shows urgent cards, and cancelling restores the original table"
 
 test("the whole flow works by keyboard, and focus is never lost", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Preview this change" }).focus();
+  await page.getByRole("button", { name: URGENT_REQUEST }).focus();
   await page.keyboard.press("Enter");
   await expect(proposal(page)).toBeFocused();
 
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Keep this view" })).toBeFocused();
   await page.keyboard.press("Enter");
 
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeFocused();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Showing cards, urgent first.");
+  await expect(page.getByRole("status")).toHaveText("Showing: Cards, urgent tasks first.");
 });
 
 test("on a 320 px phone the agent opens as a sheet and hands over to the preview", async ({
@@ -53,7 +54,7 @@ test("on a 320 px phone the agent opens as a sheet and hands over to the preview
   await expect(trigger).toBeFocused();
 
   await trigger.click();
-  await page.getByRole("button", { name: "Preview this change" }).click();
+  await page.getByRole("button", { name: URGENT_REQUEST }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(proposal(page)).toBeFocused();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
@@ -82,7 +83,7 @@ test("orders use the same preview flow, and each workspace keeps its own view", 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/orders");
   await page.getByRole("button", { name: "Change your view" }).click();
-  await page.getByRole("button", { name: "Preview this change" }).click();
+  await page.getByRole("button", { name: BIGGEST_REQUEST }).click();
   await page.getByRole("button", { name: "Keep this view" }).click();
 
   const orderCards = page.getByRole("list", { name: "Orders" }).getByRole("heading");
@@ -96,6 +97,10 @@ test("orders use the same preview flow, and each workspace keeps its own view", 
   await expect(rows(page)).toHaveText(ORIGINAL);
   await page.getByRole("link", { name: "Orders" }).click();
   await expect(orderCards).toHaveText(["John", "Sarah"]);
+
+  await page.getByRole("button", { name: "Restore original view" }).click();
+  await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Orders", level: 1 })).toBeFocused();
 });
 
 test("when orders cannot load, the page explains it and recovers on retry", async ({ page }) => {

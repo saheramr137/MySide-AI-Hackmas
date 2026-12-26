@@ -1,18 +1,37 @@
 # Web and workspace progress
 
-**Next:** the ViewSpec mapping that completes MS-D01-02, once MS-D02-01 is approved. Nothing else in the
-web area can be finished before then: MS-D01-03 needs the transcription and proposal contracts, and
-MS-D01-04 needs sessions and storage.
+**Next:** connect real services as they arrive. The first is ViewSpec (MS-D02-01), which completes
+MS-D01-02. Then implement `AgentPort` with the real endpoints, which completes MS-D01-03.
 
-| Task      | Status      | Branch                                 |
-| --------- | ----------- | -------------------------------------- |
-| MS-00     | Verified    | `main`                                 |
-| MS-D01-01 | Verified    | `main`                                 |
-| MS-D01-02 | Blocked     | `main`: waiting for ViewSpec (AI area) |
-| MS-D01-03 | Planned     |                                        |
-| MS-D01-04 | Planned     |                                        |
-| MS-D01-05 | In progress | `main`: the independent parts are done |
-| MS-D01-06 | Planned     |                                        |
+| Task      | Status   | Branch                                                             |
+| --------- | -------- | ------------------------------------------------------------------ |
+| MS-00     | Verified | `main`                                                             |
+| MS-D01-01 | Verified | `main`                                                             |
+| MS-D01-02 | Blocked  | `main`: waiting for ViewSpec (AI area)                             |
+| MS-D01-03 | Blocked  | `main`: interface done; needs the real agent and transcription     |
+| MS-D01-04 | Planned  |                                                                    |
+| MS-D01-05 | Blocked  | `main`: independent parts done; the rest needs sign-in and storage |
+| MS-D01-06 | Planned  |                                                                    |
+
+## MS-D01-03 — Agent panel, voice and approval
+
+The interface is implemented and tested against a sample agent (2026-12-27). **There is no real agent or
+transcription yet, so this task is not complete.**
+
+| Part                        | Evidence                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| Recording                   | Browser test with a simulated microphone. Unit tests confirm it is released on every exit |
+| Transcript editing          | Unit test with a fake transcription service                                               |
+| Failures                    | Unit tests: denied, missing, unsupported, failed, not connected. Typing works after each  |
+| Proposal, risk, alternative | Browser test: full trays shows 12 of 14 and names the 2 hidden; the alternative shows 14  |
+| Approve, choose, cancel     | Browser tests. Cancelling leaves `GET /api/orders` unchanged                              |
+| Hidden records stay visible | Browser test: a kept view keeps stating how much it shows                                 |
+
+To connect the real agent, implement `features/agent/agent-port.ts`, use it in the two pages, and delete
+`features/agent/sample` and the `sample` messages. The tray numbers there are written out by hand from
+scenario A1; nothing is allocated or simulated.
+
+Not tested: a physical microphone, and browsers other than Chromium.
 
 ## MS-D01-05 — Settings, Arabic, themes and resilience
 
@@ -42,7 +61,7 @@ Everything that does not depend on ViewSpec is implemented and tested (2026-12-2
 
 Temporary parts, not finished functionality:
 
-- `features/agent` offers one fixed suggestion. MS-D01-03 replaces it.
+- `features/agent/sample` answers a few fixed requests. MS-D01-03 replaces it.
 - `features/workspace/kept-views.tsx` remembers views until reload. MS-D01-04 replaces it.
 - Tasks come from a fixture. Orders come from the API, which still serves a fixture.
 
