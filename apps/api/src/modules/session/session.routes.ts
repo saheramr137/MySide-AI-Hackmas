@@ -1,57 +1,103 @@
 import { DemoSignInRequestSchema, MeResponseSchema, SignInOptionsSchema } from "@myside/contracts";
 import { Router } from "express";
+import { z } from "zod";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import {
-  personOf,
-  requireSession,
-  SESSION_COOKIE,
-  sessionToken,
-} from "../../middleware/session.js";
+import { cookieNames, personOf, readCookie, requireSession } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
+import type { IdentityProvider } from "./identity-provider.js";
 import {
   endSession,
   findPerson,
-  listUsers,
+  listDemoUsers,
+  saveSignIn,
   SESSION_HOURS,
-  startSession,
+  SIGN_IN_MINUTES,
+  startDemoSession,
+  startProviderSession,
+  takeSignIn,
+  type Access,
 } from "./session.service.js";
 
+/** Also part of the redirect address that is registered with the provider. */
+export const CALLBACK_PATH = "/api/session/callback";
+/** Always the same page: an address taken from the request could lead to another site. */
+const AFTER_SIGN_IN = "/orders";
+
+const CallbackSchema = z.object({ code: z.string().min(1), state: z.string().min(1) });
+
 /**
- * Signing in. Demo accounts need no password, so `demoSignIn` is true only when the server listens on
- * its own machine. A hosted server has no way in until WorkOS AuthKit is connected (MS-D03-02).
+ * Signing in and out. Demo accounts need no password, so they exist only while `demoSignIn` is true.
+ * Otherwise the browser is sent to the identity provider and comes back to the callback.
  */
-export function sessionRoutes(db: Database, { demoSignIn }: { demoSignIn: boolean }): Router {
+export function sessionRoutes(db: Database, access: Access, secureCookies: boolean): Router {
+  const { demoSignIn, identity } = access;
   const router = Router();
+  const names = cookieNames(secureCookies);
   const cookie = {
     httpOnly: true,
     // Other sites cannot send it with a request that changes anything.
     sameSite: "lax",
-    secure: !demoSignIn,
+    secure: secureCookies,
     path: "/",
   } as const;
 
+  const requireProvider = (): IdentityProvider => {
+    if (!identity) throw new HttpError("NOT_FOUND", "Not found");
+    return identity;
+  };
+
   router.get("/session/options", (_req, res) => {
-    res.json(SignInOptionsSchema.parse({ demoUsers: demoSignIn ? listUsers(db) : [] }));
+    res.json(SignInOptionsSchema.parse({ demoUsers: demoSignIn ? listDemoUsers(db) : [] }));
   });
 
-  router.post("/session", (req, res) => {
+  router.post("/session", async (req, res) => {
     if (!demoSignIn) throw new HttpError("NOT_FOUND", "Not found");
     const { userId } = parseInput(DemoSignInRequestSchema, req.body);
-    const previous = sessionToken(req);
-    const token = startSession(db, userId);
-    if (previous) endSession(db, previous);
-    res.cookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_HOURS * 3_600_000 });
-    res.json(MeResponseSchema.parse(findPerson(db, token)));
+    const previous = readCookie(req, names.session);
+    const token = startDemoSession(db, userId);
+    if (previous) await endSession(db, access, previous);
+    res.cookie(names.session, token, { ...cookie, maxAge: SESSION_HOURS * 3_600_000 });
+    res.json(MeResponseSchema.parse(await findPerson(db, access, token)));
   });
 
-  router.delete("/session", (req, res) => {
-    const token = sessionToken(req);
-    if (token) endSession(db, token);
-    res.clearCookie(SESSION_COOKIE, cookie).status(204).end();
+  router.get("/session/sign-in", async (_req, res) => {
+    const { url, state, codeVerifier } = await requireProvider().begin();
+    saveSignIn(db, state, codeVerifier);
+    res.cookie(names.signIn, state, { ...cookie, maxAge: SIGN_IN_MINUTES * 60_000 });
+    res.redirect(url);
   });
 
-  router.get("/me", requireSession(db), (req, res) => {
+  router.get("/session/callback", async (req, res) => {
+    const provider = requireProvider();
+    const expected = readCookie(req, names.signIn);
+    res.clearCookie(names.signIn, cookie);
+    const { state } = req.query;
+    // The cookie proves that this browser began the sign-in. The stored verifier works only once.
+    const codeVerifier =
+      typeof state === "string" && state === expected ? takeSignIn(db, state) : undefined;
+    if (!codeVerifier) throw new HttpError("BAD_REQUEST", "This sign-in is not valid. Start again");
+    if (req.query.error !== undefined) {
+      throw new HttpError("UNAUTHENTICATED", "Signing in was not completed");
+    }
+    const { code } = parseInput(CallbackSchema, req.query);
+
+    const { identity: person, session } = await provider.finish(code, codeVerifier);
+    const previous = readCookie(req, names.session);
+    const token = startProviderSession(db, person, session);
+    if (previous) await endSession(db, access, previous);
+    res.cookie(names.session, token, { ...cookie, maxAge: SESSION_HOURS * 3_600_000 });
+    res.redirect(AFTER_SIGN_IN);
+  });
+
+  router.delete("/session", async (req, res) => {
+    const token = readCookie(req, names.session);
+    res.clearCookie(names.session, cookie);
+    if (token) await endSession(db, access, token);
+    res.status(204).end();
+  });
+
+  router.get("/me", requireSession(db, access, secureCookies), (req, res) => {
     res.json(MeResponseSchema.parse(personOf(req)));
   });
 

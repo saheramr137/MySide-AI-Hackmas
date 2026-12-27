@@ -51,12 +51,36 @@ Stored preferences (part of MS-D03-02) on `feature/ms-d03-02-preferences`, which
 | `npm run check`                           | Passed: 49 contract, 146 API and 58 web tests                                                                                                    |
 | `npm run test:e2e`                        | 70 passed, 2 failed: one settings test, in both ways of serving, expects a server that cannot store preferences. The Web area needs to update it |
 
-MS-D03-02 still needs WorkOS sign-in. Until then only demo accounts exist, and only on the server's own machine.
+Sign-in with WorkOS AuthKit (the rest of MS-D03-02), same branch, 2026-12-27. **Not yet tried with a real WorkOS
+account:** `authkit.test.ts` runs the real SDK against a local stand-in for the WorkOS API.
+
+| Part          | How it works                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Signing in    | `GET /api/session/sign-in`, then `/api/session/callback`. PKCE, and a state that works once in one browser           |
+| Sessions      | The browser holds only an opaque cookie. WorkOS tokens are encrypted in SQLite, checked on every request and renewed |
+| Outages       | `PROVIDER_UNAVAILABLE`, and the session is kept. A session that WorkOS has ended is removed                          |
+| Demo accounts | Only on this machine, without WorkOS variables and without `NODE_ENV=production`                                     |
+| Other sites   | A change is refused unless it comes from the app's own origin                                                        |
+| Checks        | `npm run check`: 49 contract, 192 API and 58 web tests passed. `npm run test:e2e`: 70 passed, and the same 2 failed  |
+
+A session that is ended in the WorkOS dashboard works here until its access token expires. Keep that duration short.
+
+To try it, set the variables in `.env.example`, and in the WorkOS dashboard:
+
+1. Application, Redirects: the redirect address `<APP_URL>/api/session/callback`, the sign-in address
+   `<APP_URL>/api/session/sign-in`, and `<APP_URL>` as the default sign-out address.
+2. Roles: create `owner` and `baker`. The default role `member` has no access.
+3. Create one organization, add each person to it with one of these roles, and use its ID.
+
+Needed from the Web area: a button that opens `/api/session/sign-in` when there are no demo accounts. A failed
+callback answers with a JSON error, so a page for it has to be agreed as well.
 
 ## Decisions
 
 - 2026-12-27: the schema version is kept in SQLite's `user_version`. Starting the server upgrades an older file in
   one transaction. A record that breaks a new rule stops the upgrade with nothing changed, and a person decides
   how to correct it. A file from a newer version is refused.
+- 2026-12-27, to be confirmed by the team: the WorkOS role slugs are the application's own role names, and only
+  members of one configured organization may sign in. Anyone else is refused.
 - 2026-12-27: a saved view that is unreadable or belongs to another workspace is shown as the original view, with
   its stored version, so that the person can restore or replace it. Reading never changes it.

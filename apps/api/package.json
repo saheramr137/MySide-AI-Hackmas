@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@myside/contracts": "0.1.0",
+    "@workos-inc/node": "^12.6.0",
     "express": "^5.3.0",
     "zod": "^4.6.7"
   },

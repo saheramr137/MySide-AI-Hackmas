@@ -12,11 +12,49 @@ const EnvSchema = z.object({
   PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(3000)),
   DATABASE_PATH: z.preprocess(emptyAsUnset, z.string().default(DEFAULT_DATABASE)),
 });
-export type Env = z.infer<typeof EnvSchema>;
+
+/** True when only programs on this machine can connect. */
+export const isLoopback = (host: string) => ["127.0.0.1", "::1", "localhost"].includes(host);
+
+/** An origin such as "https://myside.example". Plain HTTP is only for this machine. */
+const OriginSchema = z.string().transform((value, context) => {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  const isSafe =
+    url?.protocol === "https:" || (url?.protocol === "http:" && isLoopback(url.hostname));
+  if (!url || !isSafe || url.href !== `${url.origin}/`) {
+    context.addIssue({ code: "custom", message: "Expected an origin" });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
+const SignInSchema = z.object({
+  APP_URL: OriginSchema,
+  WORKOS_API_KEY: z.string().startsWith("sk_"),
+  WORKOS_CLIENT_ID: z.string().startsWith("client_"),
+  WORKOS_COOKIE_PASSWORD: z.string().min(32),
+  WORKOS_ORGANIZATION_ID: z.string().startsWith("org_"),
+});
+
+export type Env = z.infer<typeof EnvSchema> & {
+  NODE_ENV: string | undefined;
+  /** Null when none of its variables is set. */
+  signIn: z.infer<typeof SignInSchema> | null;
+};
 
 /** Fails fast at startup. The message names variables but never prints their values. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = EnvSchema.safeParse(source);
+  // All or nothing: a server that is only partly configured must not fall back to demo accounts.
+  const wantsSignIn = Object.keys(SignInSchema.shape).some((name) => source[name]);
+  return {
+    ...parse(EnvSchema, source),
+    NODE_ENV: source.NODE_ENV,
+    signIn: wantsSignIn ? parse(SignInSchema, source) : null,
+  };
+}
+
+function parse<T>(schema: z.ZodType<T>, source: NodeJS.ProcessEnv): T {
+  const result = schema.safeParse(source);
   if (!result.success) {
     const names = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
     throw new Error(`Invalid environment variables: ${names.join(", ")}`);
@@ -24,5 +62,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return result.data;
 }
 
-/** True when only programs on this machine can connect. */
-export const isLoopback = (host: string) => ["127.0.0.1", "::1", "localhost"].includes(host);
+/** Demo accounts have no password: never in production, beside real sign-in, or for other machines. */
+export const allowsDemoSignIn = ({ HOST, NODE_ENV, signIn }: Env) =>
+  isLoopback(HOST) && NODE_ENV !== "production" && !signIn;

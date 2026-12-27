@@ -136,18 +136,22 @@ describe("upgrading a database from before the checks", () => {
     db.close();
   });
 
-  test("version 1 gains preferences and keeps everything else", () => {
+  test("version 1 gains the later tables and keeps everything else", () => {
     let db = openDatabase(path);
     db.exec(
       "UPDATE orders SET completed = 1; INSERT INTO sessions VALUES ('hash', 'user-baker', 1)",
     );
     const before = contents(db);
-    db.exec("DROP TABLE preferences; PRAGMA user_version = 1");
+    db.exec(
+      "DROP TABLE preferences; DROP TABLE provider_sessions; DROP TABLE sign_ins; PRAGMA user_version = 1",
+    );
     db.close();
     db = openDatabase(path);
     expect(contents(db)).toEqual(before);
     expect(value(db, "SELECT count(*) FROM preferences")).toBe(0);
-    expect(value(db, "PRAGMA user_version")).toBe(2);
+    expect(value(db, "SELECT count(*) FROM provider_sessions")).toBe(0);
+    expect(value(db, "SELECT count(*) FROM sign_ins")).toBe(0);
+    expect(value(db, "PRAGMA user_version")).toBe(3);
     db.close();
   });
 
