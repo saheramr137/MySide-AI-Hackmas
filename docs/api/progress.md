@@ -1,27 +1,27 @@
 # API and integrations progress
 
-**Next:** [update the Sprite](deployment.md#update-a-running-sprite), then do the [live verification](live-verification.md). All code of this area
-is on `main`. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `3974b3c` runs on the
+private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
-| Task      | Status      | What is left                                                        |
-| --------- | ----------- | ------------------------------------------------------------------- |
-| MS-D03-01 | Verified    |                                                                     |
-| MS-D03-02 | Implemented | Signing in as both roles, and signing out, with the real account    |
-| MS-D03-03 | Verified    |                                                                     |
-| MS-D03-04 | Implemented | Real speech in both languages                                       |
-| MS-D03-05 | In progress | Running this version on the Sprite. Box and reports need a decision |
-| MS-D03-06 | In progress | The remaining checks on the deployed application                    |
+| Task      | Status      | What is left                                                     |
+| --------- | ----------- | ---------------------------------------------------------------- |
+| MS-D03-01 | Verified    |                                                                  |
+| MS-D03-02 | Implemented | Signing in as both roles, and signing out, with the real account |
+| MS-D03-03 | Verified    |                                                                  |
+| MS-D03-04 | Implemented | Real speech in both languages                                    |
+| MS-D03-05 | In progress | Opening the address. Box and reports need a decision             |
+| MS-D03-06 | In progress | The remaining checks on the deployed application                 |
 
 ## State of each integration
 
-| Integration            | State                                                                                                                                                            |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SQLite                 | Working                                                                                                                                                          |
-| AI model               | Working. One real request through the Sprites connector was verified, before memory was connected. Memory has not been tried through the app with the real model |
-| WorkOS                 | Active on the private Sprite with a staging account. The project owner reports a completed sign-in. Both roles, sign-out and a long session have not been tried  |
-| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with real speech**                                                                |
-| Sprites and connectors | An earlier version runs on a private Sprite, with the agent on the Gemini connector                                                                              |
-| Pinecone, Box, reports | Absent. [Proposed split for Pinecone](../team-workflow.md#unresolved-ownership)                                                                                  |
+| Integration            | State                                                                                                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                                                                                                                      |
+| AI model               | Working through the Sprites connector, with memory                                                                                                                                           |
+| WorkOS                 | Configured on the private Sprite with a staging account. The project owner reported a completed sign-in with an earlier version. Both roles, sign-out and a long session have not been tried |
+| Deepgram               | Working through the Sprites connector with synthetic voices. **Not tried with a person's voice**                                                                                             |
+| Sprites and connectors | `3974b3c` runs on a private Sprite, with the connectors for Gemini and Deepgram                                                                                                              |
+| Pinecone, Box, reports | Absent. [Proposed split for Pinecone](../team-workflow.md#unresolved-ownership)                                                                                                              |
 
 ## Final backend review
 
@@ -36,6 +36,20 @@ atomic and happen once, providers have deadlines, and no key, token, name or tra
 
 Accepted, and recorded: one organization for each server; a session ended in WorkOS works until its
 access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
+
+## Deployed version
+
+2026-12-28, `3974b3c` on the Sprite `myside-api`, [updated as described](deployment.md#update-a-running-sprite):
+
+| Part                            | Result                                                                                                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data                            | Version 4 to 6. Three accounts, the session, orders and records unchanged, also after a cold stop                                                                                            |
+| Access                          | From outside, 302 to Fly.io, or 401. Inside, every record needs a session, demo sign-in is 404, another site's request 403                                                                   |
+| WorkOS                          | Configured on the private Sprite with a staging account. The project owner reported a completed sign-in with an earlier version. Both roles, sign-out and a long session have not been tried |
+| Agent                           | 28 of 29 checks through the API with the real Gemini, on a throwaway database. In the other, it asked a question that was not needed                                                         |
+| Memory, for the AI area         | Its live evaluation, 8 of 13 scenarios, among them all with "Put the urgent tasks first": 8 passed, no failure of the provider. Its own page still lists these as open                       |
+| Speech                          | Synthetic voices: three English sentences right. Of four short Egyptian Arabic ones, the word for trays was wrong in both that had it, right with `DEEPGRAM_KEYTERMS`                        |
+| Speed, through a private tunnel | Phone, simulated: sign-in 96 with LCP 2.7 s, landing 95 with 2.2 s. Desktop: 98 with 1.0 s, and 98 with 0.6 s. Accessibility 100 on each                                                     |
 
 ## Before a public address
 

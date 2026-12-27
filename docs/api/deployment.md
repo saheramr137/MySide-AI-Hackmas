@@ -153,8 +153,20 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 The new version is built and tried beside the running one, on a copy of the data. The live database is touched only at the restart. These steps are
 for an app in `~/myside`, whose data is in `~/myside-data`. The [pipeline](pipeline.md) does the same by itself, once it is set up.
 
-Rehearsed on a developer's machine on 2026-12-27, from the last version before stored memory: orders, the oven size, the
-view and the session were unchanged. The older version refused the upgraded file, and worked again with the backup.
+**Done this way on 2026-12-28,** from an unnamed build with version 4 of the database to `3974b3c` with version 6. Nothing was lost, and the app was away for
+a few seconds. The way back was rehearsed on a developer's machine, not on the Sprite.
+
+| On the Sprite `myside-api`      | What it is                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| `~/myside`                      | The live version, a Git clone at the deployed commit                                   |
+| `~/myside-before`               | The version before it, which needs version 4 of the database                           |
+| `~/myside-data/myside.db`       | The live data                                                                          |
+| `~/myside-data/workos.env`      | The variables for sign-in, and `DEEPGRAM_CONNECTOR_URL`. The others are in the service |
+| `~/myside-data/backups`         | Verified copies of the data from before the update, and the earlier `workos.env`       |
+| Checkpoints `v1`, `v2` and `v3` | Before the first version, before this update, and after it                             |
+
+There the file after `--env-file` is `~/myside-data/workos.env`, and the rehearsal also needs the service's other variables, except the
+three that step 4 sets.
 
 **1. Checkpoint,** from your own machine. Note the ID, and see it in the list before you go on:
 
@@ -168,6 +180,7 @@ fly sprites checkpoint list -o my-org -s myside
 ```sh
 git clone https://github.com/saheramr137/MySide-AI-Hackmas.git ~/myside-next && cd ~/myside-next
 git log -1 --format=%H
+export PATH=~/.local/share/mise/installs/node/24.24.0/bin:$PATH   # The Node.js of the service. The default there is 26.
 npm ci && npm run build
 [ -f ~/myside/.env ] && cp -p ~/myside/.env .env
 ```
