@@ -32,7 +32,7 @@ export function LandingPage() {
             <LivingThreads isMoving={worlds.isMoving} />
           </Suspense>
         </div>
-        <header className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 ps-5 pe-3 sm:px-8">
+        <header className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-x-4 ps-5 pe-3 sm:px-8">
           <p className="flex items-center gap-2.5 text-lg font-semibold">
             <Mark className="size-7" />
             MySide

@@ -25,7 +25,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
   return (
     <div className="mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
-      <header className="flex h-16 shrink-0 items-center justify-between gap-2 ps-4 pe-2 lg:h-auto lg:w-23 lg:flex-col lg:px-2 lg:py-5">
+      <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 ps-4 pe-2 lg:flex-nowrap lg:w-23 lg:flex-col lg:px-2 lg:py-5">
         <div className="flex items-center gap-2 sm:gap-3 lg:flex-col lg:gap-7">
           <p>
             <Mark className="size-7 lg:size-8" />
@@ -55,7 +55,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
       {agent && (
         <aside
           aria-labelledby="agent-title"
-          className="hidden w-88 shrink-0 2xl:w-96 flex-col lg:flex"
+          className="hidden w-[min(22rem,35vw)] shrink-0 flex-col lg:flex 2xl:w-96"
         >
           <h2 id="agent-title" className="flex items-center gap-2.5 px-5 pt-6 pb-4 font-semibold">
             <Mark className="size-5" />
