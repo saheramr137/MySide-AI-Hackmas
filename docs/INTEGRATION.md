@@ -12,18 +12,18 @@ Last checked against GitHub: 2026-12-27.
 
 ## Pull requests
 
-None is open once the PR that carries this version is merged. Everything reached `main` on 2026-12-27 with merge commits, each
+None is open once #35, which carries this version, is merged. Everything reached `main` on 2026-12-27 with merge commits, each
 after CI passed on the exact commit:
 
-| PR                     | What it brought                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
-| #8 with #9             | SQLite, orders, sessions, permissions, trays, views, previews, and the web app on them                        |
-| #11, #16               | Preferences and settings, sign-in page, shared "Just baked" updates                                           |
-| #20 with #21 and #27   | Safer storage, stored preferences, WorkOS, transcription, compressed files, reset command                     |
-| #24, #29               | The Gemini agent, connected to the preview endpoint                                                           |
-| #33, #34               | The agent's memory, and its contracts                                                                         |
-| #13, #31, #30          | More ViewSpec tests, contest requirements, a deployment pipeline that is off                                  |
-| Memory and integration | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below |
+| PR                   | What it brought                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| #8 with #9           | SQLite, orders, sessions, permissions, trays, views, previews, and the web app on them                        |
+| #11, #16             | Preferences and settings, sign-in page, shared "Just baked" updates                                           |
+| #20 with #21 and #27 | Safer storage, stored preferences, WorkOS, transcription, compressed files, reset command                     |
+| #24, #29             | The Gemini agent, connected to the preview endpoint                                                           |
+| #33, #34             | The agent's memory, and its contracts                                                                         |
+| #13, #31, #30        | More ViewSpec tests, contest requirements, a deployment pipeline that is off                                  |
+| #35                  | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 

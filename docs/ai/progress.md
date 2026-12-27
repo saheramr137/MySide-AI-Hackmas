@@ -1,16 +1,16 @@
 # AI and simulation progress
 
-**Next:** connect the agent and its memory with the API area. MS-D02-04 is on `main`, and
-MS-D02-01 arrives with PR #13.
+**Next:** repeat the five live memory cases about "urgent first", then try the memory lifecycle in the app with the real model.
+The agent and its memory are connected and on `main`.
 
-| Task      | Status      | Branch                                                |
-| --------- | ----------- | ----------------------------------------------------- |
-| MS-D02-01 | Implemented | PR #13                                                |
-| MS-D02-02 | Verified    | `main`, PR #14                                        |
-| MS-D02-03 | Verified    | `main`, PR #14                                        |
-| MS-D02-04 | In progress | `feature/ms-d02-04-agent-interpreter`, PR #24         |
-| MS-D02-05 | In progress | `feature/ms-d02-05-personal-memory`, on top of PR #24 |
-| MS-D02-06 | Planned     |                                                       |
+| Task      | Status      | Branch                       |
+| --------- | ----------- | ---------------------------- |
+| MS-D02-01 | Verified    | `main`, PR #13               |
+| MS-D02-02 | Verified    | `main`, PR #14               |
+| MS-D02-03 | Verified    | `main`, PR #14               |
+| MS-D02-04 | Implemented | `main`, PRs #24 and #29      |
+| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35 |
+| MS-D02-06 | Planned     |                              |
 
 ## Useful starting points
 

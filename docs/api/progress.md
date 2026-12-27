@@ -68,7 +68,7 @@ has, and can reset the demonstration.
 
 ## Verification evidence
 
-Before the merge of stored memory (2026-12-27, Windows 11, Node.js 24), after a clean `npm ci`: `npm run check` passed with 102 contract, 675 API and 70 web tests, and
+Before the merge of stored memory (2026-12-27, Windows 11, Node.js 24), after a clean `npm ci`: `npm run check` passed with 147 contract, 675 API and 70 web tests, and
 `npm run test:e2e` with 102 in both ways of serving. The sections below were written on earlier branches, and all of them are on `main` now.
 
 Storage hardening on `feature/ms-d03-01-backend-hardening`, on top of the draft in PR #8 (2026-12-27, Windows 11,
