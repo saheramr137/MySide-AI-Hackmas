@@ -1,31 +1,21 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiErrorResponseSchema, OrdersResponseSchema } from "@myside/contracts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { createApp, type AppOptions } from "../src/app.js";
-
-async function start(options?: AppOptions): Promise<{ server: Server; url: string }> {
-  const server = createApp(options).listen(0, "127.0.0.1");
-  await new Promise<void>((resolve, reject) => {
-    server.once("listening", resolve);
-    server.once("error", reject);
-  });
-  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
-}
-
-const stop = (server: Server) => new Promise<void>((resolve) => server.close(() => resolve()));
+import { startServer, type Client, type TestServer } from "./server.js";
 
 describe("API", () => {
-  let server: Server;
+  let server: TestServer;
   let url: string;
+  let baker: Client;
 
   beforeAll(async () => {
-    ({ server, url } = await start());
+    server = await startServer();
+    ({ url } = server);
+    baker = await server.signIn("baker");
   });
-  afterAll(() => stop(server));
+  afterAll(() => server.stop());
 
   test("GET /api/health returns ok and ignores query strings", async () => {
     const res = await fetch(`${url}/api/health?x=1`);
@@ -35,9 +25,10 @@ describe("API", () => {
   });
 
   test("GET /api/orders returns the exact synthetic data", async () => {
-    const res = await fetch(`${url}/api/orders`);
+    const res = await baker.get("/api/orders");
     expect(res.status).toBe(200);
-    expect(OrdersResponseSchema.parse(await res.json())).toEqual({
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(OrdersResponseSchema.parse(res.body)).toEqual({
       demoClock: "16:40",
       recordsVersion: 1,
       orders: [
@@ -53,7 +44,7 @@ describe("API", () => {
     ["unknown non-API route", "GET", "/unknown"],
     ["unsupported method", "POST", "/api/orders"],
   ])("%s returns a structured 404", async (_name, method, path) => {
-    const res = await fetch(url + path, { method });
+    const res = await fetch(url + path, { method, headers: { cookie: baker.cookie } });
     expect(res.status).toBe(404);
     expect(ApiErrorResponseSchema.parse(await res.json()).error.code).toBe("NOT_FOUND");
   });
@@ -72,17 +63,18 @@ describe("API", () => {
 });
 
 describe("serving the built web app", () => {
-  let server: Server;
+  let server: TestServer;
   let url: string;
   let dir: string;
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "myside-web-"));
     await writeFile(join(dir, "index.html"), "<!doctype html><title>shell</title>");
-    ({ server, url } = await start({ webDistDir: dir }));
+    server = await startServer({ webDistDir: dir });
+    ({ url } = server);
   });
   afterAll(async () => {
-    await stop(server);
+    await server.stop();
     await rm(dir, { recursive: true });
   });
 
@@ -92,8 +84,11 @@ describe("serving the built web app", () => {
     expect(await res.text()).toContain("shell");
   });
 
-  test.each(["/api/unknown", "/assets/missing.js"])("%s is still a 404", async (path) => {
+  test.each([
+    ["/api/unknown", 401],
+    ["/assets/missing.js", 404],
+  ])("%s is never the HTML shell", async (path, status) => {
     const res = await fetch(url + path, { headers: { accept: "text/html" } });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(status);
   });
 });

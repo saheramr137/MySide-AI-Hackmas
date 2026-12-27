@@ -6,15 +6,49 @@ shared updates). PR #7 is closed, because PR #14 put the AI area's own version o
 tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
 the sample agent.
 
-| Task      | Status      | Branch                                                                                   |
-| --------- | ----------- | ---------------------------------------------------------------------------------------- |
-| MS-00     | Verified    | `main`                                                                                   |
-| MS-D01-01 | Verified    | `main`                                                                                   |
-| MS-D01-02 | Verified    | `main`                                                                                   |
-| MS-D01-03 | Blocked     | `main`: interface done; needs the real agent and transcription                           |
-| MS-D01-04 | In progress | PR #9; preferences and settings are stacked on it                                        |
-| MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
-| MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
+| Task      | Status      | Branch                                                                    |
+| --------- | ----------- | ------------------------------------------------------------------------- |
+| MS-00     | Verified    | `main`                                                                    |
+| MS-D01-01 | Verified    | `main`                                                                    |
+| MS-D01-02 | Verified    | `main`                                                                    |
+| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch          |
+| MS-D01-04 | In progress | `feature/ms-d01-04-workspace-integration`: all but preferences            |
+| MS-D01-05 | Blocked     | Same branch: sign-in, sessions, offline; settings need stored preferences |
+| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)       |
+
+## Blockers
+
+| Blocked                                       | Needs                                                                                                                                                                     | From     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Merging the integration branch                | Agreement on PR #8, recorded there                                                                                                                                        | API      |
+| Saving preferences and personal settings, A14 | A SQLite preference store. The [interface](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8107583546) is on PR #8, the endpoints and page on PR #11 | API      |
+| Interpretation of free requests               | A model provider and account (MS-D02-04)                                                                                                                                  | Team, AI |
+| Transcription                                 | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                  | API      |
+| Sign-in on a public address                   | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                           | API      |
+
+## MS-D01-04, 05, 06 — Integration
+
+On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #8 (2026-12-27).
+Not merged, so none of these tasks is complete.
+
+| Scenario | Evidence, on the integration branch                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| A1, A7   | API tests against the hand-written trays                                                              |
+| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once      |
+| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel |
+| A8       | Browser: the owner's view stays the same. API tests for isolation                                     |
+| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test       |
+| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                 |
+| A11      | Browser: tasks and orders through one renderer                                                        |
+| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                      |
+| A13      | Browser: both languages, themes and sizes, with axe on every state                                    |
+| A14      | PR #11; nothing is stored yet                                                                         |
+
+Also tested: sign-in, sign-out, an ended session, and nothing of one person shown to the next. Each browser
+test starts its own API with a new database, so tests cannot affect each other.
+
+Still to do by a person: a screen reader pass, a physical microphone, browsers other than Chromium, and a
+fluent Arabic reader for the wording.
 
 ## MS-D01-05 — Public landing page and shared identity
 
@@ -68,8 +102,8 @@ This replaced "Keep with 2 hidden" for urgent work: that button used to approve 
 
 ## MS-D01-03 — Agent panel, voice and approval
 
-The interface is implemented and tested against a sample agent (2026-12-27). **There is no real agent or
-transcription yet, so this task is not complete.**
+The interface was first tested against a sample agent (2026-12-27), since replaced by the API. **There is no
+model or transcription yet, so this task is not complete.**
 
 | Part                        | Evidence                                                                                  |
 | --------------------------- | ----------------------------------------------------------------------------------------- |
@@ -79,9 +113,6 @@ transcription yet, so this task is not complete.**
 | Failures                    | Unit tests: denied, missing, unsupported, failed, not connected. Typing works after each  |
 | Proposal, risk, alternative | Browser test: full trays shows 12 of 14 and the 2 hidden; the alternative shows 14        |
 | Approve, choose, cancel     | Browser tests. Cancelling leaves `GET /api/orders` unchanged                              |
-
-The sample's numbers are the contract fixtures, written by hand from the scenarios. Nothing is allocated or
-simulated.
 
 Not tested: a physical microphone, and browsers other than Chromium.
 
@@ -115,12 +146,6 @@ Verified 2026-12-27.
 | Contained fallback (A12)              | Unknown components, unknown fields and a component that crashes                        |
 | No generated markup or code executed  | Markup in data appears as text, and extra configuration properties are refused         |
 
-Temporary parts, not finished functionality:
-
-- `features/agent/sample` answers a few fixed requests. MS-D01-03 replaces it.
-- `features/workspace/kept-views.tsx` remembers views until reload. MS-D01-04 replaces it.
-- Tasks come from a fixture. Orders come from the API, which still serves a fixture.
-
 ## MS-D01-01 — Design system, app shell and first task view
 
 Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
@@ -132,8 +157,6 @@ Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
 | Table to urgent-first cards, then cancel | Browser test: the original order and all three tasks return                  |
 | Temporary local configuration            | Since replaced by ViewSpec                                                   |
 | Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                               |
-
-A kept view lasts only until reload.
 
 ## MS-00 — Engineering foundation
 

@@ -67,11 +67,19 @@ AssessedView (view, data, simulation, risks) --> adapters/assessed-view --> Data
 ## The agent interface
 
 The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`):
-`preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text. A
-labelled sample implements it today with the example payloads from contracts. To connect the real agent,
-implement both methods with `apiRequest` and delete `features/agent/sample`.
+`preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text.
+`api-agent.ts` implements both with the API. `AgentPort.limits` tells people what the agent cannot do yet;
+remove it when a real model interprets requests.
 
 A proposal is held apart from the kept view, so cancelling never has to undo anything.
+
+## Shared data in the browser
+
+- Every query is in `apps/web/src/lib/queries.ts`. Orders, tasks and the saved view are read again every few
+  seconds, so people see each other's work without reloading.
+- `SessionGate` shows sign-in or the app. Changing person removes everything loaded for the last one.
+- An action sends its ID from `useActionId`, which repeats it when the same action is retried.
+- The renderer knows no operations. A page passes `renderAction`, as `orders-page.tsx` does for trays.
 
 ## Conventions
 

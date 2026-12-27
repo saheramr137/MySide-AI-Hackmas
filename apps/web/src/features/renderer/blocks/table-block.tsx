@@ -6,7 +6,7 @@ import { FieldValueView } from "./field-value";
 
 const cell = "px-2.5 text-start first:ps-4 last:pe-4 @md:px-4 @md:first:ps-5 @md:last:pe-5";
 
-export function TableBlock({ dataset, fields, records }: BlockProps) {
+export function TableBlock({ dataset, fields, records, renderAction }: BlockProps) {
   const { t } = useI18n();
 
   const row = (record: DataRecord, hidden = false) => (
@@ -30,6 +30,7 @@ export function TableBlock({ dataset, fields, records }: BlockProps) {
           <FieldValueView value={record.values[field.key]} hidden={hidden} />
         </td>
       ))}
+      {renderAction && <td className={`${cell} py-4`}>{!hidden && renderAction(record.id)}</td>}
     </tr>
   );
 
@@ -48,6 +49,11 @@ export function TableBlock({ dataset, fields, records }: BlockProps) {
                 {field.label}
               </th>
             ))}
+            {renderAction && (
+              <th scope="col" className={cell}>
+                <span className="sr-only">{t.view.actions}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>

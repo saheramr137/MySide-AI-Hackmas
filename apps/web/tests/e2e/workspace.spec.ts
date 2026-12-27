@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./app";
 
 const ORIGINAL = ["Prepare notes", "Review proposal", "Update tracker"];
 const URGENT_FIRST = ["Review proposal", "Prepare notes", "Update tracker"];
