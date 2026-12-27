@@ -1,8 +1,7 @@
-import type { Order } from "@myside/contracts";
+import { minutesUntil, type Order } from "@myside/contracts";
 import type { CSSProperties } from "react";
 import { MAX_MARKS, seriesColor } from "@/components/units";
 import { useI18n } from "@/i18n/i18n";
-import { minutesUntil } from "@/lib/clock";
 
 /** Enough to see what is coming; the records below hold the rest. */
 const MAX_STOPS = 4;

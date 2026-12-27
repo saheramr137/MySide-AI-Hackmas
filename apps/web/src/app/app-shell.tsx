@@ -1,9 +1,13 @@
-import { ListChecks, ShoppingBag, type LucideIcon } from "lucide-react";
+import { cn } from "cn";
+import { ListChecks, Settings, ShoppingBag, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Mark } from "@/components/mark";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
+import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
 
 interface AppShellProps {
@@ -21,11 +25,12 @@ interface AppShellProps {
  */
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
+  const language = useLanguage();
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
       <header className="flex h-16 shrink-0 items-center justify-between gap-2 ps-4 pe-2 lg:h-auto lg:w-22 lg:flex-col lg:px-2 lg:py-5">
-        <div className="flex items-center gap-3 lg:flex-col lg:gap-7">
+        <div className="flex items-center gap-2 sm:gap-3 lg:flex-col lg:gap-7">
           <p>
             <Mark className="size-7 lg:size-8" />
             <span className="sr-only">MySide</span>
@@ -40,11 +45,32 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           </nav>
         </div>
         <div className="flex lg:flex-col lg:gap-1">
-          <LanguageToggle />
-          <ThemeToggle />
+          <LanguageToggle onChoose={language.choose} />
+          {/* On a phone these two are in settings. */}
+          <div className="contents max-sm:hidden">
+            <ThemeToggle />
+          </div>
+          <Button asChild variant="ghost" size="icon" className="lg:self-center">
+            <NavLink
+              to="/settings"
+              aria-label={t.settings.title}
+              title={t.settings.title}
+              className="aria-[current=page]:bg-accent"
+            >
+              <Settings aria-hidden />
+            </NavLink>
+          </Button>
+          <div className="contents max-sm:hidden">
+            <SignOutButton />
+          </div>
         </div>
       </header>
-      <main className="min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised">
+      <main
+        className={cn(
+          "min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised",
+          !agent && "lg:me-2.5",
+        )}
+      >
         {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
           {children}
@@ -80,7 +106,7 @@ function WorkspaceLink({ to, icon: Icon, children }: WorkspaceLinkProps) {
   return (
     <NavLink
       to={to}
-      className="focus-ring flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground lg:h-auto lg:w-18 lg:flex-col lg:gap-1.5 lg:px-1 lg:py-2.5 lg:text-xs"
+      className="focus-ring flex h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground sm:px-3 transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground lg:h-auto lg:w-18 lg:flex-col lg:gap-1.5 lg:px-1 lg:py-2.5 lg:text-xs"
     >
       <Icon aria-hidden className="size-5 shrink-0 max-sm:hidden" />
       {children}

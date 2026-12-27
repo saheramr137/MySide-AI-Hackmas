@@ -204,7 +204,8 @@ describe("voice requests", () => {
     type("Cards");
     press("Speak");
     await screen.findByText(message);
-    expect(document.activeElement).toBe(box());
+    // Focus follows in an effect, just after the message appears.
+    await waitFor(() => expect(document.activeElement).toBe(box()));
     expect(box().value).toBe("Cards");
     press("Send");
     await waitFor(() => expect(onProposal).toHaveBeenCalled());

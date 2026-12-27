@@ -43,19 +43,18 @@ export function AgentPanel({ agent, conversation }: AgentPanelProps) {
               disabled={isThinking}
               onChoose={(example) => send(example)}
             />
-            {agent.sample && (
+            {agent.limits && (
               <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                <Badge>{agent.sample.label}</Badge>
-                <p>{agent.sample.notice}</p>
+                <Badge>{agent.limits.label}</Badge>
+                <p>{agent.limits.notice}</p>
               </div>
             )}
           </div>
         ) : (
-          <ConversationLog
-            conversation={conversation}
-            examples={agent.examples}
-            sampleLabel={agent.sample?.label}
-          />
+          <div className="flex flex-col items-start gap-5 *:w-full">
+            {agent.limits && <Badge className="w-fit!">{agent.limits.label}</Badge>}
+            <ConversationLog conversation={conversation} examples={agent.examples} />
+          </div>
         )}
       </div>
       <div className="px-4 pb-4">

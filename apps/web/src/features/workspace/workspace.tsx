@@ -1,30 +1,37 @@
-import { sumQuantity } from "@myside/contracts";
-import { RotateCcw } from "lucide-react";
+import { canApply, sumQuantity } from "@myside/contracts";
+import { CircleAlert, RotateCcw } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { PresentedView } from "@/adapters/assessed-view";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { DataView } from "@/features/renderer/data-view";
 import { useI18n } from "@/i18n/i18n";
 import { ProposalReview } from "./proposal-review";
-import type { Review, Stage } from "./use-review";
+import type { WorkspaceReview } from "./use-review";
+import { RiskNotice } from "./verdict";
 import { WorkspaceTitle } from "./workspace-title";
 
 interface WorkspaceProps {
   title: string;
   /** What matters about these records right now. Makes way for a proposal while one is reviewed. */
   brief?: ReactNode;
-  shown: PresentedView;
-  isOriginal: boolean;
-  review: Review | null;
-  sampleLabel?: string | undefined;
-  onChoose: (stage: Stage) => void;
+  state: WorkspaceReview;
+  /** An operation on a record of the view in use, by record ID. Never offered in a preview. */
+  renderAction?: ((recordId: string) => ReactNode) | undefined;
   onKeep: () => void;
   onCancel: () => void;
-  onRestore: () => void;
+  onRepeat: (request: string) => void;
 }
 
-export function Workspace(props: WorkspaceProps) {
-  const { title, brief, shown, isOriginal, review } = props;
+export function Workspace({
+  title,
+  brief,
+  state,
+  renderAction,
+  onKeep,
+  onCancel,
+  onRepeat,
+}: WorkspaceProps) {
+  const { shown, current, isOriginal, review } = state;
   const { t, formatNumber } = useI18n();
   const isPreview = review !== null && review.selected.stage !== "now";
 
@@ -33,8 +40,8 @@ export function Workspace(props: WorkspaceProps) {
     const showing = t.view.showing(shown.title);
     const { simulation } = shown;
     if (!simulation || simulation.hidden.length === 0) return showing;
-    const hidden = t.units[simulation.unit](sumQuantity(simulation.hidden), formatNumber);
-    return `${showing} ${t.proposal.hides(hidden)}.`;
+    const hidden = formatNumber(sumQuantity(simulation.hidden));
+    return `${showing} ${t.view.coverage(formatNumber(simulation.shown), formatNumber(simulation.total), hidden)}.`;
   };
 
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -49,7 +56,13 @@ export function Workspace(props: WorkspaceProps) {
     wasReviewing.current = proposal !== undefined;
   }, [proposal]);
 
-  const records = <DataView dataset={shown.dataset} resolved={shown.resolved} />;
+  const records = (
+    <DataView
+      dataset={shown.dataset}
+      resolved={shown.resolved}
+      renderAction={review ? undefined : renderAction}
+    />
+  );
 
   return (
     <section aria-labelledby="workspace-title" className="@container">
@@ -60,9 +73,10 @@ export function Workspace(props: WorkspaceProps) {
           <Button
             variant="link"
             size="inline"
+            disabled={state.isSaving}
             onClick={() => {
               titleRef.current?.focus();
-              props.onRestore();
+              state.restore();
             }}
           >
             <RotateCcw aria-hidden />
@@ -74,15 +88,31 @@ export function Workspace(props: WorkspaceProps) {
         <ProposalReview
           ref={reviewRef}
           review={review}
-          sampleLabel={props.sampleLabel}
-          onChoose={props.onChoose}
-          onKeep={props.onKeep}
-          onCancel={props.onCancel}
+          isSaving={state.isSaving}
+          failed={state.failed}
+          onChoose={state.choose}
+          onKeep={onKeep}
+          onCancel={onCancel}
+          onRepeat={() => onRepeat(review.request)}
         >
           {records}
         </ProposalReview>
       ) : (
         <>
+          {state.failed && (
+            <div role="alert" className="mt-6">
+              <Notice tone="error" icon={CircleAlert} title={t.proposal.failed} />
+            </div>
+          )}
+          {current && current.risks.length > 0 && (
+            <div className="mt-6">
+              <RiskNotice
+                assessed={current}
+                blocked={!canApply(current)}
+                title={canApply(current) ? t.proposal.warningTitle : t.proposal.savedRiskTitle}
+              />
+            </div>
+          )}
           {brief && <div className="mt-8">{brief}</div>}
           <div className="mt-8 overflow-hidden rounded-xl border">{records}</div>
         </>

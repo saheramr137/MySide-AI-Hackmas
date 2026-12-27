@@ -10,6 +10,7 @@ import {
   type Tray,
   type ViewSpec,
 } from "@myside/contracts";
+import { assertUniqueOrders } from "../orders/unique-orders.js";
 import { allocateTrays } from "../trays/allocate.js";
 
 /** Everything a view is judged against. Assessing never changes it. */
@@ -35,6 +36,7 @@ export function assessView(view: ViewSpec, situation: Situation): AssessedView {
         risks: [],
       };
     case "orders": {
+      assertUniqueOrders(orders);
       const total = openCookies(orders);
       return {
         view,
