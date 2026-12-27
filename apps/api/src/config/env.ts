@@ -60,6 +60,21 @@ const SpeechSchema = z
         })
         .optional(),
     ),
+    /** Separated by commas. Off by default, because Deepgram charges extra for them. */
+    DEEPGRAM_KEYTERMS: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .transform((list) =>
+          list
+            .split(",")
+            .map((term) => term.trim())
+            .filter(Boolean),
+        )
+        // Deepgram refuses more than 500 tokens, and advises 20 to 50 terms.
+        .refine((terms) => terms.length <= 50 && terms.every((term) => term.length <= 40))
+        .optional(),
+    ),
     DEEPGRAM_API_KEY: z.preprocess(emptyAsUnset, z.string().min(20).optional()),
   })
   .refine((speech) => !(speech.DEEPGRAM_CONNECTOR_URL && speech.DEEPGRAM_API_KEY), {

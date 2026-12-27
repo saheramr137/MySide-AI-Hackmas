@@ -94,3 +94,13 @@ test("the daily limit is a number from 0, which stops every request", () => {
   expect(() => loadEnv({ DAILY_REQUEST_LIMIT: "-1" })).toThrow(/: DAILY_REQUEST_LIMIT$/);
   expect(() => loadEnv({ DAILY_REQUEST_LIMIT: "many" })).toThrow(/: DAILY_REQUEST_LIMIT$/);
 });
+
+test("words to listen for are a short list, and unset by default", () => {
+  expect(loadEnv({ DEEPGRAM_KEYTERMS: "" }).DEEPGRAM_KEYTERMS).toBeUndefined();
+  expect(loadEnv({ DEEPGRAM_KEYTERMS: "صواني, trays,," }).DEEPGRAM_KEYTERMS).toEqual([
+    "صواني",
+    "trays",
+  ]);
+  const tooMany = Array.from({ length: 51 }, () => "tray").join();
+  expect(() => loadEnv({ DEEPGRAM_KEYTERMS: tooMany })).toThrow(/: DEEPGRAM_KEYTERMS$/);
+});

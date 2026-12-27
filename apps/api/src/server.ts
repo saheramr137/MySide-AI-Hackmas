@@ -31,10 +31,14 @@ const identity =
   });
 if (!identity && !demoSignIn) console.warn("Nobody can sign in: WorkOS is not configured");
 
-const { DEEPGRAM_CONNECTOR_URL, DEEPGRAM_API_KEY } = env;
+const { DEEPGRAM_CONNECTOR_URL, DEEPGRAM_API_KEY, DEEPGRAM_KEYTERMS } = env;
 const transcribe =
   DEEPGRAM_CONNECTOR_URL || DEEPGRAM_API_KEY
-    ? deepgram({ baseUrl: DEEPGRAM_CONNECTOR_URL ?? DEEPGRAM_URL, apiKey: DEEPGRAM_API_KEY })
+    ? deepgram({
+        baseUrl: DEEPGRAM_CONNECTOR_URL ?? DEEPGRAM_URL,
+        apiKey: DEEPGRAM_API_KEY,
+        keyterms: DEEPGRAM_KEYTERMS,
+      })
     : undefined;
 
 const { GEMINI_API_KEY, GEMINI_MODEL } = env;
