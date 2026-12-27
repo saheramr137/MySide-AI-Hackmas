@@ -1,11 +1,11 @@
 # AI and simulation progress
 
-**Next:** connect the agent and its memory with the API area. MS-D02-04 is in PR #24 and MS-D02-01 in PR #13, both
-still open.
+**Next:** connect the agent and its memory with the API area. MS-D02-04 is on `main`, and
+MS-D02-01 arrives with PR #13.
 
 | Task      | Status      | Branch                                                |
 | --------- | ----------- | ----------------------------------------------------- |
-| MS-D02-01 | Planned     |                                                       |
+| MS-D02-01 | Implemented | PR #13                                                |
 | MS-D02-02 | Verified    | `main`, PR #14                                        |
 | MS-D02-03 | Verified    | `main`, PR #14                                        |
 | MS-D02-04 | In progress | `feature/ms-d02-04-agent-interpreter`, PR #24         |
@@ -21,6 +21,41 @@ still open.
   `feature/ms-d02-05-memory-contracts`. They wait for the agreement of the API and Web areas. The agent is in PR #33.
   `npm run check` passed on 2026-12-27: 102 contract, 40 API and 58 web tests. Merged in a copy with #33, #29 and #16, 627 API
   and 66 web tests passed.
+
+## MS-D02-01 — Confirm ViewSpec
+
+Reviewed 2026-12-27. The schema needed no change. It stays **Baseline** in [contracts](../contracts.md):
+approval needs the open points below.
+
+| Criterion                               | State                                                                                                                                                                |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Demonstration requests expressible      | Yes: full trays, the pickup exception, trays of five, biggest orders, earliest pickup, urgent tasks                                                                  |
+| Structured output from the schema       | JSON Schema is generated, with closed objects, field lists and limits. Not tried with a provider: none is chosen                                                     |
+| Rules missing from the generated schema | Zod's JSON Schema output omits the custom refinement against repeated fields. `ViewSpecSchema` enforces it, so model output must always be parsed with it afterwards |
+| Approved in contracts                   | Open                                                                                                                                                                 |
+
+Tests: `packages/contracts/tests/view-spec.test.ts` adds 45 cases to the 49 that existed. They cover
+numeric limits, nested unknown properties, invalid source and field combinations, authority fields, JSON
+round trips, the generated JSON Schema, workspace sources and fixture isolation.
+
+### Findings
+
+- **Sort direction follows rank, not importance.** `asc` on `priority` is urgent first; `desc` is urgent
+  last. `asc` on `filled` is fullest first and on `baked` is fewest left first, because both sort by what
+  is left. Checked by running the web adapters and renderer. Neither the schema nor the generated JSON
+  Schema says so, so MS-D02-04 must tell the model, or it will guess.
+- **Provider support is unknown.** The generated schema has `oneOf` at its root, optional properties and
+  numeric limits, which some structured-output modes restrict. Check this when the provider is chosen.
+- **The workspace is not part of a ViewSpec.** `ViewResponseSchema` accepts a tray view for the tasks
+  workspace, so the server must check `WORKSPACE_SOURCES`. PR #8 does, on preview and on apply.
+- **Stored views are parsed again when read** (PR #8). Narrowing the schema later would make saved views
+  unreadable, so that needs a new `schemaVersion` and a migration.
+- Tray fixtures share nested objects. Parse or copy them before changing one.
+
+### Integration with the draft PRs
+
+`view-spec.ts` is identical on `main` and in PRs #7, #8 and #9, and all 94 contract tests pass with each
+PR's contracts. The PRs only add to other contract files.
 
 ## MS-D02-02 and MS-D02-03 — Allocation and simulation
 
