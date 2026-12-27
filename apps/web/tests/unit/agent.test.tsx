@@ -124,6 +124,23 @@ describe("typed requests", () => {
     expect(onProposal).not.toHaveBeenCalled();
   });
 
+  test.each([
+    [40, /Wait a minute/],
+    [3600, /for today/],
+  ])("too many requests, with %i seconds to wait, are explained", async (seconds, message) => {
+    const preview = vi
+      .fn<AgentPort["preview"]>()
+      .mockRejectedValueOnce(new ApiError(429, "RATE_LIMITED", "Later", seconds))
+      .mockResolvedValue(failureResponse);
+    setup({ preview });
+    type("Show cards");
+    press("Send");
+    await screen.findByText(message);
+    press("Try again");
+    await screen.findByText(/can't show that yet/);
+    expect(preview.mock.calls[1]?.[0].request).toBe("Show cards");
+  });
+
   test("a request that did not get through can be sent again", async () => {
     const preview = vi
       .fn<AgentPort["preview"]>()
@@ -263,6 +280,7 @@ describe("voice requests", () => {
   test.each([
     ["an unconnected service", new VoiceUnavailableError(), /aren't connected on this server/],
     ["a failed transcription", new Error("500"), /didn't work/],
+    ["too many recordings", new ApiError(429, "RATE_LIMITED", "Later"), /too many recordings/],
   ])("%s keeps what was already typed", async (_name, error, message) => {
     setup({ transcribe: () => Promise.reject(error) });
     type("Cards");

@@ -22,6 +22,13 @@ test("surfaces the API's structured error", async () => {
   await expect(request()).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
 });
 
+test("says how long to wait after too many requests", async () => {
+  const body = '{"error":{"code":"RATE_LIMITED","message":"Later"}}';
+  const response = new Response(body, { status: 429, headers: { "Retry-After": "40" } });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  await expect(request()).rejects.toMatchObject({ code: "RATE_LIMITED", retryAfter: 40 });
+});
+
 test("handles a non-JSON failure such as a proxy error", async () => {
   respondWith("Bad gateway", 502);
   await expect(request()).rejects.toMatchObject({ status: 502, code: "UNKNOWN" });

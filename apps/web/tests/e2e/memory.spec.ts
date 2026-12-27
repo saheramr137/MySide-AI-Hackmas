@@ -126,6 +126,28 @@ test("an outage is not answered with something else, and the request can be repe
   await expect(page.getByRole("group", { name: "Proposed view" })).toBeVisible();
 });
 
+test.describe("when today's requests are used up", () => {
+  test.use({ dailyLimit: "1" });
+
+  test("it says so, keeps the request, and everything else goes on", async ({
+    page,
+    providers,
+  }) => {
+    await page.goto("/tasks");
+    providers.will("propose_view", { view: cards, asked: ["layout"] });
+    await ask(page, "Show cards");
+    await page.getByRole("button", { name: "Keep this view" }).click();
+    await expect(page.getByText(/^Current view: cards/)).toBeVisible();
+
+    await ask(page, "Show a table");
+    await expect(log(page).getByText(/as many requests as it can for today/)).toBeVisible();
+    await expect(log(page)).toContainText("Show a table");
+    expect(providers.requests).toHaveLength(1);
+    await page.reload();
+    await expect(page.getByText(/^Current view: cards/)).toBeVisible();
+  });
+});
+
 test.describe("in Arabic on a phone", () => {
   test.use({ locale: "ar-EG", viewport: { width: 320, height: 640 } });
 

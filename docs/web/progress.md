@@ -33,13 +33,22 @@ except the test that needs a simulated microphone, which only Chromium has.
 
 **Performance** of the production build with the server's own compression, on one Windows 11 machine at its local address:
 
-| Page                       | Lighthouse performance, accessibility | LCP       | CLS   |
-| -------------------------- | ------------------------------------- | --------- | ----- |
-| Landing, desktop           | 100, 100                              | 0.2 s     | 0.009 |
-| Landing, phone (simulated) | 99, 100                               | 1.8 s     | 0     |
-| Sign-in, phone (simulated) | 95, 100                               | **2.9 s** | 0     |
+| Page                       | Lighthouse performance, accessibility | LCP              | CLS   |
+| -------------------------- | ------------------------------------- | ---------------- | ----- |
+| Landing, desktop           | 100, 100                              | 0.2 s            | 0.009 |
+| Landing, phone (simulated) | 99, 100                               | 1.8 s            | 0     |
+| Sign-in, phone (simulated) | 96, 100                               | **2.6 to 2.8 s** | 0     |
 
-The sign-in page misses the 2.5 s target, because the app's code has to arrive first. The deployed address has not been measured.
+The sign-in page still misses the 2.5 s target, because the app's code has to arrive first. It was improved by asking for the workspace's files and
+the session together with the main script (`vite-preload.ts`, `index.html`). Three runs each, with real sign-in configured and never contacted:
+
+| LCP of the sign-in page on a phone      | Before       | After        |
+| --------------------------------------- | ------------ | ------------ |
+| Simulated by Lighthouse                 | 2.8 to 2.9 s | 2.6 to 2.8 s |
+| With the slow connection really applied | 4.0 to 4.1 s | 2.9 to 3.2 s |
+
+What remains is mostly React, the router and the schemas. Preloading `/api/me` as a link was tried and left out: WebKit sent it twice. The
+deployed address has not been measured.
 
 ## MS-D01-04, 05, 06 — Integration
 

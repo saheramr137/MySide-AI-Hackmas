@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
 
 /** Kept in the file's `user_version`. Increase it, and extend `prepareSchema`, with every change below. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 // What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
 const WHITESPACE = `char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198,
@@ -153,6 +153,16 @@ const MEMORY_TABLES = `
   ) STRICT;
 `;
 
+// Requests to paid services in the last day, to limit them. Never what was asked.
+const PROVIDER_REQUESTS_TABLE = `
+  CREATE TABLE provider_requests (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    service TEXT NOT NULL,
+    requested_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX provider_requests_by_time ON provider_requests (service, requested_at);
+`;
+
 export function schemaVersion(db: DatabaseSync): number {
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
   return row.user_version;
@@ -178,6 +188,7 @@ export function prepareSchema(db: DatabaseSync): void {
   if (version < 3) db.exec(SIGN_IN_TABLES);
   if (version < 4) db.exec(QUESTIONS_TABLE);
   if (version < 5) db.exec(MEMORY_TABLES);
+  if (version < 6) db.exec(PROVIDER_REQUESTS_TABLE);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 

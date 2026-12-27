@@ -19,6 +19,22 @@
       if (saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) {
         document.documentElement.classList.add("dark");
       }
+      // Everything but the public page needs these. A build fills in the names: vite-preload.ts.
+      var workspaceFiles = [];
+      if (location.pathname !== "/") {
+        workspaceFiles.forEach(function (href) {
+          var link = document.createElement("link");
+          var isStyle = href.endsWith(".css");
+          link.rel = isStyle ? "preload" : "modulepreload";
+          if (isStyle) link.as = "style";
+          link.crossOrigin = ""; // As the build asks for them. Otherwise each would load twice.
+          link.href = href;
+          document.head.append(link);
+        });
+        // Whether somebody is signed in decides what to show first. Used once, in src/lib/queries.ts.
+        window.earlySession = fetch("/api/me");
+        window.earlySession.catch(function () {}); // Asked again there, and explained if it fails again.
+      }
     </script>
   </head>
   <body>

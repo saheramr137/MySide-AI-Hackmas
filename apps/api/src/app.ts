@@ -34,6 +34,8 @@ export interface AppOptions {
   interpret?: Assistant | undefined;
   /** Turns speech into text. Without it, /api/agent/transcribe does not exist and people type. */
   transcribe?: Transcriber | undefined;
+  /** How often everyone together may use each AI provider in a day. */
+  dailyLimit?: number | undefined;
   /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
   preferences?: PreferenceStore;
   /** Directory of the built web app. Omit to serve the API only. */
@@ -42,7 +44,7 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): Express {
   const { db, demoSignIn, identity, origin, preferences, webDistDir } = options;
-  const { tenantId = "demo", interpret, transcribe } = options;
+  const { tenantId = "demo", interpret, transcribe, dailyLimit } = options;
   const access = { demoSignIn, identity };
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
@@ -53,6 +55,8 @@ export function createApp(options: AppOptions): Express {
       // Another site must not be able to show the app and trick a person into approving something.
       "Content-Security-Policy": "frame-ancestors 'none'",
       "Referrer-Policy": "same-origin",
+      // On a public address, browsers must not even try without encryption.
+      ...(secureCookies && { "Strict-Transport-Security": "max-age=31536000" }),
     });
     next();
   });
@@ -74,6 +78,7 @@ export function createApp(options: AppOptions): Express {
     interpret: interpret ?? interpretPhrases,
     hasModel: interpret !== undefined,
     transcribe,
+    dailyLimit,
   };
   api.use(agentRoutes(db, tenantId, agent), notFound);
   app.use("/api", api);

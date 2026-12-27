@@ -231,6 +231,10 @@ export const en = {
     thinking: "Trying it on your records…",
     questionExpired: "That question is too old to answer. Send your whole request again.",
     unreachable: "MySide couldn't reach the agent. Your request is saved here.",
+    limited: (isLong: boolean): string =>
+      isLong
+        ? "MySide has answered as many requests as it can for today. Everything else still works, and your request is saved here."
+        : "That was a lot of requests at once. Wait a minute, then try again. Your request is saved here.",
     examples: "Try asking",
     answers: "Choose one, or type your answer",
     failure: {
@@ -265,6 +269,7 @@ export const en = {
     unsupported: "This browser can't record audio. Type your request instead.",
     missing: "No microphone was found. Connect one, or type your request.",
     failed: "That recording didn't work. Try again, or type your request.",
+    limited: "That's too many recordings for now. Type your request, or speak again later.",
     unavailable: "Voice requests aren't connected on this server. Type your request instead.",
   },
   view: {
