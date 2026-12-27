@@ -23,6 +23,75 @@ export const en = {
       "Demo accounts work only on the computer that runs MySide, because they need no password.",
     signOut: (name: string) => `Sign out ${name}`,
   },
+  landing: {
+    title: "Same data. Different worlds.",
+    sameData: "Same data.",
+    differentWorlds: "Different worlds.",
+    intro:
+      "Everyone shares the same records. MySide lets each person describe how they want to see them, then tests the change before it's kept.",
+    open: "Open the workspace",
+    seeSafety: "See how a change is tested",
+    example: "Example",
+    nav: { label: "On this page", safety: "How it stays safe", pilot: "Pilot pricing" },
+    worlds: {
+      label: "Choose a view",
+      shared: "One set of records, shared by everyone",
+      names: {
+        pickup: "By pickup time",
+        trays: "Packed into trays",
+        largest: "Largest order first",
+      },
+      whose: {
+        pickup: "What the owner promises customers",
+        trays: "What the baker puts in the oven",
+        largest: "What needs the most work",
+      },
+      caption:
+        "Illustration: 14 cookies for two customers. Only the view changes, never the orders.",
+      pause: "Pause the motion",
+      play: "Play the motion",
+    },
+    story: {
+      title:
+        "A view can hide something that matters. MySide checks before you find out the hard way.",
+      intro: "Follow one request from a bakery at 4:40 PM. Choose a step to see its effect.",
+      steps: "Steps of the example",
+      today: {
+        title: "Today, everything is in sight",
+        text: "14 cookies are due by 5:00 PM.",
+      },
+      asked: {
+        title: "The baker asks for full trays only",
+        text: "It sounds tidy. But John's last 2 cookies don't fill a tray, so 12 stay visible and 2 disappear, 20 minutes before pickup.",
+      },
+      safer: {
+        title: "A safer rule keeps all 14",
+        text: "Partial trays stay when pickup is within 30 minutes. This version can be approved, and the orders stay exactly as they were.",
+      },
+      todayNotice: "This is the view before anyone asks for a change.",
+      caption: "Prepared results shown in the product's own interface. Not a live answer.",
+    },
+    tasks: {
+      title: "A bakery is only the first example.",
+      intro:
+        "The same workspace arranges any shared list. Here, three tasks move from a table to cards with the urgent one first.",
+      label: "Choose a layout",
+      table: "Table",
+      cards: "Cards, urgent first",
+    },
+    start: {
+      title: "See your side of it.",
+      text: "Open the workspace, ask for a view, and compare it before you decide. Nothing changes until you keep it.",
+    },
+    pilot: {
+      title: "Proposed pilot price",
+      price: "$29",
+      per: "per location, per month",
+      note: "A proposal for early pilots, not a subscription you can buy. Nothing here takes a payment.",
+    },
+    status:
+      "MySide is an early prototype that runs on made-up records. No AI model is connected yet, so the agent answers a small set of example requests.",
+  },
   theme: { useLight: "Use light theme", useDark: "Use dark theme" },
   agent: {
     title: "MySide agent",
