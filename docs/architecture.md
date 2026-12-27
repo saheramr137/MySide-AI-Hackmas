@@ -87,7 +87,8 @@ A proposal is held apart from the kept view, so cancelling never has to undo any
   after reading. A search index could only rank these rows later, and an answer from one is never trusted by itself.
 - **Safety comes last and always wins.** A memory fills in what a request leaves open. The view is then simulated and
   checked with `canApply` like any other.
-- **Forgetting** removes the row and the choices it was learned from. No action or log keeps a copy.
+- **Forgetting** removes the row and the choices it was learned from, and the record of the action holds no copy. The preview in which it was
+  suggested is deleted like any other, and the stored answer to an approval may still name a layout or sort that was suggested with it.
 
 ## Shared data in the browser
 
