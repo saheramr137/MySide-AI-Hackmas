@@ -17,6 +17,10 @@ provider. MS-D02-01 is in PR #13.
 - Fixtures: `packages/contracts/src/fixtures`. Contract conventions: [contracts](../contracts.md).
 - Expected results to compare with: `previews.ts` in the fixtures. They are written by hand, not computed.
 - The browser never allocates or simulates; it shows the `AssessedView` it receives.
+- Memory contracts of MS-D02-05: [proposed](../contracts.md#proposed-personal-memory), on
+  `feature/ms-d02-05-memory-contracts`. They wait for the agreement of the API and Web areas. The agent is in PR #33.
+  `npm run check` passed on 2026-12-27: 102 contract, 40 API and 58 web tests. Merged in a copy with #33, #29 and #16, 627 API
+  and 66 web tests passed.
 
 ## MS-D02-02 and MS-D02-03 — Allocation and simulation
 
