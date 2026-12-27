@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
 import { SignOutButton } from "./sign-out-button";
@@ -24,6 +25,7 @@ interface AppShellProps {
  */
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
+  const language = useLanguage();
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
@@ -43,7 +45,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           </nav>
         </div>
         <div className="flex lg:flex-col lg:gap-1">
-          <LanguageToggle />
+          <LanguageToggle onChoose={language.choose} />
           {/* On a phone these two are in settings. */}
           <div className="contents max-sm:hidden">
             <ThemeToggle />
