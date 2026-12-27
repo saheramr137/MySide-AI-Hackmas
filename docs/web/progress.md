@@ -11,7 +11,7 @@ simulation) and PR #8 (API: storage, sessions and services). Until then, `main` 
 | MS-D01-01 | Verified    | `main`                                                                                   |
 | MS-D01-02 | Verified    | `main`                                                                                   |
 | MS-D01-03 | Blocked     | `main`: interface done; needs the real agent and transcription                           |
-| MS-D01-04 | In progress | PR #9; preferences also need a team decision on storage                                  |
+| MS-D01-04 | In progress | PR #9; preferences and settings are stacked on it                                        |
 | MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
 | MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
 
