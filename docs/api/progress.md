@@ -6,7 +6,7 @@
 | Task      | Status      | Branch                                   | What is left                                                      |
 | --------- | ----------- | ---------------------------------------- | ----------------------------------------------------------------- |
 | MS-D03-01 | Implemented | `feature/backend-reliability-and-auth`   | The requirements page, on `feature/ms-d03-01-requirements`        |
-| MS-D03-02 | Implemented | `feature/backend-reliability-and-auth`   | A real WorkOS account, and confirming the roles                   |
+| MS-D03-02 | Implemented | `feature/ms-d03-02-sign-in-result`       | A real WorkOS account, and confirming the roles                   |
 | MS-D03-03 | Verified    | `feature/ms-d03-03-execution-completion` |                                                                   |
 | MS-D03-04 | Implemented | `feature/ms-d03-04-agent-endpoints`      | Real speech in both languages. Understanding free text: MS-D02-04 |
 | MS-D03-05 | In progress | `feature/ms-d03-05-deployment-readiness` | Everything that needs a Sprite. Box and reports need a decision   |
@@ -35,9 +35,11 @@
 
 **Web**
 
-- Update `people.spec.ts:125`, which expects that the oven size cannot be saved.
-- Add a button that opens `/api/session/sign-in` when there are no demo accounts, and a page for a failed callback, which
-  answers with a JSON error now.
+- `people.spec.ts:125` is corrected on PR #11, and PR #21 tests the real preference store. Both are still to be merged.
+- A failed sign-in now returns to `/orders?signin=failed`, or `/orders?signin=denied` for an account without access, where trying
+  again does not help. Any other value should be treated as a failure.
+- The sign-in button needs to know whether real sign-in is available. Proposed addition to `SignInOptionsSchema`, to be agreed
+  before either side builds it: `workos: z.boolean()`. The button opens `/api/session/sign-in`.
 - A reset button needs a request schema in `packages/contracts`. `resetDemonstration` is ready to be called by such an
   endpoint; until then the reset is a command.
 
@@ -94,11 +96,11 @@ To try it, set the variables in `.env.example`, and in the WorkOS dashboard:
 2. Roles: create `owner` and `baker`. The default role `member` has no access.
 3. Create one organization, add each person to it with one of these roles, and use its ID.
 
-Preview, speech and operations, on the last four branches above (2026-12-27).
+Preview, speech and operations, on the branches above (2026-12-27).
 
 | Check                                  | Result                                                                                                                        |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                        | Passed: 49 contract, 255 API and 58 web tests                                                                                 |
+| `npm run check`                        | Passed: 49 contract, 256 API and 58 web tests                                                                                 |
 | `npm run test:e2e`                     | 70 passed, and the same 2 failed: `people.spec.ts:125`, in both ways of serving                                               |
 | A1 to A8, A10 and A14 over HTTP        | `acceptance.test.ts`, `workflow.test.ts` and `preference-store.test.ts`                                                       |
 | Interpreter answers and questions      | `agent-boundary.test.ts`: 11 malformed answers, thrown errors, no answer, and another person's, workspace's or old question   |

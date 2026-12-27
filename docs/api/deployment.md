@@ -10,12 +10,12 @@ for Deepgram.
 
 ## Needed first
 
-| What                                                   | Who provides it | Notes                                                                        |
-| ------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------- |
-| Fly.io organization, `flyctl` 0.5.34 or later          | Project owner   | The owner approves any cost first                                            |
-| Deepgram API key                                       | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project |
-| WorkOS application, organization and roles             | Project owner   | Demo accounts do not work on a public address                                |
-| A button for real sign-in, and a page for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves             |
+| What                                                      | Who provides it | Notes                                                                        |
+| --------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------- |
+| Fly.io organization, `flyctl` 0.5.34 or later             | Project owner   | The owner approves any cost first                                            |
+| Deepgram API key                                          | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project |
+| WorkOS application, organization and roles                | Project owner   | Demo accounts do not work on a public address                                |
+| A button for real sign-in, and a message for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves             |
 
 Recordings are sent with `mip_opt_out=true`, which keeps them out of Deepgram's training and
 [can change the price](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program).
