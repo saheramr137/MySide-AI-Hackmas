@@ -3,6 +3,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
+import { OneSource } from "@/features/landing/one-source";
 import { useWorlds, WorldsControls, WorldsScene } from "@/features/landing/worlds";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
@@ -12,6 +13,7 @@ import { ThemeToggle } from "./theme-toggle";
 const RiskStory = lazy(async () => ({
   default: (await import("@/features/landing/story")).RiskStory,
 }));
+const LivingThreads = lazy(() => import("@/features/landing/living-threads"));
 const TasksExample = lazy(async () => ({
   default: (await import("@/features/landing/story")).TasksExample,
 }));
@@ -23,8 +25,13 @@ export function LandingPage() {
   return (
     <div className="overflow-x-clip">
       <title>{`MySide AI | ${t.landing.title}`}</title>
-      {/* The first screen is lit like a stage, so it is dark in both themes. */}
+      {/* The opening is lit like a stage, so it is dark in both themes. */}
       <div className="dark relative isolate overflow-clip bg-background text-foreground">
+        <div className="pointer-events-none absolute inset-0 -z-20">
+          <Suspense fallback={null}>
+            <LivingThreads isMoving={worlds.isMoving} />
+          </Suspense>
+        </div>
         <header className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 ps-5 pe-3 sm:px-8">
           <p className="flex items-center gap-2.5 text-lg font-semibold">
             <Mark className="size-7" />
@@ -70,6 +77,15 @@ export function LandingPage() {
             <div className="lg:col-span-2">
               <WorldsControls worlds={worlds} />
             </div>
+          </section>
+          <section
+            aria-labelledby="source-title"
+            className="mx-auto max-w-7xl px-5 pt-24 pb-16 sm:px-8 lg:pt-40"
+          >
+            <Heading id="source-title" title={t.landing.source.title}>
+              {t.landing.source.intro}
+            </Heading>
+            <OneSource />
           </section>
         </main>
       </div>
@@ -143,7 +159,7 @@ function OpenWorkspace() {
   const { t } = useI18n();
   return (
     <Button asChild size="large">
-      <Link to="/orders">
+      <Link to="/orders" viewTransition>
         {t.landing.open}
         <ArrowRight aria-hidden className="rtl:-scale-x-100" />
       </Link>
