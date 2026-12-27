@@ -1,11 +1,12 @@
 import { cn } from "cn";
 import { EyeOff } from "lucide-react";
+import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DataRecord, Dataset, FieldDefinition } from "../dataset";
 import { transitionName, type BlockProps } from "./block-props";
 import { FieldValueView } from "./field-value";
 
-export function CardsBlock({ dataset, fields, records }: BlockProps) {
+export function CardsBlock({ dataset, fields, records, renderAction }: BlockProps) {
   return (
     // Columns follow the space the workspace has, not the size of the screen.
     <ul
@@ -13,7 +14,13 @@ export function CardsBlock({ dataset, fields, records }: BlockProps) {
       className="grid gap-4 p-4 sm:p-5 @md:grid-cols-2 @2xl:grid-cols-3"
     >
       {records.map((record) => (
-        <Card key={record.id} dataset={dataset} fields={fields} record={record} />
+        <Card
+          key={record.id}
+          dataset={dataset}
+          fields={fields}
+          record={record}
+          action={renderAction?.(record.id)}
+        />
       ))}
       {dataset.omitted?.map((record) => (
         <Card key={record.id} dataset={dataset} fields={fields} record={record} hidden />
@@ -27,9 +34,10 @@ interface CardProps {
   fields: readonly FieldDefinition[];
   record: DataRecord;
   hidden?: boolean;
+  action?: ReactNode;
 }
 
-function Card({ dataset, fields, record, hidden = false }: CardProps) {
+function Card({ dataset, fields, record, hidden = false, action }: CardProps) {
   const { t } = useI18n();
   // A picture of the contents leads; the facts line up below it.
   const pictures = fields.filter(({ key }) => record.values[key]?.kind === "slots");
@@ -75,6 +83,7 @@ function Card({ dataset, fields, record, hidden = false }: CardProps) {
           ))}
         </dl>
       )}
+      {action}
     </li>
   );
 }

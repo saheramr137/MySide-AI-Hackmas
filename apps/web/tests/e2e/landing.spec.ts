@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./app";
 
 test("the page explains the risk with counts, and leads to the workspace", async ({ page }) => {
   await page.goto("/");

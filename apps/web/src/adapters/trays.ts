@@ -3,15 +3,22 @@ import type { Dataset, SlotGroup } from "@/features/renderer/dataset";
 import type { I18n } from "@/i18n/i18n";
 import { pickupField, pickupValue } from "./pickup";
 
-/** Presents trays that the server has already allocated and filtered. It decides nothing itself. */
+/**
+ * Presents trays that the server has already allocated and filtered. It decides nothing itself.
+ * `roster` is the IDs of all orders, finished ones too, so that an order keeps its color as others finish.
+ */
 export function traysToDataset(
   trays: readonly Tray[],
   hidden: readonly OrderPortion[],
+  roster: readonly string[],
   clock: string,
   { t, formatNumber }: Pick<I18n, "t" | "formatNumber">,
 ): Dataset {
   const orderIds = [
-    ...new Set([...trays.flatMap((tray) => tray.portions), ...hidden].map((p) => p.orderId)),
+    ...new Set([
+      ...roster,
+      ...[...trays.flatMap((tray) => tray.portions), ...hidden].map((p) => p.orderId),
+    ]),
   ];
   const group = (portion: OrderPortion): SlotGroup => ({
     label: portion.customer,
