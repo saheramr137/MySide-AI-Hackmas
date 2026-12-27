@@ -55,3 +55,29 @@ test("demo accounts need this machine, no production, and no real sign-in", () =
   expect(allowsDemoSignIn(loadEnv({ NODE_ENV: "production" }))).toBe(false);
   expect(allowsDemoSignIn(loadEnv(SIGN_IN))).toBe(false);
 });
+
+test.each([
+  ["http://sprite.internal/v1/gateway/deepgram/conn_1", true],
+  ["https://api.sprites.dev/v1/gateway/deepgram/conn_1", true],
+  ["http://127.0.0.1:9000", true],
+  ["http://api.deepgram.com", false],
+  ["http://sprite.internal.example.com", false],
+  ["https://user:secret@api.deepgram.com", false],
+  ["https://api.sprites.dev/?key=secret", false],
+  ["file:///secret", false],
+  ["conn_1", false],
+])("the connector address %s is accepted: %s", (DEEPGRAM_CONNECTOR_URL, accepted) => {
+  const load = () => loadEnv({ DEEPGRAM_CONNECTOR_URL });
+  if (accepted) expect(load()).toMatchObject({ DEEPGRAM_CONNECTOR_URL });
+  else expect(load).toThrow(new Error("Invalid environment variables: DEEPGRAM_CONNECTOR_URL"));
+});
+
+test("speech uses a connector or a key, not both, and neither is required", () => {
+  const DEEPGRAM_API_KEY = "x".repeat(40);
+  const DEEPGRAM_CONNECTOR_URL = "http://sprite.internal/v1/gateway/deepgram/conn_1";
+  expect(loadEnv({ DEEPGRAM_API_KEY })).toMatchObject({ DEEPGRAM_API_KEY });
+  expect(loadEnv({ DEEPGRAM_API_KEY: "" }).DEEPGRAM_API_KEY).toBeUndefined();
+  expect(() => loadEnv({ DEEPGRAM_API_KEY, DEEPGRAM_CONNECTOR_URL })).toThrow(
+    new Error("Invalid environment variables: DEEPGRAM_API_KEY"),
+  );
+});
