@@ -1,0 +1,231 @@
+/* The hero's sculpture: one plate of shared records, and three glass views floating above it.
+   Lengths are in em, and one em is one unit of the arrangement. The hero is always dark, so the light
+   and the glass have one set of values. */
+.worlds {
+  --dir: 1;
+  --glass: rgb(196 190 255 / 0.07);
+  --glass-lit: rgb(196 190 255 / 0.16);
+  --rim: rgb(214 209 255 / 0.28);
+  --rim-lit: rgb(232 229 255 / 0.75);
+  --cast: rgb(0 0 0 / 0.55);
+  --top: 19.5em;
+  position: relative;
+  container-type: inline-size;
+}
+[dir="rtl"] .worlds {
+  --dir: -1;
+}
+.worlds-camera {
+  position: relative;
+  height: 29em;
+  font-size: calc(100cqi / 30);
+  perspective: 95em;
+}
+.worlds-scene {
+  position: absolute;
+  inset-block-start: 15em;
+  inset-inline-start: 1.5em;
+  width: 27em;
+  height: 12em;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(57deg + var(--tilt-y, 0) * 1deg))
+    rotateZ(calc(var(--dir) * -33deg + var(--tilt-x, 0) * 1deg));
+  transition: transform 700ms ease-out;
+}
+
+/* Light: a wide indigo source behind the stack, breathing slowly. */
+.worlds-glow {
+  position: absolute;
+  inset: -8em -12em;
+  background:
+    radial-gradient(38% 42% at 58% 62%, rgb(86 66 255 / 0.55), transparent),
+    radial-gradient(28% 26% at 44% 26%, rgb(190 180 255 / 0.28), transparent);
+  animation: worlds-breathe 14s ease-in-out infinite alternate;
+}
+@keyframes worlds-breathe {
+  to {
+    transform: translate(1.5em, -1em) scale(1.08);
+    opacity: 0.8;
+  }
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.1em;
+  transition:
+    transform 900ms cubic-bezier(0.45, 0, 0.1, 1),
+    background-color 900ms,
+    border-color 900ms;
+}
+.layer-shared {
+  background: #17161f;
+  border: 0.06em solid rgb(150 140 255 / 0.45);
+  box-shadow:
+    0 0.15em 0 #2b2947,
+    0 0.35em 0 #232139,
+    0 0.6em 0 #1b1a2b,
+    0 0 5em 0.5em rgb(91 72 255 / 0.55);
+}
+.layer-view {
+  background: linear-gradient(135deg, var(--sheen, rgb(255 255 255 / 0.05)), transparent 55%)
+    var(--glass);
+  border: 0.06em solid var(--rim);
+  box-shadow: 0 0.12em 0 rgb(170 160 255 / 0.18);
+}
+.layer-view[data-depth="0"] {
+  --sheen: rgb(255 255 255 / 0.16);
+  background-color: var(--glass-lit);
+  border-color: var(--rim-lit);
+  box-shadow:
+    0 0.12em 0 rgb(214 209 255 / 0.5),
+    0 0.26em 0 rgb(150 140 255 / 0.3);
+  transform: translateZ(var(--top));
+}
+.layer-view[data-depth="1"] {
+  transform: translateZ(calc(var(--top) - 6.8em));
+}
+.layer-view[data-depth="2"] {
+  transform: translateZ(calc(var(--top) - 13.2em));
+}
+/* The stack floats: every view hangs on the same slow breath. */
+.worlds-float {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: worlds-float 9s ease-in-out infinite alternate;
+}
+@keyframes worlds-float {
+  to {
+    transform: translateZ(1.2em);
+  }
+}
+.worlds[data-moving="false"] :is(.worlds-glow, .worlds-float) {
+  animation-play-state: paused;
+}
+
+.layer-text {
+  position: absolute;
+  color: #dedbf5;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  /* A caption appears once the pieces have landed, so nothing ever flies across it. */
+  transition: opacity 400ms 850ms;
+}
+.layer-view:not([data-depth="0"]) .layer-text {
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.record,
+.piece,
+.piece-place {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  transform: translate(calc(var(--dir) * var(--x)), var(--y));
+}
+.record {
+  width: 1.2em;
+  height: 1.2em;
+  background: #cfcaf5;
+  box-shadow: 0 0 1em rgb(170 160 255 / 0.8);
+}
+.piece-place {
+  border: 0.09em dashed rgb(214 209 255 / 0.42);
+}
+.layer-view[data-depth="0"] .piece-place {
+  opacity: 0;
+}
+.piece {
+  transform-style: preserve-3d;
+  transform: translate3d(calc(var(--dir) * var(--x)), var(--y), calc(var(--top) + 0.45em));
+  transition: transform 900ms cubic-bezier(0.45, 0, 0.1, 1);
+  transition-delay: calc(var(--order) * 22ms);
+}
+.piece-body {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--unit-foreground);
+  font-weight: 600;
+  line-height: 1;
+  /* A lit rim, then thickness, then a shadow on the glass. */
+  box-shadow:
+    inset 0 0.12em 0.1em rgb(255 255 255 / 0.6),
+    0 0.16em 0 var(--piece-edge),
+    0 0.34em 0 var(--piece-edge),
+    0 0.9em 0.7em -0.1em var(--cast);
+  animation: piece-hop 900ms cubic-bezier(0.45, 0, 0.35, 1) both;
+  animation-delay: calc(var(--order) * 22ms);
+}
+.piece[data-owner="sarah"] {
+  --piece-edge: #6473ad;
+}
+.piece[data-owner="john"] {
+  --piece-edge: #93713a;
+}
+.piece-body > span {
+  font-size: 0.85em;
+}
+@keyframes piece-hop {
+  50% {
+    transform: translateZ(3.5em);
+  }
+}
+
+/* The shared source glows, and lights what stands on it. A gradient, because filters on a moving
+   drawing are painted again on every frame. */
+.source-stage {
+  position: relative;
+  isolation: isolate;
+}
+.source-stage::before {
+  position: absolute;
+  z-index: -1;
+  inset: 45% -10% -22%;
+  background: radial-gradient(closest-side, rgb(86 66 255 / 0.55), transparent);
+  content: "";
+}
+.source-plate {
+  fill: #17161f;
+  stroke: rgb(150 140 255 / 0.55);
+  stroke-width: 0.3;
+}
+
+/* The last screen: the same light, low on the horizon. */
+.landing-horizon {
+  position: absolute;
+  z-index: -1;
+  inset: 20% -10% -45%;
+  background: radial-gradient(50% 50% at 50% 70%, rgb(86 66 255 / 0.5), transparent);
+}
+
+/* The product comes forward and lies flat as it is scrolled into reading position. */
+@supports (animation-timeline: view()) {
+  .come-forward {
+    animation: come-forward linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 85%;
+  }
+}
+@keyframes come-forward {
+  from {
+    transform: perspective(90rem) rotateX(16deg) translateY(3rem) scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .come-forward,
+  .worlds *,
+  .worlds-scene {
+    transition: none !important;
+    animation: none !important;
+  }
+}

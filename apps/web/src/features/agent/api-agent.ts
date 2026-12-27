@@ -1,0 +1,41 @@
+import {
+  PreviewResponseSchema,
+  TranscribeResponseSchema,
+  type WorkspaceId,
+} from "@myside/contracts";
+import type { I18n } from "@/i18n/i18n";
+import { apiPost, apiRequest, hasCode } from "@/lib/api-client";
+import { VoiceUnavailableError, type AgentPort } from "./agent-port";
+
+/** The agent behind the API. */
+export function createApiAgent(
+  workspace: WorkspaceId,
+  { t, locale }: Pick<I18n, "t" | "locale">,
+): AgentPort {
+  return {
+    examples: t.agent.requests[workspace],
+    limits: t.agent.limits,
+    preview: ({ request, answersPreviewId }, signal) =>
+      apiPost(
+        "/api/agent/preview",
+        { workspace, request, locale, answersPreviewId },
+        PreviewResponseSchema,
+        signal,
+      ),
+    transcribe: async (recording, signal) => {
+      try {
+        const { text } = await apiRequest("/api/agent/transcribe", TranscribeResponseSchema, {
+          method: "POST",
+          headers: { "content-type": recording.type },
+          body: recording,
+          signal,
+        });
+        return text;
+      } catch (error) {
+        // The endpoint does not exist until MS-D03-04.
+        if (hasCode(error, "NOT_FOUND")) throw new VoiceUnavailableError();
+        throw error;
+      }
+    },
+  };
+}

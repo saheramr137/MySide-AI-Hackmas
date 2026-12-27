@@ -4,11 +4,13 @@
 to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
-**Current stage:** the interface and the contracts between all parts are ready; the services behind them
-are not. Tasks and bakery orders can be previewed in a new view, compared with a safer version, kept until
-reload, or cancelled, in English and Arabic. The data is synthetic. The agent is a labelled sample that
-answers a few fixed requests with prepared results, and voice can be recorded but not transcribed. There is
-no AI, simulation engine, saved view, database, authentication or partner integration yet.
+**Current stage:** people sign in to a demo account, describe a view, compare the calculated result with
+a safer version, and keep or cancel it, in English and Arabic. Orders, views and sessions are stored, and
+everyone sees the same orders. The data is synthetic. **There is no AI model yet:** the agent understands a
+fixed set of phrases. Voice can be recorded but not transcribed, and there is no real sign-in, stored
+preference or partner integration.
+
+To show it, follow the [demonstration steps](docs/demo.md).
 
 ## Setup
 
@@ -21,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. Tasks and Orders should both list records; Orders come from the API. Vite forwards `/api` to the API on port 3000.
+Open <http://127.0.0.1:5173>, choose "Open the workspace", then an account. Vite forwards `/api` to the API on port 3000.
 
 Defaults work without configuration. To change them, copy `.env.example` to `.env`.
 
@@ -59,11 +61,14 @@ The root commands do this for you.
 | GET    | `/api/health` | `{"status":"ok"}`                                 |
 | GET    | `/api/orders` | Demo clock, orders, version and total (synthetic) |
 
-Errors use `{"error":{"code","message"}}`. The endpoints still to be built are in [contracts](docs/contracts.md).
+Everything except health and sign-in needs a session. Errors use `{"error":{"code","message"}}`. Every
+endpoint and its status is in [contracts](docs/contracts.md).
 
 ## Documentation
 
+- [Integration plan: what exists, where, and the merge order](docs/INTEGRATION.md)
 - [Product and acceptance scenarios](docs/product.md)
+- [Demonstration steps](docs/demo.md)
 - [Architecture](docs/architecture.md)
 - [Contracts: status, rules and examples](docs/contracts.md)
 - [Team ownership and workflow](docs/team-workflow.md)

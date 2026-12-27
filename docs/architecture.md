@@ -67,11 +67,21 @@ AssessedView (view, data, simulation, risks) --> adapters/assessed-view --> Data
 ## The agent interface
 
 The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`):
-`preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text. A
-labelled sample implements it today with the example payloads from contracts. To connect the real agent,
-implement both methods with `apiRequest` and delete `features/agent/sample`.
+`preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text.
+`api-agent.ts` implements both with the API. `AgentPort.limits` tells people what the agent cannot do yet;
+remove it when a real model interprets requests.
 
 A proposal is held apart from the kept view, so cancelling never has to undo anything.
+
+## Shared data in the browser
+
+- Every query is in `apps/web/src/lib/queries.ts`. Orders, tasks and the saved view are read again every few
+  seconds, so people see each other's work without reloading.
+- `SessionGate` shows sign-in or the app. Changing person removes everything loaded for the last one.
+- The person's own language wins over the device's when they sign in. A request to the agent, typed or spoken, can
+  be in either language.
+- An action sends its ID from `useActionId`, which repeats it when the same action is retried.
+- The renderer knows no operations. A page passes `renderAction`, as `orders-page.tsx` does for trays.
 
 ## Conventions
 
@@ -106,11 +116,13 @@ that is part of MS-D03-01.
 
 ## Decisions
 
-| Decision                            | Reason                                                                |
-| ----------------------------------- | --------------------------------------------------------------------- |
-| Node.js 24 LTS                      | Supported by every selected dependency and already in use on the team |
-| TypeScript 6.0, not 7               | `typescript-eslint` 8 supports versions below 6.1                     |
-| jsdom 29, not the latest            | Later versions need Node.js 24.15                                     |
-| Vitest everywhere                   | One test runner; the original `node:test` cases were migrated         |
-| All endpoints under `/api`          | One proxy rule and no clash with page routes                          |
-| Class merging with the `cn` package | The current shadcn/ui default; replaces `clsx` and `tailwind-merge`   |
+| Decision                                        | Reason                                                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 24 LTS                                  | Supported by every selected dependency and already in use on the team                                                                                                     |
+| TypeScript 6.0, not 7                           | `typescript-eslint` 8 supports versions below 6.1                                                                                                                         |
+| jsdom 29, not the latest                        | Later versions need Node.js 24.15                                                                                                                                         |
+| Vitest everywhere                               | One test runner; the original `node:test` cases were migrated                                                                                                             |
+| All endpoints under `/api`                      | One proxy rule and no clash with page routes                                                                                                                              |
+| Class merging with the `cn` package             | The current shadcn/ui default; replaces `clsx` and `tailwind-merge`                                                                                                       |
+| SQLite holds confirmed preferences              | One private, versioned source of truth per person. Pinecone may hold a derived search copy, never settings, permissions or operational data, and the app works without it |
+| The personal locale sets the interface language | The language of a typed or spoken request is independent of it                                                                                                            |
