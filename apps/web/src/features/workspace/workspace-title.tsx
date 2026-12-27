@@ -12,7 +12,7 @@ export function WorkspaceTitle({
       id="workspace-title"
       ref={ref}
       tabIndex={-1}
-      className="focus-ring w-fit rounded-sm text-2xl font-semibold ltr:tracking-tight"
+      className="focus-ring w-fit rounded-sm text-2xl font-semibold"
     >
       {children}
     </h1>

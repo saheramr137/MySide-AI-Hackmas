@@ -53,14 +53,13 @@ export function LandingPage() {
             className="mx-auto grid max-w-7xl px-5 pb-8 sm:px-8 lg:min-h-[calc(100svh-4.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[1fr_auto]"
           >
             <div className="z-10 flex flex-col items-start gap-7 self-center pt-10 lg:py-10">
-              <h1
-                id="landing-title"
-                className="text-display font-semibold rtl:leading-tight ltr:tracking-tighter"
-              >
+              <h1 id="landing-title" className="text-display font-semibold">
                 <span className="block">{t.landing.sameData}</span>
                 <span className="block text-primary">{t.landing.differentWorlds}</span>
               </h1>
-              <p className="max-w-md text-lg text-muted-foreground">{t.landing.intro}</p>
+              <p className="max-w-md text-lg text-pretty text-muted-foreground">
+                {t.landing.intro}
+              </p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <OpenWorkspace />
                 <a
@@ -80,7 +79,7 @@ export function LandingPage() {
           </section>
           <section
             aria-labelledby="source-title"
-            className="mx-auto max-w-7xl px-5 pt-24 pb-16 sm:px-8 lg:pt-40"
+            className="mx-auto max-w-7xl px-5 pt-24 pb-16 sm:px-8 lg:pt-32"
           >
             <Heading id="source-title" title={t.landing.source.title}>
               {t.landing.source.intro}
@@ -90,7 +89,7 @@ export function LandingPage() {
         </main>
       </div>
 
-      <div className="mx-auto flex max-w-7xl flex-col gap-28 px-5 py-24 sm:px-8 lg:gap-44 lg:py-36">
+      <div className="mx-auto flex max-w-7xl flex-col gap-24 px-5 py-20 sm:px-8 lg:gap-36 lg:py-28">
         <section
           id="safety"
           aria-labelledby="safety-title"
@@ -124,16 +123,15 @@ export function LandingPage() {
         <section
           id="pilot"
           aria-labelledby="start-title"
-          className="mx-auto grid max-w-7xl gap-14 px-5 pt-28 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:pt-44"
+          className="mx-auto grid max-w-7xl gap-14 px-5 pt-24 pb-16 sm:px-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:pt-36"
         >
           <div className="flex flex-col items-start gap-8">
-            <h2
-              id="start-title"
-              className="text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug"
-            >
+            <h2 id="start-title" className="text-display-sm font-semibold">
               {t.landing.start.title}
             </h2>
-            <p className="max-w-md text-lg text-muted-foreground">{t.landing.start.text}</p>
+            <p className="max-w-md text-lg text-pretty text-muted-foreground">
+              {t.landing.start.text}
+            </p>
             <OpenWorkspace />
           </div>
           <div className="flex flex-col gap-3 border-t pt-6">
@@ -181,13 +179,10 @@ function HeaderLink({ href, children }: { href: string; children: string }) {
 function Heading({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-5">
-      <h2
-        id={id}
-        className="max-w-4xl text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug"
-      >
+      <h2 id={id} className="max-w-4xl text-display-sm font-semibold">
         {title}
       </h2>
-      <p className="max-w-xl text-lg text-muted-foreground">{children}</p>
+      <p className="max-w-xl text-lg text-pretty text-muted-foreground">{children}</p>
     </div>
   );
 }
