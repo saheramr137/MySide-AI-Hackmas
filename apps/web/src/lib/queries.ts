@@ -1,10 +1,12 @@
 import {
   MeResponseSchema,
   OrdersResponseSchema,
+  PreferencesResponseSchema,
   SignInOptionsSchema,
   TasksResponseSchema,
   ViewResponseSchema,
   type MeResponse,
+  type PreferencesResponse,
   type WorkspaceId,
 } from "@myside/contracts";
 import { MutationCache, QueryCache, QueryClient, queryOptions } from "@tanstack/react-query";
@@ -30,6 +32,20 @@ export const meQuery = queryOptions({
 export const signInOptionsQuery = queryOptions({
   queryKey: ["sign-in-options"],
   queryFn: ({ signal }) => apiRequest("/api/session/options", SignInOptionsSchema, { signal }),
+});
+
+/** The person's confirmed preferences. Null while the server has nowhere to keep them. */
+export const preferencesQuery = queryOptions({
+  queryKey: ["preferences"],
+  queryFn: async ({ signal }): Promise<PreferencesResponse | null> => {
+    try {
+      return await apiRequest("/api/preferences", PreferencesResponseSchema, { signal });
+    } catch (error) {
+      if (hasCode(error, "NOT_FOUND")) return null;
+      throw error;
+    }
+  },
+  staleTime: Infinity,
 });
 
 export const ordersQuery = queryOptions({

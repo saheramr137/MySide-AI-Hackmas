@@ -42,6 +42,7 @@ export async function startServer(options: Partial<AppOptions> = {}) {
         cookie,
         get: (path: string) => send(cookie, "GET", path),
         post: (path: string, body: unknown) => send(cookie, "POST", path, body),
+        patch: (path: string, body: unknown) => send(cookie, "PATCH", path, body),
         delete: (path: string) => send(cookie, "DELETE", path),
       };
     },

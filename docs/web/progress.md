@@ -2,17 +2,18 @@
 
 **Next:** get PR #7 (AI) and PR #8 (API) accepted, changed or replaced by their owners, then merge the web
 integration, which is stacked on them. When an owner's own version replaces a draft, keep the contracts and
-rerun `npm run test:e2e`. After that: preferences and settings, once the blocker below is decided.
+rerun `npm run test:e2e`. Then connect stored preferences and tick
+their boxes.
 
-| Task      | Status      | Branch                                                                    |
-| --------- | ----------- | ------------------------------------------------------------------------- |
-| MS-00     | Verified    | `main`                                                                    |
-| MS-D01-01 | Verified    | `main`                                                                    |
-| MS-D01-02 | Verified    | `main`                                                                    |
-| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch          |
-| MS-D01-04 | In progress | `feature/ms-d01-04-workspace-integration`: all but preferences            |
-| MS-D01-05 | Blocked     | Same branch: sign-in, sessions, offline; settings need stored preferences |
-| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)       |
+| Task      | Status      | Branch                                                                                           |
+| --------- | ----------- | ------------------------------------------------------------------------------------------------ |
+| MS-00     | Verified    | `main`                                                                                           |
+| MS-D01-01 | Verified    | `main`                                                                                           |
+| MS-D01-02 | Verified    | `main`                                                                                           |
+| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch                                 |
+| MS-D01-04 | In progress | `feature/ms-d01-04-preferences`, stacked on the integration branch: waits for stored preferences |
+| MS-D01-05 | Blocked     | Same branches: sign-in, sessions, offline and settings; saving waits for the store               |
+| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)                              |
 
 ## Blockers
 
@@ -20,7 +21,7 @@ rerun `npm run test:e2e`. After that: preferences and settings, once the blocker
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | ViewSpec alignment (`bakery.*` sources, filters, language) | The AI area to publish its change to `view-spec.ts`. Compatibility review: comment on PR #7. Web change: `adapters/assessed-view.ts` and one check in `orders-page.tsx` | AI       |
 | Merging the integration branch                             | Agreement on PR #7 and PR #8, recorded there                                                                                                                            | AI, API  |
-| `/api/preferences` and personal settings, A14              | The [open decision](../team-workflow.md#unresolved-ownership) on where preferences live                                                                                 | Team     |
+| Saving preferences (A14 in the product)                    | The SQLite `PreferenceStore` and passing the oven size to the assessment, as specified on PR #8. The endpoints and the settings page are ready                          | API      |
 | Interpretation of free requests                            | A model provider and account (MS-D02-04)                                                                                                                                | Team, AI |
 | Transcription                                              | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                | API      |
 | Sign-in on a public address                                | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                         | API      |
@@ -30,18 +31,21 @@ rerun `npm run test:e2e`. After that: preferences and settings, once the blocker
 On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #7 and PR #8 (2026-12-27).
 Not merged, so none of these tasks is complete.
 
-| Scenario | Evidence, on the integration branch                                                                   |
-| -------- | ----------------------------------------------------------------------------------------------------- |
-| A1, A7   | API tests against the hand-written trays                                                              |
-| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once      |
-| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel |
-| A8       | Browser: the owner's view stays the same. API tests for isolation                                     |
-| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test       |
-| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                 |
-| A11      | Browser: tasks and orders through one renderer                                                        |
-| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                      |
-| A13      | Browser: both languages, themes and sizes, with axe on every state                                    |
-| A14      | Gap: preferences do not exist                                                                         |
+| Scenario | Evidence, on the integration branch                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A1, A7   | API tests against the hand-written trays                                                                                   |
+| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once                           |
+| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel                      |
+| A8       | Browser: the owner's view stays the same. API tests for isolation                                                          |
+| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test                            |
+| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                                      |
+| A11      | Browser: tasks and orders through one renderer                                                                             |
+| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                                           |
+| A13      | Browser: both languages, themes and sizes, with axe on every state                                                         |
+| A14      | API tests for privacy, stale versions and invalid values, with a test store. Not in the product: no stored preferences yet |
+
+Settings (2026-12-27): language and theme work. The language is saved for the person, and an oven size is saved only
+when they press Save; both are unit-tested against the endpoint's rules. Without a store the page says it cannot save.
 
 Also tested: sign-in, sign-out, an ended session, and nothing of one person shown to the next. Each browser
 test starts its own API with a new database, so tests cannot affect each other.

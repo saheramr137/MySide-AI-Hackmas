@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { SessionProvider } from "@/features/session/session";
 import { SignIn } from "@/features/session/sign-in";
+import { PersonalLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { meQuery } from "@/lib/queries";
 import { LanguageToggle } from "./language-toggle";
@@ -20,6 +21,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     // Keyed by person, so that nothing on screen carries over to the next one.
     return (
       <SessionProvider key={me.data.user.id} me={me.data}>
+        <PersonalLanguage />
         {children}
       </SessionProvider>
     );
