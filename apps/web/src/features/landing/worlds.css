@@ -178,6 +178,25 @@
   }
 }
 
+/* The shared source glows, and lights what stands on it. A gradient, because filters on a moving
+   drawing are painted again on every frame. */
+.source-stage {
+  position: relative;
+  isolation: isolate;
+}
+.source-stage::before {
+  position: absolute;
+  z-index: -1;
+  inset: 45% -10% -22%;
+  background: radial-gradient(closest-side, rgb(86 66 255 / 0.55), transparent);
+  content: "";
+}
+.source-plate {
+  fill: #17161f;
+  stroke: rgb(150 140 255 / 0.55);
+  stroke-width: 0.3;
+}
+
 /* The last screen: the same light, low on the horizon. */
 .landing-horizon {
   position: absolute;
