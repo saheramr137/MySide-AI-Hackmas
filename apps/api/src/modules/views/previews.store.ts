@@ -50,6 +50,19 @@ export function findPreview(db: Database, userId: string, previewId: string) {
   };
 }
 
+/** Fails unless this is a question that this person was asked in this workspace, not too long ago. */
+export function findQuestion(
+  db: Database,
+  userId: string,
+  workspace: WorkspaceId,
+  previewId: string,
+): void {
+  const found = findPreview(db, userId, previewId);
+  if (found.workspace !== workspace || found.response.status !== "question") {
+    throw new HttpError("NOT_FOUND", "There is no such question");
+  }
+}
+
 export function findProposal(
   db: Database,
   userId: string,

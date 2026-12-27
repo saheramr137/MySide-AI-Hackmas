@@ -7,6 +7,7 @@ import { requireSession } from "./middleware/session.js";
 import { agentRoutes } from "./modules/agent/agent.routes.js";
 import type { Interpreter } from "./modules/agent/interpreter.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
+import type { Transcriber } from "./modules/agent/transcriber.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { preferencesRoutes } from "./modules/preferences/preferences.routes.js";
@@ -27,6 +28,8 @@ export interface AppOptions {
   origin?: string | undefined;
   /** Turns requests into views. Tests can replace it. */
   interpret?: Interpreter;
+  /** Turns speech into text. Without it, /api/agent/transcribe does not exist and people type. */
+  transcribe?: Transcriber | undefined;
   /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
   preferences?: PreferenceStore;
   /** Directory of the built web app. Omit to serve the API only. */
@@ -35,11 +38,20 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): Express {
   const { db, demoSignIn, identity, origin, preferences, webDistDir } = options;
-  const { interpret = interpretPhrases } = options;
+  const { interpret = interpretPhrases, transcribe } = options;
   const access = { demoSignIn, identity };
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
   app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      // Another site must not be able to show the app and trick a person into approving something.
+      "Content-Security-Policy": "frame-ancestors 'none'",
+      "Referrer-Policy": "same-origin",
+    });
+    next();
+  });
   app.use(express.json({ limit: "100kb" }));
 
   const api = Router();
@@ -53,7 +65,7 @@ export function createApp(options: AppOptions): Express {
   api.use(requireSession(db, access, secureCookies));
   api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db), traysRoutes(db));
   if (preferences) api.use(preferencesRoutes(preferences));
-  api.use(agentRoutes(db, interpret), notFound);
+  api.use(agentRoutes(db, interpret, transcribe), notFound);
   app.use("/api", api);
 
   if (webDistDir) app.use(webApp(webDistDir));
