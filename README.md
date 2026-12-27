@@ -66,6 +66,7 @@ endpoint and its status is in [contracts](docs/contracts.md).
 
 ## Documentation
 
+- [Integration plan: what exists, where, and the merge order](docs/INTEGRATION.md)
 - [Product and acceptance scenarios](docs/product.md)
 - [Demonstration steps](docs/demo.md)
 - [Architecture](docs/architecture.md)
