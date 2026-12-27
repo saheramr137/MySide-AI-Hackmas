@@ -1,7 +1,8 @@
 import { normalize, WORDS } from "./phrases.js";
 
 /*
- * Finds the few facts in a person's words that a view must not contradict: oven capacities and durations.
+ * Finds the few facts in a person's words that an answer must not contradict: oven capacities, durations,
+ * urgent work first, and whether they speak of all their workspaces or of what is remembered.
  * The model does the understanding; this checks it, and reads only small vocabularies, never sentences.
  * What it does not know, it does not report, so the worst result is a question that was not needed.
  * Covers English, Arabic (also Egyptian) and Arabic in Latin letters.
@@ -239,6 +240,78 @@ export const mentionsTimeOfDay = (text: string) =>
         TIME_OF_DAY.test(word) ||
         (BEFORE_TIME.test(word) && numberOf(words[index + 1] ?? "") !== null),
     ),
+  );
+
+const URGENT = /^(?:urgent(?:ly)?|\w*mest\w*3g\w*)$|عاجل|مستعجل/;
+const FIRST =
+  /^(?:first|top|ahead|(?:el|al)?a[wu]+[ae]?l|fo+[2q]|(?:ال|ل|ف)?اول|(?:ل)?فوق|(?:ب?ال)?بداي[هة])$/;
+/** With one of these, "urgent" and "first" may mean something else. */
+const NOT_SIMPLY_FIRST =
+  /^(?:not?|dont|t|never|without|remove|stop|normal|last|bottom|except|la2?|m[ei]?sh|bala\w*|shil\w*|3ad[iy]\w*|a[k5]h?[ei]r|لا|مش|ما|بلاش|بدون|غير|شيل|الغ[يى]?|(?:ال)?عادي[هة]?|(?:ال)?اخر)$/;
+const ORDERING = /^(?:sort\w*|order\w*|rat+[ei]b\w*|tart[ei]b\w*)$|رتب|ترتيب/;
+
+const isSimplyUrgentFirst = (text: string) =>
+  clausesOf(text).some(
+    ({ words }) =>
+      words.some((word) => URGENT.test(word)) &&
+      words.some((word) => FIRST.test(word)) &&
+      !words.some((word) => NOT_SIMPLY_FIRST.test(word)),
+  );
+
+/** "Urgent first", unless a later answer speaks of the order again. */
+export const asksUrgentFirst = (request: string, earlier = "") =>
+  isSimplyUrgentFirst(request) ||
+  (isSimplyUrgentFirst(earlier) &&
+    ![URGENT, FIRST, ORDERING].some((pattern) => someWord(request, pattern)));
+
+const EVERYWHERE = /^(?:everywhere|anywhere|globally)$/;
+const EVERY =
+  /^(?:all|every|each|any|both|whole|entire|(?:f[ei]?)?k[ou]l+\w*|gam[ei]+3\w*|ay+)$|^[فبلو]?(?:كل(?:ها|هم)?|جميع|كاف[هة]|اي)$/;
+const PLACE =
+  /^(?:(?:el|al)?(?:work)?spaces?|places?|pages?|screens?|sections?|apps?|(?:el|al)?(?:makan|amaken|saf7\w*|shasha\w*|mesa7\w*)|7et+a\w*)$|مساح|مكان|اماكن|صفح|شاش|اقسام|قسم|حت[هةت]|تطبيق|برنامج/;
+
+/**
+ * True for "everywhere" and "in all my workspaces". Words such as "always" say how long, not where, and
+ * "all my tasks" is about one kind of work.
+ */
+export const mentionsEveryWorkspace = (text: string) =>
+  clausesOf(text).some(({ words }) =>
+    words.some(
+      (word, index) =>
+        EVERYWHERE.test(word) ||
+        (EVERY.test(word) &&
+          words.slice(Math.max(0, index - 2), index + 4).some((near) => PLACE.test(near))),
+    ),
+  );
+
+const MEMORY =
+  /^(?:remember\w*|memor\w+|preferences?|settings?|defaults?|habits?|know|known|learn\w*|saved?|stored?|forg[eo]t\w*|delete|remove|erase|\w*fak[ei]r\w*|\w*3[ae]?r[ae]?f\w*|\w*tafd[ie]l\w*|\w*7af[ae]z\w*|ma7fo\w*|[ei]nsa\w*|[ei]msa7\w*)$|فاكر|فتكر|تذكر|ذاكر|عارف|تعرف|تفضيل|حفوظ|حافظ|حفظ|انس[يى]|امسح|احذف/;
+const ABOUT_ME = /\b(?:about|on) me\b|(?<!\p{L})عن[يى](?!\p{L})|\b3an+[iy]\b/u;
+
+/** The person speaks of what is known or remembered, to see it or to have it forgotten. */
+export const mentionsMemory = (text: string) =>
+  someWord(text, MEMORY) || ABOUT_ME.test(normalize(text));
+
+const LASTING = [
+  "always|forever|permanently|constantly|generally|in general|by default|from now on(?:wards?)?",
+  "(?:every|each) time|all the time|at all times|any ?time|unconditional(?:ly)?",
+  "(?:null|none|n a|no condition)",
+  "داي?ما|دائما|عموما|باستمرار|للابد|علي طول|على طول|طول الوقت|بشكل (?:دائم|عام)|(?:في )?كل (?:مر[هة]|وقت|الاوقات)",
+  "من (?:هنا|الان|دلوقتي|دلوقت|النهارد[هة]) (?:و ?رايح|فصاعدا)",
+  "da[iy2]?[ei]?man?|3omoman|3ala to+l|to+l el wa2t|(?:f[ei] )?k[ou]l (?:mar+a|wa2t)",
+  "m[ei]n (?:hena|delwa2t[iy]?|el ?nahard[ae]h?) (?:w ?)?ray[ei]?7",
+].join("|");
+const ONLY_LASTING = new RegExp(`^(?:${LASTING})(?: (?:(?:and|w|و) ?)?(?:${LASTING}))*$`);
+
+/**
+ * True for "always" or "from now on" and nothing else: that says how long, and names no situation. "Always
+ * when I plan my week" does name one.
+ */
+export const namesNoSituation = (condition: string) =>
+  ONLY_LASTING.test(
+    normalize(condition)
+      .replace(/[^\p{L}\d]+/gu, " ")
+      .trim(),
   );
 
 /** "Urgent" or "soon": a condition on pickups without a number. */

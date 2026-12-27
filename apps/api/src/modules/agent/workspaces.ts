@@ -1,7 +1,8 @@
-import { minutesUntil, type ViewSpec, type WorkspaceId } from "@myside/contracts";
+import { minutesUntil, type Preferences, type ViewSpec, type WorkspaceId } from "@myside/contracts";
 import type { Situation } from "../views/assess.js";
 import {
   askedFor,
+  asksUrgentFirst,
   capacitiesIn,
   durationsIn,
   mentionsTimeOfDay,
@@ -53,12 +54,17 @@ interface Workspace {
   findLost: (requested: ViewSpec, revised: ViewSpec, situation: Situation) => Rejection | null;
   /** Refuses a question that the person has already answered. */
   findAnswered: (question: string, sources: Sources) => Rejection | null;
+  /** The confirmed settings that can be changed in words here. */
+  settings: readonly (keyof Preferences)[];
+  /** Refuses to suggest a setting that nobody has stated. */
+  findInventedSetting: (settings: Partial<Preferences>, sources: Sources) => Rejection | null;
 }
 
 export const WORKSPACES: Record<WorkspaceId, Workspace> = {
   tasks: {
     guide: `The records are tasks with a priority, urgent or normal.
-Sorting by priority: "asc" is urgent first, "desc" is urgent last.
+Sorting by priority: "asc" is urgent first, "desc" is urgent last. Without "sort" the tasks keep their own
+order: showing the field "priority" does not put urgent tasks first.
 A view of tasks always shows every task.`,
     facts: () => ({}),
     summarize: ({ tasks }) => ({
@@ -66,9 +72,19 @@ A view of tasks always shows every task.`,
       urgent: tasks.filter((task) => task.priority === "urgent").length,
     }),
     findInvented: () => null,
-    findMisread: () => null,
+    findMisread: ({ sort }, { request, followUp }) =>
+      asksUrgentFirst(request, followUp?.request) &&
+      !(sort?.field === "priority" && sort.direction === "asc")
+        ? {
+            error: "order_ignored",
+            message:
+              'The person wants urgent tasks first. Add "sort" by priority, "asc", and keep everything else.',
+          }
+        : null,
     findLost: () => null,
     findAnswered: () => null,
+    settings: ["locale"],
+    findInventedSetting: () => null,
   },
   orders: {
     guide: `The records are bakery orders: a number of cookies to bake and a pickup time.
@@ -156,6 +172,14 @@ Baking times are not recorded, so nobody can tell from these records whether an 
           }
         : null;
     },
+    settings: ["ovenCapacity", "locale"],
+    findInventedSetting: ({ ovenCapacity }, sources) =>
+      typeof ovenCapacity === "number" && !statedCapacities(sources).possible.includes(ovenCapacity)
+        ? {
+            error: "capacity_not_stated",
+            message: `The person has not said that ${ovenCapacity} fit in the oven. Ask how many fit.`,
+          }
+        : null,
   },
 };
 
