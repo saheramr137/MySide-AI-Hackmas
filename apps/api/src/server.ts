@@ -5,7 +5,9 @@ import { allowsDemoSignIn, loadEnv } from "./config/env.js";
 import { openDatabase } from "./infrastructure/database.js";
 import { stopServer } from "./infrastructure/stop.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
+import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
 import { authKit } from "./integrations/workos/authkit.js";
+import { modelAssistant } from "./modules/agent/model-assistant.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
 
@@ -35,11 +37,18 @@ const transcribe =
     ? deepgram({ baseUrl: DEEPGRAM_CONNECTOR_URL ?? DEEPGRAM_URL, apiKey: DEEPGRAM_API_KEY })
     : undefined;
 
+const { GEMINI_API_KEY, GEMINI_MODEL } = env;
+const interpret = GEMINI_API_KEY
+  ? modelAssistant(createGeminiModel({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL }))
+  : undefined;
+if (!interpret) console.warn("Only set phrases are understood: GEMINI_API_KEY is not set");
+
 const app = createApp({
   db,
   demoSignIn,
   identity: identity ?? undefined,
   origin: signIn?.APP_URL,
+  interpret,
   transcribe,
   preferences: sqlitePreferences(db),
   webDistDir,

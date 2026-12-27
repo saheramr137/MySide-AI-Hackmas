@@ -1,7 +1,7 @@
-import type { MeResponse, PreviewRequest } from "@myside/contracts";
+import type { PreviewRequest } from "@myside/contracts";
 import { z } from "zod";
 import { HttpError } from "../../middleware/errors.js";
-import type { InterpreterContext, Interpreter } from "./interpreter.js";
+import type { Assistant, AssistantContext } from "./assistant.js";
 
 /** An interpreter has its own, shorter limits. This one only keeps a request from waiting forever. */
 export const INTERPRETER_DEADLINE_MS = 60_000;
@@ -9,9 +9,13 @@ export const INTERPRETER_DEADLINE_MS = 60_000;
 /** As long as a request may be, because a choice is sent back as the next request. */
 const TextSchema = z.string().trim().min(1).max(500);
 
-/** What an interpreter may answer. The view stays unknown here: `preview` checks it for its workspace. */
+/** What an interpreter may answer. Views stay unknown here: `preview` checks them for its workspace. */
 const InterpretationSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("view"), view: z.unknown() }),
+  z.object({
+    kind: z.literal("view"),
+    view: z.unknown(),
+    alternative: z.unknown().optional(),
+  }),
   z.object({
     kind: z.literal("question"),
     question: TextSchema,
@@ -30,10 +34,10 @@ export type UntrustedInterpretation = z.infer<typeof InterpretationSchema>;
  * the request, the prompt or a provider's answer.
  */
 export async function interpretSafely(
-  interpret: Interpreter,
+  interpret: Assistant,
   { request, workspace, locale }: PreviewRequest,
-  role: MeResponse["role"],
-  currentView: InterpreterContext["currentView"],
+  context: AssistantContext,
+  cancelled: AbortSignal,
 ): Promise<UntrustedInterpretation> {
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_resolve, reject) => {
@@ -44,7 +48,7 @@ export async function interpretSafely(
   });
   try {
     // Only what the interface names, so that nothing added to a request reaches a model unnoticed.
-    const answer = async () => interpret({ request, workspace, locale }, { role, currentView });
+    const answer = async () => interpret({ request, workspace, locale }, context, cancelled);
     return InterpretationSchema.parse(await Promise.race([answer(), deadline]));
   } catch (error) {
     console.error("Interpreting failed:", error instanceof Error ? error.name : typeof error);

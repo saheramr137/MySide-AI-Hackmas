@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
 
 /** Kept in the file's `user_version`. Increase it, and extend `prepareSchema`, with every change below. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 // What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
 const WHITESPACE = `char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198,
@@ -90,6 +90,14 @@ const SIGN_IN_TABLES = `
   ) STRICT;
 `;
 
+// What a person had said when they were asked a question. The question itself is in the preview.
+const QUESTIONS_TABLE = `
+  CREATE TABLE questions (
+    preview_id TEXT PRIMARY KEY REFERENCES previews (id) ON DELETE CASCADE,
+    request TEXT NOT NULL
+  ) STRICT;
+`;
+
 export function schemaVersion(db: DatabaseSync): number {
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
   return row.user_version;
@@ -113,6 +121,7 @@ export function prepareSchema(db: DatabaseSync): void {
   }
   if (version < 2) db.exec(PREFERENCES_TABLE);
   if (version < 3) db.exec(SIGN_IN_TABLES);
+  if (version < 4) db.exec(QUESTIONS_TABLE);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 

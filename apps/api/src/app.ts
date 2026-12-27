@@ -5,7 +5,7 @@ import { errorHandler, notFound } from "./middleware/errors.js";
 import { sameOrigin } from "./middleware/same-origin.js";
 import { requireSession } from "./middleware/session.js";
 import { agentRoutes } from "./modules/agent/agent.routes.js";
-import type { Interpreter } from "./modules/agent/interpreter.js";
+import type { Assistant } from "./modules/agent/assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
 import type { Transcriber } from "./modules/agent/transcriber.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
@@ -26,8 +26,8 @@ export interface AppOptions {
   identity?: IdentityProvider | undefined;
   /** The public address of the app, such as "https://myside.example". Cookies are Secure if it is HTTPS. */
   origin?: string | undefined;
-  /** Turns requests into views. Tests can replace it. */
-  interpret?: Interpreter;
+  /** Turns requests into views. Without it, only set phrases are understood. */
+  interpret?: Assistant | undefined;
   /** Turns speech into text. Without it, /api/agent/transcribe does not exist and people type. */
   transcribe?: Transcriber | undefined;
   /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
