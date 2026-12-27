@@ -3,25 +3,25 @@
 **Next:** try sign-in with a real WorkOS account and transcription through a real connector on a Sprite, following
 [deployment](deployment.md). Both need the project owner's accounts. Nothing below is on `main` yet.
 
-| Task      | Status      | Branch                                   | What is left                                                      |
-| --------- | ----------- | ---------------------------------------- | ----------------------------------------------------------------- |
-| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth`   | The requirements page, on `feature/ms-d03-01-requirements`        |
-| MS-D03-02 | Implemented | `feature/ms-d03-02-sign-in-result`       | A real WorkOS account, and confirming the roles                   |
-| MS-D03-03 | Verified    | `feature/ms-d03-03-execution-completion` |                                                                   |
-| MS-D03-04 | Implemented | `feature/ms-d03-04-agent-endpoints`      | Real speech in both languages. Understanding free text: MS-D02-04 |
-| MS-D03-05 | In progress | `feature/ms-d03-05-deployment-readiness` | Everything that needs a Sprite. Box and reports need a decision   |
-| MS-D03-06 | In progress | `feature/ms-d03-06-verification`         | The same checks on the deployed application                       |
+| Task      | Status      | Branch                                 | What is left                                                    |
+| --------- | ----------- | -------------------------------------- | --------------------------------------------------------------- |
+| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth` | The requirements page, which is written but not published yet   |
+| MS-D03-02 | Implemented | `feature/backend-agent-integration`    | A real WorkOS account, and confirming the roles                 |
+| MS-D03-03 | Verified    | `feature/backend-agent-integration`    |                                                                 |
+| MS-D03-04 | Implemented | `feature/backend-agent-integration`    | Real speech in both languages. Connecting the agent of PR #24   |
+| MS-D03-05 | In progress | `feature/backend-agent-integration`    | Everything that needs a Sprite. Box and reports need a decision |
+| MS-D03-06 | In progress | `feature/backend-agent-integration`    | The same checks on the deployed application                     |
 
 ## State of each integration
 
-| Integration            | State                                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| SQLite                 | Working                                                                                              |
-| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**            |
-| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account** |
-| Sprites and connectors | Steps written from the official documentation. **Never run on a Sprite**                             |
-| AI model               | Absent. Requests are understood by the fixed phrases in `phrases.ts`, which are not AI               |
-| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                     |
+| Integration            | State                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                                 |
+| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**               |
+| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account**    |
+| Sprites and connectors | Steps written from the official documentation. **Never run on a Sprite**                                |
+| AI model               | Not connected. PR #24 has a Gemini agent; until it is connected, fixed phrases in `phrases.ts` stand in |
+| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                        |
 
 ## Requests to other areas
 
@@ -35,7 +35,7 @@
 
 **Web**
 
-- `people.spec.ts:125` is corrected on PR #11, and PR #21 tests the real preference store. Both are still to be merged.
+- Done: PR #21, with the corrected `people.spec.ts:125` and tests of the real preference store, is merged into PR #20's branch.
 - A failed sign-in now returns to `/orders?signin=failed`, or `/orders?signin=denied` for an account without access, where trying
   again does not help. Any other value should be treated as a failure.
 - The sign-in button needs to know whether real sign-in is available. Proposed addition to `SignInOptionsSchema`, to be agreed
@@ -96,12 +96,13 @@ To try it, set the variables in `.env.example`, and in the WorkOS dashboard:
 2. Roles: create `owner` and `baker`. The default role `member` has no access.
 3. Create one organization, add each person to it with one of these roles, and use its ID.
 
-Preview, speech and operations, on the branches above (2026-12-27).
+Preview, speech and operations, on `feature/backend-agent-integration`, which joins them with PR #20 after PR #21 was merged
+(2026-12-27). The two browser tests that failed in the sections above now pass.
 
 | Check                                  | Result                                                                                                                        |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                        | Passed: 49 contract, 256 API and 58 web tests                                                                                 |
-| `npm run test:e2e`                     | 70 passed, and the same 2 failed: `people.spec.ts:125`, in both ways of serving                                               |
+| `npm run check`                        | Passed: 49 contract, 256 API and 64 web tests                                                                                 |
+| `npm run test:e2e`                     | 84 passed, in both ways of serving                                                                                            |
 | A1 to A8, A10 and A14 over HTTP        | `acceptance.test.ts`, `workflow.test.ts` and `preference-store.test.ts`                                                       |
 | Interpreter answers and questions      | `agent-boundary.test.ts`: 11 malformed answers, thrown errors, no answer, and another person's, workspace's or old question   |
 | Speech                                 | `transcribe.test.ts`: real HTTP to a stand-in, 8 kinds of provider failure, and cancelling                                    |
