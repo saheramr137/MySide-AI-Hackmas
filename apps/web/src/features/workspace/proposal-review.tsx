@@ -37,9 +37,13 @@ export function ProposalReview(props: ProposalReviewProps) {
       role="group"
       aria-label={t.proposal.label}
       tabIndex={-1}
-      className="mt-6 rounded-xl border border-primary ring-1 ring-primary outline-none"
+      className="mt-5 overflow-clip rounded-xl bg-card shadow-proposed ring-2 ring-primary outline-none"
     >
-      <div className="flex flex-col gap-4 rounded-t-xl bg-proposed p-4 sm:p-5">
+      <div className="relative isolate flex flex-col gap-4 overflow-clip bg-proposed p-4 sm:p-5">
+        <span
+          aria-hidden
+          className="absolute inset-0 -z-10 animate-sweep bg-linear-to-r from-transparent via-primary/25 to-transparent motion-reduce:hidden"
+        />
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <p className="text-xl font-semibold text-balance">
             <bdi>{review.request}</bdi>
@@ -55,7 +59,7 @@ export function ProposalReview(props: ProposalReviewProps) {
 
       {children}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 rounded-b-xl border-t bg-card p-4 sm:px-5 max-sm:*:flex-1">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-card p-4 sm:px-5 max-sm:*:flex-1">
         {selected.canKeep ? (
           <Button onClick={onKeep}>
             <Check aria-hidden />

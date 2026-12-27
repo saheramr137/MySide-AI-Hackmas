@@ -13,7 +13,7 @@ export function TableBlock({ dataset, fields, records }: BlockProps) {
     <tr
       key={record.id}
       data-hidden={hidden || undefined}
-      className="border-t border-dashed not-data-hidden:border-solid data-hidden:text-urgent"
+      className="border-t border-dashed transition-colors hover:bg-subtle/60 not-data-hidden:border-solid data-hidden:text-urgent"
       style={{ viewTransitionName: transitionName(dataset, record) }}
     >
       <th scope="row" className={`${cell} py-4 text-base font-semibold wrap-anywhere`}>

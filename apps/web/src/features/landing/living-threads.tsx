@@ -61,11 +61,15 @@ export default function LivingThreads({ isMoving }: { isMoving: boolean }) {
       // Where the ribbon turns on its edge, its threads cross; where it lies flat, they open.
       const turn = Math.sin(along * 4.3 + phase * 0.8) * 0.19 + 0.1;
       const loose = 1 - gathered * 0.8;
-      return 0.63 + gathered * 0.17 + (swell + place * turn) * loose + at.y * 0.03 * (1 + place);
+      const away = (swell + place * turn) * loose + at.y * 0.03 * (1 + place);
+      // On the first screen the ribbon bends back before it reaches the controls below the sculpture.
+      const room = 0.24 + gathered;
+      return 0.56 + gathered * 0.24 + room * Math.tanh(away / room);
     };
 
-    // Beside the story the ribbon only feeds the source. A phone has no room for both.
-    const presence = 1 - gathered * (width < 1024 ? 1 : 0.55);
+    // A phone has no room beside the words, so there the ribbon is only a faint glow behind them.
+    const isBeside = width >= 1024;
+    const presence = isBeside ? 1 - gathered * 0.55 : 0.45 * (1 - gathered);
     const ratio = Math.min(devicePixelRatio, width < 768 ? 1.25 : 1.5);
     fit(sharp.canvas, width * ratio, height * ratio);
     fit(soft.canvas, GLOW_WIDTH, (GLOW_WIDTH * height) / width);
@@ -79,8 +83,8 @@ export default function LivingThreads({ isMoving }: { isMoving: boolean }) {
       context.globalCompositeOperation = "lighter";
       const along = context.createLinearGradient(0, 0, w, 0);
       // Quiet where the words are, bright on the far side.
-      along.addColorStop(0, "transparent");
-      along.addColorStop(0.32, light);
+      along.addColorStop(isBeside ? 0.12 : 0, "transparent");
+      along.addColorStop(isBeside ? 0.55 : 0.32, light);
       along.addColorStop(0.8, light);
       along.addColorStop(1, "transparent");
       context.strokeStyle = along;
@@ -99,9 +103,10 @@ export default function LivingThreads({ isMoving }: { isMoving: boolean }) {
       }
     }
 
+    if (!isBeside) return;
     for (const { id, owner } of PIECES) {
       const x = (seconds * (0.012 + (id % 4) * 0.003) + id * 0.381) % 1;
-      const strength = clamp01(x * 3 - 0.4) * clamp01((1 - x) * 6);
+      const strength = clamp01((x - 0.46) * 8) * clamp01((1 - x) * 6);
       const size = (16 + (id % 3) * 7) * ratio;
       sharp.globalAlpha = strength * presence;
       sharp.drawImage(

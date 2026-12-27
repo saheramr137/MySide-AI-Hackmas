@@ -22,9 +22,9 @@ interface AppShellProps {
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:flex-row">
+    <div className="mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
-      <header className="flex h-16 shrink-0 items-center justify-between gap-2 ps-4 pe-2 lg:h-auto lg:w-22 lg:flex-col lg:px-2 lg:py-5">
+      <header className="flex h-16 shrink-0 items-center justify-between gap-2 ps-4 pe-2 lg:h-auto lg:w-23 lg:flex-col lg:px-2 lg:py-5">
         <div className="flex items-center gap-3 lg:flex-col lg:gap-7">
           <p>
             <Mark className="size-7 lg:size-8" />
@@ -44,7 +44,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           <ThemeToggle />
         </div>
       </header>
-      <main className="min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised">
+      <main className="lit-panel min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised">
         {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
           {children}
@@ -55,7 +55,8 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           aria-labelledby="agent-title"
           className="hidden w-88 shrink-0 2xl:w-96 flex-col lg:flex"
         >
-          <h2 id="agent-title" className="px-5 pt-6 pb-4 font-semibold">
+          <h2 id="agent-title" className="flex items-center gap-2.5 px-5 pt-6 pb-4 font-semibold">
+            <Mark className="size-5" />
             {t.agent.title}
           </h2>
           {agent}
@@ -80,9 +81,11 @@ function WorkspaceLink({ to, icon: Icon, children }: WorkspaceLinkProps) {
   return (
     <NavLink
       to={to}
-      className="focus-ring flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground lg:h-auto lg:w-18 lg:flex-col lg:gap-1.5 lg:px-1 lg:py-2.5 lg:text-xs"
+      className="group focus-ring flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground lg:h-auto lg:w-19 lg:flex-col lg:gap-1.5 lg:rounded-lg lg:px-1 lg:py-2 lg:text-xs lg:aria-[current=page]:bg-transparent"
     >
-      <Icon aria-hidden className="size-5 shrink-0 max-sm:hidden" />
+      <span className="grid place-items-center rounded-lg border border-transparent transition-colors group-hover:bg-accent group-aria-[current=page]:text-primary max-lg:contents lg:h-10 lg:w-14 lg:group-aria-[current=page]:border-border lg:group-aria-[current=page]:bg-card lg:group-aria-[current=page]:shadow-raised">
+        <Icon aria-hidden className="size-5 shrink-0 max-sm:hidden" />
+      </span>
       {children}
     </NavLink>
   );
