@@ -19,51 +19,58 @@ export function SettingsPage() {
 
   return (
     <AppShell title={t.settings.title} agent={null} agentSheet={null}>
-      <div className="flex max-w-md flex-col gap-8">
+      <div className="mx-auto max-w-2xl">
         <div>
           <WorkspaceTitle>{t.settings.title}</WorkspaceTitle>
           <p className="mt-1 text-muted-foreground">{t.settings.intro}</p>
         </div>
-        <div className="flex items-center justify-between gap-4">
-          <p>
-            <bdi className="font-semibold">{user.name}</bdi>
-            <span className="block text-sm text-muted-foreground">{t.session.roles[role]}</span>
-          </p>
-          <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
-            <LogOut aria-hidden className="rtl:-scale-x-100" />
-            {t.settings.signOut}
-          </Button>
+        {/* One panel, one row for each setting. */}
+        <div className="mt-6 divide-y overflow-hidden rounded-xl border bg-card *:p-4 sm:*:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-subtle/50">
+            <p>
+              <bdi className="font-semibold">{user.name}</bdi>
+              <span className="block text-sm text-muted-foreground">{t.session.roles[role]}</span>
+            </p>
+            <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
+              <LogOut aria-hidden className="rtl:-scale-x-100" />
+              {t.settings.signOut}
+            </Button>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Choices
+              label={t.settings.language}
+              hint={t.settings.languageHint}
+              options={[
+                { value: "en", label: "English", lang: "en" },
+                { value: "ar", label: "العربية", lang: "ar" },
+              ]}
+              value={language.locale}
+              onChoose={language.choose}
+            />
+            {language.failed && (
+              <div role="alert">
+                <Notice tone="error" icon={CircleAlert} title={t.settings.languageNotSaved} />
+              </div>
+            )}
+          </div>
+          <div>
+            <Choices
+              label={t.settings.theme}
+              hint={t.settings.themeHint}
+              options={[
+                { value: "light", label: t.settings.light },
+                { value: "dark", label: t.settings.dark },
+              ]}
+              value={theme}
+              onChoose={(next) => {
+                if (next !== theme) toggle();
+              }}
+            />
+          </div>
+          <div>
+            <OvenCapacity />
+          </div>
         </div>
-        <div className="flex flex-col gap-2">
-          <Choices
-            label={t.settings.language}
-            hint={t.settings.languageHint}
-            options={[
-              { value: "en", label: "English", lang: "en" },
-              { value: "ar", label: "العربية", lang: "ar" },
-            ]}
-            value={language.locale}
-            onChoose={language.choose}
-          />
-          {language.failed && (
-            <div role="alert">
-              <Notice tone="error" icon={CircleAlert} title={t.settings.languageNotSaved} />
-            </div>
-          )}
-        </div>
-        <Choices
-          label={t.settings.theme}
-          hint={t.settings.themeHint}
-          options={[
-            { value: "light", label: t.settings.light },
-            { value: "dark", label: t.settings.dark },
-          ]}
-          value={theme}
-          onChoose={(next) => {
-            if (next !== theme) toggle();
-          }}
-        />
-        <OvenCapacity />
       </div>
     </AppShell>
   );

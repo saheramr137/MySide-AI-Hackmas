@@ -1,6 +1,7 @@
 import { sumQuantity } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ordersToDataset } from "@/adapters/orders";
+import { NewlyBaked, useNewlyBaked } from "@/features/orders/newly-baked";
 import { PickupBrief } from "@/features/orders/pickup-brief";
 import { useMe } from "@/features/session/session";
 import { CompleteTray } from "@/features/trays/complete-tray";
@@ -14,6 +15,7 @@ export function OrdersPage() {
   const { permissions } = useMe();
   const orders = useQuery(ordersQuery);
   const view = useQuery(viewQuery("orders"));
+  const baked = useNewlyBaked(orders.data?.orders);
 
   if (!orders.data || !view.data) {
     return <PendingPage text={i18n.t.orders} queries={[orders, view]} />;
@@ -44,7 +46,12 @@ export function OrdersPage() {
     <DatasetPage
       view={view.data}
       dataset={ordersToDataset(orders.data.orders, orders.data.demoClock, i18n)}
-      brief={<PickupBrief orders={orders.data.orders} clock={orders.data.demoClock} />}
+      brief={
+        <>
+          <PickupBrief orders={orders.data.orders} clock={orders.data.demoClock} />
+          <NewlyBaked baked={baked} />
+        </>
+      }
       offline={orders.isError || view.isError}
       renderAction={
         permissions.includes("trays.complete") && trays.length > 0 ? completeTray : undefined

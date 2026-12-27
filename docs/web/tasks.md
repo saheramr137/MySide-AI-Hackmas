@@ -49,7 +49,7 @@ area ([decision](../architecture.md#decisions)).
       the API area's session and storage services.
 - [x] `GET /api/view` assesses the saved view again, and the workspace shows a risk that has appeared since.
 - [ ] One user cannot read or change another's view or preferences, with tests (A8, A14).
-      Done for views; preferences do not exist yet.
+      Done for views. Done for preferences in PR #21, with the store of PR #20; neither is merged.
 - [x] A stale version is rejected, and the interface offers a way to recover (A10).
 - [x] The web app uses real endpoints; fixtures remain only in tests.
 
@@ -58,11 +58,11 @@ area ([decision](../architecture.md#decisions)).
 Depends on: MS-D01-04. Independent parts are done early; each later screen must keep them passing.
 
 - [x] Sign-in state, an expired session and sign-out are handled.
-- [ ] Personal settings show and change confirmed preferences.
+- [ ] Personal settings show and change confirmed preferences. Works with the store of PR #20, not merged.
 - [ ] English and Arabic, light and dark, desktop and mobile all work, including mirrored layout (A13).
       Works on every current screen; stays open until the remaining screens exist.
 - [ ] Automated accessibility checks and a manual keyboard pass find no serious issues. Automated checks
-      pass on current screens; the manual pass is still to do.
+      and a scripted keyboard pass find nothing on current screens; a person's pass is still to do.
 - [x] Each data view handles loading, empty, failed and offline states (A12).
 
 ## MS-D01-06 — Integration verification and handoff
