@@ -9,9 +9,12 @@
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env dist/server.js",
     "reset": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env dist/reset.js",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "agent:live": "tsx --env-file-if-exists=../../.env tests/live/agent-live.ts",
+    "agent:trace": "npm run agent:live -- --trace"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "@myside/contracts": "0.1.0",
     "@workos-inc/node": "^12.6.0",
     "compression": "^1.8.2",
