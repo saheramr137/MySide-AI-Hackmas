@@ -1,6 +1,6 @@
 import { OrdersResponseSchema } from "@myside/contracts";
 import { Router } from "express";
-import { transaction, type Database } from "../../infrastructure/database.js";
+import { readTransaction, type Database } from "../../infrastructure/database.js";
 import { assertPermission, personOf } from "../../middleware/session.js";
 import { ordersResponse } from "./orders.service.js";
 
@@ -9,7 +9,7 @@ export function ordersRoutes(db: Database): Router {
   router.get("/orders", (req, res) => {
     assertPermission(personOf(req), "orders.read");
     // Strict parsing guarantees no undeclared field reaches a client.
-    res.json(OrdersResponseSchema.parse(transaction(db, () => ordersResponse(db))));
+    res.json(OrdersResponseSchema.parse(readTransaction(db, () => ordersResponse(db))));
   });
   return router;
 }

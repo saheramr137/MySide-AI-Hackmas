@@ -1,26 +1,35 @@
 import type { MeResponse, Permission } from "@myside/contracts";
 import type { Request, RequestHandler } from "express";
 import type { Database } from "../infrastructure/database.js";
-import { findPerson } from "../modules/session/session.service.js";
+import { findPerson, type Access } from "../modules/session/session.service.js";
 import { HttpError } from "./errors.js";
 
-export const SESSION_COOKIE = "myside_session";
+/** With the `__Host-` prefix, a browser accepts the cookie only from this exact site, over HTTPS. */
+export const cookieNames = (secure: boolean) => {
+  const prefix = secure ? "__Host-" : "";
+  return { session: `${prefix}myside_session`, signIn: `${prefix}myside_sign_in` };
+};
 
 const people = new WeakMap<Request, MeResponse>();
 
-export function sessionToken(req: Request): string | undefined {
+export function readCookie(req: Request, wanted: string): string | undefined {
   for (const part of (req.headers.cookie ?? "").split(";")) {
     const [name, value] = part.trim().split("=", 2);
-    if (name === SESSION_COOKIE && value) return value;
+    if (name === wanted && value) return value;
   }
   return undefined;
 }
 
 /** Everything mounted after this needs a session. */
-export function requireSession(db: Database): RequestHandler {
-  return (req, _res, next) => {
-    const token = sessionToken(req);
-    const person = token && findPerson(db, token);
+export function requireSession(
+  db: Database,
+  access: Access,
+  secureCookies: boolean,
+): RequestHandler {
+  const { session } = cookieNames(secureCookies);
+  return async (req, _res, next) => {
+    const token = readCookie(req, session);
+    const person = token && (await findPerson(db, access, token));
     if (!person) throw new HttpError("UNAUTHENTICATED", "Sign in to continue");
     people.set(req, person);
     next();

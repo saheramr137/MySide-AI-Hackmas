@@ -1,0 +1,165 @@
+import type { DatabaseSync } from "node:sqlite";
+import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
+
+/** Kept in the file's `user_version`. Increase it, and extend `prepareSchema`, with every change below. */
+export const SCHEMA_VERSION = 3;
+
+// What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
+const WHITESPACE = `char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198,
+  8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)`;
+const notBlank = (column: string) => `CHECK (trim(${column}, ${WHITESPACE}) <> '')`;
+// The same rule as ClockTimeSchema. GLOB stops at a zero character, so the length is checked as well.
+const CLOCK_TIME = `CHECK (
+  octet_length(pickup_time) = 5
+  AND (pickup_time GLOB '[01][0-9]:[0-5][0-9]' OR pickup_time GLOB '2[0-3]:[0-5][0-9]')
+)`;
+
+// Orders deliberately have no price or payment column: what is not stored cannot leak.
+const RECORD_TABLES = {
+  users: `
+    id TEXT PRIMARY KEY ${notBlank("id")},
+    name TEXT NOT NULL ${notBlank("name")},
+    role TEXT NOT NULL CHECK (role IN ('owner', 'baker'))`,
+  orders: `
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE ${notBlank("id")},
+    customer TEXT NOT NULL ${notBlank("customer")},
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    completed INTEGER NOT NULL CHECK (completed BETWEEN 0 AND quantity),
+    pickup_time TEXT NOT NULL ${CLOCK_TIME}`,
+  tasks: `
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE ${notBlank("id")},
+    title TEXT NOT NULL ${notBlank("title")},
+    priority TEXT NOT NULL CHECK (priority IN ('normal', 'urgent'))`,
+};
+
+const OTHER_TABLES = `
+  CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE records_version (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    version INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE views (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    workspace TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    spec TEXT,
+    PRIMARY KEY (user_id, workspace)
+  ) STRICT;
+  CREATE TABLE previews (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    workspace TEXT NOT NULL,
+    response TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE actions (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    action_id TEXT NOT NULL,
+    request TEXT NOT NULL,
+    response TEXT NOT NULL,
+    PRIMARY KEY (user_id, action_id)
+  ) STRICT;
+`;
+
+// Values the person has confirmed, within the limits of PreferencesSchema. Null means not set.
+const PREFERENCES_TABLE = `
+  CREATE TABLE preferences (
+    user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    oven_capacity INTEGER CHECK (oven_capacity BETWEEN 1 AND 48),
+    locale TEXT CHECK (locale IN ('en', 'ar'))
+  ) STRICT;
+`;
+
+const SIGN_IN_TABLES = `
+  -- The identity provider's own session, encrypted. A session without one belongs to a demo account.
+  CREATE TABLE provider_sessions (
+    token_hash TEXT PRIMARY KEY REFERENCES sessions (token_hash) ON DELETE CASCADE,
+    session TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE sign_ins (
+    state_hash TEXT PRIMARY KEY,
+    code_verifier TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+`;
+
+export function schemaVersion(db: DatabaseSync): number {
+  const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  return row.user_version;
+}
+
+/**
+ * Creates, fills or upgrades the database. Call it in a transaction, so that a failure leaves the file as
+ * it was, and with foreign keys off: replacing a table would otherwise delete the rows that refer to it.
+ */
+export function prepareSchema(db: DatabaseSync): void {
+  const version = schemaVersion(db);
+  // Another server may have finished while this one waited for the transaction.
+  if (version === SCHEMA_VERSION) return;
+  if (version > SCHEMA_VERSION) {
+    throw new Error("The database was written by a newer version of the application");
+  }
+  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table'").get()) {
+    if (version < 1) addRecordChecks(db);
+  } else {
+    createAndSeed(db);
+  }
+  if (version < 2) db.exec(PREFERENCES_TABLE);
+  if (version < 3) db.exec(SIGN_IN_TABLES);
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+/** The first tables and records. Later ones are added by the steps that upgrade an older file. */
+function createAndSeed(db: DatabaseSync): void {
+  for (const [table, columns] of Object.entries(RECORD_TABLES)) {
+    db.exec(`CREATE TABLE ${table} (${columns}) STRICT`);
+  }
+  db.exec(OTHER_TABLES);
+  db.exec("INSERT INTO records_version VALUES (1, 1)");
+  const addUser = db.prepare("INSERT INTO users VALUES (?, ?, ?)");
+  for (const { user, role } of [owner, baker]) addUser.run(user.id, user.name, role);
+  seedRecords(db);
+}
+
+/** Adds the synthetic orders and tasks to empty tables. */
+export function seedRecords(db: DatabaseSync): void {
+  const addOrder = db.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)");
+  bakeryOrders.forEach((order, position) =>
+    addOrder.run(
+      position,
+      order.id,
+      order.customer,
+      order.quantity,
+      order.completed,
+      order.pickupTime,
+    ),
+  );
+  const addTask = db.prepare("INSERT INTO tasks VALUES (?, ?, ?, ?)");
+  genericTasks.forEach((task, position) =>
+    addTask.run(position, task.id, task.title, task.priority),
+  );
+}
+
+/** Version 0 to 1. SQLite cannot add a check to a table, so each is copied into a stricter one. */
+function addRecordChecks(db: DatabaseSync): void {
+  for (const [table, columns] of Object.entries(RECORD_TABLES)) {
+    try {
+      db.exec(`
+        CREATE TABLE new_${table} (${columns}) STRICT;
+        INSERT INTO new_${table} SELECT * FROM ${table};
+        DROP TABLE ${table};
+        ALTER TABLE new_${table} RENAME TO ${table};
+      `);
+    } catch (cause) {
+      // Deliberately not repaired or removed here: only a person can say what the value should be.
+      throw new Error(`The database cannot be upgraded: check the stored ${table}`, { cause });
+    }
+  }
+}

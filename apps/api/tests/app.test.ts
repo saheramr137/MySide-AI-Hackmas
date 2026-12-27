@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiErrorResponseSchema, OrdersResponseSchema } from "@myside/contracts";
@@ -69,6 +69,8 @@ describe("serving the built web app", () => {
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "myside-web-"));
+    await mkdir(join(dir, "assets"));
+    await writeFile(join(dir, "assets", "app-1a2b.js"), "export default 1;\n".repeat(500));
     await writeFile(join(dir, "index.html"), "<!doctype html><title>shell</title>");
     server = await startServer({ webDistDir: dir });
     ({ url } = server);
@@ -90,5 +92,28 @@ describe("serving the built web app", () => {
   ])("%s is never the HTML shell", async (path, status) => {
     const res = await fetch(url + path, { headers: { accept: "text/html" } });
     expect(res.status).toBe(status);
+  });
+
+  test("files are compressed, and hashed ones are kept by the browser", async () => {
+    const get = (encoding: string) =>
+      fetch(`${url}/assets/app-1a2b.js`, { headers: { "accept-encoding": encoding } });
+    for (const encoding of ["br", "gzip"]) {
+      const res = await get(encoding);
+      expect(res.headers.get("content-encoding")).toBe(encoding);
+      expect(res.headers.get("vary")).toMatch(/accept-encoding/i);
+      expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      expect(await res.text()).toHaveLength(9000);
+    }
+    expect((await get("identity")).headers.get("content-encoding")).toBeNull();
+    const shell = await fetch(url, { headers: { accept: "text/html" } });
+    expect(shell.headers.get("cache-control")).toBe("public, max-age=0");
+  });
+
+  test("no page or answer can be shown inside another site", async () => {
+    for (const path of ["/", "/api/health", "/api/orders"]) {
+      const { headers } = await fetch(url + path, { headers: { accept: "text/html" } });
+      expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+      expect(headers.get("x-content-type-options")).toBe("nosniff");
+    }
   });
 });
