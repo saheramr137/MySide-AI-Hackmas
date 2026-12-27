@@ -45,13 +45,12 @@ another to start. What remains is behavior:
 
 The team must decide these. Nobody, including an agent, should start them before then.
 
-| Question                                                                           | Why it is open                                                                  | Decide before |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------- |
-| Who builds the Box connector (order CSV import)?                                   | No role names it; API owns only general integration infrastructure              | MS-D03-05     |
-| Who builds report export: content, approval interface and Box upload?              | No role names it, and it spans all three areas                                  | MS-D03-05     |
-| Who builds the Pinecone adapter?                                                   | AI owns retrieval logic; API owns integration infrastructure                    | MS-D02-05     |
-| What is the source of truth for confirmed preferences, and who writes to Pinecone? | `PATCH /api/preferences`, retrieval and persistence have three different owners | MS-D01-04     |
-| Which AI model provider is used, and who holds the account and pays?               | The plan does not name one                                                      | MS-D02-04     |
+| Question                                                              | Why it is open                                                     | Decide before |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------- |
+| Who builds the Box connector (order CSV import)?                      | No role names it; API owns only general integration infrastructure | MS-D03-05     |
+| Who builds report export: content, approval interface and Box upload? | No role names it, and it spans all three areas                     | MS-D03-05     |
+| Who builds the Pinecone adapter?                                      | AI owns retrieval logic; API owns integration infrastructure       | MS-D02-05     |
+| Which AI model provider is used, and who holds the account and pays?  | The plan does not name one                                         | MS-D02-04     |
 
 ## Status terms
 
