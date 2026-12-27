@@ -82,6 +82,9 @@ the dual and plural forms.
 the hint, uses `text-destructive` with an icon, says how to fix it, and is linked with `aria-describedby`.
 Never clear what a person typed.
 
+**Settings:** a choice (`Choices`) applies at once; a value a person must confirm has its own Save button and says
+what was saved, in place of the hint.
+
 **Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step.
 Confirm by showing the changed thing, not with a toast.
 

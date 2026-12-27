@@ -122,6 +122,34 @@ test.describe("the baker", () => {
   });
 });
 
+test("on a 320 px phone, settings hold what the bar has no room for", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  // As a server without preference storage answers, whether or not this one has it.
+  await page.route("**/api/preferences", (route) =>
+    route.fulfill({
+      status: 404,
+      json: { error: { code: "NOT_FOUND", message: "This API route does not exist" } },
+    }),
+  );
+  await page.goto("/orders");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  // It says so, instead of losing a value.
+  await expect(page.getByText("Your oven size can't be saved yet.")).toBeVisible();
+  await expect(page.getByRole("spinbutton")).toHaveCount(0);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("radio", { name: "العربية" }).check();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByRole("button", { name: "تسجيل الخروج" }).click();
+  await expect(page.getByRole("heading", { name: "اختر حسابًا" })).toBeVisible();
+});
+
 test("losing the server keeps the records on screen, says so, and recovers", async ({ page }) => {
   await page.goto("/orders");
   await expect(row(page, "Sarah")).toBeVisible();

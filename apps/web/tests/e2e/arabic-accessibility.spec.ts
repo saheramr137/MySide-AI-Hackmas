@@ -99,6 +99,11 @@ for (const [locale, colorScheme] of [
         await trayButton.click();
         await expect(page.getByRole("group")).toBeVisible();
         await expectAccessible(page, "recording a tray");
+
+        await page.goto("/settings");
+        await expect(page.getByRole("radio")).toHaveCount(4);
+        await expect(page.getByRole("status")).toHaveCount(0);
+        await expectAccessible(page, "settings");
       });
     });
   });

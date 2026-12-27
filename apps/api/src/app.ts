@@ -8,6 +8,8 @@ import type { Interpreter } from "./modules/agent/interpreter.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
+import { preferencesRoutes } from "./modules/preferences/preferences.routes.js";
+import type { PreferenceStore } from "./modules/preferences/preferences.service.js";
 import { sessionRoutes } from "./modules/session/session.routes.js";
 import { tasksRoutes } from "./modules/tasks/tasks.routes.js";
 import { traysRoutes } from "./modules/trays/trays.routes.js";
@@ -19,12 +21,14 @@ export interface AppOptions {
   demoSignIn: boolean;
   /** Turns requests into views. Tests can replace it. */
   interpret?: Interpreter;
+  /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
+  preferences?: PreferenceStore;
   /** Directory of the built web app. Omit to serve the API only. */
   webDistDir?: string | undefined;
 }
 
 export function createApp(options: AppOptions): Express {
-  const { db, demoSignIn, interpret = interpretPhrases, webDistDir } = options;
+  const { db, demoSignIn, interpret = interpretPhrases, preferences, webDistDir } = options;
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "100kb" }));
@@ -38,6 +42,7 @@ export function createApp(options: AppOptions): Express {
   api.use(healthRoutes, sessionRoutes(db, { demoSignIn }));
   api.use(requireSession(db));
   api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db), traysRoutes(db));
+  if (preferences) api.use(preferencesRoutes(preferences));
   api.use(agentRoutes(db, interpret), notFound);
   app.use("/api", api);
 

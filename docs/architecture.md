@@ -78,6 +78,8 @@ A proposal is held apart from the kept view, so cancelling never has to undo any
 - Every query is in `apps/web/src/lib/queries.ts`. Orders, tasks and the saved view are read again every few
   seconds, so people see each other's work without reloading.
 - `SessionGate` shows sign-in or the app. Changing person removes everything loaded for the last one.
+- The person's own language wins over the device's when they sign in. A request to the agent, typed or spoken, can
+  be in either language.
 - An action sends its ID from `useActionId`, which repeats it when the same action is retried.
 - The renderer knows no operations. A page passes `renderAction`, as `orders-page.tsx` does for trays.
 

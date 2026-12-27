@@ -1,7 +1,10 @@
-import { ListChecks, ShoppingBag, type LucideIcon } from "lucide-react";
+import { cn } from "cn";
+import { ListChecks, Settings, ShoppingBag, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Mark } from "@/components/mark";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
 import { SignOutButton } from "./sign-out-button";
@@ -22,6 +25,7 @@ interface AppShellProps {
  */
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
+  const language = useLanguage();
   return (
     <div className="mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
@@ -41,12 +45,32 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           </nav>
         </div>
         <div className="flex lg:flex-col lg:gap-1">
-          <LanguageToggle />
-          <ThemeToggle />
-          <SignOutButton />
+          <LanguageToggle onChoose={language.choose} />
+          {/* On a phone these two are in settings. */}
+          <div className="contents max-sm:hidden">
+            <ThemeToggle />
+          </div>
+          <Button asChild variant="ghost" size="icon" className="lg:self-center">
+            <NavLink
+              to="/settings"
+              aria-label={t.settings.title}
+              title={t.settings.title}
+              className="aria-[current=page]:bg-accent aria-[current=page]:text-primary"
+            >
+              <Settings aria-hidden />
+            </NavLink>
+          </Button>
+          <div className="contents max-sm:hidden">
+            <SignOutButton />
+          </div>
         </div>
       </header>
-      <main className="lit-panel min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised">
+      <main
+        className={cn(
+          "lit-panel min-w-0 flex-1 border-t bg-card text-card-foreground lg:my-2.5 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-raised",
+          !agent && "lg:me-2.5",
+        )}
+      >
         {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
           {children}

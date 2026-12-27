@@ -21,6 +21,10 @@ const router = createBrowserRouter([
         path: "/tasks",
         lazy: async () => ({ Component: (await import("./tasks-page")).TasksPage }),
       },
+      {
+        path: "/settings",
+        lazy: async () => ({ Component: (await import("./settings-page")).SettingsPage }),
+      },
       { path: "*", element: <Navigate to="/orders" replace /> },
     ],
   },
