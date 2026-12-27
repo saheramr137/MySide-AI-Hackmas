@@ -91,14 +91,15 @@ Create `~/myside/.env` on the Sprite, readable only by its user. Names and meani
 umask 077 && cp .env.example .env && nano .env
 ```
 
-| Variable                                             | Value                                                                                  |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `HOST`, `PORT`                                       | `0.0.0.0` and `8080`                                                                   |
-| `DATABASE_PATH`                                      | `/home/sprite/myside-data/myside.db`, outside the code                                 |
-| `APP_URL`, and the four `WORKOS_` variables          | All five, or the server does not start                                                 |
-| `GEMINI_API_KEY`                                     | `placeholder`. Without it, only set phrases are understood. `GEMINI_MODEL` is optional |
-| `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION` | As above, for the connector                                                            |
-| `DEEPGRAM_CONNECTOR_URL`                             | The address found above. Leave `DEEPGRAM_API_KEY` empty                                |
+| Variable                                             | Value                                                                                      |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `HOST`, `PORT`                                       | `0.0.0.0` and `8080`                                                                       |
+| `DATABASE_PATH`                                      | `/home/sprite/myside-data/myside.db`, outside the code                                     |
+| `APP_URL`, and the four `WORKOS_` variables          | All five, or the server does not start                                                     |
+| `GEMINI_API_KEY`                                     | `placeholder`. Without it, only set phrases are understood. `GEMINI_MODEL` is optional     |
+| `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION` | As above, for the connector                                                                |
+| `DEEPGRAM_CONNECTOR_URL`                             | The address found above. Leave `DEEPGRAM_API_KEY` empty                                    |
+| `DAILY_REQUEST_LIMIT`                                | Optional: [limits](../contracts.md#limits). Choose it from the quota of the Gemini account |
 
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` makes a `WORKOS_COOKIE_PASSWORD`.
 
@@ -126,17 +127,7 @@ fly sprites config update -o my-org myside --url-auth public
 
 ## Verify
 
-| Check                                                                                       | Expected                                                                                             |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `curl -s <APP_URL>/api/health`                                                              | `{"status":"ok"}`                                                                                    |
-| `curl -s -o /dev/null -w '%{http_code}' <APP_URL>/api/orders`                               | `401`                                                                                                |
-| `curl -s <APP_URL>/api/session/options`                                                     | `{"workos":true,"demoUsers":[]}`                                                                     |
-| Sign in as an owner and, on a second device, as a baker                                     | Each sees their own name. An account without a role is refused                                       |
-| Ask for a view in words that are not a set phrase                                           | A preview, and `Agent run` with counts only in the log. The connector's usage in Fly.io goes up      |
-| Speak English and then Egyptian Arabic                                                      | Text that can be edited. The connector's usage in Fly.io goes up                                     |
-| Say "I always prefer cards" in Tasks, choose Remember, restart, sign in again               | The settings still show it. Ask for a view of the tasks without a layout: cards. "Forget" removes it |
-| Complete a tray, then `sprite-env service restart http`, then stop the Sprite with `--cold` | Sarah 4/4 and John 2/10 are still there after each                                                   |
-| `sprite-env service logs http`                                                              | No key, token, email address or transcript                                                           |
+Follow [live verification](live-verification.md), from the first `curl` to memory after a restart.
 
 To test the Deepgram connector without the app, with your own synthetic recording:
 
@@ -152,13 +143,75 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 
 - **Reset the demonstration,** also while the server runs: an owner does it in the settings, or `npm run reset -w @myside/api`. Orders, tasks and everyone's views
   return to the start. Sign-ins and confirmed preferences stay.
-- **Update:** make a checkpoint, then `git pull && npm ci && npm run build`, and restart the service.
-- **Roll back:** if the database's version has not changed, check out the earlier commit, build and restart. Otherwise the
-  older server refuses the newer file, so restore the checkpoint. **That also returns the database to that moment.**
-
-  ```sh
-  fly sprites checkpoint create -o my-org -s myside --comment "before update"
-  ```
-
+- **Update, or go back:** [the next section](#update-a-running-sprite).
+- **Stop all paid requests:** `DAILY_REQUEST_LIMIT=0` in the file, and restart. Everything but the agent and speech goes on.
 - **One Sprite only.** Two cannot share the file, and a fork gets its own copy.
 - **Stopping:** the server finishes requests for up to five seconds. A Sprite ends a service by force after ten.
+
+## Update a running Sprite
+
+The new version is built and tried beside the running one, on a copy of the data. The live database is touched only at the restart. These steps are
+for an app in `~/myside`, whose data is in `~/myside-data`. The [pipeline](pipeline.md) does the same by itself, once it is set up.
+
+Rehearsed on a developer's machine on 2026-12-27, from the last version before stored memory: orders, the oven size, the
+view and the session were unchanged. The older version refused the upgraded file, and worked again with the backup.
+
+**1. Checkpoint,** from your own machine. Note the ID, and see it in the list before you go on:
+
+```sh
+fly sprites checkpoint create -o my-org -s myside --comment "before update"
+fly sprites checkpoint list -o my-org -s myside
+```
+
+**2. Build beside the live version,** on the Sprite. Compare the commit with the one on GitHub that has passed CI:
+
+```sh
+git clone https://github.com/saheramr137/MySide-AI-Hackmas.git ~/myside-next && cd ~/myside-next
+git log -1 --format=%H
+npm ci && npm run build
+[ -f ~/myside/.env ] && cp -p ~/myside/.env .env
+```
+
+**3. Copy the database, and prove that the copy works.** This stops with `FAILED` instead of leaving a copy that cannot be used:
+
+```sh
+export BACKUP=~/myside-data/backups/before-$(git rev-parse --short HEAD).db
+node apps/api/deploy/backup.ts ~/myside-data/myside.db "$BACKUP"
+```
+
+**4. Try the new version on another copy,** reachable only from the Sprite. `sprite-env services get http` shows which file the service reads
+its variables from: name that one after `--env-file`.
+
+```sh
+cp "$BACKUP" /tmp/rehearsal.db
+NODE_ENV=production HOST=127.0.0.1 PORT=8099 DATABASE_PATH=/tmp/rehearsal.db \
+  node --env-file=.env --disable-warning=ExperimentalWarning apps/api/dist/server.js &
+sleep 3; curl -s http://127.0.0.1:8099/api/health; curl -s http://127.0.0.1:8099/api/session/options
+kill %1; wait; rm -f /tmp/rehearsal.db*
+```
+
+Go on only with `{"status":"ok"}` and `{"workos":true,"demoUsers":[]}`.
+
+**5. Switch.** The app is away for a few seconds, and then the database is upgraded:
+
+```sh
+cd ~ && sprite-env service stop http
+mv myside myside-before && mv myside-next myside
+sprite-env service start http && sleep 3 && curl -s http://127.0.0.1:8080/api/health
+```
+
+Then follow [live verification](live-verification.md).
+
+**To go back,** a person decides to lose what was saved since step 3. If the database's version has not changed, leave out the three
+lines about the database:
+
+```sh
+cd ~ && sprite-env service stop http
+mv myside myside-failed && mv myside-before myside
+mkdir -p myside-data/failed && mv myside-data/myside.db* myside-data/failed/
+cp "$BACKUP" myside-data/myside.db   # In a new console, write the path from step 3.
+sprite-env service start http
+```
+
+If the Sprite itself is damaged, `fly sprites restore -o my-org -s myside <ID>` returns the whole disk and its services to the
+checkpoint. Everything since then is gone. Delete `myside-before` and old backups only when the new version has been verified.

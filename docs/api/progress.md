@@ -1,6 +1,6 @@
 # API and integrations progress
 
-**Next:** put `main` on the Sprite and do the checks that need real accounts, following [deployment](deployment.md). All code of this area
+**Next:** [update the Sprite](deployment.md#update-a-running-sprite), then do the [live verification](live-verification.md). All code of this area
 is on `main`. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
 | Task      | Status      | What is left                                                        |
@@ -34,12 +34,27 @@ atomic and happen once, providers have deadlines, and no key, token, name or tra
 | The content policy only stopped other sites from framing the app                                                                                                         | Scripts, connections and forms are limited to the app itself | `app.test.ts`, and every browser test |
 | The reset was a command only                                                                                                                                             | `POST /api/demo/reset`, for owners, once for each action ID  | `personal-memory.test.ts`             |
 
-Accepted, and recorded: one organization for each server; no limit on model requests for each person; a session ended in WorkOS works until its
+Accepted, and recorded: one organization for each server; a session ended in WorkOS works until its
 access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
+
+## Before a public address
+
+2026-12-27, on `feature/ms-d03-06-release-readiness`:
+
+| Part                 | Evidence                                                                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Limits               | `request-limits.test.ts`: simultaneous requests, each person and everyone, `Retry-After`, 0 as a stop, speech apart, kept over a restart, no content stored. `memory.spec.ts` in the browser            |
+| Upgrade and way back | Rehearsed once with the last server before stored memory and this one, with a baked tray, an oven size, a saved view and a session. All unchanged after the upgrade, and after the return to the backup |
+| Backup               | `backup.test.ts`: taken while the server runs, and none is left if it is missing, damaged or empty                                                                                                      |
+| Production settings  | With real sign-in configured and never contacted: 15 endpoints answer 401 without a session or with a forged one, demo sign-in is off, HTTPS is insisted on                                             |
+| Secrets              | None in the built web app. No key of WorkOS, Google, Fly.io or GitHub in the whole history, by their known forms                                                                                        |
+
+A session that is ended in WorkOS still works here until its access token expires. The public address itself has no limit for visitors who are not
+signed in: they reach the page and the start of a sign-in, and no paid service.
 
 ## Stored memory
 
-`modules/memory` implements the AI area's `MemoryStore` in SQLite (version 5 of the database). Tests, in `personal-memory.test.ts`, use the
+`modules/memory` implements the AI area's `MemoryStore` in SQLite (since version 5 of the database). Tests, in `personal-memory.test.ts`, use the
 real agent and rules with scripted replies:
 
 | Criterion           | Evidence                                                                                                              |

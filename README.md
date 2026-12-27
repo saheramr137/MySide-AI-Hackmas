@@ -65,6 +65,7 @@ endpoint and its status is in [contracts](docs/contracts.md).
 - [Integration plan: what exists, where, and the merge order](docs/INTEGRATION.md)
 - [Product and acceptance scenarios](docs/product.md)
 - [Demonstration steps](docs/demo.md)
+- [Contest submission checklist](docs/submission.md)
 - [Architecture](docs/architecture.md)
 - [Contracts: status, rules and examples](docs/contracts.md)
 - [Team ownership and workflow](docs/team-workflow.md)

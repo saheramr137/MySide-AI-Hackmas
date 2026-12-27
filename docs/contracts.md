@@ -107,17 +107,31 @@ request --> preview --> question | failure
 
 **Errors**
 
-| Code                   | Meaning                                                 | What the interface does           |
-| ---------------------- | ------------------------------------------------------- | --------------------------------- |
-| `UNAUTHENTICATED`      | No session, or it has expired                           | Offers sign-in, keeps typed text  |
-| `FORBIDDEN`            | Signed in, but not permitted                            | Explains; offers no retry         |
-| `STALE_VERSION`        | Something changed since it was read                     | Reads again, asks to review again |
-| `PREVIEW_EXPIRED`      | The stored preview is gone, or its records have changed | Offers to run the request again   |
-| `UNSAFE_VIEW`          | The view now has a blocking risk                        | Shows the risk                    |
-| `ACTION_ID_REUSED`     | An action ID was sent with different content            | Client defect                     |
-| `PROVIDER_UNAVAILABLE` | A model or speech provider failed or timed out          | Keeps the request, offers a retry |
+| Code                   | Meaning                                                                    | What the interface does                  |
+| ---------------------- | -------------------------------------------------------------------------- | ---------------------------------------- |
+| `UNAUTHENTICATED`      | No session, or it has expired                                              | Offers sign-in, keeps typed text         |
+| `FORBIDDEN`            | Signed in, but not permitted                                               | Explains; offers no retry                |
+| `STALE_VERSION`        | Something changed since it was read                                        | Reads again, asks to review again        |
+| `PREVIEW_EXPIRED`      | The stored preview is gone, or its records have changed                    | Offers to run the request again          |
+| `UNSAFE_VIEW`          | The view now has a blocking risk                                           | Shows the risk                           |
+| `ACTION_ID_REUSED`     | An action ID was sent with different content                               | Client defect                            |
+| `RATE_LIMITED`         | Too many requests to a paid service. `Retry-After` has the seconds to wait | Keeps the request, says how long to wait |
+| `PROVIDER_UNAVAILABLE` | A model or speech provider failed or timed out                             | Keeps the request, offers a retry        |
 
 An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, not an error.
+
+### Limits
+
+`POST /api/agent/preview` with a model, and `POST /api/agent/transcribe`, cost money or use up a quota. Each is counted on its own, before
+the provider is asked, so a failed or cancelled request counts too:
+
+| For                    | Limit                                                   |
+| ---------------------- | ------------------------------------------------------- |
+| One person             | 10 in a minute, and 150 in 24 hours                     |
+| Everyone on the server | 500 in 24 hours, or `DAILY_REQUEST_LIMIT`. 0 stops both |
+
+One request makes at most six calls to the model. Set phrases, and everything else in the app, are not limited. Who asked and when is kept
+for a day, never what was asked.
 
 ## Personal memory
 

@@ -24,9 +24,10 @@ Source: [Hack-mas 2026](https://fly.io/hackmas/).
   connector**. A connector keeps the service's key off the Sprite, so calling a provider directly with a
   key from our own environment does not meet this rule.
 - It must be built during the contest, December 26 to January 1. Submissions close before midnight PST on
-  Friday, January 1, 2027. One entry each.
+  Friday, January 1, 2027. Several entries are allowed.
 - A submission needs a link to the code, a demo and a short description. The steps also ask for a public
   post with a short demo that tags @flydotio.
+- The form asks for a public repository, a **public address** and the post: [submission checklist](../submission.md).
 - Box, Pinecone, WorkOS and Deepgram offer partner prizes. The page gives no technical conditions for them.
 
 ## One Sprite, one SQLite file
