@@ -24,7 +24,8 @@ after CI passed on the exact commit:
 | #33, #34             | The agent's memory, and its contracts                                                                                               |
 | #13, #31, #30        | More ViewSpec tests, contest requirements, a deployment pipeline that is off                                                        |
 | #35                  | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below                       |
-| Release readiness    | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
+| #37                  | Optional words to listen for in speech, off by default                                                                              |
+| #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -53,18 +54,18 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
+The app runs on the private Sprite `myside-api` since 2026-12-28, at `3974b3c`: [what was checked](api/live-verification.md).
+
 Everything here needs an account, a device, or a decision that no local check can replace.
 
-| Left (task)                                             | Who can do it     | Done when                                                                                                                      |
-| ------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Put this `main` on the Sprite (MS-D03-05)               | Project owner     | The [update steps](api/deployment.md#update-a-running-sprite) and the [live verification](api/live-verification.md) pass there |
-| Memory with the real Gemini (MS-D02-05)                 | Project owner, AI | A preference is confirmed, survives a restart, is recalled in a new session, corrected and forgotten                           |
-| Five live memory cases about "urgent first" (MS-D02-05) | AI                | They pass again since their last correction: [AI progress](ai/progress.md#live-check-of-memory)                                |
-| Real speech through Deepgram (MS-D03-04)                | Project owner     | English and Egyptian Arabic become text that can be edited                                                                     |
-| WorkOS with both roles, and signing out (MS-D03-02)     | Project owner     | An owner, a baker, an account without a role, and a cancelled sign-in each end as described                                    |
-| Accounts for judges, and opening the address            | Project owner     | A judge on another device can sign in: [why this is needed](submission.md#how-judges-get-in)                                   |
-| The contest entry                                       | Team              | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                          |
-| Screen reader, real phone, Arabic wording               | A person          | No serious finding                                                                                                             |
+| Left (task)                                         | Who can do it | Done when                                                                                                                                |
+| --------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory in the deployed interface (MS-D02-05)        | Project owner | Part 6 of the [live verification](api/live-verification.md) passes with a real account. Through the API, on a copy, it did on 2026-12-28 |
+| A person's speech through Deepgram (MS-D03-04)      | Project owner | English and Egyptian Arabic become text that can be edited. A synthetic voice worked, except that "الصواني" was heard as "الثواني"       |
+| WorkOS with both roles, and signing out (MS-D03-02) | Project owner | An owner, a baker, an account without a role, and a cancelled sign-in each end as described                                              |
+| Accounts for judges, and opening the address        | Project owner | A judge on another device can sign in: [why this is needed](submission.md#how-judges-get-in)                                             |
+| The contest entry                                   | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                                    |
+| Screen reader, real phone, Arabic wording           | A person      | No serious finding                                                                                                                       |
 
 ## Known limitations
 
@@ -73,6 +74,7 @@ Everything here needs an account, a device, or a decision that no local check ca
 - **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
 - **Limits on the model** count [requests](contracts.md#limits), not tokens or money. Set a quota with each provider as well.
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
+- **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
 - **The theme** is kept on the device, not with the person.
 - **The clock of the bakery** is fixed at 4:40 PM. It is demonstration data.
 
@@ -80,11 +82,12 @@ Everything here needs an account, a device, or a decision that no local check ca
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                             | Blocks                                                 | Who           |
-| -------------------------------------------------------------------- | ------------------------------------------------------ | ------------- |
-| When, and whether, the address is opened                             | The contest entry                                      | Project owner |
-| Whether Pinecone is worth building, with the [proposed split][split] | The optional search copy only. Memory works without it | Team          |
-| Who builds Box import and report export                              | Those features only                                    | Team          |
+| Decision                                                                                         | Blocks                                                 | Who           |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------- |
+| When, and whether, the address is opened                                                         | The contest entry                                      | Project owner |
+| Whether to pay for `DEEPGRAM_KEYTERMS` ($0.0013 a minute), which corrected the Arabic word above | Better Arabic speech only                              | Project owner |
+| Whether Pinecone is worth building, with the [proposed split][split]                             | The optional search copy only. Memory works without it | Team          |
+| Who builds Box import and report export                                                          | Those features only                                    | Team          |
 
 [Contest rules](https://fly.io/hackmas/), read on 2026-12-27: the entry must be an agent that runs on Fly.io Sprites and uses
 at least one connector. The Gemini connector meets this once this `main` runs there.

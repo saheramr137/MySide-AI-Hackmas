@@ -5,15 +5,15 @@ Read from the [contest page](https://fly.io/hackmas/) and its [form][form] on 20
 
 ## Requirements
 
-| Rule                                 | State                                                                                                 |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| Built from December 26 to January 1  | The history of this repository                                                                        |
-| An agent that runs on Fly.io Sprites | An earlier version ran there. **Open:** the version that is submitted                                 |
-| At least one Sprites connector       | Gemini, verified with one real request by an earlier version. **Open:** the version that is submitted |
-| Public code on GitHub                | Public                                                                                                |
-| A public address for the demo        | **Open.** It is private today                                                                         |
-| A public post that tags @flydotio    | **Open.** X, Bluesky, LinkedIn or Reddit, with a short demo                                           |
-| The person who enters may take part  | Not open to residents of some countries: read the list on the page                                    |
+| Rule                                 | State                                                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Built from December 26 to January 1  | The history of this repository                                                                                         |
+| An agent that runs on Fly.io Sprites | Done: `3974b3c` runs on `myside-api` since 2026-12-28                                                                  |
+| At least one Sprites connector       | Done: Gemini, and Deepgram, answered this version through their connectors. [What was tried](api/live-verification.md) |
+| Public code on GitHub                | Public                                                                                                                 |
+| A public address for the demo        | **Open.** It is private today                                                                                          |
+| A public post that tags @flydotio    | **Open.** X, Bluesky, LinkedIn or Reddit, with a short demo                                                            |
+| The person who enters may take part  | Not open to residents of some countries: read the list on the page                                                     |
 
 Several entries are allowed, one form for each. A video is welcome, and "won't actually affect your score".
 
@@ -40,7 +40,7 @@ records. The data is synthetic, so nothing is at risk.
 | What does your agent do?                 | See below                                                                                                                                            |
 | Which Sprites connector(s) did you use?  | Gemini. Add Deepgram **only** if [speech](api/live-verification.md#5-speech) has passed. WorkOS is used too, but not through a connector             |
 | Link to your code                        | <https://github.com/saheramr137/MySide-AI-Hackmas>                                                                                                   |
-| Link to your demo                        | The address of the Sprite, once it is public                                                                                                         |
+| Link to your demo                        | <https://myside-api-cahy2.sprites.app>, once it is public                                                                                            |
 | Link to your post                        | The public post, which must open without an account                                                                                                  |
 | Anything else?                           | The accounts for judges, and: "Start as the baker and ask: Only show full trays of six." Say that the data is synthetic, and that the clock is fixed |
 
@@ -51,8 +51,8 @@ Remove "by voice or" if speech has not passed.
 
 ## In this order
 
-1. [ ] Put the final version on the Sprite: [deployment](api/deployment.md#update-a-running-sprite)
-2. [ ] Pass the [live verification](api/live-verification.md) with the address still private
+1. [x] Put the final version on the Sprite: [deployment](api/deployment.md#update-a-running-sprite)
+2. [ ] Pass the [live verification](api/live-verification.md) with the address still private. What is left there needs a person
 3. [ ] Set a quota or budget for the Gemini and Deepgram keys with each provider
 4. [ ] Create the accounts for judges
 5. [ ] **Owner's decision:** open the address
