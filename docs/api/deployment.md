@@ -1,22 +1,22 @@
 # Running MySide on a Sprite
 
-Checked against the Fly.io documentation on 2026-12-27. **Nothing here has been run on a real Sprite, and no
-real Deepgram or WorkOS account has been used.** The same build has been run locally in production mode, with
-stand-ins for both. Replace `my-org`, `myside` and `<...>`.
+Checked against the Fly.io documentation on 2026-12-27. The app and the Gemini connector have run on a private Sprite
+([evidence](progress.md#verification-evidence)). **No real Deepgram or WorkOS account has been used:** those two were
+tried locally in production mode, with stand-ins. Replace `my-org`, `myside` and `<...>`.
 
 One durable Sprite runs one Node.js process, which serves the web app and the API and keeps its SQLite file on the
-Sprite's disk. The [contest](https://fly.io/hackmas/) also needs a Sprites connector: transcription uses the one
-for Deepgram.
+Sprite's disk. The [contest](https://fly.io/hackmas/) also needs a Sprites connector: the agent uses the
+one for Gemini, and transcription can use the one for Deepgram.
 
 ## Needed first
 
-| What                                                      | Who provides it | Notes                                                                                                       |
-| --------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
-| Fly.io organization, `flyctl` 0.5.34 or later             | Project owner   | The owner approves any cost first                                                                           |
-| Gemini API key                                            | Project owner   | On the Sprite, in `.env`. It is used directly, so it does not count as the connector that the contest needs |
-| Deepgram API key                                          | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project                                |
-| WorkOS application, organization and roles                | Project owner   | Demo accounts do not work on a public address                                                               |
-| A button for real sign-in, and a message for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves                                            |
+| What                                                      | Who provides it | Notes                                                                                                                 |
+| --------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Fly.io organization, `flyctl` 0.5.34 or later             | Project owner   | The owner approves any cost first                                                                                     |
+| Gemini API key                                            | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project. A project without billing keeps it free |
+| Deepgram API key                                          | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project                                          |
+| WorkOS application, organization and roles                | Project owner   | Demo accounts do not work on a public address                                                                         |
+| A button for real sign-in, and a message for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves                                                      |
 
 Recordings are sent with `mip_opt_out=true`, which keeps them out of Deepgram's training and
 [can change the price](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program).
@@ -36,6 +36,28 @@ node --version
 git clone https://github.com/saheramr137/MySide-AI-Hackmas.git ~/myside && cd ~/myside
 npm ci && npm run build
 ```
+
+## Connect Gemini
+
+1. In the Fly.io dashboard: **Connectors**, **Add connection**, Google Gemini, and enter the key there.
+2. Turn off **Allow all sprites**, and give access to the name prefix `myside`. A new connector refuses every Sprite until this
+   is done.
+3. On the Sprite, find its address, which is `connector.gateway_base_url`. `match` must be `connected`:
+
+```sh
+sprite-env connectors find gemini
+```
+
+The agent's code is the same with and without the connector. These variables decide where its requests go:
+
+| Variable                   | Through the connector, on the Sprite                        | Direct, on a developer's machine |
+| -------------------------- | ----------------------------------------------------------- | -------------------------------- |
+| `GOOGLE_GEMINI_BASE_URL`   | The address found above, without `/v1beta`                  | Not set: Google's own address    |
+| `GOOGLE_GENAI_API_VERSION` | `v1beta`. The SDK's default, `v1`, has not been tried there | Not set                          |
+| `GEMINI_API_KEY`           | `placeholder`. The gateway adds the real key                | The real key                     |
+
+Only requests through the connector count for the contest. Google's SDK reads the first two variables itself, so the server
+does not check them: **if the address is missing, requests go straight to Google** and fail, because the placeholder is no key.
 
 ## Connect Deepgram
 
@@ -69,13 +91,14 @@ Create `~/myside/.env` on the Sprite, readable only by its user. Names and meani
 umask 077 && cp .env.example .env && nano .env
 ```
 
-| Variable                                    | Value                                                                   |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| `HOST`, `PORT`                              | `0.0.0.0` and `8080`                                                    |
-| `DATABASE_PATH`                             | `/home/sprite/myside-data/myside.db`, outside the code                  |
-| `APP_URL`, and the four `WORKOS_` variables | All five, or the server does not start                                  |
-| `GEMINI_API_KEY`                            | Without it, only set phrases are understood. `GEMINI_MODEL` is optional |
-| `DEEPGRAM_CONNECTOR_URL`                    | The address found above. Leave `DEEPGRAM_API_KEY` empty                 |
+| Variable                                             | Value                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `HOST`, `PORT`                                       | `0.0.0.0` and `8080`                                                                   |
+| `DATABASE_PATH`                                      | `/home/sprite/myside-data/myside.db`, outside the code                                 |
+| `APP_URL`, and the four `WORKOS_` variables          | All five, or the server does not start                                                 |
+| `GEMINI_API_KEY`                                     | `placeholder`. Without it, only set phrases are understood. `GEMINI_MODEL` is optional |
+| `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION` | As above, for the connector                                                            |
+| `DEEPGRAM_CONNECTOR_URL`                             | The address found above. Leave `DEEPGRAM_API_KEY` empty                                |
 
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` makes a `WORKOS_COOKIE_PASSWORD`.
 
@@ -97,17 +120,18 @@ fly sprites config update -o my-org myside --url-auth public
 
 ## Verify
 
-| Check                                                                                       | Expected                                                         |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `curl -s <APP_URL>/api/health`                                                              | `{"status":"ok"}`                                                |
-| `curl -s -o /dev/null -w '%{http_code}' <APP_URL>/api/orders`                               | `401`                                                            |
-| `curl -s <APP_URL>/api/session/options`                                                     | `{"demoUsers":[]}`                                               |
-| Sign in as an owner and, on a second device, as a baker                                     | Each sees their own name. An account without a role is refused   |
-| Speak English and then Egyptian Arabic                                                      | Text that can be edited. The connector's usage in Fly.io goes up |
-| Complete a tray, then `sprite-env service restart http`, then stop the Sprite with `--cold` | Sarah 4/4 and John 2/10 are still there after each               |
-| `sprite-env service logs http`                                                              | No key, token, email address or transcript                       |
+| Check                                                                                       | Expected                                                                                        |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `curl -s <APP_URL>/api/health`                                                              | `{"status":"ok"}`                                                                               |
+| `curl -s -o /dev/null -w '%{http_code}' <APP_URL>/api/orders`                               | `401`                                                                                           |
+| `curl -s <APP_URL>/api/session/options`                                                     | `{"demoUsers":[]}`                                                                              |
+| Sign in as an owner and, on a second device, as a baker                                     | Each sees their own name. An account without a role is refused                                  |
+| Ask for a view in words that are not a set phrase                                           | A preview, and `Agent run` with counts only in the log. The connector's usage in Fly.io goes up |
+| Speak English and then Egyptian Arabic                                                      | Text that can be edited. The connector's usage in Fly.io goes up                                |
+| Complete a tray, then `sprite-env service restart http`, then stop the Sprite with `--cold` | Sarah 4/4 and John 2/10 are still there after each                                              |
+| `sprite-env service logs http`                                                              | No key, token, email address or transcript                                                      |
 
-To test the connector without the app, with your own synthetic recording:
+To test the Deepgram connector without the app, with your own synthetic recording:
 
 ```sh
 curl -sS "$DEEPGRAM_CONNECTOR_URL/v1/listen?model=nova-3&language=multi" \

@@ -1,27 +1,27 @@
 # API and integrations progress
 
-**Next:** try sign-in with a real WorkOS account and transcription through a real connector on a Sprite, following
+**Next:** try sign-in with a real WorkOS account and transcription through the Deepgram connector, following
 [deployment](deployment.md). Both need the project owner's accounts. Nothing below is on `main` yet.
 
-| Task      | Status      | Branch                                 | What is left                                                    |
-| --------- | ----------- | -------------------------------------- | --------------------------------------------------------------- |
-| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth` | The requirements page, which is written but not published yet   |
-| MS-D03-02 | Implemented | `feature/backend-agent-integration`    | A real WorkOS account, and confirming the roles                 |
-| MS-D03-03 | Verified    | `feature/backend-agent-integration`    |                                                                 |
-| MS-D03-04 | Implemented | `feature/backend-agent-integration`    | Real speech in both languages. Connecting the agent of PR #24   |
-| MS-D03-05 | In progress | `feature/backend-agent-integration`    | Everything that needs a Sprite. Box and reports need a decision |
-| MS-D03-06 | In progress | `feature/backend-agent-integration`    | The same checks on the deployed application                     |
+| Task      | Status      | Branch                                 | What is left                                                                        |
+| --------- | ----------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
+| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth` | The requirements page, which is written but not published yet                       |
+| MS-D03-02 | Implemented | `feature/backend-agent-integration`    | A real WorkOS account, and confirming the roles                                     |
+| MS-D03-03 | Verified    | `feature/backend-agent-integration`    |                                                                                     |
+| MS-D03-04 | Implemented | `feature/backend-agent-integration`    | Real speech in both languages. The agent is on `feature/backend-gemini-integration` |
+| MS-D03-05 | In progress | `feature/backend-agent-integration`    | Sign-in on the Sprite. Box and reports need a decision                              |
+| MS-D03-06 | In progress | `feature/backend-agent-integration`    | The same checks on the deployed application                                         |
 
 ## State of each integration
 
-| Integration            | State                                                                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| SQLite                 | Working                                                                                                                                       |
-| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**                                                     |
-| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account**                                          |
-| Sprites and connectors | Steps written from the official documentation. **Never run on a Sprite**                                                                      |
-| AI model               | The Gemini agent of PR #24 is connected on `feature/backend-gemini-integration`. **Never called through the app.** Without a key, set phrases |
-| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                                                              |
+| Integration            | State                                                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                                                                                        |
+| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**                                                                      |
+| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account**                                                           |
+| Sprites and connectors | The app runs on a private Sprite, and the agent uses the Gemini connector there. Nobody can sign in to it until WorkOS is set up                               |
+| AI model               | The Gemini agent of PR #24 is connected on `feature/backend-gemini-integration`. One real request succeeded, through the connector. Without a key, set phrases |
+| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                                                                               |
 
 ## Requests to other areas
 
@@ -115,9 +115,8 @@ Preview, speech and operations, on `feature/backend-agent-integration`, which jo
 | Browser, one-off, both ways of serving | 16 of 16: the oven size survives a reload and a restart, and a recording from the browser becomes text that can be edited     |
 | Two servers on one file, one-off       | 150 rounds of 8 simultaneous completions with 2 action IDs, each round reset: one action counted every time. 95% within 17 ms |
 
-The agent of PR #24 behind `POST /api/agent/preview`, on `feature/backend-gemini-integration` (2026-12-27). This branch uses
-the agent's files, so it **builds only together with PR #24**. The checks ran in a temporary copy that joined both.
-**Gemini itself was not called:** its network was replaced, so these results say nothing about how well it understands people.
+The agent of PR #24 behind `POST /api/agent/preview`, on `feature/backend-gemini-integration` (2026-12-27). This branch contains
+PR #24. In the automated checks Gemini's network is replaced, so they say nothing about how well it understands people.
 
 | Part             | How it works                                                                                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -128,13 +127,26 @@ the agent's files, so it **builds only together with PR #24**. The checks ran in
 | Failures         | `PROVIDER_UNAVAILABLE`. The agent alone repeats requests. The log gets counts, time and the kind of outcome                                                                          |
 | Cancelling       | Stopping a request in the app also stops the one to Gemini                                                                                                                           |
 
-| Check, with PR #24                | Result                                                                                                                            |
+| Check                             | Result                                                                                                                            |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Lint, types, tests and build      | Passed: 49 contract, 463 API and 64 web tests                                                                                     |
 | `npm run test:e2e`                | 84 passed. They use set phrases, as they have no key                                                                              |
 | `agent-gemini.test.ts`            | The real agent, SDK, server and database, with scripted replies: proposals, questions, changes during a run, failures, cancelling |
 | Upgrade                           | `database.test.ts`: a filled file of version 3 keeps everything                                                                   |
 | Built server and browser, one-off | 11 of 11: a question, a restart, its answer, approval, and an outage                                                              |
+
+One real request on a private Sprite (2026-12-27), with this code and PR #16, as a demo baker in a temporary copy that only the
+machine itself could reach. A small recorder in the server let requests go to the gateway only:
+
+| What              | Result                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Request           | "Organize today's bakery work into trays of six cookies. Show only full trays, but make sure I don't miss any urgent pickups."        |
+| Path              | `sprite.internal`, the Gemini connector, with a placeholder instead of a key. HTTP 200                                                |
+| Model and tools   | `gemini-3.5-flash-lite`, 1 request, no retries, `propose_view`, 2,299 tokens, 1.2 s in the browser                                    |
+| Answer            | Trays of six, full ones only, but every pickup within 60 minutes: 14 of 14 cookies shown, no risks                                    |
+| Records           | Orders, tasks and saved views unchanged. Nothing was approved                                                                         |
+| Restart           | The database was unchanged after a service restart and after a cold stop of the Sprite                                                |
+| Not shown by this | A question and its answer, Arabic, an outage or a used-up quota with the real Gemini. Whether the account is free is the owner's word |
 
 ## Decisions
 
