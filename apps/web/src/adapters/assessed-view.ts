@@ -28,8 +28,10 @@ export function presentView(
   { view, data, simulation }: AssessedView,
   clock: string,
   i18n: Wording,
+  /** The original records, or null when there is only this view. */
+  source: Dataset | null = null,
 ): PresentedView {
-  const dataset = toDataset(data, simulation, clock, i18n);
+  const dataset = toDataset(data, simulation, clock, i18n, source);
   const resolved = resolvePlan(
     { component: view.layout, fields: view.fields, sort: view.sort },
     dataset,
@@ -52,6 +54,7 @@ function toDataset(
   { hidden }: Simulation,
   clock: string,
   i18n: Wording,
+  source: Dataset | null,
 ): Dataset {
   switch (data.source) {
     case "tasks":
@@ -59,7 +62,13 @@ function toDataset(
     case "orders":
       return ordersToDataset(data.orders, clock, i18n);
     case "trays":
-      return traysToDataset(data.trays, hidden, clock, i18n);
+      return traysToDataset(
+        data.trays,
+        hidden,
+        source?.records.map(({ id }) => id) ?? [],
+        clock,
+        i18n,
+      );
   }
 }
 

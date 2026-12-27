@@ -20,7 +20,7 @@ export function Choices<Value extends string>(props: ChoicesProps<Value>) {
           <label
             key={option.value}
             lang={option.lang}
-            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3.5 transition-colors hover:border-input has-checked:border-primary has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3.5 transition-colors hover:border-input has-checked:border-primary has-checked:ring-1 has-checked:ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
           >
             <input
               type="radio"
