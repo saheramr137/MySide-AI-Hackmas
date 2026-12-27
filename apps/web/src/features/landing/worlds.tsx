@@ -3,12 +3,11 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { seriesColor } from "@/components/units";
 import { useI18n } from "@/i18n/i18n";
+import { prefersStill } from "@/lib/motion";
 import { placeOf, PIECES, recordPlace, WORLDS, type World } from "./arrangements";
 import "./worlds.css";
 
 const SHOWN_FOR_MS = 4500;
-
-const prefersStill = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
 
 const style = ({ x, y }: { x: number; y: number }, index = 0) =>
   ({ "--x": `${x}em`, "--y": `${y}em`, "--order": index }) as CSSProperties;

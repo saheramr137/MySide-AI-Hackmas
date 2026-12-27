@@ -1,5 +1,5 @@
 import type { MeResponse } from "@myside/contracts";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Mark } from "@/components/mark";
 import { WorldsScene } from "@/features/landing/worlds";
@@ -7,6 +7,8 @@ import { SignIn } from "@/features/session/sign-in";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
 import { ThemeToggle } from "./theme-toggle";
+
+const LivingThreads = lazy(() => import("@/features/landing/living-threads"));
 
 /** The view each account works with, as the scene arranges it. */
 const WORLD_OF = { owner: "pickup", baker: "trays" } as const;
@@ -24,6 +26,11 @@ export function SignInPage() {
           aria-label={t.landing.title}
           className="dark relative isolate m-2.5 me-0 hidden flex-col justify-between gap-6 overflow-clip lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] rounded-xl border bg-background p-10 text-foreground lg:flex xl:p-12"
         >
+          <div className="absolute inset-0 -z-10">
+            <Suspense fallback={null}>
+              <LivingThreads isMoving={false} />
+            </Suspense>
+          </div>
           <p className="text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug">
             <span className="block">{t.landing.sameData}</span>
             <span className="block text-primary">{t.landing.differentWorlds}</span>

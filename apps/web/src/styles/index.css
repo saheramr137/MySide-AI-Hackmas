@@ -169,6 +169,17 @@
 }
 
 @layer base {
+  /* Every size is in rem, so on a very large screen the whole product grows together. */
+  @media (min-width: 160rem) {
+    html {
+      font-size: 125%;
+    }
+  }
+  @media (min-width: 200rem) {
+    html {
+      font-size: 162.5%;
+    }
+  }
   * {
     @apply border-border;
   }
@@ -206,6 +217,13 @@
 }
 ::view-transition-old(*):only-child {
   animation: 180ms ease-in both leave-in-place;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 @keyframes arrive-in-place {
   from {

@@ -79,6 +79,34 @@ export const en = {
       pause: "Pause the motion",
       play: "Play the motion",
     },
+    source: {
+      title: "One source. Every way of working.",
+      intro: "Follow 14 cookies from one shared list into two people's workspaces.",
+      caption: "An illustration with example orders, not a live answer.",
+      frames: { source: "Shared orders", owner: "The owner's view", baker: "The baker's view" },
+      chapters: {
+        source: {
+          title: "It starts as one shared list",
+          text: "Two orders, 14 cookies, and one record of each. Everyone works from this.",
+          request: null as string | null,
+        },
+        owner: {
+          title: "The owner sees who comes next",
+          text: "The rows become cards in the order customers arrive. The threads show where each cookie is really kept.",
+          request: "Show the next pickup first, as cards" as string | null,
+        },
+        baker: {
+          title: "The baker sees what fits the oven",
+          text: "The same 14 cookies, grouped the way they are baked. The last tray still has room for four.",
+          request: "My oven fits six at a time" as string | null,
+        },
+        kept: {
+          title: "The records never moved",
+          text: "Each person keeps their own view. Underneath, nothing was copied and no order changed.",
+          request: null as string | null,
+        },
+      },
+    },
     story: {
       title:
         "A view can hide something that matters. MySide checks before you find out the hard way.",

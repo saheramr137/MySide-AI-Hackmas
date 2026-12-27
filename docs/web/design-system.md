@@ -91,14 +91,21 @@ The landing page (`app/landing-page.tsx`, `features/landing`) uses the same toke
 
 - **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
   look: the shared records and the view in use. It is never a background texture.
-- **The first and last screens are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
-- **Sign-in** shares the stage and the sculpture, and nothing else from this list.
+- **The opening and the last screen are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
+- **Sign-in** shares the stage, the sculpture and the threads, which are still there. Nothing else from this list.
 - **The sculpture** is CSS 3D with no library. It has one solid plate of shared records and glass views above it, and
   its pieces travel; they are never copied. Its controls are real text, and the scene is hidden from screen readers.
+- **The threads** (`living-threads.tsx`) are the living background: one thread of light per shared record, with the
+  record travelling along it. They run into the shared source and stay clear of text being read.
+- **The central story** (`one-source.tsx`) ties each record in an interface to its place in the source. The words
+  scroll normally and the picture follows them; never take over scrolling.
 - **Motion** may be slow and ambient, with a visible pause. It is off with reduced motion, and scroll effects move
   content without hiding it.
 - **Show the product, not a picture of it:** examples use the real renderer with the contract fixtures and carry an
   "Example" badge.
+- **Cost:** animate transforms, opacity or a canvas; never a filter or shadow on something that moves. Ambient canvas
+  motion uses `useAmbientFrames`, which stops off screen and slows down on slow devices. Load it lazily.
+- **Targets**, on the production build: Lighthouse performance 95 and accessibility 100, LCP 2.5 s, CLS 0.1, INP 200 ms.
 - Nothing is claimed that does not exist: no customers, figures, integrations or purchases.
 
 ## The agent
