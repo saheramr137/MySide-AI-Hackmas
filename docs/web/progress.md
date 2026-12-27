@@ -1,18 +1,19 @@
 # Web and workspace progress
 
-**Next:** MS-D01-03, real services. Once `POST /api/agent/preview` exists (MS-D03-04), implement `AgentPort`
-with `apiRequest` in `features/agent`, use it in the two pages, and delete `features/agent/sample` and the
-`sample` messages. Until then, the part of MS-D01-05 that is free to start is the manual screen reader pass.
+**Next:** the real services are connected in draft PR #9, on `feature/ms-d01-04-workspace-integration`. Continue
+there: its progress file has the scenario evidence, the blockers and what is left. It is stacked on two drafts
+that their owners must accept, change or replace before anything is merged: PR #7 (AI: allocation and
+simulation) and PR #8 (API: storage, sessions and services). Until then, `main` keeps the sample agent.
 
-| Task      | Status   | Branch                                                             |
-| --------- | -------- | ------------------------------------------------------------------ |
-| MS-00     | Verified | `main`                                                             |
-| MS-D01-01 | Verified | `main`                                                             |
-| MS-D01-02 | Verified | `main`                                                             |
-| MS-D01-03 | Blocked  | `main`: interface done; needs the real agent and transcription     |
-| MS-D01-04 | Planned  |                                                                    |
-| MS-D01-05 | Blocked  | `main`: independent parts done; the rest needs sign-in and storage |
-| MS-D01-06 | Planned  |                                                                    |
+| Task      | Status      | Branch                                                                                   |
+| --------- | ----------- | ---------------------------------------------------------------------------------------- |
+| MS-00     | Verified    | `main`                                                                                   |
+| MS-D01-01 | Verified    | `main`                                                                                   |
+| MS-D01-02 | Verified    | `main`                                                                                   |
+| MS-D01-03 | Blocked     | `main`: interface done; needs the real agent and transcription                           |
+| MS-D01-04 | In progress | PR #9; preferences also need a team decision on storage                                  |
+| MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
+| MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
 
 ## MS-00 — Contract baseline and design refinement
 
