@@ -6,15 +6,15 @@ shared updates). PR #7 is closed, because PR #14 put the AI area's own version o
 tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
 the sample agent.
 
-| Task      | Status      | Branch                                                                                           |
-| --------- | ----------- | ------------------------------------------------------------------------------------------------ |
-| MS-00     | Verified    | `main`                                                                                           |
-| MS-D01-01 | Verified    | `main`                                                                                           |
-| MS-D01-02 | Verified    | `main`                                                                                           |
-| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch                                 |
-| MS-D01-04 | In progress | `feature/ms-d01-04-preferences`, stacked on the integration branch: waits for stored preferences |
-| MS-D01-05 | Blocked     | Same branches: sign-in, sessions, offline and settings; saving waits for the store               |
-| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)                              |
+| Task      | Status      | Branch                                                                                                                      |
+| --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| MS-00     | Verified    | `main`                                                                                                                      |
+| MS-D01-01 | Verified    | `main`                                                                                                                      |
+| MS-D01-02 | Verified    | `main`                                                                                                                      |
+| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch                                                            |
+| MS-D01-04 | In progress | PRs #9 and #11, not merged. Stored preferences are implemented in PR #20 (API) and tested with this settings page in PR #21 |
+| MS-D01-05 | Blocked     | Same branches: sign-in, sessions, offline and settings. Saving works once PR #20 is merged                                  |
+| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)                                                         |
 
 ## MS-D01-06 — Demonstration path
 
@@ -27,35 +27,36 @@ On `feature/ms-d01-06-demo-experience`, stacked on PR #11 (2026-12-27).
 
 ## Blockers
 
-| Blocked                                       | Needs                                                                                                                                                                     | From     |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Merging the integration branch                | Agreement on PR #8, recorded there                                                                                                                                        | API      |
-| Saving preferences and personal settings, A14 | A SQLite preference store. The [interface](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8107583546) is on PR #8, the endpoints and page on PR #11 | API      |
-| Resetting the demonstration from the app      | A reset endpoint, proposed on PR #8                                                                                                                                       | API      |
-| Interpretation of free requests               | A model provider and account (MS-D02-04)                                                                                                                                  | Team, AI |
-| Transcription                                 | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                  | API      |
-| Sign-in on a public address                   | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                           | API      |
+| Blocked                                  | Needs                                                                                                                                                                                                                                                                          | From          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| Merging the integration branch           | Agreement on PR #8, recorded there                                                                                                                                                                                                                                             | API           |
+| Merging saved preferences, A14           | Implemented in [PR #20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20), not merged. It needs [PR #21](https://github.com/saheramr137/MySide-AI-Hackmas/pull/21), whose browser tests pass, merged into it first                                                     | API           |
+| Resetting the demonstration from the app | A reset endpoint, proposed on PR #8                                                                                                                                                                                                                                            | API           |
+| Interpretation of free requests          | A Gemini agent is implemented in [PR #24](https://github.com/saheramr137/MySide-AI-Hackmas/pull/24), not merged, and `POST /api/agent/preview` does not call it yet (MS-D02-04, MS-D03-04)                                                                                     | AI, API       |
+| Transcription                            | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                                                                                                                       | API           |
+| Sign-in on a public address              | WorkOS sign-in is implemented in PR #20, not merged and not tried with a real account. The web app then needs a button and a page for a failure, after the two answers [requested on PR #20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20#issuecomment-8110284811) | API, then Web |
 
 ## MS-D01-04, 05, 06 — Integration
 
 On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #8 (2026-12-27).
 Not merged, so none of these tasks is complete.
 
-| Scenario | Evidence, on the integration branch                                                                                        |
-| -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| A1, A7   | API tests against the hand-written trays                                                                                   |
-| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once                           |
-| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel                      |
-| A8       | Browser: the owner's view stays the same. API tests for isolation                                                          |
-| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test                            |
-| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                                      |
-| A11      | Browser: tasks and orders through one renderer                                                                             |
-| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                                           |
-| A13      | Browser: both languages, themes and sizes, with axe on every state                                                         |
-| A14      | API tests for privacy, stale versions and invalid values, with a test store. Not in the product: no stored preferences yet |
+| Scenario | Evidence, on the integration branch                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A1, A7   | API tests against the hand-written trays                                                                                                                                                                                             |
+| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once                                                                                                                                     |
+| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel                                                                                                                                |
+| A8       | Browser: the owner's view stays the same. API tests for isolation                                                                                                                                                                    |
+| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test                                                                                                                                      |
+| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                                                                                                                                                |
+| A11      | Browser: tasks and orders through one renderer                                                                                                                                                                                       |
+| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                                                                                                                                                     |
+| A13      | Browser: both languages, themes and sizes, with axe on every state                                                                                                                                                                   |
+| A14      | In PR #21, not merged. Browser, against the store of PR #20: an oven size is saved, survives a reload, belongs to one person and limits their views; failed and stale saves are handled. On this branch: API tests with a test store |
 
 Settings (2026-12-27): language and theme work. The language is saved for the person, and an oven size is saved only
-when they press Save; both are unit-tested against the endpoint's rules. Without a store the page says it cannot save.
+when they press Save; both are unit-tested against the endpoint's rules. This branch has no store, so its page says it cannot
+save. With the store of PR #20 the same page saves, without any change.
 
 Also tested: sign-in, sign-out, an ended session, and nothing of one person shown to the next. Each browser
 test starts its own API with a new database, so tests cannot affect each other.
@@ -112,6 +113,13 @@ Measured on that production build, on one Windows 11 machine. Runs made while th
 
 The landing page's phone score still waits for compressed files from the API area. It scrolls at 60 frames per second, and at 57
 with a 4 times slower CPU.
+
+Final regression pass, 2026-12-27, on this branch with PR #25: all seven screens at the 11 widths, in English and light and in
+Arabic and dark, without a finding.
+
+**Keyboard**, checked by script on all seven screens at 1440 px in both languages and at 390 px in English: Tab reaches every
+control, and each has a name, a visible focus ring, and is in view and not covered. The sheet keeps focus and gives it back;
+versions change with the arrow keys; focus goes to the page title after a view is kept. This does not replace a person's pass.
 
 What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
 
