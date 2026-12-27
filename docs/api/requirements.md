@@ -1,8 +1,21 @@
 # Contest and provider requirements
 
-Read from the linked official pages on 2026-12-27 for MS-D03-01. Nothing here has been tried with a live
-account yet. Items the pages do not answer are listed under [unverified](#unverified) and
-[open decisions](#open-decisions).
+Read from the linked official pages on 2026-12-27 for MS-D03-01. What has been tried since then is under
+[state of each requirement](#state-of-each-requirement). Questions that the pages do not answer are under
+[unverified](#unverified) and [open decisions](#open-decisions).
+
+## State of each requirement
+
+On 2026-12-27, on a private Sprite. The code is on open branches, not on `main`: see the
+[integration plan](../INTEGRATION.md).
+
+| Requirement            | State                                                                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Runs on a Sprite       | Verified. One Node.js 24.24.0 process serves the app, and the database survived a service restart and a cold stop                        |
+| Uses a connector       | **Verified with Gemini.** The agent answered a real request through the connector, and the Sprite holds a placeholder instead of the key |
+| Sign-in with WorkOS    | Configured with a staging account. The project owner reports signing in by hand and reaching the orders. Not tried with both roles       |
+| Speech with Deepgram   | Configured as a connector only. **Transcription through the app with the real service is still to be verified**                          |
+| Submission and address | Not done. The address is private, and opening it is the project owner's decision                                                         |
 
 ## Contest
 
@@ -22,15 +35,15 @@ Source: [Hack-mas 2026](https://fly.io/hackmas/).
 | Requirement                         | Consequence for MySide                                                                                                                                                        |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A durable disk is the default       | It survives stops, restarts and host moves, so one Sprite can hold the app and its database. An ephemeral disk is lost at a cold stop: never use one ([disks][disks])         |
-| A service listens on `0.0.0.0`      | Set `HOST=0.0.0.0` and register `npm start` with the same port. The service restarts when the Sprite wakes ([services][services])                                             |
-| A URL is private until made public  | A private URL admits only the Fly.io organization. A public demonstration needs the URL opened, and therefore real sign-in ([services][services])                             |
+| A service listens on `0.0.0.0`      | Set `HOST=0.0.0.0` and register Node.js itself, not npm, with the same port. The service restarts when the Sprite wakes ([services][services])                                |
+| A URL is private until made public  | By default, a private URL admits only admins of the Fly.io organization. A public demonstration needs the URL opened, and therefore real sign-in ([services][services])       |
 | A Sprite sleeps when idle           | 30 seconds by default; a request wakes it ([overview][sprites]). Timers cannot be relied on while it sleeps                                                                   |
 | A checkpoint covers the whole disk  | Restoring one rewinds the database too, and a fork gets its own copy ([checkpoints][checkpoints]). Useful to reset a demonstration, unsafe as a rehearsal beside live changes |
 | WAL needs one host and a local disk | All processes that use the file must be on the same machine ([SQLite][wal]). Run one application Sprite, not several sharing a file                                           |
 
-`node:sqlite` in Node.js 24 is a [release candidate][node-sqlite], not yet stable. It needs no native
-package. `better-sqlite3` 13 is stable and includes binaries for Windows and Linux x64, at the cost of a
-dependency. Both open the same file format, so this choice can be changed later.
+The app uses `node:sqlite`, which needs no native package. In Node.js 24 it is a [release candidate][node-sqlite],
+not yet stable. `better-sqlite3` 13 is stable, at the cost of a dependency. Both open the same file format, so this
+choice can be changed later.
 
 ## Connectors
 
@@ -44,38 +57,35 @@ Source: [connectors][connectors]. The available services are in the [catalog][ca
 
 ## Providers
 
-| Provider | Connector in the catalog        | Requirement                                                                                                                                                                                                                                        |
-| -------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deepgram | Yes, own key. Prerecorded audio | `nova-3` accepts English and Egyptian Arabic, `ar-EG` ([models][dg-models]). Files up to 2 GB and 10 minutes of processing ([limits][dg-limits]), so our own limits must be much lower                                                             |
-| WorkOS   | Not seen                        | `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, a 32-character `WORKOS_COOKIE_PASSWORD`, and redirect, sign-in and sign-out addresses set in its dashboard ([Node.js guide][workos-node]). The access token is checked on every request ([sessions][workos]) |
-| Pinecone | Yes, own key                    | One namespace per tenant isolates data ([multitenancy][pinecone]): use one per person, for the optional search copy only                                                                                                                           |
-| Box      | Yes, OAuth                      | The connector reads, downloads and uploads files. Without it, client credentials need an administrator to authorize the app ([guide][box])                                                                                                         |
-
-The catalog also lists connectors for model providers, including OpenRouter, OpenAI and Anthropic.
+| Provider | Connector in the catalog        | Requirement                                                                                                                                                                                                                                                     |
+| -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deepgram | Yes, own key. Prerecorded audio | `nova-3` accepts English and Egyptian Arabic, `ar-EG` ([models][dg-models]). Files up to 2 GB and 10 minutes of processing ([limits][dg-limits]), so our own limits must be much lower                                                                          |
+| Gemini   | Yes, own key                    | The address of the connector and API version `v1beta`, set as variables of the service. The SDK's default, `v1`, has not been tried there                                                                                                                       |
+| WorkOS   | Not seen                        | `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, a `WORKOS_COOKIE_PASSWORD` of at least 32 characters, and redirect, sign-in and sign-out addresses set in its dashboard ([Node.js guide][workos-node]). The access token is checked on every request ([sessions][workos]) |
+| Pinecone | Yes, own key                    | One namespace per tenant isolates data ([multitenancy][pinecone]): use one per person, for the optional search copy only                                                                                                                                        |
+| Box      | Yes, OAuth                      | The connector reads, downloads and uploads files. Without it, client credentials need an administrator to authorize the app ([guide][box])                                                                                                                      |
 
 ## Recommendations
 
 These are proposals from the API area, not requirements.
 
-- **Use the Deepgram connector for transcription.** It meets the connector rule with a feature that is
-  already planned, and needs no decision about Box or Pinecone. A model provider's connector would work too.
-- Create the Sprite early with a health check only, because the contest rules cannot be met without it.
+- **Rely on the Gemini connector for the connector rule.** It is the one that works in the app, and understanding
+  requests is the center of the product. This replaces the earlier proposal to rely on Deepgram.
+- Use the Deepgram connector for transcription as well. If it cannot be verified in time, people can still type.
 
 ## Unverified
 
-- The Node.js version on the default Sprite image. The project needs 24.14 or later.
-- Size and time limits of the gateway for an audio upload.
+- Transcription in English and Egyptian Arabic with the real service, and size and time limits of the gateway for an audio upload.
 - Extra conditions in the daily challenges or for partner prizes.
-- SQLite speed and locking on a Sprite's disk.
+- SQLite speed and locking on a Sprite's disk under load.
 
 ## Open decisions
 
-| Decision                                                    | Who           | Needed for  |
-| ----------------------------------------------------------- | ------------- | ----------- |
-| Which connector the submission depends on                   | Team          | MS-D03-04   |
-| Fly.io organization, and who approves its cost              | Project owner | MS-D03-05   |
-| WorkOS and Deepgram accounts                                | Project owner | MS-D03-02   |
-| Box import, report export, Pinecone adapter, model provider | Team          | [List][own] |
+| Decision                                                     | Who           | Needed for        |
+| ------------------------------------------------------------ | ------------- | ----------------- |
+| Confirming Gemini as the connector the submission depends on | Team          | The contest entry |
+| When, and whether, the address is opened to visitors         | Project owner | The contest entry |
+| Box import, report export, Pinecone adapter                  | Team          | [List][own]       |
 
 [box]: https://developer.box.com/guides/authentication/client-credentials
 [catalog]: https://fly.io/sprites/ecosystem/
