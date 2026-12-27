@@ -129,9 +129,25 @@ describe("upgrading a database from before the checks", () => {
     ]);
     expect(value(db, "SELECT user_id FROM sessions")).toBe("user-baker");
     expect(value(db, "SELECT version FROM records_version")).toBe(7);
+    expect(value(db, "SELECT count(*) FROM preferences")).toBe(0);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(() => db.exec("UPDATE orders SET pickup_time = '25:61'")).toThrow(/CHECK/);
     expect(() => db.exec("INSERT INTO sessions VALUES ('x', 'nobody', 1)")).toThrow(/FOREIGN KEY/);
+    db.close();
+  });
+
+  test("version 1 gains preferences and keeps everything else", () => {
+    let db = openDatabase(path);
+    db.exec(
+      "UPDATE orders SET completed = 1; INSERT INTO sessions VALUES ('hash', 'user-baker', 1)",
+    );
+    const before = contents(db);
+    db.exec("DROP TABLE preferences; PRAGMA user_version = 1");
+    db.close();
+    db = openDatabase(path);
+    expect(contents(db)).toEqual(before);
+    expect(value(db, "SELECT count(*) FROM preferences")).toBe(0);
+    expect(value(db, "PRAGMA user_version")).toBe(2);
     db.close();
   });
 

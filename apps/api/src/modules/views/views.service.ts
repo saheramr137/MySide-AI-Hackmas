@@ -14,6 +14,7 @@ import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import { assertPermission } from "../../middleware/session.js";
 import { currentClock, readOrders, readRecordsVersion } from "../orders/orders.service.js";
+import { confirmedOvenCapacity } from "../preferences/preferences.store.js";
 import { readTasks } from "../tasks/tasks.service.js";
 import { assessView, type Situation } from "./assess.js";
 import { findProposal } from "./previews.store.js";
@@ -22,13 +23,13 @@ export function assertWorkspaceAccess(person: MeResponse, workspace: WorkspaceId
   if (workspace === "orders") assertPermission(person, "orders.read");
 }
 
-export function readSituation(db: Database): Situation {
+/** What this person's views are judged against. */
+export function readSituation(db: Database, userId: string): Situation {
   return {
     tasks: readTasks(db),
     orders: readOrders(db),
     clock: currentClock(),
-    // Preferences are not stored yet: MS-D01-04 needs a team decision first.
-    ovenCapacity: null,
+    ovenCapacity: confirmedOvenCapacity(db, userId),
   };
 }
 
@@ -76,7 +77,7 @@ export function viewResponse(
     viewVersion: version,
     recordsVersion: readRecordsVersion(db),
     clock: currentClock(),
-    current: view && assessView(view, readSituation(db)),
+    current: view && assessView(view, readSituation(db, person.user.id)),
   };
 }
 
@@ -98,7 +99,7 @@ export function applyView(
     if (version !== request.expectedViewVersion || version !== basedOnVersion) {
       throw new HttpError("STALE_VERSION", "Your view has changed since this was prepared");
     }
-    if (view && !canApply(assessView(view, readSituation(db)))) {
+    if (view && !canApply(assessView(view, readSituation(db, userId)))) {
       throw new HttpError("UNSAFE_VIEW", "This view would hide urgent work or overfill the oven");
     }
 

@@ -37,8 +37,21 @@ Node.js 24.24.0). It is not on `main`.
 
 Tests: `apps/api/tests/database.test.ts` and `reliability.test.ts`.
 
-Still open: a waiting write stops the server from answering for up to one second. `readSituation` still passes no
-confirmed oven capacity (MS-D03-03).
+Still open: a waiting write stops the server from answering for up to one second.
+
+Stored preferences (part of MS-D03-02) on `feature/ms-d03-02-preferences`, which joins the work above with PR #11
+(2026-12-27). It is not on `main`.
+
+| Criterion                                 | Evidence                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kept across restarts, private to a person | `preference-store.test.ts`, and the built server stopped and started again                                                                       |
+| Late changes refused                      | Two connections changing one version: one succeeds                                                                                               |
+| Older files gain the table                | `database.test.ts`; 0 of 320 simultaneous upgrades failed                                                                                        |
+| Confirmed oven capacity in assessments    | Preview, approval and `GET /api/view` use the signed-in person's value, or null                                                                  |
+| `npm run check`                           | Passed: 49 contract, 146 API and 58 web tests                                                                                                    |
+| `npm run test:e2e`                        | 70 passed, 2 failed: one settings test, in both ways of serving, expects a server that cannot store preferences. The Web area needs to update it |
+
+MS-D03-02 still needs WorkOS sign-in. Until then only demo accounts exist, and only on the server's own machine.
 
 ## Decisions
 

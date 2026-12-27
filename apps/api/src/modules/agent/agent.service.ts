@@ -52,6 +52,6 @@ export async function preview(
       recordsVersion: readRecordsVersion(db),
       clock: currentClock(),
     };
-    return { previewId, basedOn, ...proposeView(view.data, readSituation(db)) };
+    return { previewId, basedOn, ...proposeView(view.data, readSituation(db, userId)) };
   }
 }
