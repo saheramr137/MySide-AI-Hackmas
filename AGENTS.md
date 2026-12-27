@@ -13,21 +13,30 @@ and any other coding agent.
 
 "Developer 01", "02" and "03" in a request mean these areas, in this order.
 
+## Where the work is
+
+`main` coordinates all work, but much of the product is still on open branches. Before planning or writing code, run
+`git fetch` and read the [integration plan](docs/INTEGRATION.md) as it is on `origin/main`. It lists what exists and where,
+what must not be built again, the merge order, and where each area continues.
+
 ## Start of every session
 
 1. Identify the area from the user's request. If it is not stated, ask. Do not infer it from the Git
    or GitHub identity, which is shared.
-2. Read the area's progress file, then the next task in its task file.
+2. Read the integration plan (`git fetch`, then `git show origin/main:docs/INTEGRATION.md`), the area's
+   progress file, then the next task in its task file.
 3. Read what the task touches: [product](docs/product.md), [architecture](docs/architecture.md),
    [contracts](docs/contracts.md), [team workflow](docs/team-workflow.md).
 4. Run `git status` and preserve any uncommitted work you did not create.
 
-"Continue with the next pending task" means: take the task under "Next" in the area's progress file,
-check its dependencies, and follow the [delivery workflow](docs/team-workflow.md#delivery-workflow).
+"Continue with the next pending task" means: take the area's next step in the integration plan, then the task
+under "Next" in its progress file. If the two disagree about what exists, the plan is right. Check the task's
+dependencies and follow the [delivery workflow](docs/team-workflow.md#delivery-workflow).
 If it is blocked, record the blocker, do any part that is not blocked, and report it.
 
 ## Rules
 
+- Never rebuild something the integration plan lists as implemented. Continue on its branch, or ask its owner.
 - Stay inside your area's ownership ([map](docs/team-workflow.md#ownership)). Never complete,
   re-scope or approve another area's task. Request a change instead.
 - Shared Zod schemas live only in `packages/contracts`. Build against the
@@ -50,5 +59,5 @@ If it is blocked, record the blocker, do any part that is not blocked, and repor
 ## Before handing off
 
 Run `npm run check`, plus `npm run test:e2e` if the web app, API routing or serving changed. Update
-your progress file with the real results. Never report a check you did not run, and never weaken a
-failing check to make it pass.
+your progress file with the real results, and the integration plan if a PR or branch changed. Never report a
+check you did not run, and never weaken a failing check to make it pass.

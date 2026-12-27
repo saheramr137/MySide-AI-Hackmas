@@ -1,19 +1,127 @@
 # Web and workspace progress
 
-**Next:** the real services are connected in draft PR #9, on `feature/ms-d01-04-workspace-integration`. Continue
-there: its progress file has the scenario evidence, the blockers and what is left. It is stacked on two drafts
-that their owners must accept, change or replace before anything is merged: PR #7 (AI: allocation and
-simulation) and PR #8 (API: storage, sessions and services). Until then, `main` keeps the sample agent.
+**Next:** get PR #8 (API: storage, sessions and services) accepted, changed or replaced by its owner. The web work
+is finished on top of it, in this order: PR #9 (real services), PR #11 (preferences and settings), PR #16 (sign-in and
+shared updates). PR #7 is closed, because PR #14 put the AI area's own version on `main`. PR #8 cannot pass the browser
+tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
+the sample agent.
 
-| Task      | Status      | Branch                                                                                   |
-| --------- | ----------- | ---------------------------------------------------------------------------------------- |
-| MS-00     | Verified    | `main`                                                                                   |
-| MS-D01-01 | Verified    | `main`                                                                                   |
-| MS-D01-02 | Verified    | `main`                                                                                   |
-| MS-D01-03 | Blocked     | `main`: interface done; needs the real agent and transcription                           |
-| MS-D01-04 | In progress | PR #9; preferences and settings are stacked on it                                        |
-| MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
-| MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
+| Task      | Status      | Branch                                                                                                                      |
+| --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| MS-00     | Verified    | `main`                                                                                                                      |
+| MS-D01-01 | Verified    | `main`                                                                                                                      |
+| MS-D01-02 | Verified    | `main`                                                                                                                      |
+| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch                                                            |
+| MS-D01-04 | In progress | PRs #9 and #11, not merged. Stored preferences are implemented in PR #20 (API) and tested with this settings page in PR #21 |
+| MS-D01-05 | Blocked     | Same branches: sign-in, sessions, offline and settings. Saving works once PR #20 is merged                                  |
+| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)                                                         |
+
+## MS-D01-06 — Demonstration path
+
+On `feature/ms-d01-06-demo-experience`, stacked on PR #11 (2026-12-27).
+
+- Landing page to workspace in two choices. Sign-in has the landing page's identity and shows each account's view.
+- A recorded tray is named for everyone who has the orders open. Unit and browser tests cover both people.
+- An order keeps its color after others finish; before, John's cookies changed color when Sarah's were done.
+- Reset is still manual ([steps](../demo.md)). The endpoint is proposed to the API area on PR #8; no button until it exists.
+
+## Blockers
+
+| Blocked                                  | Needs                                                                                                                                                                                                                                                                          | From          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| Merging the integration branch           | Agreement on PR #8, recorded there                                                                                                                                                                                                                                             | API           |
+| Merging saved preferences, A14           | Implemented in [PR #20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20), not merged. It needs [PR #21](https://github.com/saheramr137/MySide-AI-Hackmas/pull/21), whose browser tests pass, merged into it first                                                     | API           |
+| Resetting the demonstration from the app | A reset endpoint, proposed on PR #8                                                                                                                                                                                                                                            | API           |
+| Interpretation of free requests          | A Gemini agent is implemented in [PR #24](https://github.com/saheramr137/MySide-AI-Hackmas/pull/24), not merged, and `POST /api/agent/preview` does not call it yet (MS-D02-04, MS-D03-04)                                                                                     | AI, API       |
+| Transcription                            | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                                                                                                                       | API           |
+| Sign-in on a public address              | WorkOS sign-in is implemented in PR #20, not merged and not tried with a real account. The web app then needs a button and a page for a failure, after the two answers [requested on PR #20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20#issuecomment-8110284811) | API, then Web |
+
+## MS-D01-04, 05, 06 — Integration
+
+On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #8 (2026-12-27).
+Not merged, so none of these tasks is complete.
+
+| Scenario | Evidence, on the integration branch                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A1, A7   | API tests against the hand-written trays                                                                                                                                                                                             |
+| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once                                                                                                                                     |
+| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel                                                                                                                                |
+| A8       | Browser: the owner's view stays the same. API tests for isolation                                                                                                                                                                    |
+| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test                                                                                                                                      |
+| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                                                                                                                                                |
+| A11      | Browser: tasks and orders through one renderer                                                                                                                                                                                       |
+| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                                                                                                                                                     |
+| A13      | Browser: both languages, themes and sizes, with axe on every state                                                                                                                                                                   |
+| A14      | In PR #21, not merged. Browser, against the store of PR #20: an oven size is saved, survives a reload, belongs to one person and limits their views; failed and stale saves are handled. On this branch: API tests with a test store |
+
+Settings (2026-12-27): language and theme work. The language is saved for the person, and an oven size is saved only
+when they press Save; both are unit-tested against the endpoint's rules. This branch has no store, so its page says it cannot
+save. With the store of PR #20 the same page saves, without any change.
+
+Also tested: sign-in, sign-out, an ended session, and nothing of one person shown to the next. Each browser
+test starts its own API with a new database, so tests cannot affect each other.
+
+Still to do by a person: a screen reader pass, a physical microphone, browsers other than Chromium, and a
+fluent Arabic reader for the wording.
+
+## MS-D01-05 — Public landing page and shared identity
+
+Done 2026-12-27 on `main`. The page at `/` introduces MySide, shows one set of records in three views, walks through
+the full-trays risk with the real renderer, and states a proposed pilot price. Its examples are fixtures and are
+labelled. The workspace has the same new tokens, with its layout and behavior unchanged. Pages now load separately.
+
+Browser tests cover the page in both languages and themes with axe, 320 px width, the view choice, the risk steps
+and reduced motion. Not included: sign-up, because no sign-up flow is agreed.
+
+The living background and the "One source. Every way of working." story followed on 2026-12-27, with no new dependency.
+Measured on the production build, on one Windows 11 machine:
+
+| Measure                                   | Desktop  | Mobile, simulated by Lighthouse          |
+| ----------------------------------------- | -------- | ---------------------------------------- |
+| Lighthouse performance, accessibility     | 100, 100 | **86**, 100. With gzip in front: 99, 100 |
+| LCP                                       | 0.3 s    | **3.3 s**. With gzip in front: 1.8 s     |
+| CLS                                       | 0.001    | 0.019                                    |
+| Frames per second, still and scrolling    | 60, 60   | 60, 55 with a 4 times slower CPU         |
+| Slowest interaction tried (not field INP) | 40 ms    | 96 ms with a 4 times slower CPU          |
+
+The mobile target is not met, because the server sends files uncompressed. That is requested from the API area on PR #8.
+
+## MS-D01-05 — Final design polish
+
+Done 2026-12-27 on `main`. No feature, contract or dependency was added.
+
+- **Landing page:** coins no longer touch the captions, in any arrangement or language; captions appear after the coins have
+  landed; the threads stay clear of text and controls; headings are smaller and sized per script.
+- **Workspace:** a calmer type scale, still light on the canvas, page and brief, a raised current item in the rail, units
+  with depth on trays and the pickup line, and one pass of light when a proposal arrives. Phone controls are at least 44 px.
+- **Checked by script** on the landing, orders, tasks, risk and question screens at 320, 375, 390, 430, 768, 1024, 1280, 1440,
+  1920, 2560 and 3840 px, in English and light and in Arabic and dark: no sideways scrolling, clipped or overlapping text,
+  or small touch targets.
+
+Added in PR #16, on the complete app: settings as one ruled panel, a pickup line that stays straight beside long names, and no
+sideways scrolling with 60-letter names or 150% text at 320, 390, 1024 and 1440 px, in both languages. Fixed on the way: a phone
+button narrower than its own label, and an agent panel that opened scrolled past its welcome when text is enlarged.
+
+Measured on that production build, on one Windows 11 machine. Runs made while the computer was busy were repeated.
+
+| Page, as served today         | Lighthouse performance, accessibility | LCP           | CLS           | Slowest interaction tried   |
+| ----------------------------- | ------------------------------------- | ------------- | ------------- | --------------------------- |
+| Landing, desktop              | 100, 100                              | 0.3 s         | 0.009         | 40 ms                       |
+| Landing, phone (simulated)    | **88**, 100                           | **3.1 s**     | 0.019         | 104 ms, 4x slower CPU       |
+| Sign-in, desktop and phone    | 98 and 100, 100                       | 1.0 and 1.1 s | 0             | Not measured                |
+| Workspace, through a proposal | Not measured: needs a session         | 0.5 s         | At most 0.002 | 40 ms; 72 ms, 4x slower CPU |
+
+The landing page's phone score still waits for compressed files from the API area. It scrolls at 60 frames per second, and at 57
+with a 4 times slower CPU.
+
+Final regression pass, 2026-12-27, on this branch with PR #25: all seven screens at the 11 widths, in English and light and in
+Arabic and dark, without a finding.
+
+**Keyboard**, checked by script on all seven screens at 1440 px in both languages and at 390 px in English: Tab reaches every
+control, and each has a name, a visible focus ring, and is in view and not covered. The sheet keeps focus and gives it back;
+versions change with the arrow keys; focus goes to the page title after a view is kept. This does not replace a person's pass.
+
+What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
 
 ## MS-00 — Contract baseline and design refinement
 
@@ -31,8 +139,8 @@ This replaced "Keep with 2 hidden" for urgent work: that button used to approve 
 
 ## MS-D01-03 — Agent panel, voice and approval
 
-The interface is implemented and tested against a sample agent (2026-12-27). **There is no real agent or
-transcription yet, so this task is not complete.**
+The interface was first tested against a sample agent (2026-12-27), since replaced by the API. **There is no
+model or transcription yet, so this task is not complete.**
 
 | Part                        | Evidence                                                                                  |
 | --------------------------- | ----------------------------------------------------------------------------------------- |
@@ -42,9 +150,6 @@ transcription yet, so this task is not complete.**
 | Failures                    | Unit tests: denied, missing, unsupported, failed, not connected. Typing works after each  |
 | Proposal, risk, alternative | Browser test: full trays shows 12 of 14 and the 2 hidden; the alternative shows 14        |
 | Approve, choose, cancel     | Browser tests. Cancelling leaves `GET /api/orders` unchanged                              |
-
-The sample's numbers are the contract fixtures, written by hand from the scenarios. Nothing is allocated or
-simulated.
 
 Not tested: a physical microphone, and browsers other than Chromium.
 
@@ -78,12 +183,6 @@ Verified 2026-12-27.
 | Contained fallback (A12)              | Unknown components, unknown fields and a component that crashes                        |
 | No generated markup or code executed  | Markup in data appears as text, and extra configuration properties are refused         |
 
-Temporary parts, not finished functionality:
-
-- `features/agent/sample` answers a few fixed requests. MS-D01-03 replaces it.
-- `features/workspace/kept-views.tsx` remembers views until reload. MS-D01-04 replaces it.
-- Tasks come from a fixture. Orders come from the API, which still serves a fixture.
-
 ## MS-D01-01 — Design system, app shell and first task view
 
 Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
@@ -95,8 +194,6 @@ Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
 | Table to urgent-first cards, then cancel | Browser test: the original order and all three tasks return                  |
 | Temporary local configuration            | Since replaced by ViewSpec                                                   |
 | Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                               |
-
-A kept view lasts only until reload.
 
 ## MS-00 — Engineering foundation
 

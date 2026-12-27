@@ -12,10 +12,9 @@ import type { Conversation, Outcome, Turn } from "./use-conversation";
 interface ConversationLogProps {
   conversation: Conversation;
   examples: string[];
-  sampleLabel: string | undefined;
 }
 
-export function ConversationLog({ conversation, examples, sampleLabel }: ConversationLogProps) {
+export function ConversationLog({ conversation, examples }: ConversationLogProps) {
   const { t } = useI18n();
   const { turns, isThinking, send, retry } = conversation;
   return (
@@ -36,7 +35,6 @@ export function ConversationLog({ conversation, examples, sampleLabel }: Convers
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <Reply
                   turn={turn}
-                  sampleLabel={sampleLabel}
                   examples={isLatest ? examples : []}
                   disabled={isThinking || !isLatest}
                   onSend={send}
@@ -53,14 +51,13 @@ export function ConversationLog({ conversation, examples, sampleLabel }: Convers
 
 interface ReplyProps {
   turn: Turn;
-  sampleLabel: string | undefined;
   examples: string[];
   disabled: boolean;
   onSend: Conversation["send"];
   onRetry: () => void;
 }
 
-function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: ReplyProps) {
+function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
   const { t } = useI18n();
   const { reply } = turn;
   if (reply.phase === "thinking") {
@@ -110,7 +107,7 @@ function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: Reply
         </>
       );
     default:
-      return <ProposalReply proposal={response} outcome={outcome} sampleLabel={sampleLabel} />;
+      return <ProposalReply proposal={response} outcome={outcome} />;
   }
 }
 
@@ -118,11 +115,9 @@ function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: Reply
 function ProposalReply({
   proposal,
   outcome,
-  sampleLabel,
 }: {
   proposal: Exclude<PreviewResponse, { status: "question" | "failure" }>;
   outcome: Outcome | undefined;
-  sampleLabel: string | undefined;
 }) {
   const { t } = useI18n();
   const { simulation } = proposal.requested;
@@ -142,7 +137,6 @@ function ProposalReply({
             {t.agent.cannotKeep}
           </Badge>
         )}
-        {sampleLabel && <Badge>{sampleLabel}</Badge>}
       </Fact>
       <p className="text-sm text-muted-foreground">
         {outcome ? t.agent.outcome[outcome] : t.agent.reviewing}

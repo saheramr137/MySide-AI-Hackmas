@@ -37,7 +37,7 @@ export function Slots({ capacity, groups, hidden = false }: SlotsProps) {
               "grid aspect-square place-items-center rounded-full text-sm font-semibold",
               hidden
                 ? "border-2 border-dashed border-urgent text-urgent"
-                : cn("text-unit-foreground", seriesColor(group.series)),
+                : cn("text-unit-foreground shadow-unit", seriesColor(group.series)),
             )}
           >
             {!isDense && Array.from(group.label)[0]}

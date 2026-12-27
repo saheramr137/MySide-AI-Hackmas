@@ -1,20 +1,98 @@
+import { join } from "node:path";
 import { z } from "zod";
+
+// apps/api/data, from both src/ (tsx) and dist/ (node).
+const DEFAULT_DATABASE = join(import.meta.dirname, "../../data/myside.db");
 
 // `KEY=` in an env file means "unset", so defaults apply.
 const emptyAsUnset = (value: unknown) => (value === "" ? undefined : value);
 
 const EnvSchema = z.object({
+  /** A secret. Without it, the agent has no model. */
+  GEMINI_API_KEY: z.preprocess(emptyAsUnset, z.string().trim().min(1).optional()),
+  GEMINI_MODEL: z.preprocess(emptyAsUnset, z.string().trim().min(1).optional()),
   HOST: z.preprocess(emptyAsUnset, z.string().default("127.0.0.1")),
   PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(3000)),
+  DATABASE_PATH: z.preprocess(emptyAsUnset, z.string().default(DEFAULT_DATABASE)),
 });
-export type Env = z.infer<typeof EnvSchema>;
+
+/** True when only programs on this machine can connect. */
+export const isLoopback = (host: string) => ["127.0.0.1", "::1", "localhost"].includes(host);
+
+/** An origin such as "https://myside.example". Plain HTTP is only for this machine. */
+const OriginSchema = z.string().transform((value, context) => {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  const isSafe =
+    url?.protocol === "https:" || (url?.protocol === "http:" && isLoopback(url.hostname));
+  if (!url || !isSafe || url.href !== `${url.origin}/`) {
+    context.addIssue({ code: "custom", message: "Expected an origin" });
+    return z.NEVER;
+  }
+  return url.origin;
+});
+
+const SignInSchema = z.object({
+  APP_URL: OriginSchema,
+  WORKOS_API_KEY: z.string().startsWith("sk_"),
+  WORKOS_CLIENT_ID: z.string().startsWith("client_"),
+  WORKOS_COOKIE_PASSWORD: z.string().min(32),
+  WORKOS_ORGANIZATION_ID: z.string().startsWith("org_"),
+});
+
+/**
+ * On a Sprite, a connector holds the key and the server knows only its address. Elsewhere the key itself
+ * is needed. Recordings are private, so plain HTTP is only for the Sprites network and this machine.
+ */
+const SpeechSchema = z
+  .object({
+    DEEPGRAM_CONNECTOR_URL: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .refine((value) => {
+          if (!URL.canParse(value)) return false;
+          const { protocol, hostname, search, hash, username } = new URL(value);
+          const isPrivate = hostname === "sprite.internal" || isLoopback(hostname);
+          const isSafe = protocol === "https:" || (protocol === "http:" && isPrivate);
+          return isSafe && !search && !hash && !username;
+        })
+        .optional(),
+    ),
+    DEEPGRAM_API_KEY: z.preprocess(emptyAsUnset, z.string().min(20).optional()),
+  })
+  .refine((speech) => !(speech.DEEPGRAM_CONNECTOR_URL && speech.DEEPGRAM_API_KEY), {
+    message: "Use a connector or a key, not both",
+    path: ["DEEPGRAM_API_KEY"],
+  });
+
+export type Env = z.infer<typeof EnvSchema> &
+  z.infer<typeof SpeechSchema> & {
+    NODE_ENV: string | undefined;
+    /** Null when none of its variables is set. */
+    signIn: z.infer<typeof SignInSchema> | null;
+  };
 
 /** Fails fast at startup. The message names variables but never prints their values. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = EnvSchema.safeParse(source);
+  // All or nothing: a server that is only partly configured must not fall back to demo accounts.
+  const wantsSignIn = Object.keys(SignInSchema.shape).some((name) => source[name]);
+  return {
+    ...parse(EnvSchema, source),
+    ...parse(SpeechSchema, source),
+    NODE_ENV: source.NODE_ENV,
+    signIn: wantsSignIn ? parse(SignInSchema, source) : null,
+  };
+}
+
+function parse<T>(schema: z.ZodType<T>, source: NodeJS.ProcessEnv): T {
+  const result = schema.safeParse(source);
   if (!result.success) {
     const names = [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
     throw new Error(`Invalid environment variables: ${names.join(", ")}`);
   }
   return result.data;
 }
+
+/** Demo accounts have no password: never in production, beside real sign-in, or for other machines. */
+export const allowsDemoSignIn = ({ HOST, NODE_ENV, signIn }: Env) =>
+  isLoopback(HOST) && NODE_ENV !== "production" && !signIn;

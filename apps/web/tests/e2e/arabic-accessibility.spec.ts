@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, signIn, test } from "./app";
 
 const expectAccessible = async (page: Page, state: string) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -79,6 +80,31 @@ for (const [locale, colorScheme] of [
       await expect(sheet).toBeVisible();
       await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       await expectAccessible(page, "sheet");
+    });
+
+    test.describe("sign-in and trays", () => {
+      test.use({ as: null });
+
+      test("have no detectable accessibility problems", async ({ page, context }) => {
+        await page.goto("/orders");
+        await expect(page.getByRole("listitem")).toHaveCount(2);
+        await expectAccessible(page, "sign-in");
+
+        await signIn(context, "baker");
+        await page.reload();
+        await page.getByRole("complementary").getByRole("listitem").first().click();
+        await page.getByRole("radio").last().check();
+        await page.getByRole("group").getByRole("button").first().click();
+        const trayButton = page.getByRole("listitem").getByRole("button").first();
+        await trayButton.click();
+        await expect(page.getByRole("group")).toBeVisible();
+        await expectAccessible(page, "recording a tray");
+
+        await page.goto("/settings");
+        await expect(page.getByRole("radio")).toHaveCount(4);
+        await expect(page.getByRole("status")).toHaveCount(0);
+        await expectAccessible(page, "settings");
+      });
     });
   });
 }

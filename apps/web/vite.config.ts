@@ -8,7 +8,11 @@ export default defineConfig(({ mode }) => {
   // Follow the API's PORT from the root .env so the two cannot drift apart.
   const { PORT } = loadEnv(mode, join(import.meta.dirname, "../.."), "PORT");
 
+  // Set by the browser tests, which run several of these servers next to a developer's own.
+  const cacheDir = process.env.VITE_CACHE_DIR;
+
   return {
+    ...(cacheDir && { cacheDir }),
     plugins: [react(), tailwindcss()],
     resolve: { alias: { "@": join(import.meta.dirname, "src") } },
     server: {

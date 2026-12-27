@@ -3,6 +3,16 @@ import { z } from "zod";
 /** 24-hour wall-clock time, "HH:MM". */
 export const ClockTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected HH:MM");
 
+/** Minutes from `now` until `time` on the same day. Negative when `time` has passed. */
+export function minutesUntil(time: string, now: string): number {
+  return toMinutes(time) - toMinutes(now);
+}
+
+function toMinutes(time: string): number {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
 export const LocaleSchema = z.enum(["en", "ar"]);
 export type Locale = z.infer<typeof LocaleSchema>;
 

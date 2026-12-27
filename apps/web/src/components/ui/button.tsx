@@ -9,14 +9,18 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/88",
-        outline: "border bg-card text-card-foreground hover:bg-accent",
+        default:
+          "bg-primary text-primary-foreground shadow-action hover:bg-primary/88 active:translate-y-px",
+        outline:
+          "border bg-card text-card-foreground hover:border-input hover:bg-accent active:translate-y-px",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4 max-lg:h-11",
+        default: "h-9 px-4 max-lg:h-11 max-lg:min-w-11",
         icon: "size-9 max-lg:size-11",
+        /** Public pages only. */
+        large: "min-h-13 max-w-full px-6 py-2 text-base whitespace-normal",
         inline: "h-auto max-lg:min-h-11",
       },
     },

@@ -1,45 +1,61 @@
-import { OrdersResponseSchema } from "@myside/contracts";
+import { sumQuantity } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ordersToDataset } from "@/adapters/orders";
-import { createSampleAgent } from "@/features/agent/sample/sample-agent";
+import { NewlyBaked, useNewlyBaked } from "@/features/orders/newly-baked";
 import { PickupBrief } from "@/features/orders/pickup-brief";
-import { WorkspacePending } from "@/features/workspace/workspace-pending";
+import { useMe } from "@/features/session/session";
+import { CompleteTray } from "@/features/trays/complete-tray";
 import { useI18n } from "@/i18n/i18n";
-import { apiRequest } from "@/lib/api-client";
-import { AppShell } from "./app-shell";
+import { ordersQuery, viewQuery } from "@/lib/queries";
 import { DatasetPage } from "./dataset-page";
+import { PendingPage } from "./pending-page";
 
 export function OrdersPage() {
   const i18n = useI18n();
-  const { t } = i18n;
-  const query = useQuery({
-    queryKey: ["orders"],
-    queryFn: ({ signal }) => apiRequest("/api/orders", OrdersResponseSchema, { signal }),
-  });
+  const { permissions } = useMe();
+  const orders = useQuery(ordersQuery);
+  const view = useQuery(viewQuery("orders"));
+  const baked = useNewlyBaked(orders.data?.orders);
 
-  if (query.data) {
-    const { orders, demoClock } = query.data;
-    return (
-      <DatasetPage
-        workspace="orders"
-        dataset={ordersToDataset(orders, demoClock, i18n)}
-        brief={<PickupBrief orders={orders} clock={demoClock} />}
-        agent={createSampleAgent("orders", i18n)}
-      />
-    );
+  if (!orders.data || !view.data) {
+    return <PendingPage text={i18n.t.orders} queries={[orders, view]} />;
   }
 
+  const { current, recordsVersion } = view.data;
+  const trays = current?.data.source === "trays" ? current.data.trays : [];
+  const completeTray = (recordId: string) => {
+    const tray = trays.find(({ number }) => String(number) === recordId);
+    return (
+      tray && (
+        <CompleteTray
+          key={recordsVersion}
+          tray={{
+            expectedRecordsVersion: recordsVersion,
+            capacity: tray.capacity,
+            trayNumber: tray.number,
+          }}
+          cookies={sumQuantity(tray.portions)}
+          // The button that was used goes away with its tray.
+          onCompleted={() => document.getElementById("workspace-title")?.focus()}
+        />
+      )
+    );
+  };
+
   return (
-    <AppShell title={t.orders.label} agent={null} agentSheet={null}>
-      <WorkspacePending
-        title={t.orders.label}
-        status={query.isError ? t.orders.failed : t.orders.loading}
-        failure={
-          query.isError
-            ? { retry: () => void query.refetch(), retrying: query.isFetching }
-            : undefined
-        }
-      />
-    </AppShell>
+    <DatasetPage
+      view={view.data}
+      dataset={ordersToDataset(orders.data.orders, orders.data.demoClock, i18n)}
+      brief={
+        <>
+          <PickupBrief orders={orders.data.orders} clock={orders.data.demoClock} />
+          <NewlyBaked baked={baked} />
+        </>
+      }
+      offline={orders.isError || view.isError}
+      renderAction={
+        permissions.includes("trays.complete") && trays.length > 0 ? completeTray : undefined
+      }
+    />
   );
 }

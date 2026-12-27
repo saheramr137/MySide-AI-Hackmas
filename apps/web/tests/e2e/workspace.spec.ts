@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./app";
 
 const ORIGINAL = ["Prepare notes", "Review proposal", "Update tracker"];
 const URGENT_FIRST = ["Review proposal", "Prepare notes", "Update tracker"];
@@ -113,4 +114,29 @@ test("when orders cannot load, the page explains it and recovers on retry", asyn
   await page.unroute("**/api/orders");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
+});
+
+test("with 150% text beside the agent, pickup labels stay apart", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/orders");
+  await page.addStyleTag({ content: "html { font-size: 150% }" });
+  const names = page.getByRole("list", { name: "Upcoming pickups" }).getByRole("paragraph");
+  await expect(names.first()).toBeVisible();
+  const overlaps = await names.evaluateAll((labels) => {
+    const boxes = labels.map((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect();
+    });
+    return boxes.flatMap((a, index) =>
+      boxes
+        .slice(index + 1)
+        .filter(
+          (b) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3,
+        ),
+    ).length;
+  });
+  expect(overlaps).toBe(0);
 });
