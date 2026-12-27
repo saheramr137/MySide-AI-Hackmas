@@ -1,9 +1,10 @@
 # Web and workspace progress
 
-**Next:** the real services are connected in draft PR #9, on `feature/ms-d01-04-workspace-integration`. Continue
-there: its progress file has the scenario evidence, the blockers and what is left. It is stacked on two drafts
-that their owners must accept, change or replace before anything is merged: PR #7 (AI: allocation and
-simulation) and PR #8 (API: storage, sessions and services). Until then, `main` keeps the sample agent.
+**Next:** get PR #8 (API: storage, sessions and services) accepted, changed or replaced by its owner. The web work
+is finished on top of it, in this order: PR #9 (real services), PR #11 (preferences and settings), PR #16 (sign-in and
+shared updates). PR #7 is closed, because PR #14 put the AI area's own version on `main`. PR #8 cannot pass the browser
+tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
+the sample agent.
 
 | Task      | Status      | Branch                                                                                   |
 | --------- | ----------- | ---------------------------------------------------------------------------------------- |
@@ -23,6 +24,33 @@ labelled. The workspace has the same new tokens, with its layout and behavior un
 
 Browser tests cover the page in both languages and themes with axe, 320 px width, the view choice, the risk steps
 and reduced motion. Not included: sign-up, because no sign-up flow is agreed.
+
+The living background and the "One source. Every way of working." story followed on 2026-12-27, with no new dependency.
+Measured on the production build, on one Windows 11 machine:
+
+| Measure                                   | Desktop  | Mobile, simulated by Lighthouse          |
+| ----------------------------------------- | -------- | ---------------------------------------- |
+| Lighthouse performance, accessibility     | 100, 100 | **86**, 100. With gzip in front: 99, 100 |
+| LCP                                       | 0.3 s    | **3.3 s**. With gzip in front: 1.8 s     |
+| CLS                                       | 0.001    | 0.019                                    |
+| Frames per second, still and scrolling    | 60, 60   | 60, 55 with a 4 times slower CPU         |
+| Slowest interaction tried (not field INP) | 40 ms    | 96 ms with a 4 times slower CPU          |
+
+The mobile target is not met, because the server sends files uncompressed. That is requested from the API area on PR #8.
+
+## MS-D01-05 — Final design polish
+
+Done 2026-12-27 on `main`. No feature, contract or dependency was added.
+
+- **Landing page:** coins no longer touch the captions, in any arrangement or language; captions appear after the coins have
+  landed; the threads stay clear of text and controls; headings are smaller and sized per script.
+- **Workspace:** a calmer type scale, still light on the canvas, page and brief, a raised current item in the rail, units
+  with depth on trays and the pickup line, and one pass of light when a proposal arrives. Phone controls are at least 44 px.
+- **Checked by script** on the landing, orders, tasks, risk and question screens at 320, 375, 390, 430, 768, 1024, 1280, 1440,
+  1920, 2560 and 3840 px, in English and light and in Arabic and dark: no sideways scrolling, clipped or overlapping text,
+  or small touch targets.
+
+What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
 
 ## MS-00 — Contract baseline and design refinement
 

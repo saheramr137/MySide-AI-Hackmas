@@ -83,8 +83,10 @@ export function Workspace(props: WorkspaceProps) {
         </ProposalReview>
       ) : (
         <>
-          {brief && <div className="mt-8">{brief}</div>}
-          <div className="mt-8 overflow-hidden rounded-xl border">{records}</div>
+          {brief && (
+            <div className="lit-panel mt-6 rounded-xl border bg-subtle/50 p-4 sm:p-5">{brief}</div>
+          )}
+          <div className="mt-4 overflow-hidden rounded-xl border bg-card">{records}</div>
         </>
       )}
     </section>
