@@ -35,10 +35,17 @@ Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physic
 - **Type:** Instrument Sans for Latin and Readex Pro for Arabic, chosen per character by the font stack.
   `text-2xl` page title, `text-xl` the main statement, `text-lg` card title, `text-base` body, `text-sm`
   secondary, `text-xs` badges and rail labels. Weights: 400, 500, 600. Sentence case. Use `tabular-nums` for
-  numbers, and `ltr:` with `tracking-*`, because spacing breaks Arabic joins.
+  numbers.
+- **Large type is set per script** in the tokens: Arabic gets a smaller size, more line height and no letter spacing.
+  So a heading needs only its `text-*` utility; never add `tracking-*` or `leading-*` to it.
+- **Very large screens:** the root size grows a little from 2560 px and again from 3200 px, and the application stops
+  widening at 120 rem. Content is never stretched to fill a screen.
 - **Shape:** `rounded-xl` page and frames, `lg` cards and inputs, `md` controls, `sm` badges, full for units.
 - **Elevation:** borders separate. `shadow-raised` is only for the workspace page, the composer and sheets; in dark
-  its lit upper edge makes them glass. `shadow-action` belongs to the main button.
+  its lit upper edge makes them glass. The current rail item has it too. `shadow-action` belongs to the main button,
+  `shadow-proposed` to a proposal, and `shadow-unit` to a unit that can be handled: on a tray or the pickup line.
+- **Light:** in the application it is still. `lit-canvas` is on the page behind everything, and `lit-panel` on the workspace
+  page and its brief. Nothing else is lit, and it never moves.
 - **Space:** 8 within a group, 16 within a card, 32 between sections (`gap-2`, `p-4`, `mt-8`).
 
 ## Components
@@ -87,13 +94,21 @@ The landing page (`app/landing-page.tsx`, `features/landing`) uses the same toke
 
 - **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
   look: the shared records and the view in use. It is never a background texture.
-- **The first and last screens are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
+- **The opening and the last screen are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
 - **The sculpture** is CSS 3D with no library. It has one solid plate of shared records and glass views above it, and
-  its pieces travel; they are never copied. Its controls are real text, and the scene is hidden from screen readers.
+  its pieces travel; they are never copied. Captions keep clear of the floating pieces, which a unit test checks. Its controls are real text, and the scene is hidden from screen readers.
+- **The threads** (`living-threads.tsx`) are the living background: one thread of light per shared record, with the
+  record travelling along it. They run into the shared source, keep to the sculpture's side and turn back above the controls.
+  A phone has no free side, so there they are only a faint glow without travelling records.
+- **The central story** (`one-source.tsx`) ties each record in an interface to its place in the source. The words
+  scroll normally and the picture follows them; never take over scrolling.
 - **Motion** may be slow and ambient, with a visible pause. It is off with reduced motion, and scroll effects move
   content without hiding it.
 - **Show the product, not a picture of it:** examples use the real renderer with the contract fixtures and carry an
   "Example" badge.
+- **Cost:** animate transforms, opacity or a canvas; never a filter or shadow on something that moves. Ambient canvas
+  motion uses `useAmbientFrames`, which stops off screen and slows down on slow devices. Load it lazily.
+- **Targets**, on the production build: Lighthouse performance 95 and accessibility 100, LCP 2.5 s, CLS 0.1, INP 200 ms.
 - Nothing is claimed that does not exist: no customers, figures, integrations or purchases.
 
 ## The agent
@@ -132,8 +147,8 @@ concerns, is absent from previews, and asks once more in place when it cannot be
 
 ## Motion
 
-Only to show what changed: records moving (380 ms, `withViewTransition`) or easing in and out where only
-one view has them, a message arriving (220 ms), the
+Only to show what changed: records moving (460 ms, `withViewTransition`) or easing in and out where only
+one view has them, one pass of light over a new proposal (900 ms), a message arriving (220 ms), the
 mark turning while work is in progress. No entrance animation on load and no hover movement. Every animation
 stops for `prefers-reduced-motion`.
 
@@ -145,7 +160,7 @@ purpose: to the proposal when a preview starts, to the page title when it ends. 
 
 ## Do not
 
-- Add gradients, glows, glass (outside [public pages](#public-pages)), stock illustrations or emoji as decoration.
+- Add gradients, glows, glass (outside [public pages](#public-pages) and the two `lit-*` utilities), stock illustrations or emoji as decoration.
 - Show a number, badge, chart or avatar that no data supports.
 - Put every group of content in a card, or a card inside a card.
 - Use all-caps labels, dot-separated meta text, or arrows on buttons that do not move anywhere.
@@ -156,7 +171,7 @@ purpose: to the proposal when a preview starts, to the page title when it ends. 
 
 A screen is finished when all of these hold.
 
-- [ ] Reviewed at 1440, 1280 and 390 px, in light and dark, in English and Arabic.
+- [ ] Reviewed at 1440, 1280 and 390 px, and at 2560 px if the layout is new, in light and dark, in English and Arabic.
 - [ ] No sideways scrolling at 320 px, and the main action is reachable without hunting.
 - [ ] The first thing the eye reaches is the thing that matters most.
 - [ ] Loading, empty, failed and long-content states are designed.

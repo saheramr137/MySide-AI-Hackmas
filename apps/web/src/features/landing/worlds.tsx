@@ -3,12 +3,11 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { seriesColor } from "@/components/units";
 import { useI18n } from "@/i18n/i18n";
-import { placeOf, PIECES, recordPlace, WORLDS, type World } from "./arrangements";
+import { prefersStill } from "@/lib/motion";
+import { CAPTIONS, placeOf, PIECES, recordPlace, WORLDS, type World } from "./arrangements";
 import "./worlds.css";
 
 const SHOWN_FOR_MS = 4500;
-
-const prefersStill = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
 
 const style = ({ x, y }: { x: number; y: number }, index = 0) =>
   ({ "--x": `${x}em`, "--y": `${y}em`, "--order": index }) as CSSProperties;
@@ -64,20 +63,10 @@ export function WorldsScene({ world, isMoving }: { world: World; isMoving: boole
     return () => removeEventListener("pointermove", lean);
   }, [isMoving]);
 
-  const captions: Record<World, { text: string; x: number; y: number }[]> = {
-    pickup: [
-      { text: formatClockTime("16:55"), x: 1.6, y: 1.7 },
-      { text: formatClockTime("17:00"), x: 13.1, y: 1.7 },
-    ],
-    trays: [1, 2, 3].map((tray) => ({
-      text: t.trays.name(formatNumber(tray)),
-      x: 1.9 + (tray - 1) * 8.4,
-      y: 1.7,
-    })),
-    largest: [
-      { text: "John", x: 1.6, y: 0.7 },
-      { text: "Sarah", x: 1.6, y: 5.7 },
-    ],
+  const captions: Record<World, string[]> = {
+    pickup: ["16:55", "17:00"].map(formatClockTime),
+    trays: [1, 2, 3].map((tray) => t.trays.name(formatNumber(tray))),
+    largest: ["John", "Sarah"],
   };
 
   return (
@@ -88,7 +77,7 @@ export function WorldsScene({ world, isMoving }: { world: World; isMoving: boole
           <div className="layer layer-shared">
             <span
               className="layer-text"
-              style={{ insetInlineStart: "1.9em", insetBlockStart: "9em" }}
+              style={{ insetInlineStart: "1.9em", insetBlockStart: "9.7em" }}
             >
               {t.landing.worlds.shared}
             </span>
@@ -106,13 +95,13 @@ export function WorldsScene({ world, isMoving }: { world: World; isMoving: boole
                 {PIECES.map(({ id }) => (
                   <span key={id} className="piece-place" style={style(placeOf(name, id))} />
                 ))}
-                {captions[name].map(({ text, x, y }) => (
+                {CAPTIONS[name].map(({ x, y }, index) => (
                   <span
-                    key={text}
+                    key={index}
                     className="layer-text"
                     style={{ insetInlineStart: `${x}em`, insetBlockStart: `${y}em` }}
                   >
-                    {text}
+                    {captions[name][index]}
                   </span>
                 ))}
               </div>
