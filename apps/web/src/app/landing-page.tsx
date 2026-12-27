@@ -1,0 +1,177 @@
+import { ArrowRight } from "lucide-react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Link } from "react-router";
+import { Mark } from "@/components/mark";
+import { Button } from "@/components/ui/button";
+import { useWorlds, WorldsControls, WorldsScene } from "@/features/landing/worlds";
+import { useI18n } from "@/i18n/i18n";
+import { LanguageToggle } from "./language-toggle";
+import { ThemeToggle } from "./theme-toggle";
+
+// The renderer and its example records are below the first screen, so they load after it.
+const RiskStory = lazy(async () => ({
+  default: (await import("@/features/landing/story")).RiskStory,
+}));
+const TasksExample = lazy(async () => ({
+  default: (await import("@/features/landing/story")).TasksExample,
+}));
+
+export function LandingPage() {
+  const { t } = useI18n();
+  const worlds = useWorlds();
+
+  return (
+    <div className="overflow-x-clip">
+      <title>{`MySide AI | ${t.landing.title}`}</title>
+      {/* The first screen is lit like a stage, so it is dark in both themes. */}
+      <div className="dark relative isolate overflow-clip bg-background text-foreground">
+        <header className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 ps-5 pe-3 sm:px-8">
+          <p className="flex items-center gap-2.5 text-lg font-semibold">
+            <Mark className="size-7" />
+            MySide
+          </p>
+          <div className="flex items-center gap-1">
+            <nav aria-label={t.landing.nav.label} className="flex gap-1 max-md:hidden">
+              <HeaderLink href="#safety">{t.landing.nav.safety}</HeaderLink>
+              <HeaderLink href="#pilot">{t.landing.nav.pilot}</HeaderLink>
+            </nav>
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main className="contents">
+          <section
+            aria-labelledby="landing-title"
+            className="mx-auto grid max-w-7xl px-5 pb-8 sm:px-8 lg:min-h-[calc(100svh-4.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[1fr_auto]"
+          >
+            <div className="z-10 flex flex-col items-start gap-7 self-center pt-10 lg:py-10">
+              <h1
+                id="landing-title"
+                className="text-display font-semibold rtl:leading-tight ltr:tracking-tighter"
+              >
+                <span className="block">{t.landing.sameData}</span>
+                <span className="block text-primary">{t.landing.differentWorlds}</span>
+              </h1>
+              <p className="max-w-md text-lg text-muted-foreground">{t.landing.intro}</p>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <OpenWorkspace />
+                <a
+                  href="#safety"
+                  className="focus-ring flex min-h-11 items-center rounded-sm font-medium underline decoration-input underline-offset-8 transition-colors hover:decoration-primary"
+                >
+                  {t.landing.seeSafety}
+                </a>
+              </div>
+            </div>
+            <div className="-z-10 mx-auto w-full max-w-xl self-center max-lg:mt-10 lg:-me-10 lg:max-w-none lg:pe-0">
+              <WorldsScene world={worlds.world} isMoving={worlds.isMoving} />
+            </div>
+            <div className="lg:col-span-2">
+              <WorldsControls worlds={worlds} />
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <div className="mx-auto flex max-w-7xl flex-col gap-28 px-5 py-24 sm:px-8 lg:gap-44 lg:py-36">
+        <section
+          id="safety"
+          aria-labelledby="safety-title"
+          className="flex scroll-mt-10 flex-col gap-12 lg:gap-16"
+        >
+          <Heading id="safety-title" title={t.landing.story.title}>
+            {t.landing.story.intro}
+          </Heading>
+          <Suspense fallback={<div className="min-h-160" />}>
+            <RiskStory />
+          </Suspense>
+        </section>
+
+        <section
+          aria-labelledby="tasks-title"
+          className="grid items-center gap-10 lg:grid-cols-[minmax(0,9fr)_minmax(0,5fr)] lg:gap-14"
+        >
+          <div className="lg:order-last">
+            <Heading id="tasks-title" title={t.landing.tasks.title}>
+              {t.landing.tasks.intro}
+            </Heading>
+          </div>
+          <Suspense fallback={<div className="min-h-80" />}>
+            <TasksExample />
+          </Suspense>
+        </section>
+      </div>
+
+      <div className="dark relative isolate overflow-clip bg-background text-foreground">
+        <div aria-hidden className="landing-horizon" />
+        <section
+          id="pilot"
+          aria-labelledby="start-title"
+          className="mx-auto grid max-w-7xl gap-14 px-5 pt-28 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end lg:pt-44"
+        >
+          <div className="flex flex-col items-start gap-8">
+            <h2
+              id="start-title"
+              className="text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug"
+            >
+              {t.landing.start.title}
+            </h2>
+            <p className="max-w-md text-lg text-muted-foreground">{t.landing.start.text}</p>
+            <OpenWorkspace />
+          </div>
+          <div className="flex flex-col gap-3 border-t pt-6">
+            <h3 className="font-semibold">{t.landing.pilot.title}</h3>
+            <p className="flex flex-wrap items-baseline gap-x-3">
+              <span className="text-display-sm font-semibold tabular-nums">
+                {t.landing.pilot.price}
+              </span>
+              <span className="text-muted-foreground">{t.landing.pilot.per}</span>
+            </p>
+            <p className="max-w-sm text-muted-foreground">{t.landing.pilot.note}</p>
+          </div>
+        </section>
+        <footer className="mx-auto max-w-7xl px-5 pb-10 text-sm text-muted-foreground sm:px-8">
+          <p className="max-w-2xl border-t pt-6">{t.landing.status}</p>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function OpenWorkspace() {
+  const { t } = useI18n();
+  return (
+    <Button asChild size="large">
+      <Link to="/orders">
+        {t.landing.open}
+        <ArrowRight aria-hidden className="rtl:-scale-x-100" />
+      </Link>
+    </Button>
+  );
+}
+
+function HeaderLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      className="focus-ring flex h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+    >
+      {children}
+    </a>
+  );
+}
+
+function Heading({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-5">
+      <h2
+        id={id}
+        className="max-w-4xl text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug"
+      >
+        {title}
+      </h2>
+      <p className="max-w-xl text-lg text-muted-foreground">{children}</p>
+    </div>
+  );
+}

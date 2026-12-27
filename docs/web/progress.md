@@ -15,6 +15,15 @@ simulation) and PR #8 (API: storage, sessions and services). Until then, `main` 
 | MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
 | MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
 
+## MS-D01-05 — Public landing page and shared identity
+
+Done 2026-12-27 on `main`. The page at `/` introduces MySide, shows one set of records in three views, walks through
+the full-trays risk with the real renderer, and states a proposed pilot price. Its examples are fixtures and are
+labelled. The workspace has the same new tokens, with its layout and behavior unchanged. Pages now load separately.
+
+Browser tests cover the page in both languages and themes with axe, 320 px width, the view choice, the risk steps
+and reduced motion. Not included: sign-up, because no sign-up flow is agreed.
+
 ## MS-00 — Contract baseline and design refinement
 
 Done 2026-12-27, before parallel development, on the project owner's instruction.

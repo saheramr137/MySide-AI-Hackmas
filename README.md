@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. Tasks and Orders should both list records; Orders come from the API. Vite forwards `/api` to the API on port 3000.
+Open <http://127.0.0.1:5173> and choose "Open the workspace". Tasks and Orders should both list records; Orders come from the API. Vite forwards `/api` to the API on port 3000.
 
 Defaults work without configuration. To change them, copy `.env.example` to `.env`.
 
