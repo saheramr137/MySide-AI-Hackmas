@@ -1,8 +1,10 @@
 # Web and workspace progress
 
-**Next:** get PR #8 (API) accepted, changed or replaced by its owner, then merge the web integration (PR #9),
-which is stacked on it. Its allocation and simulation are the AI area's own, already on `main`. If the owner's
-version replaces the draft, keep the contracts and rerun `npm run test:e2e`.
+**Next:** get PR #8 (API: storage, sessions and services) accepted, changed or replaced by its owner. The web work
+is finished on top of it, in this order: PR #9 (real services), PR #11 (preferences and settings), PR #16 (sign-in and
+shared updates). PR #7 is closed, because PR #14 put the AI area's own version on `main`. PR #8 cannot pass the browser
+tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
+the sample agent.
 
 | Task      | Status      | Branch                                                                    |
 | --------- | ----------- | ------------------------------------------------------------------------- |
@@ -56,6 +58,19 @@ labelled. The workspace has the same new tokens, with its layout and behavior un
 
 Browser tests cover the page in both languages and themes with axe, 320 px width, the view choice, the risk steps
 and reduced motion. Not included: sign-up, because no sign-up flow is agreed.
+
+The living background and the "One source. Every way of working." story followed on 2026-12-27, with no new dependency.
+Measured on the production build, on one Windows 11 machine:
+
+| Measure                                   | Desktop  | Mobile, simulated by Lighthouse          |
+| ----------------------------------------- | -------- | ---------------------------------------- |
+| Lighthouse performance, accessibility     | 100, 100 | **86**, 100. With gzip in front: 99, 100 |
+| LCP                                       | 0.3 s    | **3.3 s**. With gzip in front: 1.8 s     |
+| CLS                                       | 0.001    | 0.019                                    |
+| Frames per second, still and scrolling    | 60, 60   | 60, 55 with a 4 times slower CPU         |
+| Slowest interaction tried (not field INP) | 40 ms    | 96 ms with a 4 times slower CPU          |
+
+The mobile target is not met, because the server sends files uncompressed. That is requested from the API area on PR #8.
 
 ## MS-00 — Contract baseline and design refinement
 

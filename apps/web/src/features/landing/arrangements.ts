@@ -34,3 +34,44 @@ export function placeOf(world: World, index: number): { x: number; y: number } {
 
 /** The shared records themselves: one plain row, in no one's order. */
 export const recordPlace = (index: number) => ({ x: 1.9 + index * 1.72, y: 7.2 });
+
+/** The chapters of "One source": the shared list, two people's interfaces of it, and the list again. */
+export const CHAPTERS = ["source", "owner", "baker", "kept"] as const;
+export type Chapter = (typeof CHAPTERS)[number];
+
+interface Spot {
+  x: number;
+  y: number;
+  /** Radius. */
+  r: number;
+}
+
+/** Where a record lives in the shared source, in the units of the 100 by 92 drawing. */
+export const homeOf = (index: number): Spot => ({ x: 14 + index * 5.54, y: 81, r: 1.7 });
+
+/** Trays hold six, in rows of three. */
+export const traySlot = (index: number): Spot => ({
+  x: 10.4 + Math.floor(index / 6) * 31 + (index % 3) * 8.6,
+  y: 34 + Math.floor((index % 6) / 3) * 9.4,
+  r: 3.7,
+});
+
+/** Where a record is drawn in a chapter. In the last one it has never left the source. */
+export function spotOf(chapter: Chapter, index: number): Spot {
+  const isSarah = index < 4;
+  const own = isSarah ? index : index - 4;
+  switch (chapter) {
+    case "source":
+      return { x: 51 + own * 4.6, y: isSarah ? 32 : 54, r: 1.9 };
+    case "owner":
+      return {
+        x: (isSarah ? 11 : 54) + (own % 5) * 7.7,
+        y: 39 + Math.floor(own / 5) * 8,
+        r: 3.2,
+      };
+    case "baker":
+      return traySlot(index);
+    case "kept":
+      return { ...homeOf(index), r: 2.3 };
+  }
+}
