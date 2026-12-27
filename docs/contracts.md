@@ -5,6 +5,7 @@ settled it is, and the rules a schema cannot express.
 
 - **Baseline:** set by the project owner before parallel work began, so that every area can build against
   it. Additions follow the normal PR flow. A breaking change needs the agreement of every consumer.
+- **Proposed:** an addition that its owner has not agreed to yet.
 - **Approved:** also confirmed by its owning area while implementing it.
 
 ## Status
@@ -27,6 +28,9 @@ Nothing is approved yet. Only the first two endpoints exist; the rest are agreem
 | `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Baseline | MS-D01-04 |
 | `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Baseline | MS-D01-04 |
 | Generic demo record          | `Task`                                            | Web   | Baseline | Exists    |
+| `GET /api/tasks`             | `TasksResponse`                                   | Web   | Proposed | MS-D03-01 |
+| `GET /api/session/options`   | `SignInOptions`                                   | API   | Proposed | MS-D03-02 |
+| `/api/session`               | `DemoSignInRequest`, `MeResponse`                 | API   | Proposed | MS-D03-02 |
 
 `@myside/contracts/fixtures` has a valid example of every exchange above, tested against its schema.
 Build and test against these before the other side exists.
@@ -88,6 +92,8 @@ request --> preview --> question | failure
 
 - Everything except health requires a session, once MS-D03-02 exists. The person always comes from the
   session. No request has a user ID, and one is never accepted.
+- Proposed: `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
+  out. It works only while the server listens on its own machine, so it can never be reached from outside.
 - `permissions` tells the interface what to offer. The server checks its own copy on every request.
 - Another person's preview, or an unknown one, is `NOT_FOUND`.
 
