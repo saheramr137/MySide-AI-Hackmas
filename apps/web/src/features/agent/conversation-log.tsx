@@ -1,5 +1,5 @@
 import { canApply, sumQuantity, type Proposal } from "@myside/contracts";
-import { Check, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
+import { Check, Hourglass, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Coverage } from "@/components/coverage";
 import { Mark } from "@/components/mark";
@@ -65,12 +65,14 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
   if (reply.phase === "thinking") {
     return <p className="text-muted-foreground">{t.agent.thinking}</p>;
   }
-  if (reply.phase === "unreachable") {
+  if (reply.phase === "unreachable" || reply.phase === "limited") {
+    const isLimited = reply.phase === "limited";
+    const Icon = isLimited ? Hourglass : WifiOff;
     return (
       <>
         <p className="flex items-start gap-2">
-          <WifiOff aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
-          {t.agent.unreachable}
+          <Icon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
+          {isLimited ? t.agent.limited(reply.isLong) : t.agent.unreachable}
         </p>
         <Button variant="outline" className="w-fit" disabled={disabled} onClick={onRetry}>
           <RotateCcw aria-hidden />

@@ -51,6 +51,7 @@ const app = createApp({
   origin: signIn?.APP_URL,
   interpret,
   transcribe,
+  dailyLimit: env.DAILY_REQUEST_LIMIT,
   preferences: sqlitePreferences(db),
   webDistDir,
 });

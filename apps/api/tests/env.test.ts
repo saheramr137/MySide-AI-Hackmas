@@ -87,3 +87,10 @@ test("speech uses a connector or a key, not both, and neither is required", () =
     new Error("Invalid environment variables: DEEPGRAM_API_KEY"),
   );
 });
+
+test("the daily limit is a number from 0, which stops every request", () => {
+  expect(loadEnv({ DAILY_REQUEST_LIMIT: "" }).DAILY_REQUEST_LIMIT).toBeUndefined();
+  expect(loadEnv({ DAILY_REQUEST_LIMIT: "0" }).DAILY_REQUEST_LIMIT).toBe(0);
+  expect(() => loadEnv({ DAILY_REQUEST_LIMIT: "-1" })).toThrow(/: DAILY_REQUEST_LIMIT$/);
+  expect(() => loadEnv({ DAILY_REQUEST_LIMIT: "many" })).toThrow(/: DAILY_REQUEST_LIMIT$/);
+});

@@ -1,6 +1,6 @@
 import type { PersonalPreviewResponse, Proposal } from "@myside/contracts";
 import { useEffect, useRef, useState } from "react";
-import { hasCode } from "@/lib/api-client";
+import { ApiError, hasCode } from "@/lib/api-client";
 import type { AgentPort } from "./agent-port";
 
 export type Outcome = "kept" | "cancelled" | "replaced";
@@ -14,6 +14,8 @@ export interface Turn {
     | { phase: "thinking" }
     /** The agent could not be reached. The request can be sent again. */
     | { phase: "unreachable" }
+    /** Too many requests. A long wait is one that trying again in a minute does not end. */
+    | { phase: "limited"; isLong: boolean }
     /** The question that it answers is gone, so the whole request is needed again. */
     | { phase: "expired" }
     | { phase: "answered"; response: PersonalPreviewResponse; outcome?: Outcome };
@@ -49,6 +51,10 @@ export function useConversation(
       if (isProposal(response)) onProposal(request, response);
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (error instanceof ApiError && hasCode(error, "RATE_LIMITED")) {
+        update(id, { phase: "limited", isLong: error.retryAfter > 60 });
+        return;
+      }
       const isExpired = answersPreviewId && hasCode(error, "PREVIEW_EXPIRED", "NOT_FOUND");
       update(id, { phase: isExpired ? "expired" : "unreachable" });
     }

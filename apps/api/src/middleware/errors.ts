@@ -4,13 +4,16 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 /** Throw from any route or service to return a safe, structured error. */
 export class HttpError extends Error {
   readonly status: number;
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(
     readonly code: ErrorCode,
     message: string,
+    { retryAfterSeconds }: { retryAfterSeconds?: number } = {},
   ) {
     super(message);
     this.status = ERROR_STATUS[code];
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -33,6 +36,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, nex
     return;
   }
   if (error instanceof HttpError) {
+    if (error.retryAfterSeconds) res.set("Retry-After", String(error.retryAfterSeconds));
     res.status(error.status).json(body(error.code, error.message));
     return;
   }

@@ -122,6 +122,17 @@ describe("serving the built web app", () => {
     expect(policy).toContain("default-src 'self';");
   });
 
+  test("browsers are told to insist on HTTPS only where the app has it", async () => {
+    const policy = async (origin?: string) => {
+      const secure = await startServer({ origin });
+      const { headers } = await fetch(`${secure.url}/api/health`);
+      await secure.stop();
+      return headers.get("strict-transport-security");
+    };
+    expect(await policy("https://myside.example")).toBe("max-age=31536000");
+    expect(await policy()).toBeNull();
+  });
+
   test("no page or answer can be shown inside another site", async () => {
     for (const path of ["/", "/api/health", "/api/orders"]) {
       const { headers } = await fetch(url + path, { headers: { accept: "text/html" } });

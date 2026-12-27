@@ -17,6 +17,8 @@ export interface AppOptions {
   hasModel: boolean;
   /** Whether recordings can become text. */
   hasSpeech: boolean;
+  /** How many requests to the model are left for today. Empty: as many as usual. */
+  dailyLimit: string;
 }
 
 export const signIn = (context: BrowserContext, role: MeResponse["role"]) =>
@@ -30,6 +32,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
   as: ["owner", { option: true }],
   hasModel: [false, { option: true }],
   hasSpeech: [false, { option: true }],
+  dailyLimit: ["", { option: true }],
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
   providers: async ({}, use) => {
@@ -44,7 +47,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
   },
 
   api: [
-    async ({ hasModel, hasSpeech, providers }, use, { parallelIndex }) => {
+    async ({ hasModel, hasSpeech, dailyLimit, providers }, use, { parallelIndex }) => {
       const port = String(apiPort(parallelIndex));
       const server = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", SERVER], {
         env: {
@@ -55,6 +58,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
           GOOGLE_GEMINI_BASE_URL: providers.url,
           DEEPGRAM_API_KEY: "",
           DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
+          DAILY_REQUEST_LIMIT: dailyLimit,
         },
         stdio: ["ignore", "pipe", "inherit"],
       });

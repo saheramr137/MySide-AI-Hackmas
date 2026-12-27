@@ -10,6 +10,8 @@ export const ERROR_STATUS = {
   ACTION_ID_REUSED: 409,
   PREVIEW_EXPIRED: 410,
   UNSAFE_VIEW: 422,
+  /** `Retry-After` gives the seconds until it can work again. */
+  RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
   PROVIDER_UNAVAILABLE: 503,
 } as const;

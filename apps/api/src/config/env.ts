@@ -11,6 +11,8 @@ const EnvSchema = z.object({
   /** A secret. Without it, the agent has no model. */
   GEMINI_API_KEY: z.preprocess(emptyAsUnset, z.string().trim().min(1).optional()),
   GEMINI_MODEL: z.preprocess(emptyAsUnset, z.string().trim().min(1).optional()),
+  /** 0 stops every request to the AI providers, without a new version of the app. */
+  DAILY_REQUEST_LIMIT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(0).optional()),
   HOST: z.preprocess(emptyAsUnset, z.string().default("127.0.0.1")),
   PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(3000)),
   DATABASE_PATH: z.preprocess(emptyAsUnset, z.string().default(DEFAULT_DATABASE)),
