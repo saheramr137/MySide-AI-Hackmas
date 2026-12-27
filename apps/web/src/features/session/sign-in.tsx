@@ -1,24 +1,28 @@
+import type { MeResponse } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Info } from "lucide-react";
-import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import { signInOptionsQuery } from "@/lib/queries";
 import { useSignIn } from "./session";
 
-export function SignIn() {
+interface SignInProps {
+  /** An account is pointed at or focused, before it is chosen. */
+  onConsider: (role: MeResponse["role"]) => void;
+}
+
+export function SignIn({ onConsider }: SignInProps) {
   const { t } = useI18n();
   const options = useQuery(signInOptionsQuery);
   const signIn = useSignIn();
   const users = options.data?.demoUsers;
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
+    <div className="flex w-full max-w-md flex-col gap-8">
       <title>{`${t.session.title} | MySide AI`}</title>
-      <Mark className="size-10" />
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold ltr:tracking-tight">{t.session.title}</h1>
+        <h1 className="text-2xl font-semibold">{t.session.title}</h1>
         <p className="text-muted-foreground">{t.session.intro}</p>
       </div>
       {options.isPending && (
@@ -40,17 +44,19 @@ export function SignIn() {
         </Notice>
       )}
       {users && users.length > 0 && (
-        <ul aria-label={t.session.accounts} className="flex flex-col gap-2">
+        <ul aria-label={t.session.accounts} className="flex flex-col gap-3">
           {users.map((user) => (
             <li key={user.id}>
               <button
                 type="button"
                 disabled={signIn.isPending}
+                onPointerEnter={() => onConsider(user.role)}
+                onFocus={() => onConsider(user.role)}
                 onClick={() => signIn.mutate(user.id)}
-                className="group focus-ring flex w-full cursor-pointer items-center gap-4 rounded-lg border bg-card p-4 text-start transition-colors hover:border-input disabled:pointer-events-none disabled:opacity-60"
+                className="group focus-ring flex w-full cursor-pointer items-center gap-4 rounded-lg border bg-card p-5 text-start transition-[border-color,box-shadow] hover:border-input hover:shadow-raised active:border-primary disabled:pointer-events-none disabled:opacity-60"
               >
                 <span className="flex flex-1 flex-col">
-                  <span className="font-semibold">{t.session.roles[user.role]}</span>
+                  <span className="text-lg font-semibold">{t.session.roles[user.role]}</span>
                   <span className="text-sm text-muted-foreground">
                     <bdi>{user.name}</bdi>. {t.session.duties[user.role]}
                   </span>

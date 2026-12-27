@@ -49,7 +49,9 @@ export function useReview(saved: ViewResponse, source: Dataset) {
   );
 
   const { workspace, current } = saved;
-  const kept = current ? presentView(current, saved.clock, i18n) : presentOriginal(source, i18n);
+  const kept = current
+    ? presentView(current, saved.clock, i18n, source)
+    : presentOriginal(source, i18n);
 
   const apply = useMutation({
     mutationFn: (request: WithoutId<ApplyViewRequest>) =>
@@ -78,7 +80,7 @@ export function useReview(saved: ViewResponse, source: Dataset) {
   function toReview({ request, proposal, stage }: NonNullable<typeof open>): Review {
     const { basedOn } = proposal;
     const option = (name: Stage, assessed: AssessedView): StageOption => {
-      const shown = presentView(assessed, basedOn.clock, i18n);
+      const shown = presentView(assessed, basedOn.clock, i18n, source);
       const canKeep = canApply(assessed) && shown.resolved.problem === null;
       return { stage: name, shown, assessed, canKeep };
     };
