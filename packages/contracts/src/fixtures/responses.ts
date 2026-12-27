@@ -9,7 +9,7 @@ import { bakeryOrders, DEMO_CLOCK } from "./records.js";
 export const owner: MeResponse = {
   user: { id: "user-owner", name: "Mona" },
   role: "owner",
-  permissions: ["orders.read", "finance.read"],
+  permissions: ["orders.read", "finance.read", "demo.reset"],
 };
 
 export const baker: MeResponse = {

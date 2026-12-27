@@ -46,6 +46,7 @@ if (!interpret) console.warn("Only set phrases are understood: GEMINI_API_KEY is
 const app = createApp({
   db,
   demoSignIn,
+  tenantId: signIn?.WORKOS_ORGANIZATION_ID,
   identity: identity ?? undefined,
   origin: signIn?.APP_URL,
   interpret,

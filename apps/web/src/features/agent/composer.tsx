@@ -117,6 +117,10 @@ export function Composer({ agent, conversation }: ComposerProps) {
             className="px-3"
             disabled={isThinking || isTranscribing}
             onClick={() => {
+              if (agent.canHear === false) {
+                setTranscription("unavailable");
+                return;
+              }
               setTranscription("idle");
               recorder.start((recording) => void transcribe(recording));
             }}

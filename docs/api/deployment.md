@@ -10,13 +10,12 @@ one for Gemini, and transcription can use the one for Deepgram.
 
 ## Needed first
 
-| What                                                      | Who provides it | Notes                                                                                                                 |
-| --------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Fly.io organization, `flyctl` 0.5.34 or later             | Project owner   | The owner approves any cost first                                                                                     |
-| Gemini API key                                            | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project. A project without billing keeps it free |
-| Deepgram API key                                          | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project                                          |
-| WorkOS application, organization and roles                | Project owner   | Demo accounts do not work on a public address                                                                         |
-| A button for real sign-in, and a message for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves                                                      |
+| What                                          | Who provides it | Notes                                                                                                                 |
+| --------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Fly.io organization, `flyctl` 0.5.34 or later | Project owner   | The owner approves any cost first                                                                                     |
+| Gemini API key                                | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project. A project without billing keeps it free |
+| Deepgram API key                              | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project                                          |
+| WorkOS application, organization and roles    | Project owner   | Demo accounts do not work on a public address                                                                         |
 
 Recordings are sent with `mip_opt_out=true`, which keeps them out of Deepgram's training and
 [can change the price](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program).
@@ -127,16 +126,17 @@ fly sprites config update -o my-org myside --url-auth public
 
 ## Verify
 
-| Check                                                                                       | Expected                                                                                        |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `curl -s <APP_URL>/api/health`                                                              | `{"status":"ok"}`                                                                               |
-| `curl -s -o /dev/null -w '%{http_code}' <APP_URL>/api/orders`                               | `401`                                                                                           |
-| `curl -s <APP_URL>/api/session/options`                                                     | `{"demoUsers":[]}`                                                                              |
-| Sign in as an owner and, on a second device, as a baker                                     | Each sees their own name. An account without a role is refused                                  |
-| Ask for a view in words that are not a set phrase                                           | A preview, and `Agent run` with counts only in the log. The connector's usage in Fly.io goes up |
-| Speak English and then Egyptian Arabic                                                      | Text that can be edited. The connector's usage in Fly.io goes up                                |
-| Complete a tray, then `sprite-env service restart http`, then stop the Sprite with `--cold` | Sarah 4/4 and John 2/10 are still there after each                                              |
-| `sprite-env service logs http`                                                              | No key, token, email address or transcript                                                      |
+| Check                                                                                       | Expected                                                                                             |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `curl -s <APP_URL>/api/health`                                                              | `{"status":"ok"}`                                                                                    |
+| `curl -s -o /dev/null -w '%{http_code}' <APP_URL>/api/orders`                               | `401`                                                                                                |
+| `curl -s <APP_URL>/api/session/options`                                                     | `{"workos":true,"demoUsers":[]}`                                                                     |
+| Sign in as an owner and, on a second device, as a baker                                     | Each sees their own name. An account without a role is refused                                       |
+| Ask for a view in words that are not a set phrase                                           | A preview, and `Agent run` with counts only in the log. The connector's usage in Fly.io goes up      |
+| Speak English and then Egyptian Arabic                                                      | Text that can be edited. The connector's usage in Fly.io goes up                                     |
+| Say "I always prefer cards" in Tasks, choose Remember, restart, sign in again               | The settings still show it. Ask for a view of the tasks without a layout: cards. "Forget" removes it |
+| Complete a tray, then `sprite-env service restart http`, then stop the Sprite with `--cold` | Sarah 4/4 and John 2/10 are still there after each                                                   |
+| `sprite-env service logs http`                                                              | No key, token, email address or transcript                                                           |
 
 To test the Deepgram connector without the app, with your own synthetic recording:
 
@@ -150,7 +150,7 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 
 ## Operate
 
-- **Reset the demonstration,** also while the server runs: `npm run reset -w @myside/api`. Orders, tasks and everyone's views
+- **Reset the demonstration,** also while the server runs: an owner does it in the settings, or `npm run reset -w @myside/api`. Orders, tasks and everyone's views
   return to the start. Sign-ins and confirmed preferences stay.
 - **Update:** make a checkpoint, then `git pull && npm ci && npm run build`, and restart the service.
 - **Roll back:** if the database's version has not changed, check out the earlier commit, build and restart. Otherwise the

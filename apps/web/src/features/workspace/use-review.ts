@@ -1,8 +1,9 @@
 import {
   canApply,
   ViewResponseSchema,
-  type ApplyViewRequest,
   type AssessedView,
+  type MemorySuggestion,
+  type PersonalApplyViewRequest,
   type Proposal,
   type ViewResponse,
 } from "@myside/contracts";
@@ -48,21 +49,25 @@ export function useReview(saved: ViewResponse, source: Dataset) {
     null,
   );
 
+  /** A habit that the last change showed. It is offered once, and is no part of the view. */
+  const [habit, setHabit] = useState<MemorySuggestion | null>(null);
+
   const { workspace, current } = saved;
   const kept = current
     ? presentView(current, saved.clock, i18n, source)
     : presentOriginal(source, i18n);
 
   const apply = useMutation({
-    mutationFn: (request: WithoutId<ApplyViewRequest>) =>
+    mutationFn: (request: WithoutId<PersonalApplyViewRequest>) =>
       apiPost("/api/view/apply", { ...request, actionId: actionId(request) }, ViewResponseSchema),
-    onSuccess: async (response) => {
+    onSuccess: async ({ suggestion, ...response }) => {
       const { queryKey } = viewQuery(workspace);
       // An answer that is already on its way is older than this one.
       await queryClient.cancelQueries({ queryKey });
       withViewTransition(() => {
         queryClient.setQueryData(queryKey, response);
         setOpen(null);
+        setHabit(suggestion ?? null);
       });
     },
     onError: () => queryClient.invalidateQueries({ queryKey: viewQuery(workspace).queryKey }),
@@ -113,6 +118,9 @@ export function useReview(saved: ViewResponse, source: Dataset) {
   return {
     current,
     isOriginal: current === null,
+    /** The view in use is only for now, and the saved one is kept behind it. */
+    isTemporary: saved.temporary === true,
+    habit,
     review,
     shown: review ? review.selected.shown : kept,
     isSaving: apply.isPending,
@@ -140,6 +148,8 @@ export function useReview(saved: ViewResponse, source: Dataset) {
         { onSuccess: onKept },
       );
     },
+    returnToSaved: () =>
+      apply.mutate({ target: "saved", expectedViewVersion: saved.viewVersion, workspace }),
     restore: () =>
       apply.mutate({ target: "original", expectedViewVersion: saved.viewVersion, workspace }),
   };

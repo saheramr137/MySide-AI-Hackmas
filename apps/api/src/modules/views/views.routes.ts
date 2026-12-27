@@ -1,11 +1,15 @@
-import { ApplyViewRequestSchema, ViewResponseSchema, WorkspaceIdSchema } from "@myside/contracts";
+import {
+  PersonalApplyViewRequestSchema,
+  ViewResponseSchema,
+  WorkspaceIdSchema,
+} from "@myside/contracts";
 import { Router } from "express";
 import { readTransaction, type Database } from "../../infrastructure/database.js";
 import { personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { applyView, viewResponse } from "./views.service.js";
 
-export function viewsRoutes(db: Database): Router {
+export function viewsRoutes(db: Database, tenantId: string): Router {
   const router = Router();
   router.get("/view", (req, res) => {
     const workspace = parseInput(WorkspaceIdSchema, req.query.workspace);
@@ -13,8 +17,8 @@ export function viewsRoutes(db: Database): Router {
     res.json(ViewResponseSchema.parse(response));
   });
   router.post("/view/apply", (req, res) => {
-    const request = parseInput(ApplyViewRequestSchema, req.body);
-    res.json(applyView(db, personOf(req), request));
+    const request = parseInput(PersonalApplyViewRequestSchema, req.body);
+    res.json(applyView(db, personOf(req), request, tenantId));
   });
   return router;
 }

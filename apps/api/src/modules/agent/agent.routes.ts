@@ -1,4 +1,8 @@
-import { PreviewRequestSchema, TranscribeResponseSchema } from "@myside/contracts";
+import {
+  AgentStatusSchema,
+  PreviewRequestSchema,
+  TranscribeResponseSchema,
+} from "@myside/contracts";
 import express, { Router, type Response } from "express";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
@@ -11,11 +15,22 @@ import { looksLike, recordingType, type Transcriber } from "./transcriber.js";
 /** The app stops recording after a minute, which is about 1 MB. */
 const RECORDING_LIMIT = "4mb";
 
-export function agentRoutes(db: Database, interpret: Assistant, transcribe?: Transcriber) {
+export interface AgentServices {
+  interpret: Assistant;
+  /** False when `interpret` knows only set phrases. */
+  hasModel: boolean;
+  transcribe?: Transcriber | undefined;
+}
+
+export function agentRoutes(db: Database, tenantId: string, services: AgentServices): Router {
+  const { interpret, hasModel, transcribe } = services;
   const router = Router();
+  router.get("/agent/status", (_req, res) => {
+    res.json(AgentStatusSchema.parse({ model: hasModel, speech: transcribe !== undefined }));
+  });
   router.post("/agent/preview", async (req, res) => {
     const request = parseInput(PreviewRequestSchema, req.body);
-    res.json(await preview(db, interpret, personOf(req), request, whileWaiting(res)));
+    res.json(await preview(db, interpret, personOf(req), request, tenantId, whileWaiting(res)));
   });
   if (transcribe) router.use(transcriptionRoute(transcribe));
   return router;

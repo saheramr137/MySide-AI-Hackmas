@@ -2,7 +2,12 @@ import { z } from "zod";
 import { LocaleSchema, VersionSchema } from "./primitives.js";
 import { TrayCapacitySchema } from "./trays.js";
 
-export const PermissionSchema = z.enum(["orders.read", "trays.complete", "finance.read"]);
+export const PermissionSchema = z.enum([
+  "orders.read",
+  "trays.complete",
+  "finance.read",
+  "demo.reset",
+]);
 export type Permission = z.infer<typeof PermissionSchema>;
 
 /**
@@ -21,6 +26,8 @@ export type MeResponse = z.infer<typeof MeResponseSchema>;
  * POST /api/session answers NOT_FOUND, unless the server is reachable only from its own machine.
  */
 export const SignInOptionsSchema = z.strictObject({
+  /** Whether real people can sign in, by opening /api/session/sign-in. */
+  workos: z.boolean(),
   demoUsers: z.array(
     z.strictObject({
       id: z.string().min(1),

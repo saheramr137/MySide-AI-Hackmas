@@ -10,27 +10,31 @@ settled it is, and the rules a schema cannot express.
 
 ## Status
 
-Nothing is approved yet. Only the first two endpoints exist; the rest are agreements to build to.
+Every endpoint below exists and is used by the web app. "Approved" marks those that both sides have implemented and tested together.
 
-| Endpoint or contract         | Schemas                                           | Owner | Status   | Built by  |
-| ---------------------------- | ------------------------------------------------- | ----- | -------- | --------- |
-| `GET /api/health`            | `HealthResponse`                                  | API   | Baseline | Exists    |
-| `GET /api/orders`            | `OrdersResponse`, `Order`                         | API   | Baseline | Exists    |
-| Every error                  | `ApiErrorResponse`, `ERROR_STATUS`                | API   | Baseline | Exists    |
-| View configuration           | `ViewSpec`                                        | AI    | Baseline | MS-D02-01 |
-| Trays                        | `Tray`, `OrderPortion`                            | AI    | Baseline | MS-D02-02 |
-| Simulation and risks         | `AssessedView`, `Simulation`, `Risk`, `canApply`  | AI    | Baseline | MS-D02-03 |
-| `POST /api/agent/preview`    | `PreviewRequest`, `PreviewResponse`               | AI    | Baseline | MS-D03-04 |
-| `POST /api/agent/transcribe` | Audio body, `TranscribeResponse`                  | API   | Baseline | MS-D03-04 |
-| `POST /api/view/apply`       | `ApplyViewRequest`, `ViewResponse`                | API   | Baseline | MS-D03-03 |
-| `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Baseline | MS-D03-03 |
-| `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Baseline | MS-D01-04 |
-| `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Baseline | MS-D01-04 |
-| `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Baseline | MS-D01-04 |
-| Generic demo record          | `Task`                                            | Web   | Baseline | Exists    |
-| `GET /api/tasks`             | `TasksResponse`                                   | Web   | Proposed | MS-D03-01 |
-| `GET /api/session/options`   | `SignInOptions`                                   | API   | Proposed | MS-D03-02 |
-| `/api/session`               | `DemoSignInRequest`, `MeResponse`                 | API   | Proposed | MS-D03-02 |
+| Endpoint or contract         | Schemas                                           | Owner | Status   |
+| ---------------------------- | ------------------------------------------------- | ----- | -------- |
+| `GET /api/health`            | `HealthResponse`                                  | API   | Approved |
+| `GET /api/orders`            | `OrdersResponse`, `Order`                         | API   | Approved |
+| Every error                  | `ApiErrorResponse`, `ERROR_STATUS`                | API   | Approved |
+| View configuration           | `ViewSpec`                                        | AI    | Approved |
+| Trays                        | `Tray`, `OrderPortion`                            | AI    | Approved |
+| Simulation and risks         | `AssessedView`, `Simulation`, `Risk`, `canApply`  | AI    | Approved |
+| `POST /api/agent/preview`    | `PreviewRequest`, `PersonalPreviewResponse`       | AI    | Approved |
+| `POST /api/agent/transcribe` | Audio body, `TranscribeResponse`                  | API   | Approved |
+| `GET /api/agent/status`      | `AgentStatus`                                     | API   | Approved |
+| `POST /api/view/apply`       | `PersonalApplyViewRequest`, `ViewResponse`        | API   | Approved |
+| `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Approved |
+| `POST /api/demo/reset`       | `ResetDemoRequest`, `OrdersResponse`              | API   | Approved |
+| `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Approved |
+| `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Approved |
+| `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Approved |
+| `GET /api/memory`            | `MemoriesResponse`                                | AI    | Approved |
+| `POST /api/memory/decide`    | `DecideMemoryRequest`, `MemoriesResponse`         | AI    | Approved |
+| `POST /api/memory/forget`    | `ForgetMemoryRequest`, `MemoriesResponse`         | AI    | Approved |
+| `GET /api/tasks`             | `TasksResponse`, `Task`                           | Web   | Approved |
+| `GET /api/session/options`   | `SignInOptions`                                   | API   | Approved |
+| `/api/session`               | `DemoSignInRequest`, `MeResponse`                 | API   | Approved |
 
 `@myside/contracts/fixtures` has a valid example of every exchange above, tested against its schema.
 Build and test against these before the other side exists.
@@ -80,6 +84,9 @@ request --> preview --> question | failure
 - The client names a tray, not quantities. The server repeats the allocation at that capacity and records
   version, then updates every portion in one transaction.
 
+- `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. It raises every version instead of returning it to
+  the first, and keeps preferences, memories and sign-ins.
+
 **Versions and retries**
 
 - `viewVersion` counts one person's changes to one workspace, from 0. `recordsVersion` counts changes to
@@ -90,10 +97,11 @@ request --> preview --> question | failure
 
 **Sessions**
 
-- Everything except health requires a session, once MS-D03-02 exists. The person always comes from the
+- Everything except health and sign-in requires a session. The person always comes from the
   session. No request has a user ID, and one is never accepted.
-- Proposed: `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
-  out. It works only while the server listens on its own machine, so it can never be reached from outside.
+- `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
+  out. It works only while the server listens on its own machine, so it can never be reached from outside. Real people open
+  `/api/session/sign-in`. A failure returns them to `/orders?signin=failed`, or `?signin=denied` if they have no access.
 - `permissions` tells the interface what to offer. The server checks its own copy on every request.
 - Another person's preview, or an unknown one, is `NOT_FOUND`.
 
@@ -111,30 +119,11 @@ request --> preview --> question | failure
 
 An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, not an error.
 
-## Proposed: personal memory
+## Personal memory
 
-From the AI area (MS-D02-05). **The API and Web areas have not agreed yet, and nothing sends or accepts these.** Do not
-build on them as if they were settled. Examples: `fixtures/memory.ts`.
-
-| Endpoint or contract       | Schemas                                                                    | Agreement needed | Built by |
-| -------------------------- | -------------------------------------------------------------------------- | ---------------- | -------- |
-| `GET /api/memory`          | `MemoriesResponse`                                                         | API, Web         | API      |
-| `POST /api/memory/decide`  | `DecideMemoryRequest`, `MemoriesResponse`                                  | API, Web         | API      |
-| `POST /api/memory/forget`  | `ForgetMemoryRequest`, `MemoriesResponse`                                  | API, Web         | API      |
-| `POST /api/agent/preview`  | `PersonalPreviewResponse`; optional `memory` and `temporary` in a proposal | API, Web         | API      |
-| `POST /api/view/apply`     | `PersonalApplyViewRequest`; optional `suggestion` in the answer            | API, Web         | API      |
-| `GET /api/view?workspace=` | Optional `temporary` in `ViewResponse`                                     | API, Web         | Web, API |
-
-**Switching over.** The optional fields change no existing payload. The two new cases would, because the web app
-shows every status but `question` and `failure` as a view, and the API reads every target but `original` as a
-preview. So they are in schemas of their own, and each consumer moves when it is ready:
-
-1. Web parses `PersonalPreviewResponse` and handles `memory` before the endpoint sends anything new. This includes the
-   optional fields: a web app that ignores `temporary` would let a person save a view that they wanted only for now.
-2. API answers with `PersonalPreviewResponse`, and accepts `PersonalApplyViewRequest`, before the web app sends `saved`.
-   Files that stop compiling when the cases are merged: `conversation-log.tsx` in the web app, and `previews.store.ts` and
-   `views.service.ts` in the API.
-3. Then both cases move into `PreviewResponse` and `ApplyViewRequest`, and the two `Personal…` schemas are removed.
+Agreed by the AI, API and Web areas. Examples: `fixtures/memory.ts`. `PersonalPreviewResponse` and `PersonalApplyViewRequest` extend
+`PreviewResponse` and `ApplyViewRequest` with the cases of memory. Both sides use the extended ones, so merging each pair into one
+schema is only a cleanup that the AI area may do.
 
 **Rules**
 
@@ -151,16 +140,13 @@ preview. So they are in schemas of their own, and each consumer moves when it is
 - `suggestion` in a `ViewResponse` comes only with the answer to an apply, never from `GET /api/view`.
 - A list request has `suggestion: null` and is not a failure. The interface then reads `GET /api/memory`.
 
-**API:** store memories and suggestions, build the endpoints, give the agent `personal`, and turn its `MemoryAnswer` into a
-suggestion without IDs, versions or owners. **Web:** show a suggestion with its scope, situation and what it replaces, and
-two buttons; mark a temporary view and offer the way back; list and forget memories in the settings.
+**Lifetimes:** a suggestion can be confirmed for one hour. A temporary view ends after 12 hours, or with the next view.
+
+**Retries:** an `actionId` is carried out once, as elsewhere. Its answer is not stored but read again, because a stored answer
+would keep a copy of what the person has asked to forget.
 
 ## Left open
 
-Owners decide these while implementing; none of them blocks starting.
-
-- How long a preview is stored (API), and recording limits. The interface stops at 60 seconds.
-- How a confirmed preference is suggested during a conversation: [proposed below](#proposed-personal-memory).
 - Owner-only finance contracts. None exist, and no current scenario needs one.
 
 ## Conventions

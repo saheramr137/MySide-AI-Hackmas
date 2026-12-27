@@ -280,6 +280,21 @@ describe("a session", () => {
     expect(workos.state.tokenRequests).toBe(tokenRequests);
   });
 
+  test("survives a page that sends several requests just after the access token expired", async () => {
+    workos.state.tokenLife = 1;
+    const person = browser();
+    await person.signIn(layla);
+    workos.state.tokenLife = 300;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const { tokenRequests } = workos.state;
+    const paths = ["/api/me", "/api/orders", "/api/tasks", "/api/memory", "/api/agent/status"];
+    const answers = await Promise.all(paths.map((path) => person.get(path)));
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+    // The refresh token works once, so the requests have to share the renewal.
+    expect(workos.state.tokenRequests).toBe(tokenRequests + 1);
+    expect((await person.get("/api/me")).status).toBe(200);
+  });
+
   test("ends when WorkOS has ended it, but not when WorkOS cannot be reached", async () => {
     workos.state.tokenLife = 1;
     const person = browser();
@@ -402,7 +417,10 @@ describe("demo accounts", () => {
     const { cookie } = await demo.signIn("owner");
     await demo.stop();
     const person = browser();
-    expect((await person.get("/api/session/options")).body).toEqual({ demoUsers: [] });
+    expect((await person.get("/api/session/options")).body).toEqual({
+      workos: true,
+      demoUsers: [],
+    });
     const attempt = await person.send("POST", "/api/session", { userId: "user-owner" });
     expect(attempt.status).toBe(404);
     person.cookies.set(SESSION, cookie.split("=")[1] ?? "");

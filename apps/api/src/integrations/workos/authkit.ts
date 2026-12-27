@@ -56,6 +56,31 @@ export function authKit(options: AuthKitOptions): IdentityProvider {
     if (sessionId) await users.revokeSession({ sessionId });
   }
 
+  /** The person in a session, renewed when its access token has expired. */
+  async function check(stored: string) {
+    const session = open(stored);
+    let result = await session.authenticate();
+    let renewed: string | undefined;
+    if (!result.authenticated) {
+      const refreshed = await session.refresh();
+      if (!refreshed.authenticated) {
+        if (refreshed.retryable) throw new Error(`Refreshing failed: ${refreshed.reason}`);
+        return null;
+      }
+      renewed = refreshed.sealedSession;
+      // Refreshing only reads the new token. This verifies it.
+      result = await session.authenticate();
+      if (!result.authenticated) throw new Error("The refreshed access token is not valid");
+    }
+    const identity = identify(result);
+    return identity && { identity, ...(renewed && { renewed }) };
+  }
+  /**
+   * A page sends several requests at once, and a refresh token works once. So requests with the same session
+   * share one check: otherwise all but the first could be refused, and the person signed out.
+   */
+  const checks = new Map<string, ReturnType<typeof check>>();
+
   return {
     begin: () =>
       guard(() =>
@@ -83,23 +108,10 @@ export function authKit(options: AuthKitOptions): IdentityProvider {
       }),
 
     check: (stored) =>
-      guard(async () => {
-        const session = open(stored);
-        let result = await session.authenticate();
-        let renewed: string | undefined;
-        if (!result.authenticated) {
-          const refreshed = await session.refresh();
-          if (!refreshed.authenticated) {
-            if (refreshed.retryable) throw new Error(`Refreshing failed: ${refreshed.reason}`);
-            return null;
-          }
-          renewed = refreshed.sealedSession;
-          // Refreshing only reads the new token. This verifies it.
-          result = await session.authenticate();
-          if (!result.authenticated) throw new Error("The refreshed access token is not valid");
-        }
-        const identity = identify(result);
-        return identity && { identity, ...(renewed && { renewed }) };
+      guard(() => {
+        const running = checks.get(stored) ?? check(stored).finally(() => checks.delete(stored));
+        checks.set(stored, running);
+        return running;
       }),
 
     end: (session) => guard(() => end(session)),

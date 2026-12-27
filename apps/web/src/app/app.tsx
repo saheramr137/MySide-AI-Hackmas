@@ -1,6 +1,14 @@
+import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { I18nProvider } from "@/i18n/i18n";
+
+// These load once the person is known, so that signing in does not wait for the whole workspace.
+const OrdersPage = lazy(async () => ({ default: (await import("./orders-page")).OrdersPage }));
+const TasksPage = lazy(async () => ({ default: (await import("./tasks-page")).TasksPage }));
+const SettingsPage = lazy(async () => ({
+  default: (await import("./settings-page")).SettingsPage,
+}));
 
 // Each page loads with its own code, so the public page does not wait for the workspace.
 const router = createBrowserRouter([
@@ -15,15 +23,15 @@ const router = createBrowserRouter([
     children: [
       {
         path: "/orders",
-        lazy: async () => ({ Component: (await import("./orders-page")).OrdersPage }),
+        element: <OrdersPage />,
       },
       {
         path: "/tasks",
-        lazy: async () => ({ Component: (await import("./tasks-page")).TasksPage }),
+        element: <TasksPage />,
       },
       {
         path: "/settings",
-        lazy: async () => ({ Component: (await import("./settings-page")).SettingsPage }),
+        element: <SettingsPage />,
       },
       { path: "*", element: <Navigate to="/orders" replace /> },
     ],

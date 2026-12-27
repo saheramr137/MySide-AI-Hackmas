@@ -38,8 +38,8 @@ The service itself is never rewritten, so its variables, connector and private a
 
 The repository is public, and so are its workflow logs. Do these steps in order, each with the owner's approval.
 
-1. **`main` must hold the complete app.** Until #8, #9, #11, #16, #20, #24, #27 and the Gemini connection are merged, the rehearsal
-   refuses `main`, because it shows orders without sign-in.
+1. **`main` holds the complete app** since 2026-12-27. The first deployment upgrades the database, so run it by hand with
+   "Allow a database upgrade".
 2. **Once, on the Sprite,** let the service start in the link. This restarts it, and changes only its directory:
 
    ```sh

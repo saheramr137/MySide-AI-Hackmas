@@ -1,27 +1,56 @@
 # API and integrations progress
 
-**Next:** verify transcription through the Deepgram connector, and sign-in with both roles, following
-[deployment](deployment.md). Nothing below is on `main` yet. Branches and merge order: [integration plan](../INTEGRATION.md).
+**Next:** put `main` on the Sprite and do the checks that need real accounts, following [deployment](deployment.md). All code of this area
+is on `main`. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
-| Task      | Status      | Branch                                 | What is left                                                                                  |
-| --------- | ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
-| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth` | Merging. The requirements page is in PR #31                                                   |
-| MS-D03-02 | Implemented | `feature/backend-reliability-and-auth` | Signing in as both roles, and signing out, with the real account                              |
-| MS-D03-03 | Verified    | `feature/backend-reliability-and-auth` |                                                                                               |
-| MS-D03-04 | Implemented | `feature/backend-reliability-and-auth` | Real speech in both languages. The agent is on `feature/backend-gemini-integration`           |
-| MS-D03-05 | In progress | `feature/backend-reliability-and-auth` | Speech on the Sprite. Automatic deployment is in PR #30, off. Box and reports need a decision |
-| MS-D03-06 | In progress | `feature/backend-reliability-and-auth` | The remaining checks on the deployed application                                              |
+| Task      | Status      | What is left                                                        |
+| --------- | ----------- | ------------------------------------------------------------------- |
+| MS-D03-01 | Verified    |                                                                     |
+| MS-D03-02 | Implemented | Signing in as both roles, and signing out, with the real account    |
+| MS-D03-03 | Verified    |                                                                     |
+| MS-D03-04 | Implemented | Real speech in both languages                                       |
+| MS-D03-05 | In progress | Running this version on the Sprite. Box and reports need a decision |
+| MS-D03-06 | In progress | The remaining checks on the deployed application                    |
 
 ## State of each integration
 
 | Integration            | State                                                                                                                                                            |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | SQLite                 | Working                                                                                                                                                          |
+| AI model               | Working. One real request through the Sprites connector was verified, before memory was connected. Memory has not been tried through the app with the real model |
 | WorkOS                 | Active on the private Sprite with a staging account. The project owner reports a completed sign-in. Both roles, sign-out and a long session have not been tried  |
-| Deepgram               | Built and tested against a stand-in, directly and as a connector. A real connector is set up, but the app does not use it yet. **Never used with real speech**   |
-| Sprites and connectors | The app runs on a private Sprite, with the agent on the Gemini connector and sign-in through WorkOS                                                              |
-| AI model               | The Gemini agent of PR #24 is connected on `feature/backend-gemini-integration`. One real request through the connector was verified. Without a key, set phrases |
-| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                                                                                 |
+| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with real speech**                                                                |
+| Sprites and connectors | An earlier version runs on a private Sprite, with the agent on the Gemini connector                                                                              |
+| Pinecone, Box, reports | Absent. [Proposed split for Pinecone](../team-workflow.md#unresolved-ownership)                                                                                  |
+
+## Final backend review
+
+2026-12-27, of every module, against the requirements of this area. Permissions are checked on the server for each endpoint, actions are
+atomic and happen once, providers have deadlines, and no key, token, name or transcript is logged. Corrected on the way:
+
+| Found                                                                                                                                                                    | Correction                                                   | Test                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------- |
+| When an access token had expired, requests sent together each renewed the WorkOS session. A refresh token works once, so the others failed and the person was signed out | Requests of one session share one check                      | `authkit.test.ts`, fails without it   |
+| The content policy only stopped other sites from framing the app                                                                                                         | Scripts, connections and forms are limited to the app itself | `app.test.ts`, and every browser test |
+| The reset was a command only                                                                                                                                             | `POST /api/demo/reset`, for owners, once for each action ID  | `personal-memory.test.ts`             |
+
+Accepted, and recorded: one organization for each server; no limit on model requests for each person; a session ended in WorkOS works until its
+access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
+
+## Stored memory
+
+`modules/memory` implements the AI area's `MemoryStore` in SQLite (version 5 of the database). Tests, in `personal-memory.test.ts`, use the
+real agent and rules with scripted replies:
+
+| Criterion           | Evidence                                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Lifecycle           | Confirmed, kept over a restart, recalled in a new session, corrected, and forgotten without a copy                    |
+| Isolation           | Another person and another organization can neither read nor decide                                                   |
+| Once, or not at all | Repeats and simultaneous decisions count once. A change since, or a failure in the middle, keeps nothing of it        |
+| Too late            | A suggestion ends after an hour                                                                                       |
+| Temporary views     | In front of the saved view, which returns unchanged. Ends after 12 hours or with the next view                        |
+| Learning            | Suggested when the same choice was made three times, saved only if confirmed, not after a refusal or after forgetting |
+| Outage              | Works without a search index. A damaged row is left out and the rest still works                                      |
 
 ## Requests to other areas
 
@@ -34,21 +63,13 @@
 - An interpreter that throws, takes over 60 seconds or answers in another shape becomes `PROVIDER_UNAVAILABLE`. It is never
   called twice. Only the error's name is logged.
 
-**Web**
-
-- Done: PR #21, with the corrected `people.spec.ts:125` and tests of the real preference store, is merged into PR #20's branch.
-- A failed sign-in now returns to `/orders?signin=failed`, or `/orders?signin=denied` for an account without access, where trying
-  again does not help. Any other value should be treated as a failure.
-- The sign-in button needs to know whether real sign-in is available. Proposed addition to `SignInOptionsSchema`, to be agreed
-  before either side builds it: `workos: z.boolean()`. The button opens `/api/session/sign-in`.
-- **An answer that is typed does not reach its question.** The app invites people to "choose one, or type your answer", but only the
-  buttons send `answersPreviewId` (`use-conversation.ts`, `send`). A typed "6" therefore arrives as a new request. This matters
-  most for the oven size, which the agent often asks without offering buttons.
-- When the agent is connected, `limits` and the landing page still say that there is no AI model.
-- A reset button needs a request schema in `packages/contracts`. `resetDemonstration` is ready to be called by such an
-  endpoint; until then the reset is a command.
+**Web:** none is open. The app offers real sign-in, explains a failed one, sends a typed answer with its question, shows what the server
+has, and can reset the demonstration.
 
 ## Verification evidence
+
+Before the merge of stored memory (2026-12-27, Windows 11, Node.js 24), after a clean `npm ci`: `npm run check` passed with 147 contract, 675 API and 70 web tests, and
+`npm run test:e2e` with 102 in both ways of serving. The sections below were written on earlier branches, and all of them are on `main` now.
 
 Storage hardening on `feature/ms-d03-01-backend-hardening`, on top of the draft in PR #8 (2026-12-27, Windows 11,
 Node.js 24.24.0). It is not on `main`.

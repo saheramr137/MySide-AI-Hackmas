@@ -8,7 +8,9 @@ import { agentRoutes } from "./modules/agent/agent.routes.js";
 import type { Assistant } from "./modules/agent/assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
 import type { Transcriber } from "./modules/agent/transcriber.js";
+import { demoRoutes } from "./modules/demo/demo.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
+import { memoryRoutes } from "./modules/memory/memory.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
 import { preferencesRoutes } from "./modules/preferences/preferences.routes.js";
 import type { PreferenceStore } from "./modules/preferences/preferences.service.js";
@@ -20,6 +22,8 @@ import { viewsRoutes } from "./modules/views/views.routes.js";
 
 export interface AppOptions {
   db: Database;
+  /** The one organization that this server belongs to. Everyone who can sign in is one of its members. */
+  tenantId?: string | undefined;
   /** Allows signing in as a demo account without a password. See `session.routes.ts`. */
   demoSignIn: boolean;
   /** Signs real people in. Without it, only demo accounts can be used, if they are allowed. */
@@ -38,7 +42,7 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): Express {
   const { db, demoSignIn, identity, origin, preferences, webDistDir } = options;
-  const { interpret = interpretPhrases, transcribe } = options;
+  const { tenantId = "demo", interpret, transcribe } = options;
   const access = { demoSignIn, identity };
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
@@ -63,9 +67,15 @@ export function createApp(options: AppOptions): Express {
   api.use(sameOrigin(origin));
   api.use(healthRoutes, sessionRoutes(db, access, secureCookies));
   api.use(requireSession(db, access, secureCookies));
-  api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db), traysRoutes(db));
+  api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db, tenantId), traysRoutes(db));
+  api.use(memoryRoutes(db, tenantId), demoRoutes(db));
   if (preferences) api.use(preferencesRoutes(preferences));
-  api.use(agentRoutes(db, interpret, transcribe), notFound);
+  const agent = {
+    interpret: interpret ?? interpretPhrases,
+    hasModel: interpret !== undefined,
+    transcribe,
+  };
+  api.use(agentRoutes(db, tenantId, agent), notFound);
   app.use("/api", api);
 
   if (webDistDir) app.use(webApp(webDistDir));

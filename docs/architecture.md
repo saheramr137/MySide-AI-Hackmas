@@ -68,10 +68,27 @@ AssessedView (view, data, simulation, risks) --> adapters/assessed-view --> Data
 
 The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`):
 `preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text.
-`api-agent.ts` implements both with the API. `AgentPort.limits` tells people what the agent cannot do yet;
-remove it when a real model interprets requests.
+`api-agent.ts` implements both with the API. `GET /api/agent/status` says whether the server has a model and speech, so the panel never
+offers what is not there. A failed model is reported as a failure and never replaced by a set phrase.
 
 A proposal is held apart from the kept view, so cancelling never has to undo anything.
+
+## What the server remembers
+
+| Kind                                             | Kept                                                      | Changed by                            |
+| ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------- |
+| Saved view, for a person and a workspace         | Until replaced                                            | Approving a preview                   |
+| Temporary view                                   | 12 hours, in front of the saved view, which never changes | Approving a preview that is "for now" |
+| Settings: language, oven size                    | Until changed                                             | The settings page, or a confirmation  |
+| Memory: a layout or a sort, and where it applies | Until corrected or forgotten                              | Confirming a suggestion               |
+
+- **A view and a memory are approved separately.** A model can only suggest either.
+- **SQLite is authoritative.** Every row of memory has a person and an organization, both taken from the session and checked again
+  after reading. A search index could only rank these rows later, and an answer from one is never trusted by itself.
+- **Safety comes last and always wins.** A memory fills in what a request leaves open. The view is then simulated and
+  checked with `canApply` like any other.
+- **Forgetting** removes the row and the choices it was learned from, and the record of the action holds no copy. The preview in which it was
+  suggested is deleted like any other, and the stored answer to an approval may still name a layout or sort that was suggested with it.
 
 ## Shared data in the browser
 
@@ -108,21 +125,27 @@ The browser always uses one origin, so there is no CORS configuration.
   Unknown page routes return the web app; unknown `/api` and `/assets` paths return 404. The API
   binds to `127.0.0.1` by default, so a host must set `HOST=0.0.0.0`.
 
-## Deployment (planned, API)
+Every page has a content policy: only the app's own files run or are contacted. The browser tests fail if it blocks anything.
+Workspace pages load after sign-in, so the sign-in page does not wait for them.
 
-One application deployment, with SQLite on persistent storage. An ordinary Fly Machine does not
-satisfy the Sprites integration. The contest and provider requirements have not been verified yet;
-that is part of MS-D03-01.
+## Deployment
+
+One durable Fly.io Sprite runs one Node.js process with its SQLite file ([steps](api/deployment.md)). The models are reached through
+Sprites connectors, which hold the keys. The [pipeline](api/pipeline.md) is off until the project owner turns it on.
+
+**One organization for each server.** Everyone who can sign in belongs to the one WorkOS organization that the server is set up for, and
+they share its orders and tasks. Serving several organizations from one server would need an owner on every record.
 
 ## Decisions
 
-| Decision                                        | Reason                                                                                                                                                                    |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js 24 LTS                                  | Supported by every selected dependency and already in use on the team                                                                                                     |
-| TypeScript 6.0, not 7                           | `typescript-eslint` 8 supports versions below 6.1                                                                                                                         |
-| jsdom 29, not the latest                        | Later versions need Node.js 24.15                                                                                                                                         |
-| Vitest everywhere                               | One test runner; the original `node:test` cases were migrated                                                                                                             |
-| All endpoints under `/api`                      | One proxy rule and no clash with page routes                                                                                                                              |
-| Class merging with the `cn` package             | The current shadcn/ui default; replaces `clsx` and `tailwind-merge`                                                                                                       |
-| SQLite holds confirmed preferences              | One private, versioned source of truth per person. Pinecone may hold a derived search copy, never settings, permissions or operational data, and the app works without it |
-| The personal locale sets the interface language | The language of a typed or spoken request is independent of it                                                                                                            |
+| Decision                                        | Reason                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 24 LTS                                  | Supported by every selected dependency and already in use on the team                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| TypeScript 6.0, not 7                           | `typescript-eslint` 8 supports versions below 6.1                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| jsdom 29, not the latest                        | Later versions need Node.js 24.15                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Vitest everywhere                               | One test runner; the original `node:test` cases were migrated                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| All endpoints under `/api`                      | One proxy rule and no clash with page routes                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Class merging with the `cn` package             | The current shadcn/ui default; replaces `clsx` and `tailwind-merge`                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| SQLite holds confirmed preferences and memory   | One private, versioned source of truth per person. Pinecone may hold a derived search copy, never settings, permissions or operational data, and the app works without it                                                                                                                                                                                                                                                                                                                         |
+| `node:sqlite` with SQL, not Drizzle ORM         | The original brief named Drizzle. The storage layer needs `BEGIN IMMEDIATE`, locks with a deadline, upgrades that check every record, and backups, which are written and tested directly on SQLite. An ORM would add two dependencies and a native driver and replace tested code without a new ability. All SQL uses parameters and stays in stores and services, and every stored document is parsed with its contract when it is read. Both use the same file format, so this can change later |
+| The personal locale sets the interface language | The language of a typed or spoken request is independent of it                                                                                                                                                                                                                                                                                                                                                                                                                                    |

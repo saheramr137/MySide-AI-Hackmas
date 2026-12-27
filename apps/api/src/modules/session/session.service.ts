@@ -16,7 +16,7 @@ export interface Access {
 }
 
 const PERMISSIONS: Record<MeResponse["role"], Permission[]> = {
-  owner: ["orders.read", "finance.read"],
+  owner: ["orders.read", "finance.read", "demo.reset"],
   baker: ["orders.read", "trays.complete"],
 };
 // Real people are in the same table, and must never be offered or accepted without their provider.

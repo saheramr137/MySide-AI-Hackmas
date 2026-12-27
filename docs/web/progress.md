@@ -1,40 +1,45 @@
 # Web and workspace progress
 
-**Next:** get PR #8 (API: storage, sessions and services) accepted, changed or replaced by its owner. The web work
-is finished on top of it, in this order: PR #9 (real services), PR #11 (preferences and settings), PR #16 (sign-in and
-shared updates). PR #7 is closed, because PR #14 put the AI area's own version on `main`. PR #8 cannot pass the browser
-tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
-the sample agent.
+**Next:** nothing that can be done here alone. What needs real accounts, devices or people: [integration plan](../INTEGRATION.md#what-is-left).
+Everything of this area is on `main`. The sections below were written while the work was on branches.
 
-| Task      | Status      | Branch                                                                                                                      |
-| --------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- |
-| MS-00     | Verified    | `main`                                                                                                                      |
-| MS-D01-01 | Verified    | `main`                                                                                                                      |
-| MS-D01-02 | Verified    | `main`                                                                                                                      |
-| MS-D01-03 | Blocked     | Interface on `main`; preview connected on the integration branch                                                            |
-| MS-D01-04 | In progress | PRs #9 and #11, not merged. Stored preferences are implemented in PR #20 (API) and tested with this settings page in PR #21 |
-| MS-D01-05 | Blocked     | Same branches: sign-in, sessions, offline and settings. Saving works once PR #20 is merged                                  |
-| MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)                                                         |
+| Task      | Status      | What is left                                                    |
+| --------- | ----------- | --------------------------------------------------------------- |
+| MS-00     | Verified    |                                                                 |
+| MS-D01-01 | Verified    |                                                                 |
+| MS-D01-02 | Verified    |                                                                 |
+| MS-D01-03 | Implemented | Real speech, in both languages                                  |
+| MS-D01-04 | Verified    |                                                                 |
+| MS-D01-05 | Implemented | A person's pass with a screen reader, and of the Arabic wording |
+| MS-D01-06 | Implemented | The demonstration on the deployed app                           |
 
-## MS-D01-06 — Demonstration path
+## Memory and the last integration
 
-On `feature/ms-d01-06-demo-experience`, stacked on PR #11 (2026-12-27).
+2026-12-27, with the real API. In the browser tests the network of Gemini and Deepgram is replaced, so they say nothing about understanding.
 
-- Landing page to workspace in two choices. Sign-in has the landing page's identity and shows each account's view.
-- A recorded tray is named for everyone who has the orders open. Unit and browser tests cover both people.
-- An order keeps its color after others finish; before, John's cookies changed color when Sarah's were done.
-- Reset is still manual ([steps](../demo.md)). The endpoint is proposed to the API area on PR #8; no button until it exists.
+| Part                                                                          | Evidence                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Suggestions with Remember and Not now, apart from the view                    | `memory.spec.ts`, also in Arabic on a 320 px phone            |
+| What is remembered, and forgetting it, in the settings                        | `memory.spec.ts`: private, gone after a reload                |
+| "Only for now", and the way back                                              | `memory.spec.ts`                                              |
+| Typed answers continue the question; an outage is shown as one                | `memory.spec.ts`                                              |
+| Real sign-in where the server has it, and what to do after a failed one       | `access.spec.ts`. The provider itself is not part of the test |
+| Resetting the example records, for owners                                     | `access.spec.ts`                                              |
+| A recording becomes text that can be edited; nobody records without a service | `proposal.spec.ts`                                            |
 
-## Blockers
+**Found in other browsers.** The suite was run once in WebKit and Firefox. WebKit crashed on phones when a proposal arrived: the records
+moved behind the sheet while it closed. Such a change now happens without the movement, with a unit test. After that everything passes in both,
+except the test that needs a simulated microphone, which only Chromium has.
 
-| Blocked                                  | Needs                                                                                                                                                                                                                                                                          | From          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| Merging the integration branch           | Agreement on PR #8, recorded there                                                                                                                                                                                                                                             | API           |
-| Merging saved preferences, A14           | Implemented in [PR #20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20), not merged. It needs [PR #21](https://github.com/saheramr137/MySide-AI-Hackmas/pull/21), whose browser tests pass, merged into it first                                                     | API           |
-| Resetting the demonstration from the app | A reset endpoint, proposed on PR #8                                                                                                                                                                                                                                            | API           |
-| Interpretation of free requests          | A Gemini agent is implemented in [PR #24](https://github.com/saheramr137/MySide-AI-Hackmas/pull/24), not merged, and `POST /api/agent/preview` does not call it yet (MS-D02-04, MS-D03-04)                                                                                     | AI, API       |
-| Transcription                            | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                                                                                                                       | API           |
-| Sign-in on a public address              | WorkOS sign-in is implemented in PR #20, not merged and not tried with a real account. The web app then needs a button and a page for a failure, after the two answers [requested on PR #20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20#issuecomment-8110284811) | API, then Web |
+**Performance** of the production build with the server's own compression, on one Windows 11 machine at its local address:
+
+| Page                       | Lighthouse performance, accessibility | LCP       | CLS   |
+| -------------------------- | ------------------------------------- | --------- | ----- |
+| Landing, desktop           | 100, 100                              | 0.2 s     | 0.009 |
+| Landing, phone (simulated) | 99, 100                               | 1.8 s     | 0     |
+| Sign-in, phone (simulated) | 95, 100                               | **2.9 s** | 0     |
+
+The sign-in page misses the 2.5 s target, because the app's code has to arrive first. The deployed address has not been measured.
 
 ## MS-D01-04, 05, 06 — Integration
 
@@ -121,7 +126,7 @@ Arabic and dark, without a finding.
 control, and each has a name, a visible focus ring, and is in view and not covered. The sheet keeps focus and gives it back;
 versions change with the arrow keys; focus goes to the page title after a view is kept. This does not replace a person's pass.
 
-What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
+What is left: [integration plan](../INTEGRATION.md#what-is-left).
 
 ## MS-00 — Contract baseline and design refinement
 

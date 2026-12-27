@@ -1,5 +1,7 @@
 import type { PreviewRequest } from "@myside/contracts";
 import { z } from "zod";
+import { AskedSchema } from "../memory/learning.js";
+import { PendingChangesSchema } from "../memory/suggestions.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { Assistant, AssistantContext } from "./assistant.js";
 
@@ -9,13 +11,23 @@ export const INTERPRETER_DEADLINE_MS = 60_000;
 /** As long as a request may be, because a choice is sent back as the next request. */
 const TextSchema = z.string().trim().min(1).max(500);
 
+/** Changes that are only suggested, or a wish to see what is remembered. */
+const MemoryAnswerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("changes"), ...PendingChangesSchema.shape }),
+  z.object({ kind: z.literal("list") }),
+]);
+
 /** What an interpreter may answer. Views stay unknown here: `preview` checks them for its workspace. */
 const InterpretationSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("view"),
     view: z.unknown(),
     alternative: z.unknown().optional(),
+    memory: MemoryAnswerSchema.nullish(),
+    asked: AskedSchema.optional(),
+    temporary: z.boolean().optional(),
   }),
+  z.object({ kind: z.literal("memory"), memory: MemoryAnswerSchema }),
   z.object({
     kind: z.literal("question"),
     question: TextSchema,

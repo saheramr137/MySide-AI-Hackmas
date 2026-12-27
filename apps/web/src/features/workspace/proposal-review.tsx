@@ -76,7 +76,11 @@ export function ProposalReview(props: ProposalReviewProps) {
         ) : selected.canKeep ? (
           <Button disabled={isSaving} onClick={onKeep}>
             <Check aria-hidden />
-            {hidden > 0 ? t.proposal.keepHiding(formatNumber(hidden)) : t.proposal.keep}
+            {review.proposal.temporary
+              ? t.proposal.useForNow
+              : hidden > 0
+                ? t.proposal.keepHiding(formatNumber(hidden))
+                : t.proposal.keep}
           </Button>
         ) : (
           next && (
@@ -89,7 +93,9 @@ export function ProposalReview(props: ProposalReviewProps) {
         <Button variant="outline" disabled={isSaving} onClick={onCancel}>
           {t.proposal.cancel}
         </Button>
-        <p className="text-sm text-muted-foreground max-sm:hidden">{t.proposal.note}</p>
+        <p className="text-sm text-muted-foreground max-sm:hidden">
+          {review.proposal.temporary ? t.proposal.temporaryNote : t.proposal.note}
+        </p>
       </div>
     </div>
   );

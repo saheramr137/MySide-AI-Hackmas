@@ -13,11 +13,21 @@ export function modelAssistant(model: AgentModel): Assistant {
       cancelled.throwIfAborted();
       return model({ ...turn, signal: AbortSignal.any([turn.signal, cancelled]) });
     };
-    const { interpretation, proposal } = await runViewAgent(cancellable, request, context, {
-      // Counts, time and the kind of outcome, without any content.
-      report: (metrics) => console.info("Agent run:", JSON.stringify(metrics)),
-    });
-    if (interpretation.kind !== "view" || proposal?.status !== "warning") return interpretation;
-    return { ...interpretation, alternative: proposal.alternative?.view };
+    const { interpretation, proposal, memory, asked, temporary } = await runViewAgent(
+      cancellable,
+      request,
+      context,
+      {
+        // Counts, time and the kind of outcome, without any content.
+        report: (metrics) => console.info("Agent run:", JSON.stringify(metrics)),
+      },
+    );
+    if (interpretation.kind === "memory") {
+      if (!memory) throw new Error("The agent answered about memory without an answer");
+      return { kind: "memory", memory };
+    }
+    if (interpretation.kind !== "view") return interpretation;
+    const alternative = proposal?.status === "warning" ? proposal.alternative?.view : undefined;
+    return { ...interpretation, alternative, memory, asked, temporary };
   };
 }

@@ -3,7 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useMe, useSignOut } from "@/features/session/session";
 import { Choices } from "@/features/settings/choices";
+import { Remembered } from "@/features/memory/remembered";
 import { OvenCapacity } from "@/features/settings/oven-capacity";
+import { ResetDemo } from "@/features/settings/reset-demo";
 import { useLanguage } from "@/features/settings/use-preferences";
 import { WorkspaceTitle } from "@/features/workspace/workspace-title";
 import { useTheme } from "@/hooks/use-theme";
@@ -12,7 +14,7 @@ import { AppShell } from "./app-shell";
 
 export function SettingsPage() {
   const { t } = useI18n();
-  const { user, role } = useMe();
+  const { user, role, permissions } = useMe();
   const language = useLanguage();
   const { theme, toggle } = useTheme();
   const signOut = useSignOut();
@@ -70,6 +72,20 @@ export function SettingsPage() {
           <div>
             <OvenCapacity />
           </div>
+          <div className="flex flex-col gap-3">
+            <div>
+              <h2 id="remembered" tabIndex={-1} className="font-semibold outline-none">
+                {t.memory.title}
+              </h2>
+              <p className="text-sm text-muted-foreground">{t.memory.hint}</p>
+            </div>
+            <Remembered />
+          </div>
+          {permissions.includes("demo.reset") && (
+            <div>
+              <ResetDemo />
+            </div>
+          )}
         </div>
       </div>
     </AppShell>

@@ -4,11 +4,12 @@
 to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
-**Current stage:** people sign in to a demo account, describe a view, compare the calculated result with
-a safer version, and keep or cancel it, in English and Arabic. Orders, views and sessions are stored, and
-everyone sees the same orders. The data is synthetic. **There is no AI model yet:** the agent understands a
-fixed set of phrases. Voice can be recorded but not transcribed, and there is no real sign-in, stored
-preference or partner integration.
+**Current stage:** complete, and tested locally and in CI. People sign in, describe a view by voice or text in English or Arabic,
+compare the calculated result with a safer version, and keep or cancel it. The agent uses Gemini, speech uses Deepgram and sign-in uses
+WorkOS. What a person confirms is remembered for them alone. Orders are shared, and the data is synthetic. Not every provider has been used
+with this version yet: see [what is left](docs/INTEGRATION.md#what-is-left).
+
+Without any account or key the app still runs on your own machine, with demo accounts and an agent that understands set phrases.
 
 To show it, follow the [demonstration steps](docs/demo.md).
 
@@ -55,11 +56,6 @@ If you run a script in a single workspace (`-w @myside/web`), run `npm run build
 The root commands do this for you.
 
 ## API
-
-| Method | Path          | Response                                          |
-| ------ | ------------- | ------------------------------------------------- |
-| GET    | `/api/health` | `{"status":"ok"}`                                 |
-| GET    | `/api/orders` | Demo clock, orders, version and total (synthetic) |
 
 Everything except health and sign-in needs a session. Errors use `{"error":{"code","message"}}`. Every
 endpoint and its status is in [contracts](docs/contracts.md).
