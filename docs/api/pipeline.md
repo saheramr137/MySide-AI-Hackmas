@@ -44,7 +44,7 @@ The repository is public, and so are its workflow logs. Do these steps in order,
 
    ```sh
    ln -s /home/sprite/myside /home/sprite/myside-current
-   sprite-env services get http   # Every variable shown here must be repeated below.
+   sprite-env services get http   # Every variable and option shown here must be repeated below.
    sprite-env services create http --port 8080 --protocol http --restart always \
      --cwd /home/sprite/myside-current \
      --env NODE_ENV=production --env HOST=0.0.0.0 --env PORT=8080 \
@@ -52,11 +52,12 @@ The repository is public, and so are its workflow logs. Do these steps in order,
      --env GOOGLE_GEMINI_BASE_URL="$(sprite-env connectors find gemini | jq -r .connector.gateway_base_url)" \
      --env GOOGLE_GENAI_API_VERSION=v1beta \
      -- /home/sprite/.local/share/mise/installs/node/24.24.0/bin/node \
+     --env-file=/home/sprite/myside-data/workos.env \
      --disable-warning=ExperimentalWarning apps/api/dist/server.js
    ```
 
-   A file with more variables, such as those of WorkOS, belongs outside the releases:
-   `--env-file=/home/sprite/myside-config/.env`, before the script's name. `NODE_ENV`, `PORT`,
+   `workos.env` holds the five variables for sign-in, outside the releases and readable only by its user (mode 600). Without that
+   option, nobody can sign in. Never print the file, and never pass its values with `--env`. `NODE_ENV`, `PORT`,
    `DATABASE_PATH` and `GOOGLE_GEMINI_BASE_URL` stay with the service, because the pipeline reads them there.
 
 3. **Create a token** that can only read, run commands and write files on this one Sprite, for 30 days
