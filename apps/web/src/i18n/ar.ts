@@ -72,6 +72,8 @@ export const ar: Messages = {
     cannotShow: "يتعذر على MySide إظهار هذا العرض، لذلك تظهر سجلاتك في جدول.",
     notSet: "غير محدد",
     progress: (done, total) => `${done} من ${total}`,
+    coverage: (shown, total, hidden) =>
+      `يظهر ${shown} من ${total}${hidden ? ` — ${hidden} مخفي` : ""}`,
     hidden: "مخفي في هذا العرض",
     full: "ممتلئة",
     free: (count) => `المتاح ${count}`,
@@ -87,8 +89,6 @@ export const ar: Messages = {
     label: "العرض المقترح",
     versions: "قارن بين الصيغ",
     stages: { now: "عرضك الآن", requested: "كما طلبت", alternative: "صيغة أكثر أمانًا" },
-    hides: (amount) => `يخفي ${amount}`,
-    showsAll: (amount) => `لا يخفي شيئًا من ${amount}`,
     nowTitle: "هذا عرضك اليوم، ويبقى كما هو ما لم تحتفظ بصيغة أخرى.",
     safeTitle: "لا شيء مخفي.",
     saferTitle: "كل ما هو عاجل يبقى ظاهرًا.",
@@ -158,7 +158,7 @@ export const ar: Messages = {
     emptiestFirst: "الأقل امتلاءً أولًا",
     all: (capacity) => `صوانٍ سعتها ${capacity}`,
     fullOnly: "الصواني الممتلئة فقط",
-    fullPlusSoon: (left) => `الممتلئة، مع ما يُستلم خلال ${left} د`,
+    fullPlusSoon: (left) => `إظهار الصواني غير الممتلئة إذا كان الاستلام خلال ${left} د`,
   },
   sample: {
     label: "إجابة تجريبية",

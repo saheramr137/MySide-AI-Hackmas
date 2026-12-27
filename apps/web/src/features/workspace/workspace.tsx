@@ -33,8 +33,8 @@ export function Workspace(props: WorkspaceProps) {
     const showing = t.view.showing(shown.title);
     const { simulation } = shown;
     if (!simulation || simulation.hidden.length === 0) return showing;
-    const hidden = t.units[simulation.unit](sumQuantity(simulation.hidden), formatNumber);
-    return `${showing} ${t.proposal.hides(hidden)}.`;
+    const hidden = formatNumber(sumQuantity(simulation.hidden));
+    return `${showing} ${t.view.coverage(formatNumber(simulation.shown), formatNumber(simulation.total), hidden)}.`;
   };
 
   const titleRef = useRef<HTMLHeadingElement>(null);
