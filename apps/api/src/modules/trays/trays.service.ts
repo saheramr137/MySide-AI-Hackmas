@@ -1,4 +1,9 @@
-import type { CompleteTrayRequest, CompleteTrayResponse, MeResponse } from "@myside/contracts";
+import {
+  CompleteTrayResponseSchema,
+  type CompleteTrayRequest,
+  type CompleteTrayResponse,
+  type MeResponse,
+} from "@myside/contracts";
 import { performOnce } from "../../infrastructure/actions.js";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
@@ -18,7 +23,7 @@ export function completeTray(
   request: CompleteTrayRequest,
 ): CompleteTrayResponse {
   assertPermission(person, "trays.complete");
-  return performOnce(db, person.user.id, request, () => {
+  return performOnce(db, person.user.id, request, CompleteTrayResponseSchema, () => {
     if (readRecordsVersion(db) !== request.expectedRecordsVersion) {
       throw new HttpError("STALE_VERSION", "The orders have changed");
     }

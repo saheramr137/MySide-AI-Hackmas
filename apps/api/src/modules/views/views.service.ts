@@ -1,5 +1,6 @@
 import {
   canApply,
+  ViewResponseSchema,
   ViewSpecSchema,
   WORKSPACE_SOURCES,
   type ApplyViewRequest,
@@ -31,6 +32,11 @@ export function readSituation(db: Database): Situation {
   };
 }
 
+/**
+ * The view is null when none is saved, and also when the saved one can no longer be used: the person then
+ * sees the original view, which hides nothing. The version is always the stored one, so that they can
+ * restore or replace it. Reading never changes what is stored.
+ */
 export function readSavedView(
   db: Database,
   userId: string,
@@ -40,10 +46,21 @@ export function readSavedView(
     .prepare("SELECT version, spec FROM views WHERE user_id = ? AND workspace = ?")
     .get(userId, workspace) as { version: number; spec: string | null } | undefined;
   if (!row) return { version: 0, view: null };
-  return {
-    version: row.version,
-    view: row.spec === null ? null : ViewSpecSchema.parse(JSON.parse(row.spec)),
-  };
+  if (row.spec === null) return { version: row.version, view: null };
+  const view = parseSavedView(row.spec, workspace);
+  if (!view) console.warn(`Ignored a saved view of ${workspace} that is not valid`);
+  return { version: row.version, view };
+}
+
+function parseSavedView(spec: string, workspace: WorkspaceId): ViewSpec | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(spec);
+  } catch {
+    return null;
+  }
+  const { data } = ViewSpecSchema.safeParse(value);
+  return data && WORKSPACE_SOURCES[workspace].includes(data.source) ? data : null;
 }
 
 /** The person's saved view, tested again on the records as they are now. */
@@ -70,7 +87,7 @@ export function applyView(
   request: ApplyViewRequest,
 ): ViewResponse {
   const userId = person.user.id;
-  return performOnce(db, userId, request, () => {
+  return performOnce(db, userId, request, ViewResponseSchema, () => {
     const { workspace, view, basedOnVersion } =
       request.target === "original"
         ? { workspace: request.workspace, view: null, basedOnVersion: request.expectedViewVersion }

@@ -1,105 +1,87 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
+import { prepareSchema, SCHEMA_VERSION, schemaVersion } from "./schema.js";
 
 export type Database = DatabaseSync;
 
-// Orders deliberately have no price or payment column: what is not stored cannot leak.
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('owner', 'baker'))
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS records_version (
-    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
-    version INTEGER NOT NULL
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS orders (
-    position INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    customer TEXT NOT NULL,
-    quantity INTEGER NOT NULL CHECK (quantity > 0),
-    completed INTEGER NOT NULL CHECK (completed BETWEEN 0 AND quantity),
-    pickup_time TEXT NOT NULL
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS tasks (
-    position INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    priority TEXT NOT NULL CHECK (priority IN ('normal', 'urgent'))
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS views (
-    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    workspace TEXT NOT NULL,
-    version INTEGER NOT NULL,
-    spec TEXT,
-    PRIMARY KEY (user_id, workspace)
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS previews (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    workspace TEXT NOT NULL,
-    response TEXT NOT NULL,
-    created_at INTEGER NOT NULL
-  ) STRICT;
-  CREATE TABLE IF NOT EXISTS actions (
-    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    action_id TEXT NOT NULL,
-    request TEXT NOT NULL,
-    response TEXT NOT NULL,
-    PRIMARY KEY (user_id, action_id)
-  ) STRICT;
-`;
+/** How long starting may wait for other servers that are opening the same file. */
+const STARTUP_DEADLINE_MS = 5000;
+/** One try is short, because SQLite sometimes refuses at once instead of waiting. */
+const STARTUP_TRY_MS = 250;
+/** A waiting write stops this process from answering anyone, so it does not wait long. */
+const WRITE_WAIT_MS = 1000;
 
 /** Opens the database, creating and filling it with the synthetic demo data the first time. */
-export function openDatabase(path: string): Database {
+export function openDatabase(path: string, deadlineMs = STARTUP_DEADLINE_MS): Database {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-  const db = new DatabaseSync(path, { enableForeignKeyConstraints: true });
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
-  transaction(db, () => {
-    db.exec(SCHEMA);
-    if (!db.prepare("SELECT 1 FROM records_version").get()) seed(db);
-  });
-  return db;
+  const deadline = performance.now() + deadlineMs;
+  for (;;) {
+    try {
+      return tryToOpen(path, Math.min(STARTUP_TRY_MS, deadlineMs));
+    } catch (error) {
+      // Anything else, such as a damaged file, would only fail again.
+      if (!isBusy(error) || performance.now() >= deadline) throw error;
+    }
+    sleep(10 + Math.random() * 40);
+  }
 }
 
-function seed(db: Database): void {
-  db.exec("INSERT INTO records_version VALUES (1, 1)");
-  const addUser = db.prepare("INSERT INTO users VALUES (?, ?, ?)");
-  for (const { user, role } of [owner, baker]) addUser.run(user.id, user.name, role);
-  const addOrder = db.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)");
-  bakeryOrders.forEach((order, position) =>
-    addOrder.run(
-      position,
-      order.id,
-      order.customer,
-      order.quantity,
-      order.completed,
-      order.pickupTime,
-    ),
-  );
-  const addTask = db.prepare("INSERT INTO tasks VALUES (?, ?, ?, ?)");
-  genericTasks.forEach((task, position) =>
-    addTask.run(position, task.id, task.title, task.priority),
-  );
+function tryToOpen(path: string, timeout: number): Database {
+  // Foreign keys stay off until the schema is ready: see prepareSchema.
+  const db = new DatabaseSync(path, { timeout, enableForeignKeyConstraints: false });
+  try {
+    db.exec("PRAGMA journal_mode = WAL");
+    if (schemaVersion(db) !== SCHEMA_VERSION) transaction(db, () => prepareSchema(db));
+    db.exec(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = ${WRITE_WAIT_MS};`);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** SQLITE_BUSY or SQLITE_LOCKED: someone else is using the database, and waiting can help. */
+function isBusy(error: unknown): boolean {
+  if (!(error instanceof Error) || !("errcode" in error)) return false;
+  // The low byte is the kind of error; the rest is detail.
+  const kind = Number(error.errcode) & 0xff;
+  return kind === 5 || kind === 6;
+}
+
+/** Waits without using the processor. Only for startup, when there is nobody to answer yet. */
+function sleep(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /** Runs everything or nothing. Writers wait for each other, so what is read stays true until commit. */
 export function transaction<T>(db: Database, work: () => T): T {
-  db.exec("BEGIN IMMEDIATE");
+  return run(db, "BEGIN IMMEDIATE", work);
+}
+
+/** Reads one consistent moment. Never waits for a writer, and must not write. */
+export function readTransaction<T>(db: Database, work: () => T): T {
+  return run(db, "BEGIN", work);
+}
+
+function run<T>(db: Database, begin: string, work: () => T): T {
+  db.exec(begin);
   try {
     const result = work();
     db.exec("COMMIT");
     return result;
   } catch (error) {
-    db.exec("ROLLBACK");
+    rollBack(db);
     throw error;
+  }
+}
+
+/** Never throws, so that the error that made it necessary is the one reported. */
+function rollBack(db: Database): void {
+  try {
+    // After some errors, such as a full disk, SQLite has already done it.
+    if (db.isTransaction) db.exec("ROLLBACK");
+  } catch (error) {
+    console.error("Rolling back failed as well:", error);
   }
 }
