@@ -1,4 +1,4 @@
-import { ApiErrorResponseSchema } from "@myside/contracts";
+import { ApiErrorResponseSchema, type ErrorCode } from "@myside/contracts";
 import type { z } from "zod";
 
 export class ApiError extends Error {
@@ -39,3 +39,20 @@ export async function apiRequest<T>(
   }
   return parsed.data;
 }
+
+export function apiPost<T>(
+  path: `/api/${string}`,
+  body: unknown,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  return apiRequest(path, schema, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    ...(signal && { signal }),
+  });
+}
+
+export const hasCode = (error: unknown, ...codes: ErrorCode[]): boolean =>
+  error instanceof ApiError && (codes as string[]).includes(error.code);

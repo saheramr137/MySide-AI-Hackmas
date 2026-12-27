@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./app";
 
 test("a client route loads directly and shows records from the API on its own origin", async ({
   page,
