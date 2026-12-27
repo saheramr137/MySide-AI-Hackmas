@@ -40,7 +40,7 @@ test("the whole flow works by keyboard, and focus is never lost", async ({ page 
 
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeFocused();
   await expect(cards(page)).toHaveText(URGENT_FIRST);
-  await expect(page.getByRole("status")).toHaveText("Showing: cards, urgent first.");
+  await expect(page.getByRole("status")).toHaveText("Current view: cards, urgent first.");
 });
 
 test("on a 320 px phone the agent opens as a sheet and hands over to the preview", async ({

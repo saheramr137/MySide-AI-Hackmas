@@ -62,7 +62,7 @@ export const en = {
       "Voice requests aren't connected yet, so your recording was discarded. Type your request instead.",
   },
   view: {
-    showing: (view: string) => `Showing: ${view}.`,
+    showing: (view: string) => `Current view: ${view}.`,
     previewing: (view: string) => `Previewing: ${view}.`,
     originalOrder: (component: string) => `${component} in the original order`,
     sorted: (component: string, order: string) => `${component}, ${order}`,
@@ -70,6 +70,8 @@ export const en = {
     cannotShow: "MySide can't show this view, so your records are in a table instead.",
     notSet: "Not set",
     progress: (done: string, total: string) => `${done} of ${total}`,
+    coverage: (shown: string, total: string, hidden: string | null) =>
+      `${shown} of ${total} visible${hidden ? ` — ${hidden} hidden` : ""}`,
     hidden: "Hidden by this view",
     full: "Full",
     free: (count: string) => `${count} free`,
@@ -85,8 +87,6 @@ export const en = {
     label: "Proposed view",
     versions: "Compare versions",
     stages: { now: "Your view now", requested: "As you asked", alternative: "Safer version" },
-    hides: (amount: string) => `Hides ${amount}`,
-    showsAll: (amount: string) => `Shows all ${amount}`,
     nowTitle: "This is your view today. It stays like this unless you keep another version.",
     safeTitle: "Nothing is hidden.",
     saferTitle: "Everything urgent stays in sight.",
@@ -157,7 +157,7 @@ export const en = {
     emptiestFirst: "emptiest first",
     all: (capacity: string) => `trays of ${capacity}`,
     fullOnly: "full trays only",
-    fullPlusSoon: (left: string) => `full trays, plus pickups in ${left} min`,
+    fullPlusSoon: (left: string) => `Show partial trays when pickup is within ${left} min`,
   },
   sample: {
     label: "Sample answer",

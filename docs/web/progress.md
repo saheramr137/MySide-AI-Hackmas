@@ -47,6 +47,10 @@ simulated.
 
 Not tested: a physical microphone, and browsers other than Chromium.
 
+The approved refinements followed on 2026-12-27: coverage in words ("12 of 14 visible — 2 hidden"), a clearer
+safer rule, stronger unit colors (at least 5.4:1 for text on them) and semantic text (at least 7:1), and records
+that ease in and out between versions. They change the presentation only.
+
 ## MS-D01-05 — Settings, Arabic, themes and resilience
 
 Only the parts that need no other area are done (2026-12-27).
