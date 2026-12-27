@@ -1,27 +1,27 @@
 # API and integrations progress
 
-**Next:** try sign-in with a real WorkOS account and transcription through the Deepgram connector, following
-[deployment](deployment.md). Both need the project owner's accounts. Nothing below is on `main` yet.
+**Next:** verify transcription through the Deepgram connector, and sign-in with both roles, following
+[deployment](deployment.md). Nothing below is on `main` yet. Branches and merge order: [integration plan](../INTEGRATION.md).
 
-| Task      | Status      | Branch                                 | What is left                                                                        |
-| --------- | ----------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
-| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth` | The requirements page, which is written but not published yet                       |
-| MS-D03-02 | Implemented | `feature/backend-agent-integration`    | A real WorkOS account, and confirming the roles                                     |
-| MS-D03-03 | Verified    | `feature/backend-agent-integration`    |                                                                                     |
-| MS-D03-04 | Implemented | `feature/backend-agent-integration`    | Real speech in both languages. The agent is on `feature/backend-gemini-integration` |
-| MS-D03-05 | In progress | `feature/backend-agent-integration`    | Sign-in on the Sprite. Box and reports need a decision                              |
-| MS-D03-06 | In progress | `feature/backend-agent-integration`    | The same checks on the deployed application                                         |
+| Task      | Status      | Branch                                 | What is left                                                                                  |
+| --------- | ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth` | Merging. The requirements page is in PR #31                                                   |
+| MS-D03-02 | Implemented | `feature/backend-reliability-and-auth` | Signing in as both roles, and signing out, with the real account                              |
+| MS-D03-03 | Verified    | `feature/backend-reliability-and-auth` |                                                                                               |
+| MS-D03-04 | Implemented | `feature/backend-reliability-and-auth` | Real speech in both languages. The agent is on `feature/backend-gemini-integration`           |
+| MS-D03-05 | In progress | `feature/backend-reliability-and-auth` | Speech on the Sprite. Automatic deployment is in PR #30, off. Box and reports need a decision |
+| MS-D03-06 | In progress | `feature/backend-reliability-and-auth` | The remaining checks on the deployed application                                              |
 
 ## State of each integration
 
-| Integration            | State                                                                                                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SQLite                 | Working                                                                                                                                                        |
-| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**                                                                      |
-| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account**                                                           |
-| Sprites and connectors | The app runs on a private Sprite, and the agent uses the Gemini connector there. Nobody can sign in to it until WorkOS is set up                               |
-| AI model               | The Gemini agent of PR #24 is connected on `feature/backend-gemini-integration`. One real request succeeded, through the connector. Without a key, set phrases |
-| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                                                                               |
+| Integration            | State                                                                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                                                                                          |
+| WorkOS                 | Active on the private Sprite with a staging account. The project owner reports a completed sign-in. Both roles, sign-out and a long session have not been tried  |
+| Deepgram               | Built and tested against a stand-in, directly and as a connector. A real connector is set up, but the app does not use it yet. **Never used with real speech**   |
+| Sprites and connectors | The app runs on a private Sprite, with the agent on the Gemini connector and sign-in through WorkOS                                                              |
+| AI model               | The Gemini agent of PR #24 is connected on `feature/backend-gemini-integration`. One real request through the connector was verified. Without a key, set phrases |
+| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                                                                                 |
 
 ## Requests to other areas
 
@@ -80,8 +80,8 @@ Stored preferences (part of MS-D03-02) on `feature/ms-d03-02-preferences`, which
 | `npm run check`                           | Passed: 49 contract, 146 API and 58 web tests                                                                                                    |
 | `npm run test:e2e`                        | 70 passed, 2 failed: one settings test, in both ways of serving, expects a server that cannot store preferences. The Web area needs to update it |
 
-Sign-in with WorkOS AuthKit (the rest of MS-D03-02), same branch, 2026-12-27. **Not yet tried with a real WorkOS
-account:** `authkit.test.ts` runs the real SDK against a local stand-in for the WorkOS API.
+Sign-in with WorkOS AuthKit (the rest of MS-D03-02), same branch, 2026-12-27. `authkit.test.ts` runs the real SDK against a local
+stand-in for the WorkOS API. The checks with a real account are at the end of this section.
 
 | Part          | How it works                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -147,6 +147,26 @@ machine itself could reach. A small recorder in the server let requests go to th
 | Records           | Orders, tasks and saved views unchanged. Nothing was approved                                                                         |
 | Restart           | The database was unchanged after a service restart and after a cold stop of the Sprite                                                |
 | Not shown by this | A question and its answer, Arabic, an outage or a used-up quota with the real Gemini. Whether the account is free is the owner's word |
+
+Sign-in with a real WorkOS staging account on the same Sprite (2026-12-27). First, what was checked from inside the Sprite, without
+signing in:
+
+| Check                     | Result                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Configuration             | WorkOS accepts the key and the organization, which has the roles `owner` and `baker` with one member each |
+| Sign-in                   | Redirects to the WorkOS page. WorkOS accepts the callback address, and refuses a wrong one                |
+| Invalid or empty callback | Returns to `/orders?signin=failed`                                                                        |
+| Without a session         | Orders, tasks, the person and preferences answer 401. Demo sign-in answers 404                            |
+| Data                      | Business records unchanged by the change of settings. The app stayed private                              |
+
+Then, **reported by the project owner from a manual test in a browser, not checked independently:**
+
+| Step                                | Reported result                                    |
+| ----------------------------------- | -------------------------------------------------- |
+| Sign in through the private address | Reached the orders page with live application data |
+| Ask for an oven capacity of six     | A preview with trays of 6, 6 and 2 cookies         |
+
+Not covered: which of the two roles was used, the other role, a denied account, sign-out, and Deepgram.
 
 ## Decisions
 

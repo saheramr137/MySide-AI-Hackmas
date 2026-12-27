@@ -1,8 +1,8 @@
 # Running MySide on a Sprite
 
-Checked against the Fly.io documentation on 2026-12-27. The app and the Gemini connector have run on a private Sprite
-([evidence](progress.md#verification-evidence)). **No real Deepgram or WorkOS account has been used:** those two were
-tried locally in production mode, with stand-ins. Replace `my-org`, `myside` and `<...>`.
+Checked against the Fly.io documentation on 2026-12-27. The app, the Gemini connector and WorkOS sign-in have run on a private
+Sprite ([evidence](progress.md#verification-evidence)). **Deepgram has not been used with real speech:** it was tried locally in
+production mode, with a stand-in. Replace `my-org`, `myside` and `<...>`.
 
 One durable Sprite runs one Node.js process, which serves the web app and the API and keeps its SQLite file on the
 Sprite's disk. The [contest](https://fly.io/hackmas/) also needs a Sprites connector: the agent uses the
@@ -78,7 +78,8 @@ In the WorkOS dashboard, where `<APP_URL>` is the Sprite's address, such as `htt
 
 1. **Redirects:** redirect address `<APP_URL>/api/session/callback`, sign-in address `<APP_URL>/api/session/sign-in`,
    default sign-out address `<APP_URL>`.
-2. **Roles:** `owner` and `baker`. Nobody with another role gets in, including the default `member`.
+2. **Roles:** `owner` and `baker`, created for the environment and not inside an organization, where WorkOS adds a prefix to the name.
+   Nobody with another role gets in, including the default `member`.
 3. **Organization:** create one, and add each person to it with one of those roles.
 4. **Sessions:** a short access token duration. A session ended in the dashboard, or a changed role, takes effect
    here when the token expires, as [WorkOS describes](https://workos.com/docs/authkit/sessions).
@@ -110,6 +111,12 @@ sprite-env service status http
 ```
 
 Node.js is started directly, not through npm, so that the signal to stop reaches the server.
+
+Secrets belong in the file, never in `--env`: `sprite-env services list` prints those values. After a change to the file, restart the
+service. The file may also be outside the code, such as `--env-file=/home/sprite/myside-data/workos.env`, so that an update cannot
+remove it.
+
+While the address is private, a person first signs in to Fly.io, by default as an admin of the organization, and then to WorkOS.
 
 Starting creates the database, or upgrades it in one transaction. Opening the address to everyone is a separate
 decision. From your own machine:
