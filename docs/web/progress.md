@@ -97,6 +97,22 @@ Done 2026-12-27 on `main`. No feature, contract or dependency was added.
   1920, 2560 and 3840 px, in English and light and in Arabic and dark: no sideways scrolling, clipped or overlapping text,
   or small touch targets.
 
+Added in PR #16, on the complete app: settings as one ruled panel, a pickup line that stays straight beside long names, and no
+sideways scrolling with 60-letter names or 150% text at 320, 390, 1024 and 1440 px, in both languages. Fixed on the way: a phone
+button narrower than its own label, and an agent panel that opened scrolled past its welcome when text is enlarged.
+
+Measured on that production build, on one Windows 11 machine. Runs made while the computer was busy were repeated.
+
+| Page, as served today         | Lighthouse performance, accessibility | LCP           | CLS           | Slowest interaction tried   |
+| ----------------------------- | ------------------------------------- | ------------- | ------------- | --------------------------- |
+| Landing, desktop              | 100, 100                              | 0.3 s         | 0.009         | 40 ms                       |
+| Landing, phone (simulated)    | **88**, 100                           | **3.1 s**     | 0.019         | 104 ms, 4x slower CPU       |
+| Sign-in, desktop and phone    | 98 and 100, 100                       | 1.0 and 1.1 s | 0             | Not measured                |
+| Workspace, through a proposal | Not measured: needs a session         | 0.5 s         | At most 0.002 | 40 ms; 72 ms, 4x slower CPU |
+
+The landing page's phone score still waits for compressed files from the API area. It scrolls at 60 frames per second, and at 57
+with a 4 times slower CPU.
+
 What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
 
 ## MS-00 — Contract baseline and design refinement

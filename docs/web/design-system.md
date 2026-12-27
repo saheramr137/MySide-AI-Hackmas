@@ -73,8 +73,10 @@ to these tokens and delete variants nobody uses.
 - **Page order:** title, a sentence naming the current view, the brief, the records. The brief is one
   true statement about what matters now, with a picture only if it adds something. Never a row of statistics.
 - Leave space empty rather than fill it. If a page looks bare, give its real content more presence.
-- Settings use the same page surface with one column of at most 28 rem.
-- **Before the workspace** (`EntryFrame`): one column of the same width. From 1024 px, sign-in puts the landing page's
+- Settings are one centered panel of at most 42 rem on the same page surface, with a ruled row for each setting.
+- **Long names and enlarged text** are normal content. Let text wrap, let a group of buttons wrap before one shrinks below
+  its words, and never fix the height of something that holds text.
+- **Before the workspace** (`EntryFrame`): one column of at most 28 rem. From 1024 px, sign-in puts the landing page's
   sculpture beside it. The scene has no ambient motion there; it moves to the view of the account being considered.
 
 **Right to left:** logical classes only; `rtl:-scale-x-100` on icons that point; `<bdi>` around data;
