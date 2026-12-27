@@ -3,6 +3,7 @@ export * from "./account.js";
 export * from "./assessed-view.js";
 export * from "./error.js";
 export * from "./health.js";
+export * from "./memory.js";
 export * from "./orders.js";
 export * from "./preview.js";
 export * from "./primitives.js";

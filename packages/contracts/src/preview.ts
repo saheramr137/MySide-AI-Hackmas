@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AssessedViewSchema, canApply } from "./assessed-view.js";
+import { MemorySuggestionSchema } from "./memory.js";
 import { ClockTimeSchema, LocaleSchema, VersionSchema } from "./primitives.js";
 import { WorkspaceIdSchema } from "./view-spec.js";
 
@@ -26,6 +27,14 @@ const basedOn = z.strictObject({
   clock: ClockTimeSchema,
 });
 
+/** Proposed. Left out unless they apply, so a preview without them is what it always was. */
+const personal = {
+  /** A lasting change that was asked for with this view. It is decided separately from the view. */
+  memory: MemorySuggestionSchema.optional(),
+  /** Asked for only for now. Applying it must not replace the saved view. */
+  temporary: z.literal(true).optional(),
+};
+
 export const PreviewResponseSchema = z.discriminatedUnion("status", [
   /** The request was unclear. Text is in the request's language. */
   z.strictObject({
@@ -41,6 +50,7 @@ export const PreviewResponseSchema = z.discriminatedUnion("status", [
       previewId,
       basedOn,
       requested: AssessedViewSchema,
+      ...personal,
     })
     .refine(({ requested }) => requested.risks.length === 0, {
       message: "a view with risks is a warning",
@@ -55,6 +65,7 @@ export const PreviewResponseSchema = z.discriminatedUnion("status", [
       requested: AssessedViewSchema,
       /** A tested version that can be applied, or null when none was found. */
       alternative: AssessedViewSchema.nullable(),
+      ...personal,
     })
     .refine(({ requested }) => requested.risks.length > 0, {
       message: "a view without risks is a success",
@@ -72,3 +83,18 @@ export const PreviewResponseSchema = z.discriminatedUnion("status", [
 ]);
 export type PreviewResponse = z.infer<typeof PreviewResponseSchema>;
 export type Proposal = Extract<PreviewResponse, { status: "success" | "warning" }>;
+
+/**
+ * Proposed. Every `PreviewResponse`, and one more: the request was only about memory, and understood. It is
+ * apart because consumers take any other status for a view. `PreviewResponse` gets it once the web app
+ * and the API handle it; until then the endpoint must not send it.
+ */
+export const PersonalPreviewResponseSchema = z.discriminatedUnion("status", [
+  PreviewResponseSchema,
+  z.strictObject({
+    status: z.literal("memory"),
+    /** Null when the person asked what is remembered: read GET /api/memory and show it. */
+    suggestion: MemorySuggestionSchema.nullable(),
+  }),
+]);
+export type PersonalPreviewResponse = z.infer<typeof PersonalPreviewResponseSchema>;

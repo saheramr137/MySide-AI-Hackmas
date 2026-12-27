@@ -17,6 +17,8 @@ export interface I18n {
   formatNumber: (value: number) => string;
   /** 65 becomes "1:05" or "١:٠٥". */
   formatDuration: (seconds: number) => string;
+  /** "a, b, and c" in the words of the language. */
+  formatList: (items: readonly string[]) => string;
   setLocale: (locale: Locale) => void;
 }
 
@@ -38,6 +40,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     timeZone: "UTC",
   });
   const number = new Intl.NumberFormat(formatting);
+  const list = new Intl.ListFormat(formatting, { type: "conjunction" });
   const twoDigits = new Intl.NumberFormat(formatting, { minimumIntegerDigits: 2 });
 
   function setLocale(next: Locale) {
@@ -60,6 +63,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         formatNumber: (value) => number.format(value),
         formatDuration: (seconds) =>
           `${number.format(Math.floor(seconds / 60))}:${twoDigits.format(seconds % 60)}`,
+        formatList: (items) => list.format(items),
         setLocale,
       }}
     >

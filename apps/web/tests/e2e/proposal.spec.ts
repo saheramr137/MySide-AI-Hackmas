@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./app";
 
 test.use({
   permissions: ["microphone"],
@@ -40,6 +41,16 @@ test("a risky request shows what it hides, and the safer version hides nothing",
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(orders(page)).toHaveText(["Sarah", "John"]);
   expect(await (await page.request.get("/api/orders")).json()).toEqual(before);
+});
+
+test("on a phone, the way to the safer version is shown in full", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "Change how this looks" }).click();
+  await page.getByRole("button", { name: "Only show full trays" }).click();
+  const safer = page.getByRole("button", { name: "Show the safer version" });
+  await expect(safer).toBeVisible();
+  expect(await safer.evaluate((button) => button.scrollWidth - button.clientWidth)).toBe(0);
 });
 
 test("the safer version can be kept, and the original restored", async ({ page }) => {
