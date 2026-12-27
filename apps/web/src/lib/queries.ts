@@ -17,12 +17,26 @@ import { apiRequest, hasCode } from "./api-client";
 /** Shared records change while people work, so what is on screen is read again this often. */
 const SYNC_MS = 4000;
 
+declare global {
+  interface Window {
+    /** The first request for the session, sent by index.html before any script has loaded. */
+    earlySession?: Promise<Response> | undefined;
+  }
+}
+
+function takeEarlySession(): Promise<Response> | undefined {
+  const { earlySession } = window;
+  // Only once: later the answer may have changed.
+  window.earlySession = undefined;
+  return earlySession;
+}
+
 /** Null when nobody is signed in. */
 export const meQuery = queryOptions({
   queryKey: ["me"],
   queryFn: async ({ signal }): Promise<MeResponse | null> => {
     try {
-      return await apiRequest("/api/me", MeResponseSchema, { signal });
+      return await apiRequest("/api/me", MeResponseSchema, { signal }, takeEarlySession());
     } catch (error) {
       if (hasCode(error, "UNAUTHENTICATED")) return null;
       throw error;

@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { preloadWorkspace } from "./vite-preload.ts";
 
 export default defineConfig(({ mode }) => {
   // Follow the API's PORT from the root .env so the two cannot drift apart.
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     ...(cacheDir && { cacheDir }),
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), preloadWorkspace()],
     resolve: { alias: { "@": join(import.meta.dirname, "src") } },
     server: {
       host: "127.0.0.1",
