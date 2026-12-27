@@ -37,7 +37,8 @@ const ResponseSchema = z.object({
 /** Deepgram's API for recorded audio. Tries once, because the person can simply try again. */
 export function deepgram(options: DeepgramOptions): Transcriber {
   const { baseUrl, apiKey, keyterms = [], timeoutMs = 20_000 } = options;
-  const query = new URLSearchParams([...QUERY, ...keyterms.map((term) => ["keyterm", term])]);
+  const query = new URLSearchParams(QUERY);
+  for (const term of keyterms) query.append("keyterm", term);
   const url = `${baseUrl.replace(/\/+$/, "")}/v1/listen?${query.toString()}`;
 
   return async ({ audio, type }, signal) => {
