@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./app";
 
 test.use({
   permissions: ["microphone"],
@@ -23,13 +24,13 @@ test("a risky request shows what it hides, and the safer version hides nothing",
   const hidden = page.getByRole("listitem").filter({ hasText: "Cookies for John" });
   await expect(hidden).toContainText("Hidden by this view");
   await expect(hidden).toContainText("5:00 PM");
-  await expect(stage(/^As you asked.*Hides 2 cookies/)).toBeVisible();
+  await expect(stage(/^As you asked.*12 of 14 visible — 2 hidden/)).toBeVisible();
   await expect(page.getByText("This view can't be kept.")).toBeVisible();
 
   // An unsafe view is never offered for approval; the way forward is the tested alternative.
   await expect(page.getByRole("button", { name: /^Keep/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Show the safer version" }).click();
-  await expect(stage(/^Safer version.*Shows all 14 cookies/)).toBeChecked();
+  await expect(stage(/^Safer version.*14 of 14 visible/)).toBeChecked();
   await expect(trays(page)).toHaveText(["Tray 1", "Tray 2", "Tray 3"]);
   await expect(page.getByRole("button", { name: "Keep this view" })).toBeVisible();
 

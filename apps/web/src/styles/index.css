@@ -27,15 +27,16 @@
   --ring: #2c46cf;
 
   --proposed: #e9ecfc;
-  --urgent: #963a00;
+  --urgent: #8a3300;
   --urgent-surface: #fbeee1;
-  --safe: #1b6641;
+  --safe: #145a38;
   --safe-surface: #e5f1e8;
 
-  --unit-1: #c6cffa;
-  --unit-2: #ecd2a6;
-  --unit-3: #bfdccb;
-  --unit-4: #ebc6d2;
+  --unit-1: #4d63a6;
+  --unit-2: #8a6224;
+  --unit-3: #2f7355;
+  --unit-4: #99456a;
+  --unit-foreground: #ffffff;
 
   --shadow-raised: 0 1px 2px rgb(50 42 26 / 0.06), 0 12px 32px -16px rgb(50 42 26 / 0.18);
 }
@@ -67,10 +68,11 @@
   --safe: #86d3a6;
   --safe-surface: #1a2c21;
 
-  --unit-1: #3e4a94;
-  --unit-2: #6d5327;
-  --unit-3: #2f5b44;
-  --unit-4: #6f3c4d;
+  --unit-1: #a3b4ea;
+  --unit-2: #dfb873;
+  --unit-3: #8ccbaa;
+  --unit-4: #e3a1b9;
+  --unit-foreground: #1b1b19;
 
   --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.02), 0 16px 40px -20px rgb(0 0 0 / 0.7);
 }
@@ -134,6 +136,7 @@
   --color-unit-2: var(--unit-2);
   --color-unit-3: var(--unit-3);
   --color-unit-4: var(--unit-4);
+  --color-unit-foreground: var(--unit-foreground);
 
   --animate-arrive: arrive 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-sides: sides 1.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
@@ -185,4 +188,23 @@
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 180ms;
+}
+/* A record that only one of the two views has eases in or out where it stands. */
+::view-transition-new(*):only-child {
+  animation: 260ms ease-out 80ms both arrive-in-place;
+}
+::view-transition-old(*):only-child {
+  animation: 180ms ease-in both leave-in-place;
+}
+@keyframes arrive-in-place {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+@keyframes leave-in-place {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
 }

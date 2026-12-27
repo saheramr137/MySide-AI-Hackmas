@@ -1,0 +1,146 @@
+import type { Page } from "@playwright/test";
+import { expect, signIn, test } from "./app";
+
+const trays = (page: Page) => page.getByRole("list", { name: "Trays" }).getByRole("heading");
+const row = (page: Page, name: string) =>
+  page.getByRole("table", { name: "Orders" }).getByRole("row").filter({ hasText: name });
+
+const ask = async (page: Page, request: string) => {
+  await page.getByRole("textbox").fill(request);
+  await page.keyboard.press("Enter");
+};
+
+test.describe("without a session", () => {
+  test.use({ as: null });
+
+  test("the app asks who is there, and nothing of one person is left for the next", async ({
+    page,
+  }) => {
+    await page.goto("/orders");
+    await expect(page.getByRole("table")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Baker/ }).click();
+    await ask(page, "trays of 6");
+    await page.getByRole("button", { name: "Keep this view" }).click();
+    await expect(trays(page)).toHaveCount(3);
+    await page.reload();
+    await expect(trays(page)).toHaveCount(3);
+
+    await page.getByRole("button", { name: "Sign out Omar" }).click();
+    await expect(page.getByRole("heading", { name: "Choose an account" })).toBeVisible();
+    await page.getByRole("button", { name: /^Owner/ }).click();
+    await expect(row(page, "Sarah")).toBeVisible();
+    await expect(page.getByText("You kept a view")).toHaveCount(0);
+  });
+});
+
+test("when a session ends, the app returns to sign-in", async ({ page, context }) => {
+  await page.goto("/orders");
+  await expect(row(page, "Sarah")).toBeVisible();
+  await context.clearCookies();
+  await expect(page.getByRole("heading", { name: "Choose an account" })).toBeVisible({
+    timeout: 10_000,
+  });
+});
+
+test.describe("the baker", () => {
+  test.use({ as: "baker" });
+
+  test("a tray the baker records appears for the owner, whose own view stays the same", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const ownerContext = await browser.newContext({ baseURL });
+    await signIn(ownerContext, "owner");
+    const owner = await ownerContext.newPage();
+    await owner.goto("/orders");
+    await expect(row(owner, "Sarah")).toContainText("0 of 4");
+
+    await page.goto("/orders");
+    await ask(page, "trays of 6");
+    // A preview is not a place to change orders from.
+    await expect(page.getByRole("button", { name: "Mark as baked" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Keep this view" }).click();
+    await page.getByRole("button", { name: "Mark as baked" }).first().click();
+    await page.getByRole("button", { name: "Record as baked" }).click();
+    await expect(trays(page)).toHaveCount(2);
+    await expect(page.getByRole("heading", { name: "Orders", level: 1 })).toBeFocused();
+
+    // Sarah's order is finished, and John's has two of its ten.
+    await expect(row(owner, "John")).toContainText("2 of 10", { timeout: 10_000 });
+    await expect(owner.getByRole("button", { name: "Mark as baked" })).toHaveCount(0);
+    await ownerContext.close();
+  });
+
+  test("a retry after a lost answer records the tray once", async ({ page }) => {
+    await page.goto("/orders");
+    await ask(page, "trays of 6");
+    await page.getByRole("button", { name: "Keep this view" }).click();
+    // Freezes the screen's own updates, so that the retry is sent for the same tray.
+    await page.route("**/api/orders", (route) => route.abort());
+    await page.route("**/api/view?*", (route) => route.abort());
+    await page.route(
+      "**/api/trays/complete",
+      async (route) => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await page.getByRole("button", { name: "Mark as baked" }).first().click();
+    await page.getByRole("button", { name: "Record as baked" }).click();
+    await expect(page.getByText("Trying again won't count it twice.")).toBeVisible();
+    await page.unroute("**/api/orders");
+    await page.unroute("**/api/view?*");
+    await page.getByRole("button", { name: "Record as baked" }).click();
+    await expect(trays(page)).toHaveCount(2);
+  });
+
+  test("a preview is not kept once the orders have changed, and can be made again", async ({
+    page,
+  }) => {
+    await page.goto("/orders");
+    await ask(page, "trays of 5");
+    await expect(page.getByRole("button", { name: "Keep this view" })).toBeVisible();
+    await page.request.post("/api/trays/complete", {
+      data: {
+        actionId: crypto.randomUUID(),
+        expectedRecordsVersion: 1,
+        capacity: 6,
+        trayNumber: 1,
+      },
+    });
+    await expect(page.getByText("Something changed since this preview.")).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.getByRole("button", { name: "Preview again" }).click();
+    await page.getByRole("button", { name: "Keep this view" }).click();
+    await expect(trays(page)).toHaveCount(2);
+  });
+});
+
+for (const locale of ["en-US", "ar-EG"]) {
+  test.describe(locale, () => {
+    test.use({ locale });
+
+    test("the agent understands every example it offers", async ({ page }) => {
+      for (const path of ["/orders", "/tasks"]) {
+        await page.goto(path);
+        const items = page.getByRole("complementary").getByRole("listitem");
+        await expect(items.first()).toBeVisible();
+        const examples = await items.allTextContents();
+        for (const request of examples) {
+          const response = await page.request.post("/api/agent/preview", {
+            data: {
+              workspace: path.slice(1),
+              request,
+              locale: locale.slice(0, 2),
+            },
+          });
+          const { status } = (await response.json()) as { status: string };
+          expect(["success", "warning", "question"], request).toContain(status);
+        }
+      }
+    });
+  });
+}

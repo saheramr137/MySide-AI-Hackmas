@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./app";
 
 const expectAccessible = async (page: Page, state: string) => {
   const { violations } = await new AxeBuilder({ page }).analyze();

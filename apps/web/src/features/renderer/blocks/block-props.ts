@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { DataRecord, Dataset, FieldDefinition } from "../dataset";
 
 export interface BlockProps {
@@ -6,6 +7,8 @@ export interface BlockProps {
   fields: readonly FieldDefinition[];
   /** The records to show, in order. */
   records: readonly DataRecord[];
+  /** What can be done with a record. Supplied by the page, since the renderer knows no operations. */
+  renderAction?: ((recordId: string) => ReactNode) | undefined;
 }
 
 /**
