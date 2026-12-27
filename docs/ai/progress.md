@@ -1,16 +1,16 @@
 # AI and simulation progress
 
-**Next:** open the PR for MS-D02-04, then connect the agent with the API area. MS-D02-01 is in PR #13, which is
+**Next:** connect the agent and its memory with the API area. MS-D02-04 is in PR #24 and MS-D02-01 in PR #13, both
 still open.
 
-| Task      | Status      | Branch                                |
-| --------- | ----------- | ------------------------------------- |
-| MS-D02-01 | Planned     |                                       |
-| MS-D02-02 | Verified    | `main`, PR #14                        |
-| MS-D02-03 | Verified    | `main`, PR #14                        |
-| MS-D02-04 | In progress | `feature/ms-d02-04-agent-interpreter` |
-| MS-D02-05 | Planned     |                                       |
-| MS-D02-06 | Planned     |                                       |
+| Task      | Status      | Branch                                                |
+| --------- | ----------- | ----------------------------------------------------- |
+| MS-D02-01 | Planned     |                                                       |
+| MS-D02-02 | Verified    | `main`, PR #14                                        |
+| MS-D02-03 | Verified    | `main`, PR #14                                        |
+| MS-D02-04 | In progress | `feature/ms-d02-04-agent-interpreter`, PR #24         |
+| MS-D02-05 | In progress | `feature/ms-d02-05-personal-memory`, on top of PR #24 |
+| MS-D02-06 | Planned     |                                                       |
 
 ## Useful starting points
 
@@ -172,19 +172,188 @@ file from a new one, and need the same change as the new column.
 No shared contract changes. A written explanation for the person would need one: an optional text in
 `PreviewResponse`, agreed with the Web and API areas first.
 
+## MS-D02-05 — Personal memory
+
+The agent can use, suggest, correct and forget preferences. **Nothing is stored yet and no search index is
+connected:** tests use the real agent and rules with scripted replies, an in-memory store and a stand-in for the
+index. The last live check is described below, with what it missed. Without `personal` in its context, the agent works exactly as in MS-D02-04.
+
+| File in `apps/api/src/modules` | Role                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `memory/memory.ts`             | The record, the `MemoryStore` interface, which preference holds, confirming    |
+| `memory/recall.ts`             | What may matter for a request, and the check of every search result            |
+| `memory/feedback.ts`           | Suggests a choice that was made three times in a row                           |
+| `agent/personal.ts`            | The tools for memory, and the check that a view follows the preferences in use |
+
+**What can be remembered.** A layout, for one workspace or for all; sorting, for one workspace; each always, or in a
+situation such as "when I plan my week". The oven size and language stay in the existing preferences contract, and
+the agent answers a change of them as a ready `PATCH /api/preferences` request.
+
+**What holds.** The person's words, then the view in use, then a preference for the workspace, then one for all
+workspaces, then the original view. The view in use comes before preferences because a screen should not change in
+a way that nobody asked for. So a view meant only for now must not be saved: `temporary` in the result says so.
+
+**Where it applies.** The rule for the scope of a preference:
+
+- It belongs to the workspace in use, unless the person says that it is for all of them. Naming that workspace or
+  its records ("my tasks") changes nothing.
+- "Always", "from now on" and "remember" say how long, not where.
+- The model states the scope, and the code checks it against the person's words in English, Arabic and Arabic in
+  Latin letters. A global scope that they do not show is refused, so the worst result is a question. An answer to
+  a question about all workspaces is enough. The opposite, a global wish taken for one workspace, is doubted once.
+- A preference for another workspace is never written. The person has to be there, or use the settings.
+- Before confirming, the person is shown where it applies.
+
+**When it applies.** A preference has a condition only if the person names a situation: "always when I plan my week"
+does, "always" does not. The code drops a condition that says no more than "always" or "from now on", in the same three
+ways of writing. Kept as a condition, it would never be in use by itself.
+
+**What counts as a choice.** `asked` in the result names the choices that the person's words were about. Only
+those are learned from: a sort that the model added is not a wish. Asking for what is in use already adds nothing.
+Returning to the original view is not a decision, so it neither counts nor interrupts.
+
+Enforced by code, not by the prompt:
+
+- No tool saves. A change takes effect only through `confirmChange`, which refuses it if the record has moved on or
+  if it would replace one that the person was not shown.
+- A view that differs from a preference in use is sent back, unless the model names it in `overrides`.
+- "Urgent first" needs the matching sort, also when a preference decides the layout. A view without a sort is doubted
+  once when the model itself says that the person asked about the order; repeating it removes the sorting.
+- The list of what is remembered is refused when nobody mentioned memory, so it cannot answer a complaint.
+- Only choices that a view already allows can be remembered, so a memory cannot grant access or change a risk.
+- Records are read only for the tenant and user of the session, and checked again after reading. The model gets
+  short names such as "p1", without IDs, dates or owners. Texts in a memory are part of the task, never of the rules.
+- Rejections are no evidence. Accepting a view counts only for what it changed, and only leads to a suggestion.
+
+| Criterion                                               | State                                                                |
+| ------------------------------------------------------- | -------------------------------------------------------------------- |
+| A preference is suggested, and kept only once confirmed | The logic is done. Storing and confirming need the API and Web areas |
+| Retrieval is limited to the current user (A14)          | Done for users and tenants, with tests                               |
+| Without retrieval, interpretation still works           | Done: outage, wrong answer and no answer within a second             |
+
+### Pinecone
+
+Not integrated, and no package was added. Who builds the adapter is
+[still undecided](../team-workflow.md#unresolved-ownership), and nobody may start it before then. `recall` takes any
+`MemoryIndex`: one function that gets a namespace, scopes, the request text and a limit, and answers with
+`{ id, version }` for each match. The official SDK `@pinecone-database/pinecone` 10.1.0 needs Node.js 22 or later, so
+it fits; nothing else about it was checked.
+
+An adapter must search only the given namespace, filter by `scopes`, and stop when the signal does. After a
+confirmed change it copies the ID, version, scope and condition, or deletes the entry. A failed copy is harmless:
+old entries are dropped when they are found. The request text leaves the server only when a person has more than
+five preferences with a situation; below that, search could not improve the choice. A visible use of Pinecone in the
+demonstration would therefore need more of them, or another use.
+
+### Needed from other areas for memory
+
+API:
+
+1. A table for `Memory` and a `MemoryStore`: `replace` compares and writes in one step, and one place
+   (`samePlace`) holds one record. `tenantId` has no source yet: use the WorkOS organization, and a fixed value for
+   demo accounts.
+2. Before `runViewAgent`, call `recall(store, owner, { workspace, request })`, and pass
+   `personal: { memories, settings }`, with `readPreferences` for the settings.
+3. Keep the suggested changes on the server under an ID, as previews are, and call `confirmChange` when the person
+   confirms. Never accept the change itself from the browser.
+4. Keep `temporary` views out of the saved view, or let them end with the session.
+5. To learn from choices, keep `asked` with the preview. After an apply that took effect, store one `Decision`
+   with it for that person, but not again for a repeated `actionId`, and none for a `temporary` view or for
+   `target: "original"`. Then call `suggestPreference`. Store refused suggestions too.
+6. Handle the interpretation `{ kind: "memory" }`, below, before passing `personal`.
+
+Web: show a suggested change with what it replaces, where it applies and two buttons; list and delete what is
+remembered in the settings; show that a view is temporary.
+
+**A request that is only about memory** has the interpretation `{ kind: "memory" }`, and `memory` holds the whole
+answer. It used to be a failure, "not supported", which `modelAssistant` on `feature/backend-gemini-integration` would
+have shown to the person, because it reads only `interpretation` and `proposal`. Now:
+
+- Without `personal`, `runViewAgent` still returns exactly an `Interpretation`. That branch's `assistant.ts` and
+  `model-assistant.ts` compile unchanged with this version.
+- With `personal`, the new kind is in the type, so `modelAssistant` no longer compiles until it handles it.
+  `Suggestion` and the schema in `interpret-safely.ts` need the same kind; until then that schema refuses it.
+- `memory` can also come with a view. It never comes with a question or a failure: then nothing was done.
+
+Shared contracts, to be agreed first. None was changed. The smallest addition is one more `PreviewResponse` status
+and one optional field:
+
+- `{ status: "memory", previewId, answer }`. `answer` is `{ kind: "list" }`, or `{ kind: "changes", changes }` with,
+  for each change: `action` (`remember` or `forget`), `workspace` (null for all), `preference`, `when`, and
+  `replaces`, the old preference or null. No record IDs, versions or owners. A settings change is one more
+  field with the `changes` of `UpdatePreferencesRequest`.
+- `success` and `warning`: the same `answer` as an optional `memory`, and an optional `temporary: true`.
+- An endpoint to confirm or refuse the changes of a `previewId`, and one to list and delete memories.
+
+`PreviewResponseSchema` is strict and the web app parses with it, so the server may send this only once the web
+app has the new contract. API: map the kind to the status, and keep the changes under the `previewId`. Web: a
+`memory` status shows the changes to confirm, or opens the list, and is never shown as a failure.
+
+### Live check of memory
+
+`npm run agent:memory:trace -w "@myside/api" -- rpm=10` plays 13 scenarios with the real model. Everything else is
+the real code too, except the store, which ends with the process. Twelve scenarios use tasks; the one about risks
+needs orders, because tasks have none. Words after `rpm=10` select scenarios by name.
+
+The first run, on 2026-12-27, passed 8 of 12, without a failure of the provider. What was wrong:
+
+| Scenario                           | Cause                                                                                                                  | Correction                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Stated preference, Egyptian Arabic | The model took a lasting preference for a global one. Nothing checked it, and the task did not name the workspace      | The rule above, with a check by code. The task names the workspace        |
+| Unclear feedback                   | The model listed the memory. The rules allowed this too widely, and nothing checked it                                 | Clearer rules, and a check by code                                        |
+| Unclear feedback, second check     | The evaluation counted a list as an invented preference                                                                | Tool, question, suggested change and saving are checked separately        |
+| Repeated choices                   | A defect in the product: a sort that came with every view was learned instead of the cards. Reproduced without a model | Only what the person asked for is learned from                            |
+| Repeated choices, its setup        | All three requests started from the same table, without saying how the person got back to it. The product allows this  | Each conversation starts from the original view, as after returning to it |
+
+The second run repeated those four, and 3 passed. For "I always prefer tables", the scope was right, but the model gave
+"always" as the condition. The rules now explain the difference, and the code drops such a condition.
+
+The third run, of all 13 scenarios, passed 13 of 13: 20 conversations, 26 model calls, 1 retry that succeeded, and no
+failure of the provider. **That result was too good.** A person who read the trace found that "Put the urgent tasks
+first" got the remembered layout but no sort in two conversations, once as a table and once as cards. The evaluation had
+checked only the layout. Nothing in the product noticed either: a view of tasks was never compared with the
+words, and `asked` was not compared with the view. Now the code does both, the rules say that a preference adds to a
+request, and all five scenarios with this request check the order as "current request". **These five have not been repeated
+live since.**
+
+The global preference scenario was added after the first run. The code judges every answer, and the summary counts each kind
+of behavior separately. A call that the code sends back had no effect, so it is not counted as a wrong tool; the
+summary lists each one, because a right result after it is not the model's own. `memory-evaluation.test.ts` tests the
+check itself: a scripted model that is right passes, and wrong ones fail exactly where they should.
+
+### Limits of memory
+
+- The check of "urgent first" after the third live check has not been tried with the real model.
+- "Urgent first" is recognized by a small vocabulary. In other words, the order depends on the model and its `asked`.
+- If a person changes only the layout and the model also drops the sort of the view in use, nothing notices.
+- The words for "all my workspaces" and for memory are small lists. An unusual wording leads to a question.
+- `asked` comes from the model. If it is wrong, the worst result is a suggestion that the person can refuse.
+- If a request is partly about memory and the rest fails, the whole request fails and has to be repeated.
+- That a complaint is not turned into a preference rests on the model and on the person's confirmation.
+- Only layout and sorting are covered. The visible fields could be added in the same way.
+- A preference that belongs to another workspace can be forgotten only there, or in the settings.
+- A request that only asks "what do you remember" is answered with the stored records, in every workspace.
+
 ## Verification evidence
 
-| Date       | Check                                | Result                                                       |
-| ---------- | ------------------------------------ | ------------------------------------------------------------ |
-| 2026-12-27 | `npm run check`                      | Passed: 49 contract, 40 API and 52 web tests                 |
-| 2026-12-27 | The same, with `main` and PR #13     | Passed: 94 contract, 40 API and 52 web tests                 |
-| 2026-12-27 | 40,000 random cases, seed 7, one-off | No lost cookies, unsafe alternatives or shortened exceptions |
-| 2026-12-27 | `npm run check`, MS-D02-04           | Passed: 49 contract, 189 API and 52 web tests                |
-| 2026-12-27 | Live check, first run                | 6 of 9 passed                                                |
-| 2026-12-27 | Live check, second run               | 7 of 9 passed, 2 failures of the provider                    |
-| 2026-12-27 | `npm run check`, with retries        | Passed: 49 contract, 218 API and 52 web tests                |
-| 2026-12-27 | Live check, third run                | 9 of 9 passed                                                |
-| 2026-12-27 | `npm run check`, with `main` merged  | Passed in a copy: 49 contract, 218 API and 58 web tests      |
+| Date       | Check                                  | Result                                                       |
+| ---------- | -------------------------------------- | ------------------------------------------------------------ |
+| 2026-12-27 | `npm run check`                        | Passed: 49 contract, 40 API and 52 web tests                 |
+| 2026-12-27 | The same, with `main` and PR #13       | Passed: 94 contract, 40 API and 52 web tests                 |
+| 2026-12-27 | 40,000 random cases, seed 7, one-off   | No lost cookies, unsafe alternatives or shortened exceptions |
+| 2026-12-27 | `npm run check`, MS-D02-04             | Passed: 49 contract, 189 API and 52 web tests                |
+| 2026-12-27 | Live check, first run                  | 6 of 9 passed                                                |
+| 2026-12-27 | Live check, second run                 | 7 of 9 passed, 2 failures of the provider                    |
+| 2026-12-27 | `npm run check`, with retries          | Passed: 49 contract, 218 API and 52 web tests                |
+| 2026-12-27 | Live check, third run                  | 9 of 9 passed                                                |
+| 2026-12-27 | `npm run check`, with `main` merged    | Passed in a copy: 49 contract, 218 API and 58 web tests      |
+| 2026-12-27 | `npm run check`, MS-D02-05             | Passed: 49 contract, 276 API and 58 web tests                |
+| 2026-12-27 | The same, with the check of memory     | Passed: 49 contract, 291 API and 58 web tests                |
+| 2026-12-27 | Live check of memory, first run        | 8 of 12 passed, no failure of the provider                   |
+| 2026-12-27 | `npm run check`, after its corrections | Passed: 49 contract, 329 API and 58 web tests                |
+| 2026-12-27 | Live check of memory, 4 scenarios      | 3 of 4 passed                                                |
+| 2026-12-27 | `npm run check`, with conditions       | Passed: 49 contract, 360 API and 58 web tests                |
+| 2026-12-27 | Live check of memory, all 13 scenarios | 13 of 13 passed, but see the defect it missed, above         |
 
 `npm run test:e2e` was not run: nothing in the app calls this code.
 
@@ -197,4 +366,6 @@ No shared contract changes. A written explanation for the person would need one:
   add a graph runtime and a checkpointer for that, and the AI SDK a second tool and schema layer.
 - 2026-12-27: `gemini-3.5-flash-lite` is the default model and `gemini-3.8-flash` the one to compare it with.
   Google documents both as stable, with function calling.
+- 2026-12-27: preferences are read from the authoritative records, and search only ranks those with a situation. An
+  index alone could return old or foreign entries, and most people will have too few for it to matter.
 - Open: the team has not yet recorded its decision on the provider, or who holds the account and pays.

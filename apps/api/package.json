@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "agent:live": "tsx --env-file-if-exists=../../.env tests/live/agent-live.ts",
-    "agent:trace": "npm run agent:live -- --trace"
+    "agent:trace": "npm run agent:live -- --trace",
+    "agent:memory": "tsx --env-file-if-exists=../../.env tests/live/memory-live.ts",
+    "agent:memory:trace": "npm run agent:memory -- --trace"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

@@ -61,23 +61,32 @@ export function judge(accepted: boolean | null, metrics: RunMetrics): Verdict {
 export const isHopeless = ({ outcome }: RunMetrics) =>
   outcome === "quota_exhausted" || outcome === "authentication";
 
-export function summarize(results: readonly Scored[]): string[] {
+export const summarize = (results: readonly Scored[]): string[] => [
+  ...summarizeVerdicts(results),
+  ...summarizeUsage(results.flatMap(({ metrics }) => metrics ?? [])),
+];
+
+export function summarizeVerdicts(results: readonly Pick<Scored, "name" | "verdict">[]): string[] {
   const named = (verdict: Verdict) => {
     const names = results.filter((result) => result.verdict === verdict).map(({ name }) => name);
     return `${names.length}${names.length > 0 && verdict !== "passed" ? ` (${names.join(", ")})` : ""}`;
   };
-  const total = (key: Exclude<keyof RunMetrics, "outcome">) =>
-    results.reduce((sum, { metrics }) => sum + (metrics?.[key] ?? 0), 0);
-  const slowest = Math.max(0, ...results.map(({ metrics }) => metrics?.latencyMs ?? 0));
-  const ran = results.filter(({ metrics }) => metrics).length;
   return [
     `Score: ${named("passed")}/${results.length}`,
     `Semantic failures: ${named("semantic failure")}`,
     `Provider failures: ${named("provider failure")}`,
     `Not run: ${named("not run")}`,
+  ];
+}
+
+export function summarizeUsage(runs: readonly RunMetrics[]): string[] {
+  const total = (key: Exclude<keyof RunMetrics, "outcome">) =>
+    runs.reduce((sum, metrics) => sum + metrics[key], 0);
+  const slowest = Math.max(0, ...runs.map(({ latencyMs }) => latencyMs));
+  return [
     `Model calls: ${total("modelCalls")}, provider attempts: ${total("attempts")}, retries: ${total("retries")}`,
     `Tool calls: ${total("toolCalls")}`,
-    `Latency: ${Math.round(total("latencyMs") / Math.max(1, ran))} ms on average, ${slowest} ms at most`,
+    `Latency: ${Math.round(total("latencyMs") / Math.max(1, runs.length))} ms on average, ${slowest} ms at most`,
     `Tokens: ${total("inputTokens")} in, ${total("outputTokens")} out`,
   ];
 }
