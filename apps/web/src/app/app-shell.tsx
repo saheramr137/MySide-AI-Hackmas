@@ -79,7 +79,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
       {agent && (
         <aside
           aria-labelledby="agent-title"
-          className="hidden w-88 shrink-0 2xl:w-96 flex-col lg:flex"
+          className="hidden w-[min(22rem,35vw)] shrink-0 flex-col lg:flex 2xl:w-96"
         >
           <h2 id="agent-title" className="flex items-center gap-2.5 px-5 pt-6 pb-4 font-semibold">
             <Mark className="size-5" />
