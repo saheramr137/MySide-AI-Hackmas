@@ -8,7 +8,7 @@ product exists on branches that are not merged yet, so its absence from `main` d
 - For the state of a branch or PR, this page takes precedence over the area progress files, which their owners update.
 - Whoever opens, closes, merges or replaces a PR updates this page: in that PR, or in a small one to `main`.
 
-Last checked against GitHub: 2026-12-27, `main` at `1e500f2`.
+Last checked against GitHub: 2026-12-27, `main` at `20115e8`.
 
 ## Open pull requests
 
@@ -94,6 +94,22 @@ Owns `apps/web` and the endpoints for the current user, view and preferences.
 
 1. No independent feature is left. Keep #9, #11 and #16 passing, and move them onto whatever is decided about #8.
 2. When they exist: connect the preference store, transcription and the reset, then repeat the tests of the whole flow.
+
+## Open dependencies
+
+What the product still needs from outside the Web area. "Verify" is how the Web area, or anyone, can tell it is done.
+Request and response shapes are in the [contracts](contracts.md).
+
+| Needed (task, owner)                                | Provide                                                                                                        | Accepted when                                                                        | Connect it in                                                         | Verify                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Services: MS-D03-01 to 03, API                      | #8 accepted or replaced                                                                                        | A2, A3, A8, A9, A10 pass on `main`                                                   | Merge order above                                                     | `npm run test:e2e` on `main` after #16                         |
+| Preference store: MS-D03-02, API                    | `PreferenceStore` in SQLite, and `readSituation` using the saved oven size                                     | A saved oven size survives a restart, and a view that needs a larger tray is refused | `modules/preferences` on #11. No web change                           | Save 5 in Settings, restart, ask for trays of 6                |
+| Transcription: MS-D03-04, API                       | `POST /api/agent/transcribe`                                                                                   | English and Egyptian Arabic, with size, type and time limits; no key in the browser  | `transcribe` in `features/agent/api-agent.ts` on #9                   | Speak both languages into a real microphone, and edit the text |
+| Real sign-in: MS-D03-02, API                        | WorkOS sign-in that sets the same session                                                                      | A visitor on another machine can sign in and out                                     | `app/sign-in-page.tsx` on #16                                         | Sign in from a second device on the deployed address           |
+| Demonstration reset: MS-D03-06, API                 | The endpoint [proposed on #8](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8108838176) | Orders, views and versions return to the seed in one transaction                     | A confirmed button in `app/settings-page.tsx` on #11                  | Complete a tray, reset, and see 0 of 14 everywhere             |
+| Compressed files: MS-D03-05, API                    | Compression in `infrastructure/web-app.ts`, or by the host                                                     | Text files arrive with `content-encoding`                                            | Nothing to connect                                                    | Lighthouse, mobile: performance 95 and LCP 2.5 s               |
+| Understanding: MS-D02-04, AI                        | A model-backed `Interpreter`                                                                                   | Free requests in both languages become valid views or a question; failures are safe  | Same endpoint. Then remove the "set phrases" note in `features/agent` | Ask for full trays in words that are not in `phrases.ts`       |
+| Contest entry: MS-D03-05, API after a team decision | The agent on Sprites with a connector                                                                          | The rules below are met                                                              | Depends on the decision                                               | Read the rules again, against the running entry                |
 
 ## Decisions the team must make
 
