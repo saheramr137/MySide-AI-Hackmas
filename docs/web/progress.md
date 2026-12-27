@@ -1,18 +1,28 @@
 # Web and workspace progress
 
-**Next:** MS-D01-03, real services. Once `POST /api/agent/preview` exists (MS-D03-04), implement `AgentPort`
-with `apiRequest` in `features/agent`, use it in the two pages, and delete `features/agent/sample` and the
-`sample` messages. Until then, the part of MS-D01-05 that is free to start is the manual screen reader pass.
+**Next:** the real services are connected in draft PR #9, on `feature/ms-d01-04-workspace-integration`. Continue
+there: its progress file has the scenario evidence, the blockers and what is left. It is stacked on two drafts
+that their owners must accept, change or replace before anything is merged: PR #7 (AI: allocation and
+simulation) and PR #8 (API: storage, sessions and services). Until then, `main` keeps the sample agent.
 
-| Task      | Status   | Branch                                                             |
-| --------- | -------- | ------------------------------------------------------------------ |
-| MS-00     | Verified | `main`                                                             |
-| MS-D01-01 | Verified | `main`                                                             |
-| MS-D01-02 | Verified | `main`                                                             |
-| MS-D01-03 | Blocked  | `main`: interface done; needs the real agent and transcription     |
-| MS-D01-04 | Planned  |                                                                    |
-| MS-D01-05 | Blocked  | `main`: independent parts done; the rest needs sign-in and storage |
-| MS-D01-06 | Planned  |                                                                    |
+| Task      | Status      | Branch                                                                                   |
+| --------- | ----------- | ---------------------------------------------------------------------------------------- |
+| MS-00     | Verified    | `main`                                                                                   |
+| MS-D01-01 | Verified    | `main`                                                                                   |
+| MS-D01-02 | Verified    | `main`                                                                                   |
+| MS-D01-03 | Blocked     | `main`: interface done; needs the real agent and transcription                           |
+| MS-D01-04 | In progress | PR #9; preferences and settings are stacked on it                                        |
+| MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
+| MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
+
+## MS-D01-05 — Public landing page and shared identity
+
+Done 2026-12-27 on `main`. The page at `/` introduces MySide, shows one set of records in three views, walks through
+the full-trays risk with the real renderer, and states a proposed pilot price. Its examples are fixtures and are
+labelled. The workspace has the same new tokens, with its layout and behavior unchanged. Pages now load separately.
+
+Browser tests cover the page in both languages and themes with axe, 320 px width, the view choice, the risk steps
+and reduced motion. Not included: sign-up, because no sign-up flow is agreed.
 
 ## MS-00 — Contract baseline and design refinement
 
@@ -46,6 +56,10 @@ The sample's numbers are the contract fixtures, written by hand from the scenari
 simulated.
 
 Not tested: a physical microphone, and browsers other than Chromium.
+
+The approved refinements followed on 2026-12-27: coverage in words ("12 of 14 visible — 2 hidden"), a clearer
+safer rule, stronger unit colors (at least 5.4:1 for text on them) and semantic text (at least 7:1), and records
+that ease in and out between versions. They change the presentation only.
 
 ## MS-D01-05 — Settings, Arabic, themes and resilience
 

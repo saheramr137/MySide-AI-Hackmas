@@ -3,7 +3,7 @@
 The standard for every screen, including ones that do not exist yet. Tokens live in
 `apps/web/src/styles/index.css`, which is the source of truth for values.
 
-**Character:** a calm, precise tool with one memorable idea. Linear, Raycast and Attio set the quality
+**Character:** a calm, precise tool with one memorable idea, in graphite, lavender and electric indigo. Linear, Raycast and Attio set the quality
 bar; do not copy their interfaces.
 
 **The idea: one mark per unit.** Every real unit of work is one dot. The same dots count what is baked,
@@ -15,21 +15,21 @@ two sides. Quantities come from data, always; a dot that stands for nothing is a
 Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physical directions (`ml-`,
 `text-left`) fail lint, and utilities outside the scales below do not exist.
 
-| Token                       | Use                                                                         |
-| --------------------------- | --------------------------------------------------------------------------- |
-| `background`                | The canvas: rail and agent                                                  |
-| `card`                      | The workspace page, cards, inputs                                           |
-| `subtle`, `muted`, `accent` | Table heads and neutral notices; wells and own messages; hover, current     |
-| `muted-foreground`          | Secondary text                                                              |
-| `border`, `input`           | Separation; the edge of something to interact with (3:1)                    |
-| `primary`                   | The main action, selection, focus and the frame of a proposal. Nothing else |
-| `proposed`                  | Head of a proposal: not approved yet                                        |
-| `urgent`, `urgent-surface`  | Due soon, hidden, or blocked                                                |
-| `safe`, `safe-surface`      | Tested, and nothing urgent hidden                                           |
-| `destructive`               | Something failed. Not for risks                                             |
-| `unit-1` to `unit-4`        | Whose unit it is, only through `seriesColor`                                |
+| Token                       | Use                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `background`                | The canvas: rail and agent                                                    |
+| `card`                      | The workspace page, cards, inputs                                             |
+| `subtle`, `muted`, `accent` | Table heads and neutral notices; wells and own messages; hover, current       |
+| `muted-foreground`          | Secondary text                                                                |
+| `border`, `input`           | Separation; the edge of something to interact with (3:1)                      |
+| `primary`                   | The main action, selection, focus and the frame of a proposal. Nothing else   |
+| `proposed`                  | Head of a proposal: not approved yet                                          |
+| `urgent`, `urgent-surface`  | Due soon, hidden, or blocked                                                  |
+| `safe`, `safe-surface`      | Tested, and nothing urgent hidden                                             |
+| `destructive`               | Something failed. Not for risks                                               |
+| `unit-1` to `unit-4`        | Whose unit it is, only through `seriesColor`; text on it is `unit-foreground` |
 
-- **Themes:** light is warm paper, dark is warm graphite. Define every token in both. Never write `dark:` in
+- **Themes:** dark is near-black graphite with a lavender accent; light is cool paper with electric indigo. Define every token in both. Never write `dark:` in
   a feature; if it seems necessary, a token is missing.
 - **Meaning is never color alone.** Add an icon and words.
 - **Type:** Instrument Sans for Latin and Readex Pro for Arabic, chosen per character by the font stack.
@@ -37,7 +37,8 @@ Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physic
   secondary, `text-xs` badges and rail labels. Weights: 400, 500, 600. Sentence case. Use `tabular-nums` for
   numbers, and `ltr:` with `tracking-*`, because spacing breaks Arabic joins.
 - **Shape:** `rounded-xl` page and frames, `lg` cards and inputs, `md` controls, `sm` badges, full for units.
-- **Elevation:** borders separate. `shadow-raised` is only for the workspace page, the composer and sheets.
+- **Elevation:** borders separate. `shadow-raised` is only for the workspace page, the composer and sheets; in dark
+  its lit upper edge makes them glass. `shadow-action` belongs to the main button.
 - **Space:** 8 within a group, 16 within a card, 32 between sections (`gap-2`, `p-4`, `mt-8`).
 
 ## Components
@@ -77,6 +78,21 @@ Never clear what a person typed.
 **Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step.
 Confirm by showing the changed thing, not with a toast.
 
+## Public pages
+
+The landing page (`app/landing-page.tsx`, `features/landing`) uses the same tokens and components and is louder.
+
+- **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
+  look: the shared records and the view in use. It is never a background texture.
+- **The first and last screens are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
+- **The sculpture** is CSS 3D with no library. It has one solid plate of shared records and glass views above it, and
+  its pieces travel; they are never copied. Its controls are real text, and the scene is hidden from screen readers.
+- **Motion** may be slow and ambient, with a visible pause. It is off with reduced motion, and scroll effects move
+  content without hiding it.
+- **Show the product, not a picture of it:** examples use the real renderer with the contract fixtures and carry an
+  "Example" badge.
+- Nothing is claimed that does not exist: no customers, figures, integrations or purchases.
+
 ## The agent
 
 | State        | Presentation                                                                              |
@@ -99,14 +115,16 @@ The signature interaction (`features/workspace/proposal-review.tsx`). Protect it
 
 1. The same records in up to three stages: **your view now**, **as you asked**, **safer version**. Choosing one
    moves the records to their new places.
-2. Each stage states its coverage in units. Hidden work stays on screen as a dashed card in its own place.
+2. Each stage states its coverage in units and in words (`Coverage`): "12 of 14 visible — 2 hidden". Hidden
+   work stays on screen as a dashed card in its own place.
 3. A verdict names the people affected, not the rule that was broken.
 4. When a view is blocked there is no keep button. The main action shows the safer version, which is then
    approved separately. Cancel is always beside it.
 
 ## Motion
 
-Only to show what changed: records moving (380 ms, `withViewTransition`), a message arriving (220 ms), the
+Only to show what changed: records moving (380 ms, `withViewTransition`) or easing in and out where only
+one view has them, a message arriving (220 ms), the
 mark turning while work is in progress. No entrance animation on load and no hover movement. Every animation
 stops for `prefers-reduced-motion`.
 
@@ -118,7 +136,7 @@ purpose: to the proposal when a preview starts, to the page title when it ends. 
 
 ## Do not
 
-- Add gradients, glows, glass, stock illustrations or emoji as decoration.
+- Add gradients, glows, glass (outside [public pages](#public-pages)), stock illustrations or emoji as decoration.
 - Show a number, badge, chart or avatar that no data supports.
 - Put every group of content in a card, or a card inside a card.
 - Use all-caps labels, dot-separated meta text, or arrows on buttons that do not move anywhere.

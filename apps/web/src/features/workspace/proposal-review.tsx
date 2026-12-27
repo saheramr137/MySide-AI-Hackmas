@@ -1,10 +1,10 @@
 import { sumQuantity } from "@myside/contracts";
 import { ArrowRight, Check, Eye, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useId, useState, type ReactNode, type Ref } from "react";
+import { Coverage } from "@/components/coverage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { Units } from "@/components/units";
 import { useI18n } from "@/i18n/i18n";
 import type { Review, Stage, StageOption } from "./use-review";
 
@@ -118,35 +118,16 @@ function Stages({ options, selected, onChoose }: StagesProps) {
               <span className="text-sm text-muted-foreground first-letter:uppercase">
                 {option.shown.title}
               </span>
-              <Coverage option={option} />
+              {option.shown.simulation && (
+                <span className="mt-1.5">
+                  <Coverage simulation={option.shown.simulation} />
+                </span>
+              )}
             </span>
           </label>
         ))}
       </div>
     </fieldset>
-  );
-}
-
-function Coverage({ option: { shown } }: { option: StageOption }) {
-  const { t, formatNumber } = useI18n();
-  const { simulation } = shown;
-  if (!simulation) return null;
-  const amount = (count: number) => t.units[simulation.unit](count, formatNumber);
-  const hidden = sumQuantity(simulation.hidden);
-  return (
-    <span className="mt-1.5 flex flex-col gap-1.5 text-sm font-medium">
-      <Units
-        filled={simulation.shown}
-        total={simulation.total}
-        rest="hidden"
-        className="gap-0.75 *:size-2"
-      />
-      {hidden > 0 ? (
-        <span className="text-urgent">{t.proposal.hides(amount(hidden))}</span>
-      ) : (
-        <span className="text-safe">{t.proposal.showsAll(amount(simulation.total))}</span>
-      )}
-    </span>
   );
 }
 

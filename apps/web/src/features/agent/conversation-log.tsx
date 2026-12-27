@@ -1,10 +1,10 @@
 import { canApply, sumQuantity, type PreviewResponse, type Proposal } from "@myside/contracts";
 import { Check, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
+import { Coverage } from "@/components/coverage";
 import { Mark } from "@/components/mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Units } from "@/components/units";
 import { useI18n } from "@/i18n/i18n";
 import { Suggestions } from "./suggestions";
 import type { Conversation, Outcome, Turn } from "./use-conversation";
@@ -130,7 +130,7 @@ function ProposalReply({
     <>
       <p>{useFinding(proposal)}</p>
       <Fact>
-        <Units filled={simulation.shown} total={simulation.total} rest="hidden" />
+        <Coverage simulation={simulation} />
         {canApply(proposal.requested) ? (
           <Badge tone="safe">
             <Check aria-hidden />
@@ -152,7 +152,9 @@ function ProposalReply({
 }
 
 const Fact = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">{children}</div>
+  <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg border bg-card p-3">
+    {children}
+  </div>
 );
 
 function useFinding(proposal: Proposal): string {
