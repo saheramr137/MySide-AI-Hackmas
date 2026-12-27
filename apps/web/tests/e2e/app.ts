@@ -50,7 +50,8 @@ export const test = base.extend<AppOptions & { api: void }>({
     { auto: true },
   ],
 
-  context: async ({ context, api: _, as }, use) => {
+  // Playwright sets up `api` first, because it is automatic.
+  context: async ({ context, as }, use) => {
     if (as) await signIn(context, as);
     await use(context);
   },

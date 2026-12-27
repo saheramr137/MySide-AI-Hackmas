@@ -62,6 +62,9 @@ test.describe("the baker", () => {
     await expect(page.getByRole("button", { name: "Mark as baked" })).toHaveCount(0);
     await page.getByRole("button", { name: "Keep this view" }).click();
     await page.getByRole("button", { name: "Mark as baked" }).first().click();
+    await page.getByRole("button", { name: "Not yet" }).click();
+    await expect(page.getByRole("button", { name: "Mark as baked" }).first()).toBeFocused();
+    await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Record as baked" }).click();
     await expect(trays(page)).toHaveCount(2);
     await expect(page.getByRole("heading", { name: "Orders", level: 1 })).toBeFocused();
@@ -117,6 +120,16 @@ test.describe("the baker", () => {
     await page.getByRole("button", { name: "Keep this view" }).click();
     await expect(trays(page)).toHaveCount(2);
   });
+});
+
+test("losing the server keeps the records on screen, says so, and recovers", async ({ page }) => {
+  await page.goto("/orders");
+  await expect(row(page, "Sarah")).toBeVisible();
+  await page.route("**/api/**", (route) => route.abort());
+  await expect(page.getByText(/can't reach the server/)).toBeVisible({ timeout: 15_000 });
+  await expect(row(page, "Sarah")).toBeVisible();
+  await page.unroute("**/api/**");
+  await expect(page.getByText(/can't reach the server/)).toHaveCount(0, { timeout: 10_000 });
 });
 
 for (const locale of ["en-US", "ar-EG"]) {

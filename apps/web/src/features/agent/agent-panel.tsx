@@ -51,7 +51,10 @@ export function AgentPanel({ agent, conversation }: AgentPanelProps) {
             )}
           </div>
         ) : (
-          <ConversationLog conversation={conversation} examples={agent.examples} />
+          <div className="flex flex-col items-start gap-5 *:w-full">
+            {agent.limits && <Badge className="w-fit!">{agent.limits.label}</Badge>}
+            <ConversationLog conversation={conversation} examples={agent.examples} />
+          </div>
         )}
       </div>
       <div className="px-4 pb-4">

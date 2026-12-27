@@ -12,7 +12,7 @@ export interface AgentQuery {
 export interface AgentPort {
   /** Requests a person can start from. */
   examples: string[];
-  /** What the agent cannot do yet, shown before the first request. */
+  /** What the agent cannot do yet. The label stays in sight during the whole conversation. */
   limits?: { label: string; notice: string };
   preview: (query: AgentQuery, signal: AbortSignal) => Promise<PreviewResponse>;
   /** Rejects with `VoiceUnavailableError` when there is no transcription service. */

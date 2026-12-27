@@ -28,6 +28,7 @@ export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) 
   const queryClient = useQueryClient();
   const actionId = useActionId();
   const [confirming, setConfirming] = useState(false);
+  const [declined, setDeclined] = useState(false);
 
   const complete = useMutation({
     mutationFn: () =>
@@ -53,7 +54,13 @@ export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) 
 
   if (!confirming) {
     return (
-      <Button variant="outline" className="w-full" onClick={() => setConfirming(true)}>
+      <Button
+        variant="outline"
+        className="w-full"
+        // Declining removes the button that was used, so focus returns to where it started.
+        autoFocus={declined}
+        onClick={() => setConfirming(true)}
+      >
         <CookingPot aria-hidden />
         {t.trays.markBaked}
       </Button>
@@ -70,7 +77,10 @@ export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) 
         <Button
           variant="outline"
           disabled={complete.isPending}
-          onClick={() => setConfirming(false)}
+          onClick={() => {
+            setDeclined(true);
+            setConfirming(false);
+          }}
         >
           {t.trays.notYet}
         </Button>

@@ -15,19 +15,19 @@ two sides. Quantities come from data, always; a dot that stands for nothing is a
 Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physical directions (`ml-`,
 `text-left`) fail lint, and utilities outside the scales below do not exist.
 
-| Token                       | Use                                                                         |
-| --------------------------- | --------------------------------------------------------------------------- |
-| `background`                | The canvas: rail and agent                                                  |
-| `card`                      | The workspace page, cards, inputs                                           |
-| `subtle`, `muted`, `accent` | Table heads and neutral notices; wells and own messages; hover, current     |
-| `muted-foreground`          | Secondary text                                                              |
-| `border`, `input`           | Separation; the edge of something to interact with (3:1)                    |
-| `primary`                   | The main action, selection, focus and the frame of a proposal. Nothing else |
-| `proposed`                  | Head of a proposal: not approved yet                                        |
-| `urgent`, `urgent-surface`  | Due soon, hidden, or blocked                                                |
-| `safe`, `safe-surface`      | Tested, and nothing urgent hidden                                           |
-| `destructive`               | Something failed. Not for risks                                             |
-| `unit-1` to `unit-4`        | Whose unit it is, only through `seriesColor`                                |
+| Token                       | Use                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `background`                | The canvas: rail and agent                                                    |
+| `card`                      | The workspace page, cards, inputs                                             |
+| `subtle`, `muted`, `accent` | Table heads and neutral notices; wells and own messages; hover, current       |
+| `muted-foreground`          | Secondary text                                                                |
+| `border`, `input`           | Separation; the edge of something to interact with (3:1)                      |
+| `primary`                   | The main action, selection, focus and the frame of a proposal. Nothing else   |
+| `proposed`                  | Head of a proposal: not approved yet                                          |
+| `urgent`, `urgent-surface`  | Due soon, hidden, or blocked                                                  |
+| `safe`, `safe-surface`      | Tested, and nothing urgent hidden                                             |
+| `destructive`               | Something failed. Not for risks                                               |
+| `unit-1` to `unit-4`        | Whose unit it is, only through `seriesColor`; text on it is `unit-foreground` |
 
 - **Themes:** light is warm paper, dark is warm graphite. Define every token in both. Never write `dark:` in
   a feature; if it seems necessary, a token is missing.
@@ -91,7 +91,7 @@ Confirm by showing the changed thing, not with a toast.
 | Unreachable  | The request is kept, with a retry                                                         |
 | Decided      | The proposal stays in the conversation with its outcome                                   |
 
-While answers are samples, `AgentPort.sample` labels every one, in the conversation and the workspace.
+While requests are not interpreted by a model, `AgentPort.limits` keeps a label in sight in the conversation.
 
 ## The transformation
 
@@ -99,14 +99,22 @@ The signature interaction (`features/workspace/proposal-review.tsx`). Protect it
 
 1. The same records in up to three stages: **your view now**, **as you asked**, **safer version**. Choosing one
    moves the records to their new places.
-2. Each stage states its coverage in units. Hidden work stays on screen as a dashed card in its own place.
+2. Each stage states its coverage in units and in words (`Coverage`): "12 of 14 visible — 2 hidden". Hidden
+   work stays on screen as a dashed card in its own place.
 3. A verdict names the people affected, not the rule that was broken.
 4. When a view is blocked there is no keep button. The main action shows the safer version, which is then
    approved separately. Cancel is always beside it.
 
+5. When the records or the view change during a review, the verdict says so and the main action previews
+   again.
+
+An **operation** changes shared records, so it never looks like a view choice: it stays on the record it
+concerns, is absent from previews, and asks once more in place when it cannot be undone.
+
 ## Motion
 
-Only to show what changed: records moving (380 ms, `withViewTransition`), a message arriving (220 ms), the
+Only to show what changed: records moving (380 ms, `withViewTransition`) or easing in and out where only
+one view has them, a message arriving (220 ms), the
 mark turning while work is in progress. No entrance animation on load and no hover movement. Every animation
 stops for `prefers-reduced-motion`.
 

@@ -3,7 +3,7 @@
 Status and next task: [progress](progress.md). Scenario IDs: [product](../product.md#acceptance-scenarios).
 
 A box is checked only when the criterion has been demonstrated in the product itself. A task is complete
-only when all of its boxes are checked. Work shown only with the sample agent or a fixture stays open.
+only when all of its boxes are checked. Work shown only with a fixture or a stand-in stays open.
 
 ## MS-D01-01 — Design system, app shell and first task view
 
@@ -37,7 +37,8 @@ to finish.
 - [x] Approve, choose the alternative and cancel all work. Cancelling restores the previous view.
 - [x] A view with a blocking risk cannot be approved.
 - [ ] A recording is transcribed by the real endpoint, in English and Egyptian Arabic.
-- [ ] Proposals, risks and alternatives come from the real agent (A4, A5, A6), and `features/agent/sample` is deleted.
+- [ ] Proposals, risks and alternatives come from the real agent (A4, A5, A6). They are calculated from
+      live records and the sample is deleted, but a fixed phrase list stands in for the model.
 
 ## MS-D01-04 — Workspace APIs and integration
 
@@ -45,27 +46,28 @@ Depends on: MS-D01-03, MS-D03-01, MS-D03-02. Needs a team decision on where pref
 
 - [ ] `GET /api/me`, `GET /api/view`, and `GET` and `PATCH /api/preferences` use the shared contracts and
       the API area's session and storage services.
-- [ ] `GET /api/view` assesses the saved view again, and the workspace shows a risk that has appeared since.
+- [x] `GET /api/view` assesses the saved view again, and the workspace shows a risk that has appeared since.
 - [ ] One user cannot read or change another's view or preferences, with tests (A8, A14).
-- [ ] A stale version is rejected, and the interface offers a way to recover (A10).
-- [ ] The web app uses real endpoints; fixtures remain only in tests.
+      Done for views; preferences do not exist yet.
+- [x] A stale version is rejected, and the interface offers a way to recover (A10).
+- [x] The web app uses real endpoints; fixtures remain only in tests.
 
 ## MS-D01-05 — Settings, Arabic, themes and resilience
 
 Depends on: MS-D01-04. Independent parts are done early; each later screen must keep them passing.
 
-- [ ] Sign-in state, an expired session and sign-out are handled.
+- [x] Sign-in state, an expired session and sign-out are handled.
 - [ ] Personal settings show and change confirmed preferences.
 - [ ] English and Arabic, light and dark, desktop and mobile all work, including mirrored layout (A13).
       Works on every current screen; stays open until the remaining screens exist.
 - [ ] Automated accessibility checks and a manual keyboard pass find no serious issues. Automated checks
       pass on current screens; the manual pass is still to do.
-- [ ] Each data view handles loading, empty, failed and offline states (A12). Done for orders.
+- [x] Each data view handles loading, empty, failed and offline states (A12).
 
 ## MS-D01-06 — Integration verification and handoff
 
 Depends on: MS-D01-05, MS-D02-06, MS-D03-05.
 
-- [ ] End-to-end tests cover the owner and baker demonstration and the generic task view.
-- [ ] A1–A14 each have recorded evidence, or a named gap.
+- [x] End-to-end tests cover the owner and baker demonstration and the generic task view.
+- [x] A1–A14 each have recorded evidence, or a named gap.
 - [ ] CI passes, documentation matches the product, and the demonstration steps are written down.
