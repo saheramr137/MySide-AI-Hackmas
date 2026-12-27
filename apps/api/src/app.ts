@@ -43,6 +43,15 @@ export function createApp(options: AppOptions): Express {
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
   app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      // Another site must not be able to show the app and trick a person into approving something.
+      "Content-Security-Policy": "frame-ancestors 'none'",
+      "Referrer-Policy": "same-origin",
+    });
+    next();
+  });
   app.use(express.json({ limit: "100kb" }));
 
   const api = Router();

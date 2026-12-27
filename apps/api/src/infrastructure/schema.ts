@@ -125,6 +125,11 @@ function createAndSeed(db: DatabaseSync): void {
   db.exec("INSERT INTO records_version VALUES (1, 1)");
   const addUser = db.prepare("INSERT INTO users VALUES (?, ?, ?)");
   for (const { user, role } of [owner, baker]) addUser.run(user.id, user.name, role);
+  seedRecords(db);
+}
+
+/** Adds the synthetic orders and tasks to empty tables. */
+export function seedRecords(db: DatabaseSync): void {
   const addOrder = db.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)");
   bakeryOrders.forEach((order, position) =>
     addOrder.run(

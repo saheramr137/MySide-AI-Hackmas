@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createApp } from "./app.js";
 import { allowsDemoSignIn, loadEnv } from "./config/env.js";
 import { openDatabase } from "./infrastructure/database.js";
+import { stopServer } from "./infrastructure/stop.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
@@ -50,11 +51,11 @@ const server = app.listen(PORT, HOST, (error) => {
   );
 });
 
+let stopping = false;
 function shutdown(): void {
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
+  if (stopping) return;
+  stopping = true;
+  void stopServer(server, db).then(() => process.exit(0));
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
