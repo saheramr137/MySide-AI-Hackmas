@@ -1,5 +1,7 @@
 # Team workflow
 
+Which work exists on which branch, and the merge order: [integration plan](INTEGRATION.md).
+
 ## Ownership
 
 Work is split into three areas: **Web** (web and workspace), **AI** (AI and simulation) and **API**
@@ -66,13 +68,14 @@ The team must decide these. Nobody, including an agent, should start them before
 
 ## Delivery workflow
 
-1. Synchronize `main` and branch from it: `feature/ms-d01-01-short-name`.
+1. Synchronize `main` and check the [integration plan](INTEGRATION.md) for work that already exists. Branch from `main`, or
+   from the open branch the plan names: `feature/ms-d01-01-short-name`.
 2. Implement the task and update the area's progress file in the same branch, with focused commits.
 3. Run `npm run check`, and `npm run test:e2e` when it applies.
 4. Push the branch and open a PR that names the area and task.
 5. Wait for CI. Fix real failures; never bypass them.
 6. Merge only when CI passes and the merge has been authorized by the team member directing the work.
-7. Synchronize `main` and continue with the next task.
+7. Update the integration plan if a PR or branch changed. Synchronize `main` and continue with the next task.
 
 Nobody pushes directly to `main` or force-pushes. The team shares one GitHub account, so GitHub
 approvals do not show who reviewed a change. A PR that affects another area needs that area's agreement,
