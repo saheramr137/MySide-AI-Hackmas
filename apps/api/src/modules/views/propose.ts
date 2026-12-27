@@ -24,6 +24,17 @@ export function proposeView(view: ViewSpec, situation: Situation): Findings {
   };
 }
 
+type FullTraysOnly = Extract<
+  Extract<ViewSpec, { source: "trays" }>["visibility"],
+  { rule: "full_trays_only" }
+>;
+
+/** Keeps urgent pickups in sight, and a longer exception that the person asked for. */
+const keepUrgentPickups = ({ keepPickupsWithinMinutes = 0 }: FullTraysOnly): FullTraysOnly => ({
+  rule: "full_trays_only",
+  keepPickupsWithinMinutes: Math.max(keepPickupsWithinMinutes, URGENT_PICKUP_MINUTES),
+});
+
 /** Changes only what caused a risk, so that the result stays close to what was asked for. */
 function saferVersion({ view, risks }: AssessedView, { ovenCapacity }: Situation): ViewSpec | null {
   if (view.source !== "trays") return null;
@@ -35,7 +46,7 @@ function saferVersion({ view, risks }: AssessedView, { ovenCapacity }: Situation
     if (kind === "hides_urgent_orders" && safer.visibility.rule === "full_trays_only") {
       safer = {
         ...safer,
-        visibility: { rule: "full_trays_only", keepPickupsWithinMinutes: URGENT_PICKUP_MINUTES },
+        visibility: keepUrgentPickups(safer.visibility),
       };
     }
     // Hidden work that is not urgent has no exception that fits it, so nothing is hidden.
@@ -50,7 +61,7 @@ function saferVersion({ view, risks }: AssessedView, { ovenCapacity }: Situation
   if (safer.capacity !== view.capacity && safer.visibility.rule === "full_trays_only") {
     safer = {
       ...safer,
-      visibility: { rule: "full_trays_only", keepPickupsWithinMinutes: URGENT_PICKUP_MINUTES },
+      visibility: keepUrgentPickups(safer.visibility),
     };
   }
   return safer;
