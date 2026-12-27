@@ -20,7 +20,10 @@ export function SignInPage() {
   return (
     <EntryFrame
       aside={
-        <div className="dark relative isolate m-2.5 me-0 hidden flex-col justify-between gap-6 overflow-clip lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] rounded-xl border bg-background p-10 text-foreground lg:flex xl:p-12">
+        <aside
+          aria-label={t.landing.title}
+          className="dark relative isolate m-2.5 me-0 hidden flex-col justify-between gap-6 overflow-clip lg:sticky lg:top-2.5 lg:h-[calc(100dvh-1.25rem)] rounded-xl border bg-background p-10 text-foreground lg:flex xl:p-12"
+        >
           <p className="text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug">
             <span className="block">{t.landing.sameData}</span>
             <span className="block text-primary">{t.landing.differentWorlds}</span>
@@ -33,7 +36,7 @@ export function SignInPage() {
             <p className="font-semibold">{t.landing.worlds.whose[world]}</p>
             <p className="text-sm text-muted-foreground">{t.landing.worlds.caption}</p>
           </div>
-        </div>
+        </aside>
       }
     >
       <SignIn onConsider={setRole} />
