@@ -111,12 +111,56 @@ request --> preview --> question | failure
 
 An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, not an error.
 
+## Proposed: personal memory
+
+From the AI area (MS-D02-05). **The API and Web areas have not agreed yet, and nothing sends or accepts these.** Do not
+build on them as if they were settled. Examples: `fixtures/memory.ts`.
+
+| Endpoint or contract       | Schemas                                                                    | Agreement needed | Built by |
+| -------------------------- | -------------------------------------------------------------------------- | ---------------- | -------- |
+| `GET /api/memory`          | `MemoriesResponse`                                                         | API, Web         | API      |
+| `POST /api/memory/decide`  | `DecideMemoryRequest`, `MemoriesResponse`                                  | API, Web         | API      |
+| `POST /api/memory/forget`  | `ForgetMemoryRequest`, `MemoriesResponse`                                  | API, Web         | API      |
+| `POST /api/agent/preview`  | `PersonalPreviewResponse`; optional `memory` and `temporary` in a proposal | API, Web         | API      |
+| `POST /api/view/apply`     | `PersonalApplyViewRequest`; optional `suggestion` in the answer            | API, Web         | API      |
+| `GET /api/view?workspace=` | Optional `temporary` in `ViewResponse`                                     | API, Web         | Web, API |
+
+**Switching over.** The optional fields change no existing payload. The two new cases would, because the web app
+shows every status but `question` and `failure` as a view, and the API reads every target but `original` as a
+preview. So they are in schemas of their own, and each consumer moves when it is ready:
+
+1. Web parses `PersonalPreviewResponse` and handles `memory` before the endpoint sends anything new. This includes the
+   optional fields: a web app that ignores `temporary` would let a person save a view that they wanted only for now.
+2. API answers with `PersonalPreviewResponse`, and accepts `PersonalApplyViewRequest`, before the web app sends `saved`.
+   Files that stop compiling when the cases are merged: `conversation-log.tsx` in the web app, and `previews.store.ts` and
+   `views.service.ts` in the API.
+3. Then both cases move into `PreviewResponse` and `ApplyViewRequest`, and the two `Personal…` schemas are removed.
+
+**Rules**
+
+- The person comes from the session. No request has a user or tenant, and a schema refuses one that is added.
+- A suggestion saves nothing. The server stores it with its owner and the versions it was based on, and the browser
+  names only its ID. Confirming carries out every change in it, or none.
+- Memory answers with the existing errors: `STALE_VERSION` if a memory or setting has changed since, `PREVIEW_EXPIRED`
+  if the suggestion is too old, `NOT_FOUND` if it is unknown, decided already or another person's.
+- Rejecting saves no preference. The server may keep a refused `suggestion` of a view, so as not to repeat it.
+- `workspace: null` means every workspace. Sorting always belongs to a workspace that shows its source.
+- `when` is data in the person's words. It is shown as text and never followed as an instruction.
+- A temporary view is applied like any other and keeps the saved one behind it. The server assesses it again on
+  every read, so the browser must not keep it by itself. Applying another view ends it, and so do `saved` and `original`.
+- `suggestion` in a `ViewResponse` comes only with the answer to an apply, never from `GET /api/view`.
+- A list request has `suggestion: null` and is not a failure. The interface then reads `GET /api/memory`.
+
+**API:** store memories and suggestions, build the endpoints, give the agent `personal`, and turn its `MemoryAnswer` into a
+suggestion without IDs, versions or owners. **Web:** show a suggestion with its scope, situation and what it replaces, and
+two buttons; mark a temporary view and offer the way back; list and forget memories in the settings.
+
 ## Left open
 
 Owners decide these while implementing; none of them blocks starting.
 
 - How long a preview is stored (API), and recording limits. The interface stops at 60 seconds.
-- How a confirmed preference is suggested during a conversation (AI, MS-D02-05). It will be an addition.
+- How a confirmed preference is suggested during a conversation: [proposed below](#proposed-personal-memory).
 - Owner-only finance contracts. None exist, and no current scenario needs one.
 
 ## Conventions
