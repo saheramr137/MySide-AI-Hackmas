@@ -64,6 +64,11 @@ export function Workspace({
     />
   );
 
+  // Cards have edges of their own, which line up with the page. Anything else gets a frame.
+  const { plan, problem } = shown.resolved;
+  const isCards = plan.component === "cards" && !problem && shown.dataset.records.length > 0;
+  const frame = isCards ? "-mx-4 sm:-mx-5" : "mt-4 overflow-hidden rounded-xl border bg-card";
+
   return (
     <section aria-labelledby="workspace-title" className="@container">
       <WorkspaceTitle ref={titleRef}>{title}</WorkspaceTitle>
@@ -116,7 +121,7 @@ export function Workspace({
           {brief && (
             <div className="lit-panel mt-6 rounded-xl border bg-subtle/50 p-4 sm:p-5">{brief}</div>
           )}
-          <div className="mt-4 overflow-hidden rounded-xl border bg-card">{records}</div>
+          <div className={frame}>{records}</div>
         </>
       )}
     </section>
