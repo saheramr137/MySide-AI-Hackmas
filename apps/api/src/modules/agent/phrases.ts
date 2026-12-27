@@ -20,7 +20,7 @@ const DEFAULT_CAPACITY = 6;
 const MONEY =
   /\b(prices?|payments?|paid|revenue|cost|money)\b|سعر|أسعار|اسعار|دفع|مدفوع|إيراد|ايراد|فلوس/;
 
-const WORDS: Record<string, number> = {
+export const WORDS: Record<string, number> = {
   ...{ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 },
   ...{ eleven: 11, twelve: 12, thirty: 30 },
   ...{ اربع: 4, خمس: 5, ست: 6, سبع: 7, ثماني: 8, تسع: 9, عشر: 10 },
@@ -28,7 +28,7 @@ const WORDS: Record<string, number> = {
 const NUMBER = `(\\d{1,3}|${Object.keys(WORDS).join("|")})`;
 const toNumber = (text: string) => WORDS[text] ?? Number(text);
 
-function normalize(request: string): string {
+export function normalize(request: string): string {
   return request
     .toLowerCase()
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))

@@ -1,51 +1,56 @@
-import type { AssessedView, PreviewResponse, Proposal, WorkspaceId } from "@myside/contracts";
+import type { AssessedView, Proposal, ViewResponse } from "@myside/contracts";
 import {
   biggestOrdersPreview,
   fullTraysPreview,
   traysOfFivePreview,
   urgentTasksPreview,
 } from "@myside/contracts/fixtures";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { presentView } from "@/adapters/assessed-view";
 import { ordersToDataset } from "@/adapters/orders";
-import { createSampleAgent } from "@/features/agent/sample/sample-agent";
-import { KeptViewsProvider } from "@/features/workspace/kept-views";
 import { useReview } from "@/features/workspace/use-review";
 import { Workspace } from "@/features/workspace/workspace";
 import { ar } from "@/i18n/ar";
 import { en } from "@/i18n/en";
 import { I18nProvider, useI18n, type I18n } from "@/i18n/i18n";
 
-function start(proposal: Proposal) {
+const saved: ViewResponse = {
+  workspace: "orders",
+  viewVersion: 0,
+  recordsVersion: 1,
+  clock: fullTraysPreview.basedOn.clock,
+  current: null,
+};
+
+function start(proposal: Proposal, view = saved) {
   function Harness() {
-    const review = useReview("orders", ordersToDataset([], proposal.basedOn.clock, useI18n()));
+    const state = useReview(view, ordersToDataset([], view.clock, useI18n()));
     return (
       <>
-        <button onClick={() => review.propose("My request", proposal)}>Propose</button>
+        <button onClick={() => state.propose("My request", proposal)}>Propose</button>
         <Workspace
           title="Orders"
-          shown={review.shown}
-          isOriginal={review.isOriginal}
-          review={review.review}
-          onChoose={review.choose}
-          onKeep={review.keep}
-          onCancel={review.cancel}
-          onRestore={review.restore}
+          state={state}
+          onKeep={() => undefined}
+          onCancel={state.cancel}
+          onRepeat={onRepeat}
         />
       </>
     );
   }
   render(
-    <I18nProvider>
-      <KeptViewsProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nProvider>
         <Harness />
-      </KeptViewsProvider>
-    </I18nProvider>,
+      </I18nProvider>
+    </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Propose" }));
 }
 
+const onRepeat = vi.fn();
 const keepButton = () => screen.queryByRole("button", { name: /^Keep/ });
 const later: AssessedView = {
   ...fullTraysPreview.requested,
@@ -89,6 +94,23 @@ describe("what can be kept", () => {
   });
 });
 
+test("a proposal made before the records changed must be previewed again", () => {
+  start(traysOfFivePreview, { ...saved, recordsVersion: 2 });
+  expect(screen.getByText("Something changed since this preview.")).toBeTruthy();
+  expect(keepButton()).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Preview again" }));
+  expect(onRepeat).toHaveBeenCalledWith("My request");
+});
+
+test("a saved view that has started to hide urgent work says so", () => {
+  start(traysOfFivePreview, { ...saved, viewVersion: 1, current: fullTraysPreview.requested });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByText(/now hides urgent work/)).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe(
+    "Current view: full trays only. 12 of 14 visible — 2 hidden.",
+  );
+});
+
 const i18n = (t: I18n["t"]) => ({ t, formatNumber: String });
 
 describe("ViewSpec becomes a view", () => {
@@ -112,22 +134,3 @@ describe("ViewSpec becomes a view", () => {
     expect(presentView(requested, basedOn.clock, i18n(messages)).title).toBe(title);
   });
 });
-
-test.each([
-  ["orders", en],
-  ["orders", ar],
-  ["tasks", en],
-  ["tasks", ar],
-] satisfies [WorkspaceId, I18n["t"]][])(
-  "every sample request for %s has an answer that satisfies the contract",
-  async (workspace, t) => {
-    const agent = createSampleAgent(workspace, { t });
-    const { signal } = new AbortController();
-    for (const request of agent.examples) {
-      const response: PreviewResponse = await agent.preview({ request }, signal);
-      expect(response.status, request).not.toBe("failure");
-      if (response.status !== "question") continue;
-      for (const choice of response.choices) expect(agent.examples).toContain(choice);
-    }
-  },
-);
