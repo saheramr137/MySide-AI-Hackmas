@@ -85,6 +85,20 @@ Measured on the production build, on one Windows 11 machine:
 
 The mobile target is not met, because the server sends files uncompressed. That is requested from the API area on PR #8.
 
+## MS-D01-05 — Final design polish
+
+Done 2026-12-27 on `main`. No feature, contract or dependency was added.
+
+- **Landing page:** coins no longer touch the captions, in any arrangement or language; captions appear after the coins have
+  landed; the threads stay clear of text and controls; headings are smaller and sized per script.
+- **Workspace:** a calmer type scale, still light on the canvas, page and brief, a raised current item in the rail, units
+  with depth on trays and the pickup line, and one pass of light when a proposal arrives. Phone controls are at least 44 px.
+- **Checked by script** on the landing, orders, tasks, risk and question screens at 320, 375, 390, 430, 768, 1024, 1280, 1440,
+  1920, 2560 and 3840 px, in English and light and in Arabic and dark: no sideways scrolling, clipped or overlapping text,
+  or small touch targets.
+
+What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
+
 ## MS-00 — Contract baseline and design refinement
 
 Done 2026-12-27, before parallel development, on the project owner's instruction.

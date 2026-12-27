@@ -65,7 +65,7 @@ export function OneSource() {
               )}
               <h3
                 className={cn(
-                  "text-2xl font-semibold transition-colors duration-500 ltr:tracking-tight",
+                  "text-2xl font-semibold transition-colors duration-500",
                   name !== chapter && "text-muted-foreground",
                 )}
               >

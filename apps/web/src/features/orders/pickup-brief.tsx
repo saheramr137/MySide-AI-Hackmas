@@ -75,7 +75,10 @@ function Cookies({ count, series }: { count: number; series: number }) {
   return (
     <span className="grid grid-cols-[repeat(var(--columns),auto)] gap-1" style={columns(count)}>
       {Array.from({ length: count }, (_, index) => (
-        <span key={index} className={`size-3.5 rounded-full sm:size-5 ${seriesColor(series)}`} />
+        <span
+          key={index}
+          className={`size-3 rounded-full shadow-unit @md:size-5 ${seriesColor(series)}`}
+        />
       ))}
     </span>
   );
