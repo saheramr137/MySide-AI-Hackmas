@@ -1,6 +1,7 @@
 import {
-  PreviewResponseSchema,
+  PersonalPreviewResponseSchema,
   TranscribeResponseSchema,
+  type AgentStatus,
   type WorkspaceId,
 } from "@myside/contracts";
 import type { I18n } from "@/i18n/i18n";
@@ -11,15 +12,18 @@ import { VoiceUnavailableError, type AgentPort } from "./agent-port";
 export function createApiAgent(
   workspace: WorkspaceId,
   { t, locale }: Pick<I18n, "t" | "locale">,
+  /** Undefined until it is known, and then nothing is said about it. */
+  status: AgentStatus | undefined,
 ): AgentPort {
   return {
     examples: t.agent.requests[workspace],
-    limits: t.agent.limits,
+    limits: status?.model === false ? t.agent.limits : undefined,
+    canHear: status?.speech,
     preview: ({ request, answersPreviewId }, signal) =>
       apiPost(
         "/api/agent/preview",
         { workspace, request, locale, answersPreviewId },
-        PreviewResponseSchema,
+        PersonalPreviewResponseSchema,
         signal,
       ),
     transcribe: async (recording, signal) => {
@@ -32,7 +36,7 @@ export function createApiAgent(
         });
         return text;
       } catch (error) {
-        // The endpoint does not exist until MS-D03-04.
+        // The endpoint does not exist on a server without a speech service.
         if (hasCode(error, "NOT_FOUND")) throw new VoiceUnavailableError();
         throw error;
       }

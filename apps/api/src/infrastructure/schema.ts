@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
 
 /** Kept in the file's `user_version`. Increase it, and extend `prepareSchema`, with every change below. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 // What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
 const WHITESPACE = `char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198,
@@ -98,6 +98,61 @@ const QUESTIONS_TABLE = `
   ) STRICT;
 `;
 
+/*
+ * What people have confirmed about how they like to work, and what they have been asked about it. `about` names the
+ * choice, such as "layout" or "sort:orders", so that only one memory can hold in the same circumstances.
+ */
+const MEMORY_TABLES = `
+  CREATE TABLE memories (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    version INTEGER NOT NULL CHECK (version > 0),
+    workspace TEXT,
+    about TEXT NOT NULL,
+    preference TEXT NOT NULL,
+    situation TEXT,
+    origin TEXT NOT NULL,
+    confirmed_at TEXT NOT NULL
+  ) STRICT;
+  CREATE UNIQUE INDEX memory_places
+    ON memories (tenant_id, user_id, about, ifnull(workspace, ''), ifnull(situation, ''));
+  -- Not confirmed yet, so nothing reads these but the decision about them.
+  CREATE TABLE memory_suggestions (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    changes TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE declined_suggestions (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    workspace TEXT NOT NULL,
+    preference TEXT NOT NULL,
+    PRIMARY KEY (user_id, workspace, preference)
+  ) STRICT;
+  -- The last approved views of each person, to notice a choice that they keep making.
+  CREATE TABLE view_decisions (
+    position INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    workspace TEXT NOT NULL,
+    decision TEXT NOT NULL
+  ) STRICT;
+  -- A view for now, in front of the saved one. Its changes count in the version of the saved view.
+  CREATE TABLE temporary_views (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    workspace TEXT NOT NULL,
+    spec TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, workspace)
+  ) STRICT;
+  -- What the person's words were about, for a preview whose interpreter knows it.
+  CREATE TABLE preview_subjects (
+    preview_id TEXT PRIMARY KEY REFERENCES previews (id) ON DELETE CASCADE,
+    asked TEXT NOT NULL
+  ) STRICT;
+`;
+
 export function schemaVersion(db: DatabaseSync): number {
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
   return row.user_version;
@@ -122,6 +177,7 @@ export function prepareSchema(db: DatabaseSync): void {
   if (version < 2) db.exec(PREFERENCES_TABLE);
   if (version < 3) db.exec(SIGN_IN_TABLES);
   if (version < 4) db.exec(QUESTIONS_TABLE);
+  if (version < 5) db.exec(MEMORY_TABLES);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 

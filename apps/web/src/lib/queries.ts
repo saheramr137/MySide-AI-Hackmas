@@ -1,4 +1,6 @@
 import {
+  AgentStatusSchema,
+  MemoriesResponseSchema,
   MeResponseSchema,
   OrdersResponseSchema,
   PreferencesResponseSchema,
@@ -46,6 +48,19 @@ export const preferencesQuery = queryOptions({
     }
   },
   staleTime: Infinity,
+});
+
+/** What the server has: a model, and a service that understands speech. */
+export const agentStatusQuery = queryOptions({
+  queryKey: ["agent-status"],
+  queryFn: ({ signal }) => apiRequest("/api/agent/status", AgentStatusSchema, { signal }),
+  staleTime: Infinity,
+});
+
+/** What the person has asked MySide to remember. */
+export const memoriesQuery = queryOptions({
+  queryKey: ["memories"],
+  queryFn: ({ signal }) => apiRequest("/api/memory", MemoriesResponseSchema, { signal }),
 });
 
 export const ordersQuery = queryOptions({

@@ -143,7 +143,7 @@ describe("upgrading a database from before the checks", () => {
     );
     const before = contents(db);
     db.exec(
-      "DROP TABLE questions; DROP TABLE preferences; DROP TABLE provider_sessions; DROP TABLE sign_ins; PRAGMA user_version = 1",
+      "DROP TABLE preview_subjects; DROP TABLE memories; DROP TABLE memory_suggestions; DROP TABLE declined_suggestions; DROP TABLE view_decisions; DROP TABLE temporary_views; DROP TABLE questions; DROP TABLE preferences; DROP TABLE provider_sessions; DROP TABLE sign_ins; PRAGMA user_version = 1",
     );
     db.close();
     db = openDatabase(path);
@@ -152,7 +152,7 @@ describe("upgrading a database from before the checks", () => {
     expect(value(db, "SELECT count(*) FROM provider_sessions")).toBe(0);
     expect(value(db, "SELECT count(*) FROM sign_ins")).toBe(0);
     expect(value(db, "SELECT count(*) FROM questions")).toBe(0);
-    expect(value(db, "PRAGMA user_version")).toBe(4);
+    expect(value(db, "PRAGMA user_version")).toBe(5);
     db.close();
   });
 
@@ -175,6 +175,12 @@ describe("upgrading a database from before the checks", () => {
       INSERT INTO preferences VALUES ('user-baker', 2, 6, 'ar');
       INSERT INTO actions VALUES ('user-baker', 'action', '{}', '{}');
       DROP TABLE questions;
+      DROP TABLE preview_subjects;
+      DROP TABLE memories;
+      DROP TABLE memory_suggestions;
+      DROP TABLE declined_suggestions;
+      DROP TABLE view_decisions;
+      DROP TABLE temporary_views;
       PRAGMA user_version = 3;
     `);
     const before = all(db);
@@ -182,7 +188,7 @@ describe("upgrading a database from before the checks", () => {
 
     db = openDatabase(path);
     expect(all(db)).toEqual(before);
-    expect(value(db, "PRAGMA user_version")).toBe(4);
+    expect(value(db, "PRAGMA user_version")).toBe(5);
     expect(value(db, "PRAGMA integrity_check")).toBe("ok");
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     db.exec("INSERT INTO questions VALUES ('asked', 'Only full trays')");

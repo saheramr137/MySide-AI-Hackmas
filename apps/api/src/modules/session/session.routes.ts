@@ -56,7 +56,8 @@ export function sessionRoutes(db: Database, access: Access, secureCookies: boole
   };
 
   router.get("/session/options", (_req, res) => {
-    res.json(SignInOptionsSchema.parse({ demoUsers: demoSignIn ? listDemoUsers(db) : [] }));
+    const demoUsers = demoSignIn ? listDemoUsers(db) : [];
+    res.json(SignInOptionsSchema.parse({ workos: identity !== undefined, demoUsers }));
   });
 
   router.post("/session", async (req, res) => {

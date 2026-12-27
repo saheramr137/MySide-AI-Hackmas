@@ -6,7 +6,9 @@ import { flushSync } from "react-dom";
  */
 export function withViewTransition(update: () => void): void {
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (!("startViewTransition" in document) || reducedMotion) {
+  // Behind an open sheet nobody would see it, and WebKit crashes when both animate.
+  const isCovered = document.querySelector('[role="dialog"]') !== null;
+  if (!("startViewTransition" in document) || reducedMotion || isCovered) {
     update();
     return;
   }

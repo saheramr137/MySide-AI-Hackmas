@@ -2,8 +2,9 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
 import type { MeResponse } from "@myside/contracts";
-import { test as base, type BrowserContext } from "@playwright/test";
+import { expect, test as base, type BrowserContext } from "@playwright/test";
 import { apiPort, vitePort } from "./ports";
+import { startProviders, type Providers } from "./providers";
 
 export { expect } from "@playwright/test";
 
@@ -12,6 +13,10 @@ export interface AppOptions {
   served: "dev-proxy" | "production";
   /** Who is signed in when a test starts. */
   as: MeResponse["role"] | null;
+  /** Whether the agent has a model. Without one it understands set phrases. */
+  hasModel: boolean;
+  /** Whether recordings can become text. */
+  hasSpeech: boolean;
 }
 
 export const signIn = (context: BrowserContext, role: MeResponse["role"]) =>
@@ -20,9 +25,18 @@ export const signIn = (context: BrowserContext, role: MeResponse["role"]) =>
 const SERVER = join(import.meta.dirname, "../../../api/dist/server.js");
 
 /** Starts the real API with a new database for each test, and signs a person in. */
-export const test = base.extend<AppOptions & { api: void }>({
+export const test = base.extend<AppOptions & { api: void; providers: Providers }>({
   served: ["production", { option: true }],
   as: ["owner", { option: true }],
+  hasModel: [false, { option: true }],
+  hasSpeech: [false, { option: true }],
+
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
+  providers: async ({}, use) => {
+    const providers = await startProviders();
+    await use(providers);
+    providers.stop();
+  },
 
   baseURL: async ({ served }, use, { parallelIndex }) => {
     const port = served === "production" ? apiPort(parallelIndex) : vitePort(parallelIndex);
@@ -30,11 +44,18 @@ export const test = base.extend<AppOptions & { api: void }>({
   },
 
   api: [
-    // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
-    async ({}, use, { parallelIndex }) => {
+    async ({ hasModel, hasSpeech, providers }, use, { parallelIndex }) => {
       const port = String(apiPort(parallelIndex));
       const server = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", SERVER], {
-        env: { ...process.env, HOST: "127.0.0.1", PORT: port, DATABASE_PATH: ":memory:" },
+        env: {
+          ...process.env,
+          ...{ HOST: "127.0.0.1", PORT: port, DATABASE_PATH: ":memory:" },
+          // As on a Sprite: a placeholder instead of a key, and the address of a gateway.
+          GEMINI_API_KEY: hasModel ? "placeholder" : "",
+          GOOGLE_GEMINI_BASE_URL: providers.url,
+          DEEPGRAM_API_KEY: "",
+          DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
+        },
         stdio: ["ignore", "pipe", "inherit"],
       });
       const exited = once(server, "exit");
@@ -53,6 +74,12 @@ export const test = base.extend<AppOptions & { api: void }>({
   // Playwright sets up `api` first, because it is automatic.
   context: async ({ context, as }, use) => {
     if (as) await signIn(context, as);
+    // Whatever a test does, the content policy that the server sends must allow all of the app.
+    const blocked: string[] = [];
+    context.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) blocked.push(message.text());
+    });
     await use(context);
+    expect(blocked).toEqual([]);
   },
 });

@@ -37,19 +37,17 @@ to finish.
 - [x] Approve, choose the alternative and cancel all work. Cancelling restores the previous view.
 - [x] A view with a blocking risk cannot be approved.
 - [ ] A recording is transcribed by the real endpoint, in English and Egyptian Arabic.
-- [ ] Proposals, risks and alternatives come from the real agent (A4, A5, A6). They are calculated from
-      live records and the sample is deleted, but a fixed phrase list stands in for the model.
+- [x] Proposals, risks and alternatives come from the real agent (A4, A5, A6), calculated from live records.
 
 ## MS-D01-04 — Workspace APIs and integration
 
 Depends on: MS-D01-03, MS-D03-01, MS-D03-02. Preferences are stored in SQLite by the API
 area ([decision](../architecture.md#decisions)).
 
-- [ ] `GET /api/me`, `GET /api/view`, and `GET` and `PATCH /api/preferences` use the shared contracts and
+- [x] `GET /api/me`, `GET /api/view`, and `GET` and `PATCH /api/preferences` use the shared contracts and
       the API area's session and storage services.
 - [x] `GET /api/view` assesses the saved view again, and the workspace shows a risk that has appeared since.
-- [ ] One user cannot read or change another's view or preferences, with tests (A8, A14).
-      Done for views. Done for preferences in PR #21, with the store of PR #20; neither is merged.
+- [x] One user cannot read or change another's view or preferences, with tests (A8, A14).
 - [x] A stale version is rejected, and the interface offers a way to recover (A10).
 - [x] The web app uses real endpoints; fixtures remain only in tests.
 
@@ -58,9 +56,8 @@ area ([decision](../architecture.md#decisions)).
 Depends on: MS-D01-04. Independent parts are done early; each later screen must keep them passing.
 
 - [x] Sign-in state, an expired session and sign-out are handled.
-- [ ] Personal settings show and change confirmed preferences. Works with the store of PR #20, not merged.
-- [ ] English and Arabic, light and dark, desktop and mobile all work, including mirrored layout (A13).
-      Works on every current screen; stays open until the remaining screens exist.
+- [x] Personal settings show and change confirmed preferences, and show and forget what is remembered.
+- [x] English and Arabic, light and dark, desktop and mobile all work, including mirrored layout (A13).
 - [ ] Automated accessibility checks and a manual keyboard pass find no serious issues. Automated checks
       and a scripted keyboard pass find nothing on current screens; a person's pass is still to do.
 - [x] Each data view handles loading, empty, failed and offline states (A12).
@@ -71,4 +68,4 @@ Depends on: MS-D01-05, MS-D02-06, MS-D03-05.
 
 - [x] End-to-end tests cover the owner and baker demonstration and the generic task view.
 - [x] A1–A14 each have recorded evidence, or a named gap.
-- [ ] CI passes, documentation matches the product, and the demonstration steps are written down.
+- [x] CI passes, documentation matches the product, and the demonstration steps are written down.

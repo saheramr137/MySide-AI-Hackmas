@@ -4,6 +4,15 @@ import { MemorySuggestionSchema } from "./memory.js";
 import { ClockTimeSchema, LocaleSchema, VersionSchema } from "./primitives.js";
 import { WorkspaceIdSchema } from "./view-spec.js";
 
+/** GET /api/agent/status. What this server has, so that the interface promises no more. */
+export const AgentStatusSchema = z.strictObject({
+  /** False when only set phrases are understood. */
+  model: z.boolean(),
+  /** False when requests can only be typed. */
+  speech: z.boolean(),
+});
+export type AgentStatus = z.infer<typeof AgentStatusSchema>;
+
 /** POST /api/agent/transcribe. The request body is the audio itself. */
 export const TranscribeResponseSchema = z.strictObject({ text: z.string().trim().min(1) });
 export type TranscribeResponse = z.infer<typeof TranscribeResponseSchema>;

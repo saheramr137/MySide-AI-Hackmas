@@ -1,8 +1,10 @@
 import { canApply, sumQuantity } from "@myside/contracts";
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { CircleAlert, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { MemorySuggestionCard } from "@/features/memory/memory-suggestion";
 import { DataView } from "@/features/renderer/data-view";
 import { useI18n } from "@/i18n/i18n";
 import { ProposalReview } from "./proposal-review";
@@ -74,7 +76,24 @@ export function Workspace({
       <WorkspaceTitle ref={titleRef}>{title}</WorkspaceTitle>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
         <p role="status">{status()}</p>
-        {!review && !isOriginal && (
+        {!review && state.isTemporary && (
+          <>
+            <Badge>{t.view.temporary}</Badge>
+            <Button
+              variant="link"
+              size="inline"
+              disabled={state.isSaving}
+              onClick={() => {
+                titleRef.current?.focus();
+                state.returnToSaved();
+              }}
+            >
+              <Undo2 aria-hidden className="rtl:-scale-x-100" />
+              {t.view.returnToSaved}
+            </Button>
+          </>
+        )}
+        {!review && !isOriginal && !state.isTemporary && (
           <Button
             variant="link"
             size="inline"
@@ -107,6 +126,11 @@ export function Workspace({
           {state.failed && (
             <div role="alert" className="mt-6">
               <Notice tone="error" icon={CircleAlert} title={t.proposal.failed} />
+            </div>
+          )}
+          {state.habit && (
+            <div className="mt-6">
+              <MemorySuggestionCard isHabit suggestion={state.habit} />
             </div>
           )}
           {current && current.risks.length > 0 && (

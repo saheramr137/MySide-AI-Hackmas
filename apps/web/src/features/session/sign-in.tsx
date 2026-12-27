@@ -1,6 +1,7 @@
 import type { MeResponse } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Info } from "lucide-react";
+import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
@@ -17,13 +18,18 @@ export function SignIn({ onConsider }: SignInProps) {
   const options = useQuery(signInOptionsQuery);
   const signIn = useSignIn();
   const users = options.data?.demoUsers;
+  const hasRealSignIn = options.data?.workos === true;
+  // The server leads back here when a sign-in did not work. Anything but "denied" can be tried again.
+  const outcome = useSearchParams()[0].get("signin");
+  // Until the server answers, nothing claims that this is a demonstration.
+  const text = users && users.length > 0 ? t.session : t.session.signIn;
 
   return (
     <div className="flex w-full max-w-md flex-col gap-8">
-      <title>{`${t.session.title} | MySide AI`}</title>
+      <title>{`${text.title} | MySide AI`}</title>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{t.session.title}</h1>
-        <p className="text-muted-foreground">{t.session.intro}</p>
+        <h1 className="text-2xl font-semibold">{text.title}</h1>
+        <p className="text-muted-foreground">{text.intro}</p>
       </div>
       {options.isPending && (
         <p role="status" className="text-muted-foreground">
@@ -38,7 +44,29 @@ export function SignIn({ onConsider }: SignInProps) {
           </Button>
         </div>
       )}
-      {users?.length === 0 && (
+      {outcome && (
+        <div role="alert">
+          <Notice
+            tone="error"
+            icon={CircleAlert}
+            title={outcome === "denied" ? t.session.signIn.denied : t.session.signIn.failed}
+          >
+            <p>
+              {outcome === "denied" ? t.session.signIn.deniedHelp : t.session.signIn.failedHelp}
+            </p>
+          </Notice>
+        </div>
+      )}
+      {hasRealSignIn && (
+        <Button asChild size="large">
+          {/* A page of the server, which leads to the sign-in service and back. */}
+          <a href="/api/session/sign-in">
+            {t.session.signIn.action}
+            <ArrowRight aria-hidden className="rtl:-scale-x-100" />
+          </a>
+        </Button>
+      )}
+      {users?.length === 0 && !hasRealSignIn && (
         <Notice icon={Info} title={t.session.unavailable}>
           <p>{t.session.unavailableHelp}</p>
         </Notice>

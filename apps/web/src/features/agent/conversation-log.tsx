@@ -1,10 +1,12 @@
-import { canApply, sumQuantity, type PreviewResponse, type Proposal } from "@myside/contracts";
+import { canApply, sumQuantity, type Proposal } from "@myside/contracts";
 import { Check, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Coverage } from "@/components/coverage";
 import { Mark } from "@/components/mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MemorySuggestionCard } from "@/features/memory/memory-suggestion";
+import { RememberedInConversation } from "@/features/memory/remembered";
 import { useI18n } from "@/i18n/i18n";
 import { Suggestions } from "./suggestions";
 import type { Conversation, Outcome, Turn } from "./use-conversation";
@@ -78,6 +80,8 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
     );
   }
 
+  if (reply.phase === "expired") return <p>{t.agent.questionExpired}</p>;
+
   const { response, outcome } = reply;
   switch (response.status) {
     case "question":
@@ -90,7 +94,7 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
             label={t.agent.answers}
             items={response.choices}
             disabled={disabled}
-            onChoose={(choice) => onSend(choice, response.previewId)}
+            onChoose={(choice) => onSend(choice)}
           />
         </>
       );
@@ -106,6 +110,12 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
           />
         </>
       );
+    case "memory":
+      return response.suggestion ? (
+        <MemorySuggestionCard suggestion={response.suggestion} />
+      ) : (
+        <RememberedInConversation />
+      );
     default:
       return <ProposalReply proposal={response} outcome={outcome} />;
   }
@@ -116,7 +126,7 @@ function ProposalReply({
   proposal,
   outcome,
 }: {
-  proposal: Exclude<PreviewResponse, { status: "question" | "failure" }>;
+  proposal: Proposal;
   outcome: Outcome | undefined;
 }) {
   const { t } = useI18n();
@@ -126,6 +136,7 @@ function ProposalReply({
       <p>{useFinding(proposal)}</p>
       <Fact>
         <Coverage simulation={simulation} />
+        {proposal.temporary && <Badge>{t.view.temporary}</Badge>}
         {canApply(proposal.requested) ? (
           <Badge tone="safe">
             <Check aria-hidden />
@@ -141,6 +152,7 @@ function ProposalReply({
       <p className="text-sm text-muted-foreground">
         {outcome ? t.agent.outcome[outcome] : t.agent.reviewing}
       </p>
+      {proposal.memory && <MemorySuggestionCard suggestion={proposal.memory} />}
     </>
   );
 }

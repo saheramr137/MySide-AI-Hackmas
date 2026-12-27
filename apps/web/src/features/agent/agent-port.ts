@@ -1,4 +1,4 @@
-import type { PreviewResponse } from "@myside/contracts";
+import type { PersonalPreviewResponse } from "@myside/contracts";
 
 export interface AgentQuery {
   request: string;
@@ -13,8 +13,10 @@ export interface AgentPort {
   /** Requests a person can start from. */
   examples: string[];
   /** What the agent cannot do yet. The label stays in sight during the whole conversation. */
-  limits?: { label: string; notice: string };
-  preview: (query: AgentQuery, signal: AbortSignal) => Promise<PreviewResponse>;
+  limits?: { label: string; notice: string } | undefined;
+  /** False when it is known that nothing here understands speech, so that nobody records in vain. */
+  canHear?: boolean | undefined;
+  preview: (query: AgentQuery, signal: AbortSignal) => Promise<PersonalPreviewResponse>;
   /** Rejects with `VoiceUnavailableError` when there is no transcription service. */
   transcribe: (recording: Blob, signal: AbortSignal) => Promise<string>;
 }

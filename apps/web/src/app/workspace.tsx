@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet } from "react-router";
 import { createQueryClient } from "@/lib/queries";
 import { SessionGate } from "./session-gate";
@@ -10,7 +10,9 @@ export function Workspace() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionGate>
-        <Outlet />
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </SessionGate>
     </QueryClientProvider>
   );

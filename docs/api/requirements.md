@@ -6,8 +6,7 @@ Read from the linked official pages on 2026-12-27 for MS-D03-01. What has been t
 
 ## State of each requirement
 
-On 2026-12-27, on a private Sprite. The code is on open branches, not on `main`: see the
-[integration plan](../INTEGRATION.md).
+On 2026-12-27, on a private Sprite, with an earlier version than the one on `main`.
 
 | Requirement            | State                                                                                                                                    |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

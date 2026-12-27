@@ -1,4 +1,5 @@
 import type { ViewResponse } from "@myside/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { CloudOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/notice";
@@ -10,6 +11,7 @@ import type { Dataset } from "@/features/renderer/dataset";
 import { useReview } from "@/features/workspace/use-review";
 import { Workspace } from "@/features/workspace/workspace";
 import { useI18n } from "@/i18n/i18n";
+import { agentStatusQuery } from "@/lib/queries";
 import { AppShell } from "./app-shell";
 
 interface DatasetPageProps {
@@ -25,7 +27,7 @@ interface DatasetPageProps {
 
 export function DatasetPage({ view, dataset, brief, offline, renderAction }: DatasetPageProps) {
   const i18n = useI18n();
-  const agent = createApiAgent(view.workspace, i18n);
+  const agent = createApiAgent(view.workspace, i18n, useQuery(agentStatusQuery).data);
   const state = useReview(view, dataset);
   const conversation = useConversation(agent, state.propose);
   const panel = <AgentPanel agent={agent} conversation={conversation} />;

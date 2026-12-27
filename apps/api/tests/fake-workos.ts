@@ -30,6 +30,8 @@ export async function startFakeWorkOS() {
   const strangerKeys = newKeys();
   const codes = new Map<string, { member: Member; challenge: string }>();
   const sessions = new Map<string, Member>();
+  /** The refresh token that each session accepts now. WorkOS replaces it whenever it is used. */
+  const refreshTokens = new Map<string, string>();
   const state = {
     /** Seconds until new access tokens expire. */
     tokenLife: 300,
@@ -60,7 +62,9 @@ export async function startFakeWorkOS() {
     if (body.client_secret !== API_KEY) return refused;
     let sessionId: string;
     if (body.grant_type === "refresh_token") {
-      sessionId = body.refresh_token ?? "";
+      const token = body.refresh_token ?? "";
+      sessionId = token.split("/")[0] ?? "";
+      if (refreshTokens.get(sessionId) !== token) return refused;
     } else {
       const issued = codes.get(body.code ?? "");
       codes.delete(body.code ?? "");
@@ -73,13 +77,15 @@ export async function startFakeWorkOS() {
     }
     const member = sessions.get(sessionId);
     if (!member) return refused;
+    const refreshToken = `${sessionId}/${randomUUID()}`;
+    refreshTokens.set(sessionId, refreshToken);
     const user = {
       ...{ object: "user", id: member.id, email: `${member.id}@example.com`, email_verified: true },
       ...{ first_name: member.firstName, last_name: null, metadata: {} },
     };
     const answer = {
       ...{ user, organization_id: member.organizationId ?? ORGANIZATION_ID },
-      ...{ access_token: accessToken(sessionId, member), refresh_token: sessionId },
+      ...{ access_token: accessToken(sessionId, member), refresh_token: refreshToken },
     };
     return { status: 200, body: JSON.stringify(answer) };
   }

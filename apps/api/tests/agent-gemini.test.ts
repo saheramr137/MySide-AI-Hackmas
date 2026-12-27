@@ -61,7 +61,7 @@ const use =
       ],
       usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 40 },
     });
-const propose = (view: unknown) => use("propose_view", { view });
+const propose = (view: unknown) => use("propose_view", { view, asked: [] });
 const ask = (question = HOW_MANY, choices: string[] = []) =>
   use("ask_question", { question, choices });
 const refuse = (status: number, details: unknown[] = []): Reply => {
@@ -417,6 +417,10 @@ describe("when Gemini fails", () => {
           role: "baker",
           currentView: null,
           situation: { orders: [], tasks: [], clock: DEMO_CLOCK, ovenCapacity: 6 },
+          personal: {
+            memories: [],
+            settings: { version: 0, preferences: { ovenCapacity: null, locale: null } },
+          },
         },
         new AbortController().signal,
       );

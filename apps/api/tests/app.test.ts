@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiErrorResponseSchema, OrdersResponseSchema } from "@myside/contracts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { startServer, type Client, type TestServer } from "./server.js";
+
+const INLINE = "document.title;";
 
 describe("API", () => {
   let server: TestServer;
@@ -71,7 +74,10 @@ describe("serving the built web app", () => {
     dir = await mkdtemp(join(tmpdir(), "myside-web-"));
     await mkdir(join(dir, "assets"));
     await writeFile(join(dir, "assets", "app-1a2b.js"), "export default 1;\n".repeat(500));
-    await writeFile(join(dir, "index.html"), "<!doctype html><title>shell</title>");
+    await writeFile(
+      join(dir, "index.html"),
+      `<!doctype html><title>shell</title><script>${INLINE}</script>`,
+    );
     server = await startServer({ webDistDir: dir });
     ({ url } = server);
   });
@@ -109,10 +115,17 @@ describe("serving the built web app", () => {
     expect(shell.headers.get("cache-control")).toBe("public, max-age=0");
   });
 
+  test("a page may run only the app's own files and the script written in it", async () => {
+    const policy = (await fetch(url)).headers.get("content-security-policy");
+    const hash = createHash("sha256").update(INLINE).digest("base64");
+    expect(policy).toContain(`script-src 'self' 'sha256-${hash}';`);
+    expect(policy).toContain("default-src 'self';");
+  });
+
   test("no page or answer can be shown inside another site", async () => {
     for (const path of ["/", "/api/health", "/api/orders"]) {
       const { headers } = await fetch(url + path, { headers: { accept: "text/html" } });
-      expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+      expect(headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
       expect(headers.get("x-content-type-options")).toBe("nosniff");
     }
   });

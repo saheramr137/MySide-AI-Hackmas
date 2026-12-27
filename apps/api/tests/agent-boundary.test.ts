@@ -98,6 +98,10 @@ describe("an interpreter that cannot be relied on", () => {
           role: "baker",
           currentView: null,
           situation: { orders: [], tasks: [], clock: "16:40", ovenCapacity: null },
+          personal: {
+            memories: [],
+            settings: { version: 0, preferences: { ovenCapacity: null, locale: null } },
+          },
         },
         new AbortController().signal,
       );
@@ -158,6 +162,10 @@ describe("answering a question", () => {
     expect(seen).toEqual([
       { request: "This", workspace: "orders", locale: "en" },
       {
+        personal: {
+          memories: [],
+          settings: { version: 0, preferences: { ovenCapacity: null, locale: null } },
+        },
         role: "baker",
         currentView: null,
         followUp: { request: "Help", question: "Which?" },

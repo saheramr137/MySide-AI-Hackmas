@@ -24,6 +24,16 @@ export const en = {
       "Demo accounts work only on the computer that runs MySide, because they need no password.",
     signOut: (name: string) => `Sign out ${name}`,
     home: "MySide home",
+    signIn: {
+      title: "Sign in to MySide",
+      intro:
+        "Everyone works on the same records. Your account decides what you can do, and your view is yours alone.",
+      action: "Continue to sign in",
+      failed: "Signing in didn't work.",
+      failedHelp: "Nothing was changed. You can try again.",
+      denied: "This account has no access to MySide.",
+      deniedHelp: "Ask the owner to add you, or sign in with another account.",
+    },
   },
   settings: {
     title: "Settings",
@@ -49,6 +59,15 @@ export const en = {
       cleared: "Saved. No oven size is set.",
       unavailable: "Your oven size can't be saved yet.",
       unavailableHelp: "This server doesn't store personal preferences.",
+    },
+    reset: {
+      title: "Start the demonstration again",
+      hint: "Everyone's screens return to the first example orders and tasks. What people confirmed in their settings is kept.",
+      start: "Reset the example records",
+      confirm: "Reset for everyone",
+      cancel: "Cancel",
+      done: "Done. The example records are back at their start.",
+      failed: "That didn't work. Try again.",
     },
   },
   landing: {
@@ -146,7 +165,39 @@ export const en = {
       note: "A proposal for early pilots, not a subscription you can buy. Nothing here takes a payment.",
     },
     status:
-      "MySide is an early prototype that runs on made-up records. No AI model is connected yet, so the agent answers a small set of example requests.",
+      "MySide is an early prototype that runs on made-up records. On a server without an AI model, the agent answers a small set of example requests.",
+  },
+  memory: {
+    title: "What MySide remembers",
+    hint: "Only what you confirmed. It fills in what a request leaves open, and never hides a warning.",
+    loading: "Loading what MySide remembers…",
+    notLoaded: "What MySide remembers could not be loaded.",
+    empty: "Nothing yet. Tell the agent how you like to work, and confirm it.",
+    list: "This is what you asked MySide to remember.",
+    manage: "Open settings",
+    ask: "Remember this from now on?",
+    askForget: "Forget this?",
+    habit: "You keep choosing this. Remember it?",
+    remember: "Remember",
+    forget: "Forget",
+    notNow: "Not now",
+    remembered: "Remembered. You can change this in settings.",
+    forgotten: "Forgotten.",
+    declined: "Nothing was saved.",
+    gone: "Something changed since this was suggested. Ask again.",
+    failed: "That couldn't be saved. Try again.",
+    prefers: (choice: string) => `Prefer ${choice}`,
+    forgets: (choice: string) => `Stop preferring ${choice}`,
+    forgetThis: (what: string) => `Forget: ${what}`,
+    replaces: (choice: string) => `Replaces ${choice}`,
+    everywhere: "In every workspace",
+    inWorkspace: (name: string) => `In ${name}`,
+    onlyWhen: "Only for:",
+    oven: (count: string | null) => (count ? `Oven size: ${count}` : "No oven size"),
+    language: (locale: "en" | "ar" | null) =>
+      locale === null
+        ? "No language of your own"
+        : `Language: ${{ en: "English", ar: "Arabic" }[locale]}`,
   },
   theme: { useLight: "Use light theme", useDark: "Use dark theme" },
   agent: {
@@ -158,7 +209,7 @@ export const en = {
     promise:
       "Describe a view in your own words. It's tried on your records first, and nothing changes until you keep it.",
     limits: {
-      label: "No AI model yet",
+      label: "No AI model here",
       notice:
         "The agent understands set phrases like these. What it shows is calculated from your live records.",
     },
@@ -178,6 +229,7 @@ export const en = {
     retry: "Try again",
     asked: "You asked:",
     thinking: "Trying it on your records…",
+    questionExpired: "That question is too old to answer. Send your whole request again.",
     unreachable: "MySide couldn't reach the agent. Your request is saved here.",
     examples: "Try asking",
     answers: "Choose one, or type your answer",
@@ -213,8 +265,7 @@ export const en = {
     unsupported: "This browser can't record audio. Type your request instead.",
     missing: "No microphone was found. Connect one, or type your request.",
     failed: "That recording didn't work. Try again, or type your request.",
-    unavailable:
-      "Voice requests aren't connected yet, so your recording was discarded. Type your request instead.",
+    unavailable: "Voice requests aren't connected on this server. Type your request instead.",
   },
   view: {
     showing: (view: string) => `Current view: ${view}.`,
@@ -229,6 +280,8 @@ export const en = {
       `${shown} of ${total} visible${hidden ? ` — ${hidden} hidden` : ""}`,
     actions: "Actions",
     hidden: "Hidden by this view",
+    temporary: "Only for now",
+    returnToSaved: "Back to my view",
     full: "Full",
     free: (count: string) => `${count} free`,
     timeLeft: (left: number, format: Format) =>
@@ -260,6 +313,8 @@ export const en = {
     repeat: "Preview again",
     failed: "MySide couldn't save that. Your view is unchanged. Try again.",
     keep: "Keep this view",
+    useForNow: "Use for now",
+    temporaryNote: "Your saved view stays as it is.",
     keepHiding: (hidden: string) => `Keep with ${hidden} hidden`,
     showSafer: "Show the safer version",
     showProposed: "Show the proposed view",
