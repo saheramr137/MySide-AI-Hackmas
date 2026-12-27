@@ -44,9 +44,9 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
           >
             <span aria-hidden className="mb-3 flex flex-wrap-reverse justify-end gap-1 ps-3">
               {open.map(
-                (order, series) =>
+                (order) =>
                   order.pickupTime === time && (
-                    <Cookies key={order.id} count={left(order)} series={series} />
+                    <Cookies key={order.id} count={left(order)} series={orders.indexOf(order)} />
                   ),
               )}
             </span>

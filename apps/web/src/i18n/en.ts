@@ -9,7 +9,8 @@ export const en = {
   nav: { label: "Workspaces" },
   session: {
     title: "Choose an account",
-    intro: "Everyone works on the same orders. Each account has its own view and permissions.",
+    intro:
+      "Everyone works on the same orders. Each account has its own view and permissions. These demo accounts need no password.",
     loading: "Loading accounts…",
     accounts: "Demo accounts",
     roles: { owner: "Owner", baker: "Baker" },
@@ -22,6 +23,7 @@ export const en = {
     unavailableHelp:
       "Demo accounts work only on the computer that runs MySide, because they need no password.",
     signOut: (name: string) => `Sign out ${name}`,
+    home: "MySide home",
   },
   settings: {
     title: "Settings",
@@ -267,6 +269,9 @@ export const en = {
             : `Next pickup in ${minutes(left, format)}.`
       }`,
     allBaked: "Everything is baked.",
+    cookiesFor: (cookies: string, customer: string) => `${cookies} for ${customer}`,
+    justBaked: (what: string) => `Just baked: ${what}.`,
+    justBakedHelp: "The shared orders are updated for everyone. Each person keeps their own view.",
     schedule: "Upcoming pickups",
     now: "Now",
     record: "Customer",

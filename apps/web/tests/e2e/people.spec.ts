@@ -16,7 +16,8 @@ test.describe("without a session", () => {
   test("the app asks who is there, and nothing of one person is left for the next", async ({
     page,
   }) => {
-    await page.goto("/orders");
+    await page.goto("/");
+    await page.getByRole("link", { name: "Open the workspace" }).first().click();
     await expect(page.getByRole("table")).toHaveCount(0);
     await page.getByRole("button", { name: /^Baker/ }).click();
     await ask(page, "trays of 6");
@@ -68,9 +69,17 @@ test.describe("the baker", () => {
     await page.getByRole("button", { name: "Record as baked" }).click();
     await expect(trays(page)).toHaveCount(2);
     await expect(page.getByRole("heading", { name: "Orders", level: 1 })).toBeFocused();
+    const justBaked = "Just baked: 4 cookies for Sarah and 2 cookies for John.";
+    await expect(page.getByText(justBaked)).toBeVisible();
+    // John's cookies keep their color, although Sarah's are no longer there.
+    await expect(
+      page.getByRole("list", { name: "Trays" }).locator(".bg-unit-2").first(),
+    ).toBeVisible();
+    await expect(page.locator(".bg-unit-1")).toHaveCount(0);
 
     // Sarah's order is finished, and John's has two of its ten.
     await expect(row(owner, "John")).toContainText("2 of 10", { timeout: 10_000 });
+    await expect(owner.getByText(justBaked)).toBeVisible();
     await expect(owner.getByRole("button", { name: "Mark as baked" })).toHaveCount(0);
     await ownerContext.close();
   });

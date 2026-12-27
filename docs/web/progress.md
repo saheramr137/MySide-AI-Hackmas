@@ -15,12 +15,22 @@ preferences (PR #11) and tick their boxes.
 | MS-D01-05 | Blocked     | Same branches: sign-in, sessions, offline and settings; saving waits for the store               |
 | MS-D01-06 | In progress | Same branch: end-to-end tests and [demonstration steps](../demo.md)                              |
 
+## MS-D01-06 — Demonstration path
+
+On `feature/ms-d01-06-demo-experience`, stacked on PR #11 (2026-12-27).
+
+- Landing page to workspace in two choices. Sign-in has the landing page's identity and shows each account's view.
+- A recorded tray is named for everyone who has the orders open. Unit and browser tests cover both people.
+- An order keeps its color after others finish; before, John's cookies changed color when Sarah's were done.
+- Reset is still manual ([steps](../demo.md)). The endpoint is proposed to the API area on PR #8; no button until it exists.
+
 ## Blockers
 
 | Blocked                                       | Needs                                                                                                                                                                     | From     |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | Merging the integration branch                | Agreement on PR #8, recorded there                                                                                                                                        | API      |
 | Saving preferences and personal settings, A14 | A SQLite preference store. The [interface](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8107583546) is on PR #8, the endpoints and page on PR #11 | API      |
+| Resetting the demonstration from the app      | A reset endpoint, proposed on PR #8                                                                                                                                       | API      |
 | Interpretation of free requests               | A model provider and account (MS-D02-04)                                                                                                                                  | Team, AI |
 | Transcription                                 | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                  | API      |
 | Sign-in on a public address                   | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                           | API      |

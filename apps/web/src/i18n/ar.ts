@@ -15,7 +15,8 @@ export const ar: Messages = {
   nav: { label: "مساحات العمل" },
   session: {
     title: "اختر حسابًا",
-    intro: "يعمل الجميع على الطلبات نفسها، ولكل حساب عرضه وصلاحياته.",
+    intro:
+      "يعمل الجميع على الطلبات نفسها، ولكل حساب عرضه وصلاحياته. لا تحتاج هذه الحسابات التجريبية إلى كلمة مرور.",
     loading: "جارٍ تحميل الحسابات…",
     accounts: "حسابات تجريبية",
     roles: { owner: "المالك", baker: "الخباز" },
@@ -28,6 +29,7 @@ export const ar: Messages = {
     unavailableHelp:
       "تعمل الحسابات التجريبية على الجهاز الذي يشغّل MySide فقط، لأنها لا تحتاج إلى كلمة مرور.",
     signOut: (name) => `تسجيل خروج ${name}`,
+    home: "الصفحة الرئيسية لـ MySide",
   },
   settings: {
     title: "الإعدادات",
@@ -264,6 +266,9 @@ export const ar: Messages = {
             : `الاستلام التالي بعد ${minutes(left, format)}.`
       }`,
     allBaked: "تم خبز كل الطلبات.",
+    cookiesFor: (cookies, customer) => `${cookies} لـ ${customer}`,
+    justBaked: (what) => `تم خبز: ${what}.`,
+    justBakedHelp: "تحدّثت الطلبات المشتركة لدى الجميع، ويبقى لكل شخص عرضه.",
     schedule: "مواعيد الاستلام القادمة",
     now: "الآن",
     record: "العميل",
