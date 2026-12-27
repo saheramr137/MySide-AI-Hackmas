@@ -91,6 +91,9 @@ function browser(target = server) {
     },
   };
 }
+/** Every failure leads back to the app, in the same way and without any detail. */
+const FAILED = { status: 302, location: "/orders?signin=failed" };
+const DENIED = { status: 302, location: "/orders?signin=denied" };
 const code = ({ body }: { body: unknown }) => (body as { error: { code: string } }).error.code;
 const count = (table: string) =>
   server.db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number };
@@ -137,16 +140,16 @@ describe("signing in", () => {
     const victim = browser();
     const callback = await victim.begin(layla);
     const attacker = browser();
-    expect(await attacker.get(callback)).toMatchObject({ status: 400 });
+    expect(await attacker.get(callback)).toMatchObject(FAILED);
     // An attacker who has begun their own sign-in cannot use it for this one either.
     await attacker.begin(ziad);
-    expect((await attacker.get(callback)).status).toBe(400);
+    expect(await attacker.get(callback)).toMatchObject(FAILED);
     expect(count("sessions").n).toBe(0);
 
     const stateCookie = victim.cookies.get(STATE) ?? "";
-    expect((await victim.get(callback)).status).toBe(302);
+    expect((await victim.get(callback)).location).toBe("/orders");
     victim.cookies.set(STATE, stateCookie);
-    expect((await victim.get(callback)).status).toBe(400);
+    expect(await victim.get(callback)).toMatchObject(FAILED);
     expect(count("sessions").n).toBe(1);
   });
 
@@ -156,7 +159,7 @@ describe("signing in", () => {
       const person = browser();
       await person.begin(layla);
       const res = await person.get(`/api/session/callback${query}`);
-      expect([res.status, code(res)]).toEqual([400, "BAD_REQUEST"]);
+      expect(res).toMatchObject(FAILED);
       expect(workos.state.tokenRequests).toBe(0);
       expect(count("sessions").n).toBe(0);
     },
@@ -166,7 +169,7 @@ describe("signing in", () => {
     const person = browser();
     const callback = await person.begin(layla);
     server.db.prepare("UPDATE sign_ins SET expires_at = ?").run(Date.now() - 1);
-    expect((await person.get(callback)).status).toBe(400);
+    expect(await person.get(callback)).toMatchObject(FAILED);
   });
 
   test("the browser always goes to the workspace, whatever address it asks for", async () => {
@@ -191,8 +194,8 @@ describe("signing in", () => {
     const person = browser();
     const callback = (await person.begin(layla)).replace(/code=[^&]+/, "error=access_denied");
     const res = await person.get(`${callback}&error_description=<script>`);
-    expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
-    expect(JSON.stringify(res.body)).not.toContain("script");
+    expect(res).toMatchObject(FAILED);
+    expect(JSON.stringify(res)).not.toMatch(/script|access_denied/);
     expect(count("sessions").n).toBe(0);
   });
 });
@@ -204,8 +207,7 @@ describe("who may sign in", () => {
     ["another organization", { role: "owner", organizationId: "org_other" }],
   ])("not someone with %s", async (_name, change) => {
     const person = browser();
-    const res = await person.signIn({ ...layla, ...change });
-    expect([res.status, code(res)]).toEqual([403, "FORBIDDEN"]);
+    expect(await person.signIn({ ...layla, ...change })).toMatchObject(DENIED);
     expect(person.cookies.size).toBe(0);
     expect([count("sessions").n, count("users").n]).toEqual([0, 2]);
     expect(workos.state.revoked).toHaveLength(1);
@@ -264,7 +266,7 @@ describe("a session", () => {
     workos.state.tokenLife = -60;
     const person = browser();
     // A token that has expired already cannot prove who signed in.
-    expect((await person.signIn(layla)).status).toBe(503);
+    expect(await person.signIn(layla)).toMatchObject(FAILED);
 
     workos.state.tokenLife = 1;
     await person.signIn(layla);
@@ -352,8 +354,7 @@ describe("answers from WorkOS that cannot be trusted", () => {
   ])("%s: no session, and a safe error", async (_name, breakIt) => {
     breakIt();
     const person = browser();
-    const res = await person.signIn(layla);
-    expect([res.status, code(res)]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
+    expect(await person.signIn(layla)).toMatchObject(FAILED);
     expect(count("sessions").n).toBe(0);
     expect(inspect(log.mock.calls, { depth: 9 })).not.toMatch(/sk_test|eyJ|secret/);
   });
@@ -361,9 +362,21 @@ describe("answers from WorkOS that cannot be trusted", () => {
   test("a code that WorkOS refuses creates no session", async () => {
     const person = browser();
     const callback = (await person.begin(layla)).replace(/code=[^&]+/, "code=guessed");
-    expect((await person.get(callback)).status).toBe(401);
+    expect(await person.get(callback)).toMatchObject(FAILED);
     expect(count("sessions").n).toBe(0);
   });
+});
+
+test("a failure of our own while signing in is logged and leads back to the app too", async () => {
+  const person = browser();
+  const callback = await person.begin(layla);
+  server.db.exec(`CREATE TRIGGER fail BEFORE INSERT ON sessions
+    BEGIN SELECT RAISE(ABORT, 'broken storage'); END`);
+  const res = await person.get(callback);
+  expect(res).toMatchObject(FAILED);
+  expect(person.cookies.size).toBe(0);
+  expect(JSON.stringify(res)).not.toContain("broken");
+  expect(inspect(log.mock.calls)).toContain("broken storage");
 });
 
 describe("requests from other sites", () => {

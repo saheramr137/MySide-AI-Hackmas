@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { createApp } from "./app.js";
 import { allowsDemoSignIn, loadEnv } from "./config/env.js";
 import { openDatabase } from "./infrastructure/database.js";
+import { stopServer } from "./infrastructure/stop.js";
+import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
@@ -27,11 +29,18 @@ const identity =
   });
 if (!identity && !demoSignIn) console.warn("Nobody can sign in: WorkOS is not configured");
 
+const { DEEPGRAM_CONNECTOR_URL, DEEPGRAM_API_KEY } = env;
+const transcribe =
+  DEEPGRAM_CONNECTOR_URL || DEEPGRAM_API_KEY
+    ? deepgram({ baseUrl: DEEPGRAM_CONNECTOR_URL ?? DEEPGRAM_URL, apiKey: DEEPGRAM_API_KEY })
+    : undefined;
+
 const app = createApp({
   db,
   demoSignIn,
   identity: identity ?? undefined,
   origin: signIn?.APP_URL,
+  transcribe,
   preferences: sqlitePreferences(db),
   webDistDir,
 });
@@ -42,11 +51,11 @@ const server = app.listen(PORT, HOST, (error) => {
   );
 });
 
+let stopping = false;
 function shutdown(): void {
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
+  if (stopping) return;
+  stopping = true;
+  void stopServer(server, db).then(() => process.exit(0));
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

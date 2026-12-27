@@ -1,23 +1,47 @@
 # API and integrations progress
 
-**Next:** MS-D03-01. Begin with the requirements check, because it can change the deployment plan.
+**Next:** try sign-in with a real WorkOS account and transcription through a real connector on a Sprite, following
+[deployment](deployment.md). Both need the project owner's accounts. Nothing below is on `main` yet.
 
-| Task      | Status  | Branch |
-| --------- | ------- | ------ |
-| MS-D03-01 | Planned |        |
-| MS-D03-02 | Planned |        |
-| MS-D03-03 | Planned |        |
-| MS-D03-04 | Planned |        |
-| MS-D03-05 | Planned |        |
-| MS-D03-06 | Planned |        |
+| Task      | Status      | Branch                                   | What is left                                                      |
+| --------- | ----------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| MS-D03-01 | Implemented | `feature/backend-reliability-and-auth`   | The requirements page, on `feature/ms-d03-01-requirements`        |
+| MS-D03-02 | Implemented | `feature/ms-d03-02-sign-in-result`       | A real WorkOS account, and confirming the roles                   |
+| MS-D03-03 | Verified    | `feature/ms-d03-03-execution-completion` |                                                                   |
+| MS-D03-04 | Implemented | `feature/ms-d03-04-agent-endpoints`      | Real speech in both languages. Understanding free text: MS-D02-04 |
+| MS-D03-05 | In progress | `feature/ms-d03-05-deployment-readiness` | Everything that needs a Sprite. Box and reports need a decision   |
+| MS-D03-06 | In progress | `feature/ms-d03-06-verification`         | The same checks on the deployed application                       |
 
-## Useful starting points
+## State of each integration
 
-- `GET /api/orders` currently returns an in-memory fixture with no authentication, from
-  `apps/api/src/modules/orders`. It is safe only because the data is synthetic.
-- Request and response schemas for every planned endpoint, with rules and examples:
-  [contracts](../contracts.md).
-- Errors: `apps/api/src/middleware/errors.ts`. Environment: `apps/api/src/config/env.ts`.
+| Integration            | State                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                              |
+| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**            |
+| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account** |
+| Sprites and connectors | Steps written from the official documentation. **Never run on a Sprite**                             |
+| AI model               | Absent. Requests are understood by the fixed phrases in `phrases.ts`, which are not AI               |
+| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                     |
+
+## Requests to other areas
+
+**AI**
+
+- `Interpreter` has no place for the question that a request answers. The server checks `answersPreviewId`, but the
+  interpreter sees only the new words. Proposed addition to `InterpreterContext`: `answering: { request, question } | null`.
+  The original request would then also be stored with its preview. It is not stored now, because nothing reads it.
+- An interpreter that throws, takes over 60 seconds or answers in another shape becomes `PROVIDER_UNAVAILABLE`. It is never
+  called twice. Only the error's name is logged.
+
+**Web**
+
+- `people.spec.ts:125` is corrected on PR #11, and PR #21 tests the real preference store. Both are still to be merged.
+- A failed sign-in now returns to `/orders?signin=failed`, or `/orders?signin=denied` for an account without access, where trying
+  again does not help. Any other value should be treated as a failure.
+- The sign-in button needs to know whether real sign-in is available. Proposed addition to `SignInOptionsSchema`, to be agreed
+  before either side builds it: `workos: z.boolean()`. The button opens `/api/session/sign-in`.
+- A reset button needs a request schema in `packages/contracts`. `resetDemonstration` is ready to be called by such an
+  endpoint; until then the reset is a command.
 
 ## Verification evidence
 
@@ -72,8 +96,18 @@ To try it, set the variables in `.env.example`, and in the WorkOS dashboard:
 2. Roles: create `owner` and `baker`. The default role `member` has no access.
 3. Create one organization, add each person to it with one of these roles, and use its ID.
 
-Needed from the Web area: a button that opens `/api/session/sign-in` when there are no demo accounts. A failed
-callback answers with a JSON error, so a page for it has to be agreed as well.
+Preview, speech and operations, on the branches above (2026-12-27).
+
+| Check                                  | Result                                                                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                        | Passed: 49 contract, 256 API and 58 web tests                                                                                 |
+| `npm run test:e2e`                     | 70 passed, and the same 2 failed: `people.spec.ts:125`, in both ways of serving                                               |
+| A1 to A8, A10 and A14 over HTTP        | `acceptance.test.ts`, `workflow.test.ts` and `preference-store.test.ts`                                                       |
+| Interpreter answers and questions      | `agent-boundary.test.ts`: 11 malformed answers, thrown errors, no answer, and another person's, workspace's or old question   |
+| Speech                                 | `transcribe.test.ts`: real HTTP to a stand-in, 8 kinds of provider failure, and cancelling                                    |
+| Built server, one-off                  | 21 of 21: restart after a hard stop, reset while running, production without sign-in, partial configuration                   |
+| Browser, one-off, both ways of serving | 16 of 16: the oven size survives a reload and a restart, and a recording from the browser becomes text that can be edited     |
+| Two servers on one file, one-off       | 150 rounds of 8 simultaneous completions with 2 action IDs, each round reset: one action counted every time. 95% within 17 ms |
 
 ## Decisions
 
@@ -84,3 +118,8 @@ callback answers with a JSON error, so a page for it has to be agreed as well.
   members of one configured organization may sign in. Anyone else is refused.
 - 2026-12-27: a saved view that is unreadable or belongs to another workspace is shown as the original view, with
   its stored version, so that the person can restore or replace it. Reading never changes it.
+- 2026-12-27: a preview is tied to the view that was interpreted, not to the one saved when the answer arrives. If they
+  differ, it cannot be applied. A question can be answered more than once, so that a failed answer can be retried.
+- 2026-12-27: speech uses Deepgram's multilingual `nova-3` with hints for English and Arabic. Its language detection does not
+  know Arabic. Without a connector or a key, the endpoint does not exist and the app offers typing.
+- 2026-12-27: resetting raises every version instead of returning it to 1, and keeps past actions, sign-ins and preferences.

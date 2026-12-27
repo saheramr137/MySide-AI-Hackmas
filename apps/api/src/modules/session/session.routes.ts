@@ -1,5 +1,5 @@
 import { DemoSignInRequestSchema, MeResponseSchema, SignInOptionsSchema } from "@myside/contracts";
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
@@ -23,6 +23,14 @@ import {
 export const CALLBACK_PATH = "/api/session/callback";
 /** Always the same page: an address taken from the request could lead to another site. */
 const AFTER_SIGN_IN = "/orders";
+
+/** The browser is on a page of its own here, so a failure also leads back to the app, which explains it. */
+function afterFailure(error: unknown): string {
+  if (!(error instanceof HttpError)) console.error(error);
+  // Trying again helps with everything except an account that has no access.
+  const isDenied = error instanceof HttpError && error.code === "FORBIDDEN";
+  return `${AFTER_SIGN_IN}?signin=${isDenied ? "denied" : "failed"}`;
+}
 
 const CallbackSchema = z.object({ code: z.string().min(1), state: z.string().min(1) });
 
@@ -70,13 +78,23 @@ export function sessionRoutes(db: Database, access: Access, secureCookies: boole
 
   router.get("/session/callback", async (req, res) => {
     const provider = requireProvider();
+    try {
+      await finishSignIn(provider, req, res);
+    } catch (error) {
+      res.redirect(afterFailure(error));
+      return;
+    }
+    res.redirect(AFTER_SIGN_IN);
+  });
+
+  async function finishSignIn(provider: IdentityProvider, req: Request, res: Response) {
     const expected = readCookie(req, names.signIn);
     res.clearCookie(names.signIn, cookie);
     const { state } = req.query;
     // The cookie proves that this browser began the sign-in. The stored verifier works only once.
     const codeVerifier =
       typeof state === "string" && state === expected ? takeSignIn(db, state) : undefined;
-    if (!codeVerifier) throw new HttpError("BAD_REQUEST", "This sign-in is not valid. Start again");
+    if (!codeVerifier) throw new HttpError("BAD_REQUEST", "This sign-in is not valid");
     if (req.query.error !== undefined) {
       throw new HttpError("UNAUTHENTICATED", "Signing in was not completed");
     }
@@ -87,8 +105,7 @@ export function sessionRoutes(db: Database, access: Access, secureCookies: boole
     const token = startProviderSession(db, person, session);
     if (previous) await endSession(db, access, previous);
     res.cookie(names.session, token, { ...cookie, maxAge: SESSION_HOURS * 3_600_000 });
-    res.redirect(AFTER_SIGN_IN);
-  });
+  }
 
   router.delete("/session", async (req, res) => {
     const token = readCookie(req, names.session);

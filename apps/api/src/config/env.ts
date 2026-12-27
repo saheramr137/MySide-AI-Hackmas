@@ -36,11 +36,38 @@ const SignInSchema = z.object({
   WORKOS_ORGANIZATION_ID: z.string().startsWith("org_"),
 });
 
-export type Env = z.infer<typeof EnvSchema> & {
-  NODE_ENV: string | undefined;
-  /** Null when none of its variables is set. */
-  signIn: z.infer<typeof SignInSchema> | null;
-};
+/**
+ * On a Sprite, a connector holds the key and the server knows only its address. Elsewhere the key itself
+ * is needed. Recordings are private, so plain HTTP is only for the Sprites network and this machine.
+ */
+const SpeechSchema = z
+  .object({
+    DEEPGRAM_CONNECTOR_URL: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .refine((value) => {
+          if (!URL.canParse(value)) return false;
+          const { protocol, hostname, search, hash, username } = new URL(value);
+          const isPrivate = hostname === "sprite.internal" || isLoopback(hostname);
+          const isSafe = protocol === "https:" || (protocol === "http:" && isPrivate);
+          return isSafe && !search && !hash && !username;
+        })
+        .optional(),
+    ),
+    DEEPGRAM_API_KEY: z.preprocess(emptyAsUnset, z.string().min(20).optional()),
+  })
+  .refine((speech) => !(speech.DEEPGRAM_CONNECTOR_URL && speech.DEEPGRAM_API_KEY), {
+    message: "Use a connector or a key, not both",
+    path: ["DEEPGRAM_API_KEY"],
+  });
+
+export type Env = z.infer<typeof EnvSchema> &
+  z.infer<typeof SpeechSchema> & {
+    NODE_ENV: string | undefined;
+    /** Null when none of its variables is set. */
+    signIn: z.infer<typeof SignInSchema> | null;
+  };
 
 /** Fails fast at startup. The message names variables but never prints their values. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -48,6 +75,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const wantsSignIn = Object.keys(SignInSchema.shape).some((name) => source[name]);
   return {
     ...parse(EnvSchema, source),
+    ...parse(SpeechSchema, source),
     NODE_ENV: source.NODE_ENV,
     signIn: wantsSignIn ? parse(SignInSchema, source) : null,
   };
