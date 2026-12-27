@@ -10,12 +10,13 @@ for Deepgram.
 
 ## Needed first
 
-| What                                                      | Who provides it | Notes                                                                        |
-| --------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------- |
-| Fly.io organization, `flyctl` 0.5.34 or later             | Project owner   | The owner approves any cost first                                            |
-| Deepgram API key                                          | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project |
-| WorkOS application, organization and roles                | Project owner   | Demo accounts do not work on a public address                                |
-| A button for real sign-in, and a message for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves             |
+| What                                                      | Who provides it | Notes                                                                                                       |
+| --------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
+| Fly.io organization, `flyctl` 0.5.34 or later             | Project owner   | The owner approves any cost first                                                                           |
+| Gemini API key                                            | Project owner   | On the Sprite, in `.env`. It is used directly, so it does not count as the connector that the contest needs |
+| Deepgram API key                                          | Project owner   | Entered in the Fly.io dashboard only, never on the Sprite or in this project                                |
+| WorkOS application, organization and roles                | Project owner   | Demo accounts do not work on a public address                                                               |
+| A button for real sign-in, and a message for a failed one | Web area        | Without them, people must open `/api/session/sign-in` themselves                                            |
 
 Recordings are sent with `mip_opt_out=true`, which keeps them out of Deepgram's training and
 [can change the price](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program).
@@ -68,12 +69,13 @@ Create `~/myside/.env` on the Sprite, readable only by its user. Names and meani
 umask 077 && cp .env.example .env && nano .env
 ```
 
-| Variable                                    | Value                                                   |
-| ------------------------------------------- | ------------------------------------------------------- |
-| `HOST`, `PORT`                              | `0.0.0.0` and `8080`                                    |
-| `DATABASE_PATH`                             | `/home/sprite/myside-data/myside.db`, outside the code  |
-| `APP_URL`, and the four `WORKOS_` variables | All five, or the server does not start                  |
-| `DEEPGRAM_CONNECTOR_URL`                    | The address found above. Leave `DEEPGRAM_API_KEY` empty |
+| Variable                                    | Value                                                                   |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| `HOST`, `PORT`                              | `0.0.0.0` and `8080`                                                    |
+| `DATABASE_PATH`                             | `/home/sprite/myside-data/myside.db`, outside the code                  |
+| `APP_URL`, and the four `WORKOS_` variables | All five, or the server does not start                                  |
+| `GEMINI_API_KEY`                            | Without it, only set phrases are understood. `GEMINI_MODEL` is optional |
+| `DEEPGRAM_CONNECTOR_URL`                    | The address found above. Leave `DEEPGRAM_API_KEY` empty                 |
 
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` makes a `WORKOS_COOKIE_PASSWORD`.
 

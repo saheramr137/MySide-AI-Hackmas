@@ -32,6 +32,11 @@ export function savePreview(
   );
 }
 
+/** Keeps what the person said before a question, in their own words. It is deleted with the question. */
+export function saveQuestion(db: Database, previewId: string, request: string): void {
+  db.prepare("INSERT INTO questions VALUES (?, ?)").run(previewId, request);
+}
+
 /** Another person's preview is reported exactly like one that never existed. */
 export function findPreview(db: Database, userId: string, previewId: string) {
   const row = db
@@ -50,17 +55,22 @@ export function findPreview(db: Database, userId: string, previewId: string) {
   };
 }
 
-/** Fails unless this is a question that this person was asked in this workspace, not too long ago. */
+/** Fails unless this person was asked this question in this workspace, not too long ago. */
 export function findQuestion(
   db: Database,
   userId: string,
   workspace: WorkspaceId,
   previewId: string,
-): void {
+): { request: string; question: string } {
   const found = findPreview(db, userId, previewId);
   if (found.workspace !== workspace || found.response.status !== "question") {
     throw new HttpError("NOT_FOUND", "There is no such question");
   }
+  const row = db.prepare("SELECT request FROM questions WHERE preview_id = ?").get(previewId) as
+    { request: string } | undefined;
+  // Asked by a version that did not keep the request, so the answer would have lost its meaning.
+  if (!row) throw new HttpError("PREVIEW_EXPIRED", "This question is too old");
+  return { request: row.request, question: found.response.question };
 }
 
 export function findProposal(

@@ -4,7 +4,8 @@ import { PreviewResponseSchema, ViewResponseSchema } from "@myside/contracts";
 import { traysOfFivePreview, urgentTasksPreview } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { INTERPRETER_DEADLINE_MS, interpretSafely } from "../src/modules/agent/interpret-safely.js";
-import type { Interpretation, Interpreter } from "../src/modules/agent/interpreter.js";
+import type { Assistant } from "../src/modules/agent/assistant.js";
+import type { Interpretation } from "../src/modules/agent/interpreter.js";
 import { startServer, type Client, type TestServer } from "./server.js";
 
 const UNAVAILABLE = { status: 503, body: { error: { code: "PROVIDER_UNAVAILABLE" } } };
@@ -18,7 +19,7 @@ const asking = (request: string, more: object = {}) => ({
 
 let server: TestServer;
 let baker: Client;
-let interpret: Interpreter;
+let interpret: Assistant;
 beforeEach(async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   server = await startServer({ interpret: (...args) => interpret(...args) });
@@ -93,8 +94,12 @@ describe("an interpreter that cannot be relied on", () => {
       const waiting = interpretSafely(
         () => new Promise(() => undefined),
         { workspace: "orders", request: "anything", locale: "en" },
-        "baker",
-        null,
+        {
+          role: "baker",
+          currentView: null,
+          situation: { orders: [], tasks: [], clock: "16:40", ovenCapacity: null },
+        },
+        new AbortController().signal,
       );
       const outcome = expect(waiting).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
       await vi.advanceTimersByTimeAsync(INTERPRETER_DEADLINE_MS);
@@ -152,7 +157,21 @@ describe("answering a question", () => {
     await answer(baker, answersPreviewId);
     expect(seen).toEqual([
       { request: "This", workspace: "orders", locale: "en" },
-      { role: "baker", currentView: null },
+      {
+        role: "baker",
+        currentView: null,
+        followUp: { request: "Help", question: "Which?" },
+        situation: {
+          clock: "16:40",
+          ovenCapacity: null,
+          tasks: [],
+          orders: [
+            { id: "order-1", customer: "-", quantity: 4, completed: 0, pickupTime: "16:55" },
+            { id: "order-2", customer: "-", quantity: 10, completed: 0, pickupTime: "17:00" },
+          ],
+        },
+      },
+      expect.any(AbortSignal),
     ]);
   });
 });

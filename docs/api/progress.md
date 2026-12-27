@@ -14,22 +14,23 @@
 
 ## State of each integration
 
-| Integration            | State                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------- |
-| SQLite                 | Working                                                                                                 |
-| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**               |
-| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account**    |
-| Sprites and connectors | Steps written from the official documentation. **Never run on a Sprite**                                |
-| AI model               | Not connected. PR #24 has a Gemini agent; until it is connected, fixed phrases in `phrases.ts` stand in |
-| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                        |
+| Integration            | State                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                                                                       |
+| WorkOS                 | Built and tested with the real SDK against a stand-in. **Never used with a real account**                                                     |
+| Deepgram               | Built and tested against a stand-in, directly and as a connector. **Never used with a real account**                                          |
+| Sprites and connectors | Steps written from the official documentation. **Never run on a Sprite**                                                                      |
+| AI model               | The Gemini agent of PR #24 is connected on `feature/backend-gemini-integration`. **Never called through the app.** Without a key, set phrases |
+| Pinecone, Box, reports | Absent. The team has not decided who builds them                                                                                              |
 
 ## Requests to other areas
 
 **AI**
 
-- `Interpreter` has no place for the question that a request answers. The server checks `answersPreviewId`, but the
-  interpreter sees only the new words. Proposed addition to `InterpreterContext`: `answering: { request, question } | null`.
-  The original request would then also be stored with its preview. It is not stored now, because nothing reads it.
+- `followUp` holds one earlier question. The server keeps everything the person said, as agreed, but a bare number that answered
+  an older question ("6") has lost its meaning: the agent refuses it as `capacity_not_stated` unless the oven size is saved.
+  A list of earlier questions and answers would solve it.
+- `runViewAgent` takes no signal. The server cancels through the `AgentModel` it passes in, which works.
 - An interpreter that throws, takes over 60 seconds or answers in another shape becomes `PROVIDER_UNAVAILABLE`. It is never
   called twice. Only the error's name is logged.
 
@@ -40,6 +41,10 @@
   again does not help. Any other value should be treated as a failure.
 - The sign-in button needs to know whether real sign-in is available. Proposed addition to `SignInOptionsSchema`, to be agreed
   before either side builds it: `workos: z.boolean()`. The button opens `/api/session/sign-in`.
+- **An answer that is typed does not reach its question.** The app invites people to "choose one, or type your answer", but only the
+  buttons send `answersPreviewId` (`use-conversation.ts`, `send`). A typed "6" therefore arrives as a new request. This matters
+  most for the oven size, which the agent often asks without offering buttons.
+- When the agent is connected, `limits` and the landing page still say that there is no AI model.
 - A reset button needs a request schema in `packages/contracts`. `resetDemonstration` is ready to be called by such an
   endpoint; until then the reset is a command.
 
@@ -109,6 +114,27 @@ Preview, speech and operations, on `feature/backend-agent-integration`, which jo
 | Built server, one-off                  | 21 of 21: restart after a hard stop, reset while running, production without sign-in, partial configuration                   |
 | Browser, one-off, both ways of serving | 16 of 16: the oven size survives a reload and a restart, and a recording from the browser becomes text that can be edited     |
 | Two servers on one file, one-off       | 150 rounds of 8 simultaneous completions with 2 action IDs, each round reset: one action counted every time. 95% within 17 ms |
+
+The agent of PR #24 behind `POST /api/agent/preview`, on `feature/backend-gemini-integration` (2026-12-27). This branch uses
+the agent's files, so it **builds only together with PR #24**. The checks ran in a temporary copy that joined both.
+**Gemini itself was not called:** its network was replaced, so these results say nothing about how well it understands people.
+
+| Part             | How it works                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model            | Created once at startup if `GEMINI_API_KEY` is set. Without it, set phrases are understood, as before. A failure is never replaced by a phrase result                                |
+| What Gemini gets | The request, the current view, the confirmed oven size, and quantities and pickup times. No names, real IDs or money, and nothing of another workspace                               |
+| Questions        | The person's words are stored with the question (schema version 4), can be answered for an hour, and are deleted with it. A question from an older version answers `PREVIEW_EXPIRED` |
+| Proposals        | Both versions are tested again on the current records. An alternative that is no longer safe is replaced by the server's own                                                         |
+| Failures         | `PROVIDER_UNAVAILABLE`. The agent alone repeats requests. The log gets counts, time and the kind of outcome                                                                          |
+| Cancelling       | Stopping a request in the app also stops the one to Gemini                                                                                                                           |
+
+| Check, with PR #24                | Result                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Lint, types, tests and build      | Passed: 49 contract, 463 API and 64 web tests                                                                                     |
+| `npm run test:e2e`                | 84 passed. They use set phrases, as they have no key                                                                              |
+| `agent-gemini.test.ts`            | The real agent, SDK, server and database, with scripted replies: proposals, questions, changes during a run, failures, cancelling |
+| Upgrade                           | `database.test.ts`: a filled file of version 3 keeps everything                                                                   |
+| Built server and browser, one-off | 11 of 11: a question, a restart, its answer, approval, and an outage                                                              |
 
 ## Decisions
 
