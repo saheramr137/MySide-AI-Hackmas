@@ -7,6 +7,22 @@ const minutes = count("minute", "minutes");
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
   nav: { label: "Workspaces" },
+  session: {
+    title: "Choose an account",
+    intro: "Everyone works on the same orders. Each account has its own view and permissions.",
+    loading: "Loading accounts…",
+    accounts: "Demo accounts",
+    roles: { owner: "Owner", baker: "Baker" },
+    duties: {
+      owner: "Follows customer orders and pickup times",
+      baker: "Plans trays and records what is baked",
+    },
+    failed: "Signing in didn't work. Try again.",
+    unavailable: "Sign-in isn't connected on this server.",
+    unavailableHelp:
+      "Demo accounts work only on the computer that runs MySide, because they need no password.",
+    signOut: (name: string) => `Sign out ${name}`,
+  },
   landing: {
     title: "Same data. Different worlds.",
     sameData: "Same data.",
@@ -113,6 +129,20 @@ export const en = {
     welcome: "How do you want to work?",
     promise:
       "Describe a view in your own words. It's tried on your records first, and nothing changes until you keep it.",
+    limits: {
+      label: "No AI model yet",
+      notice:
+        "The agent understands set phrases like these. What it shows is calculated from your live records.",
+    },
+    requests: {
+      orders: [
+        "Only show full trays",
+        "My oven only fits five at a time",
+        "Help me focus",
+        "Show the biggest orders first, as cards",
+      ],
+      tasks: ["Show my tasks as cards, urgent ones first"],
+    },
     label: "What would you like to change?",
     placeholder: "Describe the view you need",
     send: "Send",
@@ -169,6 +199,7 @@ export const en = {
     progress: (done: string, total: string) => `${done} of ${total}`,
     coverage: (shown: string, total: string, hidden: string | null) =>
       `${shown} of ${total} visible${hidden ? ` — ${hidden} hidden` : ""}`,
+    actions: "Actions",
     hidden: "Hidden by this view",
     full: "Full",
     free: (count: string) => `${count} free`,
@@ -194,6 +225,12 @@ export const en = {
       `${amount} for ${customer} would be out of sight, with pickup at ${time}.`,
     ovenTooSmall: (capacity: string) =>
       `These trays are larger than the ${capacity} you confirmed for your oven.`,
+    savedRiskTitle:
+      "Your view now hides urgent work. Restore the original, or ask for another view.",
+    outdatedTitle: "Something changed since this preview.",
+    outdatedHelp: "Preview it again to see the effect on the records as they are now.",
+    repeat: "Preview again",
+    failed: "MySide couldn't save that. Your view is unchanged. Try again.",
     keep: "Keep this view",
     keepHiding: (hidden: string) => `Keep with ${hidden} hidden`,
     showSafer: "Show the safer version",
@@ -203,6 +240,7 @@ export const en = {
     restore: "Restore original view",
   },
   failure: {
+    stale: "MySide can't reach the server. You're seeing the last records it loaded.",
     help: "MySide can't reach the server. Check your connection, then try again.",
     retry: "Try again",
     retrying: "Trying again…",
@@ -212,6 +250,8 @@ export const en = {
     brief: (tasks: string, urgent: string) => `${tasks}, ${urgent} urgent.`,
     record: "Task",
     empty: "There are no tasks here yet.",
+    loading: "Loading your tasks…",
+    failed: "Your tasks could not be loaded.",
     priority: "Priority",
     urgent: "Urgent",
     normal: "Normal",
@@ -255,19 +295,13 @@ export const en = {
     all: (capacity: string) => `trays of ${capacity}`,
     fullOnly: "full trays only",
     fullPlusSoon: (left: string) => `Show partial trays when pickup is within ${left} min`,
-  },
-  sample: {
-    label: "Sample answer",
-    notice:
-      "No AI is connected yet. The agent answers these examples with prepared results, and a view you keep lasts until you reload the page.",
-    question: "What would help most right now?",
-    requests: {
-      fullTrays: "Only show full trays",
-      traysOfFive: "My oven only fits five at a time",
-      focus: "Help me focus",
-      biggestOrders: "Show the biggest orders first, as cards",
-      urgentTasks: "Show my tasks as cards, urgent ones first",
-    },
+    markBaked: "Mark as baked",
+    confirmBaked: (cookies: string) =>
+      `Record ${cookies} as baked for everyone? This can't be undone.`,
+    confirm: "Record as baked",
+    notYet: "Not yet",
+    changed: "The orders changed. Check the trays, then try again.",
+    failed: "MySide couldn't confirm that. Trying again won't count it twice.",
   },
 };
 

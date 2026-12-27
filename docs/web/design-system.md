@@ -122,7 +122,7 @@ The landing page (`app/landing-page.tsx`, `features/landing`) uses the same toke
 | Unreachable  | The request is kept, with a retry                                                         |
 | Decided      | The proposal stays in the conversation with its outcome                                   |
 
-While answers are samples, `AgentPort.sample` labels every one, in the conversation and the workspace.
+While requests are not interpreted by a model, `AgentPort.limits` keeps a label in sight in the conversation.
 
 ## The transformation
 
@@ -135,6 +135,12 @@ The signature interaction (`features/workspace/proposal-review.tsx`). Protect it
 3. A verdict names the people affected, not the rule that was broken.
 4. When a view is blocked there is no keep button. The main action shows the safer version, which is then
    approved separately. Cancel is always beside it.
+
+5. When the records or the view change during a review, the verdict says so and the main action previews
+   again.
+
+An **operation** changes shared records, so it never looks like a view choice: it stays on the record it
+concerns, is absent from previews, and asks once more in place when it cannot be undone.
 
 ## Motion
 

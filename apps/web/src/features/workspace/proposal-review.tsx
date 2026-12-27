@@ -1,20 +1,23 @@
 import { sumQuantity } from "@myside/contracts";
-import { ArrowRight, Check, Eye, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, RefreshCw, RotateCcw } from "lucide-react";
 import { useId, useState, type ReactNode, type Ref } from "react";
 import { Coverage } from "@/components/coverage";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import type { Review, Stage, StageOption } from "./use-review";
+import { Verdict } from "./verdict";
 
 interface ProposalReviewProps {
   ref: Ref<HTMLDivElement>;
   review: Review;
-  sampleLabel: string | undefined;
+  isSaving: boolean;
+  failed: boolean;
   onChoose: (stage: Stage) => void;
   onKeep: () => void;
   onCancel: () => void;
+  /** Makes the same request again, on the records as they are now. */
+  onRepeat: () => void;
   /** The records, as the selected view shows them. */
   children: ReactNode;
 }
@@ -24,7 +27,7 @@ interface ProposalReviewProps {
  * choosing one moves the records to where that view would put them. Nothing is approved until "Keep".
  */
 export function ProposalReview(props: ProposalReviewProps) {
-  const { ref, review, sampleLabel, onChoose, onKeep, onCancel, children } = props;
+  const { ref, review, isSaving, failed, onChoose, onKeep, onCancel, onRepeat, children } = props;
   const { t, formatNumber } = useI18n();
   const { selected, options } = review;
   const hidden = sumQuantity(selected.shown.simulation?.hidden ?? []);
@@ -44,24 +47,34 @@ export function ProposalReview(props: ProposalReviewProps) {
           aria-hidden
           className="absolute inset-0 -z-10 animate-sweep bg-linear-to-r from-transparent via-primary/25 to-transparent motion-reduce:hidden"
         />
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <p className="text-xl font-semibold text-balance">
-            <bdi>{review.request}</bdi>
-          </p>
-          {sampleLabel && <Badge className="mt-1">{sampleLabel}</Badge>}
-        </div>
+        <p className="text-xl font-semibold text-balance">
+          <bdi>{review.request}</bdi>
+        </p>
         <Stages options={options} selected={selected.stage} onChoose={onChoose} />
       </div>
 
       <div aria-live="polite" className="px-4 pt-4 empty:hidden sm:px-5 sm:pt-5">
-        <Verdict option={selected} />
+        {review.outdated ? (
+          <Notice icon={RefreshCw} title={t.proposal.outdatedTitle}>
+            <p>{t.proposal.outdatedHelp}</p>
+          </Notice>
+        ) : failed ? (
+          <Notice tone="error" icon={CircleAlert} title={t.proposal.failed} />
+        ) : (
+          <Verdict option={selected} />
+        )}
       </div>
 
       {children}
 
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-card p-4 sm:px-5 max-sm:*:flex-auto">
-        {selected.canKeep ? (
-          <Button onClick={onKeep}>
+        {review.outdated ? (
+          <Button onClick={onRepeat}>
+            <RotateCcw aria-hidden />
+            {t.proposal.repeat}
+          </Button>
+        ) : selected.canKeep ? (
+          <Button disabled={isSaving} onClick={onKeep}>
             <Check aria-hidden />
             {hidden > 0 ? t.proposal.keepHiding(formatNumber(hidden)) : t.proposal.keep}
           </Button>
@@ -73,7 +86,7 @@ export function ProposalReview(props: ProposalReviewProps) {
             </Button>
           )
         )}
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" disabled={isSaving} onClick={onCancel}>
           {t.proposal.cancel}
         </Button>
         <p className="text-sm text-muted-foreground max-sm:hidden">{t.proposal.note}</p>
@@ -132,47 +145,5 @@ function Stages({ options, selected, onChoose }: StagesProps) {
         ))}
       </div>
     </fieldset>
-  );
-}
-
-/** Why the selected view can or cannot be kept, in terms of the people it affects. */
-function Verdict({ option: { stage, shown, assessed, canKeep } }: { option: StageOption }) {
-  const { t, formatNumber, formatClockTime } = useI18n();
-  if (!assessed) {
-    return <Notice icon={Eye} title={t.proposal.nowTitle} />;
-  }
-
-  const { simulation, risks } = assessed;
-  const oven = risks.find((risk) => risk.kind === "exceeds_oven_capacity");
-  if (simulation.hidden.length === 0 && !oven) {
-    if (shown.resolved.problem) return null;
-    return (
-      <Notice
-        tone="safe"
-        icon={ShieldCheck}
-        title={stage === "alternative" ? t.proposal.saferTitle : t.proposal.safeTitle}
-      >
-        <p>{t.proposal.ordersUnchanged}</p>
-      </Notice>
-    );
-  }
-
-  return (
-    <Notice
-      tone="urgent"
-      icon={canKeep ? TriangleAlert : ShieldAlert}
-      title={canKeep ? t.proposal.warningTitle : t.proposal.blockedTitle}
-    >
-      {simulation.hidden.map((portion) => (
-        <p key={portion.orderId}>
-          {t.proposal.outOfSight(
-            t.units[simulation.unit](portion.quantity, formatNumber),
-            portion.customer,
-            formatClockTime(portion.pickupTime),
-          )}
-        </p>
-      ))}
-      {oven && <p>{t.proposal.ovenTooSmall(formatNumber(oven.confirmedCapacity))}</p>}
-    </Notice>
   );
 }
