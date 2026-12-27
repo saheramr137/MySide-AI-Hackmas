@@ -16,13 +16,14 @@ rerun `npm run test:e2e`. After that: preferences and settings, once the blocker
 
 ## Blockers
 
-| Blocked                                       | Needs                                                                                    | From     |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------- | -------- |
-| Merging the integration branch                | Agreement on PR #7 and PR #8, recorded there                                             | AI, API  |
-| `/api/preferences` and personal settings, A14 | The [open decision](../team-workflow.md#unresolved-ownership) on where preferences live  | Team     |
-| Interpretation of free requests               | A model provider and account (MS-D02-04)                                                 | Team, AI |
-| Transcription                                 | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route | API      |
-| Sign-in on a public address                   | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server          | API      |
+| Blocked                                                    | Needs                                                                                                                                                                   | From     |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| ViewSpec alignment (`bakery.*` sources, filters, language) | The AI area to publish its change to `view-spec.ts`. Compatibility review: comment on PR #7. Web change: `adapters/assessed-view.ts` and one check in `orders-page.tsx` | AI       |
+| Merging the integration branch                             | Agreement on PR #7 and PR #8, recorded there                                                                                                                            | AI, API  |
+| `/api/preferences` and personal settings, A14              | The [open decision](../team-workflow.md#unresolved-ownership) on where preferences live                                                                                 | Team     |
+| Interpretation of free requests                            | A model provider and account (MS-D02-04)                                                                                                                                | Team, AI |
+| Transcription                                              | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                | API      |
+| Sign-in on a public address                                | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                         | API      |
 
 ## MS-D01-04, 05, 06 — Integration
 
