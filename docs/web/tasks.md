@@ -42,7 +42,8 @@ to finish.
 
 ## MS-D01-04 — Workspace APIs and integration
 
-Depends on: MS-D01-03, MS-D03-01, MS-D03-02. Needs a team decision on where preferences are stored.
+Depends on: MS-D01-03, MS-D03-01, MS-D03-02. Preferences are stored in SQLite by the API
+area ([decision](../architecture.md#decisions)).
 
 - [ ] `GET /api/me`, `GET /api/view`, and `GET` and `PATCH /api/preferences` use the shared contracts and
       the API area's session and storage services.

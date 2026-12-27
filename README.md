@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173> and choose an account. Vite forwards `/api` to the API on port 3000.
+Open <http://127.0.0.1:5173>, choose "Open the workspace", then an account. Vite forwards `/api` to the API on port 3000.
 
 Defaults work without configuration. To change them, copy `.env.example` to `.env`.
 

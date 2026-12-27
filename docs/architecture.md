@@ -116,11 +116,13 @@ that is part of MS-D03-01.
 
 ## Decisions
 
-| Decision                            | Reason                                                                |
-| ----------------------------------- | --------------------------------------------------------------------- |
-| Node.js 24 LTS                      | Supported by every selected dependency and already in use on the team |
-| TypeScript 6.0, not 7               | `typescript-eslint` 8 supports versions below 6.1                     |
-| jsdom 29, not the latest            | Later versions need Node.js 24.15                                     |
-| Vitest everywhere                   | One test runner; the original `node:test` cases were migrated         |
-| All endpoints under `/api`          | One proxy rule and no clash with page routes                          |
-| Class merging with the `cn` package | The current shadcn/ui default; replaces `clsx` and `tailwind-merge`   |
+| Decision                                        | Reason                                                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js 24 LTS                                  | Supported by every selected dependency and already in use on the team                                                                                                     |
+| TypeScript 6.0, not 7                           | `typescript-eslint` 8 supports versions below 6.1                                                                                                                         |
+| jsdom 29, not the latest                        | Later versions need Node.js 24.15                                                                                                                                         |
+| Vitest everywhere                               | One test runner; the original `node:test` cases were migrated                                                                                                             |
+| All endpoints under `/api`                      | One proxy rule and no clash with page routes                                                                                                                              |
+| Class merging with the `cn` package             | The current shadcn/ui default; replaces `clsx` and `tailwind-merge`                                                                                                       |
+| SQLite holds confirmed preferences              | One private, versioned source of truth per person. Pinecone may hold a derived search copy, never settings, permissions or operational data, and the app works without it |
+| The personal locale sets the interface language | The language of a typed or spoken request is independent of it                                                                                                            |

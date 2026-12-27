@@ -3,7 +3,7 @@
 The standard for every screen, including ones that do not exist yet. Tokens live in
 `apps/web/src/styles/index.css`, which is the source of truth for values.
 
-**Character:** a calm, precise tool with one memorable idea. Linear, Raycast and Attio set the quality
+**Character:** a calm, precise tool with one memorable idea, in graphite, lavender and electric indigo. Linear, Raycast and Attio set the quality
 bar; do not copy their interfaces.
 
 **The idea: one mark per unit.** Every real unit of work is one dot. The same dots count what is baked,
@@ -29,7 +29,7 @@ Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physic
 | `destructive`               | Something failed. Not for risks                                               |
 | `unit-1` to `unit-4`        | Whose unit it is, only through `seriesColor`; text on it is `unit-foreground` |
 
-- **Themes:** light is warm paper, dark is warm graphite. Define every token in both. Never write `dark:` in
+- **Themes:** dark is near-black graphite with a lavender accent; light is cool paper with electric indigo. Define every token in both. Never write `dark:` in
   a feature; if it seems necessary, a token is missing.
 - **Meaning is never color alone.** Add an icon and words.
 - **Type:** Instrument Sans for Latin and Readex Pro for Arabic, chosen per character by the font stack.
@@ -37,7 +37,8 @@ Use a token utility such as `bg-card`. Raw colors, Tailwind's palette and physic
   secondary, `text-xs` badges and rail labels. Weights: 400, 500, 600. Sentence case. Use `tabular-nums` for
   numbers, and `ltr:` with `tracking-*`, because spacing breaks Arabic joins.
 - **Shape:** `rounded-xl` page and frames, `lg` cards and inputs, `md` controls, `sm` badges, full for units.
-- **Elevation:** borders separate. `shadow-raised` is only for the workspace page, the composer and sheets.
+- **Elevation:** borders separate. `shadow-raised` is only for the workspace page, the composer and sheets; in dark
+  its lit upper edge makes them glass. `shadow-action` belongs to the main button.
 - **Space:** 8 within a group, 16 within a card, 32 between sections (`gap-2`, `p-4`, `mt-8`).
 
 ## Components
@@ -79,6 +80,21 @@ what was saved, in place of the hint.
 
 **Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step.
 Confirm by showing the changed thing, not with a toast.
+
+## Public pages
+
+The landing page (`app/landing-page.tsx`, `features/landing`) uses the same tokens and components and is louder.
+
+- **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
+  look: the shared records and the view in use. It is never a background texture.
+- **The first and last screens are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
+- **The sculpture** is CSS 3D with no library. It has one solid plate of shared records and glass views above it, and
+  its pieces travel; they are never copied. Its controls are real text, and the scene is hidden from screen readers.
+- **Motion** may be slow and ambient, with a visible pause. It is off with reduced motion, and scroll effects move
+  content without hiding it.
+- **Show the product, not a picture of it:** examples use the real renderer with the contract fixtures and carry an
+  "Example" badge.
+- Nothing is claimed that does not exist: no customers, figures, integrations or purchases.
 
 ## The agent
 
@@ -129,7 +145,7 @@ purpose: to the proposal when a preview starts, to the page title when it ends. 
 
 ## Do not
 
-- Add gradients, glows, glass, stock illustrations or emoji as decoration.
+- Add gradients, glows, glass (outside [public pages](#public-pages)), stock illustrations or emoji as decoration.
 - Show a number, badge, chart or avatar that no data supports.
 - Put every group of content in a card, or a card inside a card.
 - Use all-caps labels, dot-separated meta text, or arrows on buttons that do not move anywhere.

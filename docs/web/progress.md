@@ -1,9 +1,9 @@
 # Web and workspace progress
 
-**Next:** get PR #7 (AI) and PR #8 (API) accepted, changed or replaced by their owners, then merge the web
-integration, which is stacked on them. When an owner's own version replaces a draft, keep the contracts and
-rerun `npm run test:e2e`. Then connect stored preferences and tick
-their boxes.
+**Next:** get PR #8 (API) accepted, changed or replaced by its owner, then merge the web integration (PR #9),
+which is stacked on it. Its allocation and simulation are the AI area's own, already on `main`. If the owner's
+version replaces the draft, keep the contracts and rerun `npm run test:e2e`. Then connect stored
+preferences (PR #11) and tick their boxes.
 
 | Task      | Status      | Branch                                                                                           |
 | --------- | ----------- | ------------------------------------------------------------------------------------------------ |
@@ -17,18 +17,17 @@ their boxes.
 
 ## Blockers
 
-| Blocked                                                    | Needs                                                                                                                                                                   | From     |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| ViewSpec alignment (`bakery.*` sources, filters, language) | The AI area to publish its change to `view-spec.ts`. Compatibility review: comment on PR #7. Web change: `adapters/assessed-view.ts` and one check in `orders-page.tsx` | AI       |
-| Merging the integration branch                             | Agreement on PR #7 and PR #8, recorded there                                                                                                                            | AI, API  |
-| Saving preferences (A14 in the product)                    | The SQLite `PreferenceStore` and passing the oven size to the assessment, as specified on PR #8. The endpoints and the settings page are ready                          | API      |
-| Interpretation of free requests                            | A model provider and account (MS-D02-04)                                                                                                                                | Team, AI |
-| Transcription                                              | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                | API      |
-| Sign-in on a public address                                | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                         | API      |
+| Blocked                                       | Needs                                                                                                                                                                     | From     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Merging the integration branch                | Agreement on PR #8, recorded there                                                                                                                                        | API      |
+| Saving preferences and personal settings, A14 | A SQLite preference store. The [interface](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8107583546) is on PR #8, the endpoints and page on PR #11 | API      |
+| Interpretation of free requests               | A model provider and account (MS-D02-04)                                                                                                                                  | Team, AI |
+| Transcription                                 | `POST /api/agent/transcribe` and a Deepgram account. The web app already calls the route                                                                                  | API      |
+| Sign-in on a public address                   | WorkOS (MS-D03-02). Demo accounts work only on the machine that runs the server                                                                                           | API      |
 
 ## MS-D01-04, 05, 06 — Integration
 
-On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #7 and PR #8 (2026-12-27).
+On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #8 (2026-12-27).
 Not merged, so none of these tasks is complete.
 
 | Scenario | Evidence, on the integration branch                                                                                        |
@@ -52,6 +51,15 @@ test starts its own API with a new database, so tests cannot affect each other.
 
 Still to do by a person: a screen reader pass, a physical microphone, browsers other than Chromium, and a
 fluent Arabic reader for the wording.
+
+## MS-D01-05 — Public landing page and shared identity
+
+Done 2026-12-27 on `main`. The page at `/` introduces MySide, shows one set of records in three views, walks through
+the full-trays risk with the real renderer, and states a proposed pilot price. Its examples are fixtures and are
+labelled. The workspace has the same new tokens, with its layout and behavior unchanged. Pages now load separately.
+
+Browser tests cover the page in both languages and themes with axe, 320 px width, the view choice, the risk steps
+and reduced motion. Not included: sign-up, because no sign-up flow is agreed.
 
 ## MS-00 — Contract baseline and design refinement
 

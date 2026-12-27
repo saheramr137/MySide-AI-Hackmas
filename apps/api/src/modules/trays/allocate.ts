@@ -1,4 +1,5 @@
 import type { Order, OrderPortion, Tray } from "@myside/contracts";
+import { assertUniqueOrders } from "../orders/unique-orders.js";
 
 /**
  * Fills trays with every cookie still to bake, earliest pickup first. Orders due at the same time keep
@@ -8,6 +9,7 @@ export function allocateTrays(orders: readonly Readonly<Order>[], capacity: numb
   if (!Number.isInteger(capacity) || capacity < 1) {
     throw new RangeError("capacity must be a positive whole number");
   }
+  assertUniqueOrders(orders);
   const trays: Tray[] = [];
   let portions: OrderPortion[] = [];
   let free = capacity;
