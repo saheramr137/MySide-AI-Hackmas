@@ -96,9 +96,18 @@ describe("a recording", () => {
       mip_opt_out: "true",
     });
     expect(call?.url.searchParams.getAll("language_hint")).toEqual(["en", "ar"]);
+    // These cost extra, so they are sent only if somebody has set them.
+    expect(call?.url.searchParams.has("keyterm")).toBe(false);
     // The person's own cookie must not leave this server either.
     expect(call?.headers).not.toHaveProperty("authorization");
     expect(call?.headers).not.toHaveProperty("cookie");
+  });
+
+  test("words to listen for are sent as they are, in any language", async () => {
+    const transcribe = deepgram({ baseUrl: providerUrl(), keyterms: ["صواني", "full trays"] });
+    await transcribe({ audio: WEBM, type: "audio/webm" }, new AbortController().signal);
+    expect(calls[0]?.url.searchParams.getAll("keyterm")).toEqual(["صواني", "full trays"]);
+    expect(calls[0]?.url.searchParams.get("model")).toBe("nova-3");
   });
 
   test("without a connector, the key goes to Deepgram and nowhere else", async () => {

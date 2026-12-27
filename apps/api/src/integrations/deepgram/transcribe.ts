@@ -7,6 +7,8 @@ export interface DeepgramOptions {
   baseUrl: string;
   /** Only without a connector. */
   apiKey?: string | undefined;
+  /** Words to listen for. Deepgram charges extra for these. */
+  keyterms?: readonly string[] | undefined;
   timeoutMs?: number;
 }
 
@@ -21,7 +23,7 @@ const QUERY = new URLSearchParams([
   ["language_hint", "ar"],
   ["smart_format", "true"],
   ["mip_opt_out", "true"],
-]).toString();
+]);
 
 const ResponseSchema = z.object({
   results: z.object({
@@ -34,8 +36,9 @@ const ResponseSchema = z.object({
 
 /** Deepgram's API for recorded audio. Tries once, because the person can simply try again. */
 export function deepgram(options: DeepgramOptions): Transcriber {
-  const { baseUrl, apiKey, timeoutMs = 20_000 } = options;
-  const url = `${baseUrl.replace(/\/+$/, "")}/v1/listen?${QUERY}`;
+  const { baseUrl, apiKey, keyterms = [], timeoutMs = 20_000 } = options;
+  const query = new URLSearchParams([...QUERY, ...keyterms.map((term) => ["keyterm", term])]);
+  const url = `${baseUrl.replace(/\/+$/, "")}/v1/listen?${query.toString()}`;
 
   return async ({ audio, type }, signal) => {
     try {
