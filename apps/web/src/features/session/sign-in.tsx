@@ -22,7 +22,7 @@ export function SignIn({ onConsider }: SignInProps) {
     <div className="flex w-full max-w-md flex-col gap-8">
       <title>{`${t.session.title} | MySide AI`}</title>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold ltr:tracking-tight">{t.session.title}</h1>
+        <h1 className="text-2xl font-semibold">{t.session.title}</h1>
         <p className="text-muted-foreground">{t.session.intro}</p>
       </div>
       {options.isPending && (
@@ -53,7 +53,7 @@ export function SignIn({ onConsider }: SignInProps) {
                 onPointerEnter={() => onConsider(user.role)}
                 onFocus={() => onConsider(user.role)}
                 onClick={() => signIn.mutate(user.id)}
-                className="group focus-ring flex w-full cursor-pointer items-center gap-4 rounded-lg border bg-card p-5 text-start transition-colors hover:border-input disabled:pointer-events-none disabled:opacity-60"
+                className="group focus-ring flex w-full cursor-pointer items-center gap-4 rounded-lg border bg-card p-5 text-start transition-[border-color,box-shadow] hover:border-input hover:shadow-raised active:border-primary disabled:pointer-events-none disabled:opacity-60"
               >
                 <span className="flex flex-1 flex-col">
                   <span className="text-lg font-semibold">{t.session.roles[user.role]}</span>

@@ -31,7 +31,7 @@ export function SignInPage() {
               <LivingThreads isMoving={false} />
             </Suspense>
           </div>
-          <p className="text-display-sm font-semibold ltr:tracking-tight rtl:leading-snug">
+          <p className="text-display-sm font-semibold">
             <span className="block">{t.landing.sameData}</span>
             <span className="block text-primary">{t.landing.differentWorlds}</span>
           </p>
@@ -62,7 +62,7 @@ export function EntryFrame({ aside, children }: { aside?: ReactNode; children: R
     >
       {aside}
       <div className="flex flex-col">
-        <header className="flex h-18 items-center justify-between ps-5 pe-3 sm:px-8">
+        <header className="flex min-h-18 flex-wrap items-center justify-between ps-5 pe-3 sm:px-8">
           <Link
             to="/"
             aria-label={t.session.home}

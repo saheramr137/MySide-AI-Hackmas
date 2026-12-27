@@ -47,10 +47,10 @@ export function OrdersPage() {
       view={view.data}
       dataset={ordersToDataset(orders.data.orders, orders.data.demoClock, i18n)}
       brief={
-        <div className="flex flex-col gap-5">
+        <>
           <PickupBrief orders={orders.data.orders} clock={orders.data.demoClock} />
           <NewlyBaked baked={baked} />
-        </div>
+        </>
       }
       offline={orders.isError || view.isError}
       renderAction={

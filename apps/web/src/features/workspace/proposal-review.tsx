@@ -67,7 +67,7 @@ export function ProposalReview(props: ProposalReviewProps) {
 
       {children}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-card p-4 sm:px-5 max-sm:*:flex-1">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-card p-4 sm:px-5 max-sm:*:flex-auto">
         {review.outdated ? (
           <Button onClick={onRepeat}>
             <RotateCcw aria-hidden />

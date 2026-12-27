@@ -46,7 +46,7 @@ export function NewlyBaked({ baked }: { baked: readonly Baked[] }) {
   );
   return (
     // Always present, so that a screen reader hears what appears in it.
-    <div role="status">
+    <div role="status" className="*:mt-5">
       {parts.length > 0 && (
         <Notice tone="safe" icon={CookingPot} title={t.orders.justBaked(formatList(parts))}>
           <p>{t.orders.justBakedHelp}</p>
