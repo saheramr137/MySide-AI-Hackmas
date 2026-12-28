@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #54** (API), tests only: sign-in tests that failed by chance. **Open: #55** (API and Web): a reset never deletes imported orders. **Open, on top of #55: [Box](api/box.md)** (API and Web),
+**Open: #54** (API), tests only: sign-in tests that failed by chance. **Open: #55** (API and Web): a reset never deletes imported orders. **Open, on top of #55: #56, [Box](api/box.md)** (API and Web),
 from the branch `feature/ms-d03-05-box-import`. It is off without its settings, and no real Box account has been used. All need the project owner's approval to be merged. The drafts #47 to #49 are the [datasets](#decisions-the-team-must-make).
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
