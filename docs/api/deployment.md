@@ -151,7 +151,7 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 
 ## Demonstrations for visitors
 
-Off unless `VISITOR_DEMOS` is set. It has not run on a Sprite yet.
+Off unless `VISITOR_DEMOS` is set. On the private Sprite `myside-api` it has been on, with `200`, since 2026-12-28. The address header is not set there, because it has not been checked.
 
 | Variable                   | Value                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -160,8 +160,9 @@ Off unless `VISITOR_DEMOS` is set. It has not run on a Sprite yet.
 | `CLIENT_ADDRESS_HEADER`    | The header in which the Sprite's proxy names the visitor's address. **Leave it empty until this has been checked**, as follows |
 
 **Which header.** A wrong one is worse than none, because a visitor could then write any address. On the Sprite, stop the service, run a small server that prints
-its request headers on port 8080, and send it requests from two networks, also with made-up `Fly-Client-IP` and `X-Forwarded-For`. Use a header only if its last
-address is always the real one. Without it, one person can use up the 120 new demonstrations of an hour, and nothing worse.
+its request headers on port 8080, and send it requests from two networks through the Sprite's own address, also with made-up `Fly-Client-IP` and `X-Forwarded-For`. Use a header only if its last
+address is always the real one. While the address is private, a script needs
+[an organization token that allows `proxy`](https://docs.fly.io/sprites/sprites-2/troubleshooting.md). The documentation of Sprites names no header with the visitor's address (read on 2026-12-28). Without it, one person can use up the 120 new demonstrations of an hour, and nothing worse.
 
 **To stop them,** remove `VISITOR_DEMOS` and restart. Pages that are open say that the demo has ended. The files stay in `~/myside-data/demos`, and that directory
 can be deleted.
@@ -171,17 +172,25 @@ can be deleted.
 The new version is built and tried beside the running one, on a copy of the data. The live database is touched only at the restart. These steps are
 for an app in `~/myside`, whose data is in `~/myside-data`. The [pipeline](pipeline.md) does the same by itself, once it is set up.
 
-**Done this way on 2026-12-28,** from an unnamed build with version 4 of the database to `3974b3c` with version 6. Nothing was lost, and the app was away for
+**Done this way twice on 2026-12-28:** from an unnamed build with version 4 of the database to `3974b3c` with version 6, and from `4b8fc72` to `d75d408`, both with version 6. Nothing was lost, and the app was away for
 a few seconds. The way back was rehearsed on a developer's machine, not on the Sprite.
 
-| On the Sprite `myside-api`      | What it is                                                                             |
-| ------------------------------- | -------------------------------------------------------------------------------------- |
-| `~/myside`                      | The live version, a Git clone at the deployed commit                                   |
-| `~/myside-before`               | The version before it, which needs version 4 of the database                           |
-| `~/myside-data/myside.db`       | The live data                                                                          |
-| `~/myside-data/workos.env`      | The variables for sign-in, and `DEEPGRAM_CONNECTOR_URL`. The others are in the service |
-| `~/myside-data/backups`         | Verified copies of the data from before the update, and the earlier `workos.env`       |
-| Checkpoints `v1`, `v2` and `v3` | Before the first version, before this update, and after it                             |
+| On the Sprite `myside-api`    | What it is                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `~/myside`                    | The live version, a Git clone at the deployed commit                                                   |
+| `~/myside-4b8fc72`            | The version before it. It uses the same version of the database                                        |
+| `~/myside-before`             | An older version, which needs version 4 of the database                                                |
+| `~/myside-data/myside.db`     | The live data                                                                                          |
+| `~/myside-data/workos.env`    | The variables for sign-in, `DEEPGRAM_CONNECTOR_URL` and `VISITOR_DEMOS`. The others are in the service |
+| `~/myside-data/operations.db` | Calls to the providers, and which demonstrations are open. Can be lost without harm                    |
+| `~/myside-data/demos`         | The records of open demonstrations                                                                     |
+| `~/myside-data/backups`       | Verified copies of the data from before the update, and the earlier `workos.env`                       |
+| Checkpoints `v1` to `v4`      | Before the first version, before and after `3974b3c`, and `4b8fc72` with records reset                 |
+| Checkpoints `v5` and `v6`     | Before and after `d75d408`                                                                             |
+
+**Checkpoints hold credentials.** Each has the settings of its time. Two backups that an editor had left beside `workos.env` were deleted on 2026-12-28, but checkpoints from before
+`v5` may still have them, and one had a secret that is in use. Nothing pointed to exposure, so nothing was replaced. Restoring such a checkpoint brings the files back.
+Edit the file without leaving a copy, or delete the copy afterwards.
 
 There the file after `--env-file` is `~/myside-data/workos.env`, and the rehearsal also needs the service's other variables, except the
 three that step 4 sets.
@@ -226,10 +235,15 @@ Go on only with `{"status":"ok"}` and `{"workos":true,"visitorDemo":false,"demoU
 **5. Switch.** The app is away for a few seconds, and then the database is upgraded:
 
 ```sh
-cd ~ && sprite-env service stop http
-mv myside myside-before && mv myside-next myside
+cd ~ && export PREVIOUS=myside-$(git -C myside rev-parse --short HEAD) && ls -d "$PREVIOUS"   # Must not exist yet.
+OLD=$(pgrep -f apps/api/dist/server.js); sprite-env service stop http
+while kill -0 "$OLD" 2>/dev/null; do sleep 0.25; done   # "stop" returns before the server has ended.
+mv myside "$PREVIOUS" && mv myside-next myside
 sprite-env service start http && sleep 3 && curl -s http://127.0.0.1:8080/api/health
+readlink /proc/$(pgrep -f apps/api/dist/server.js)/cwd   # Must be ~/myside.
 ```
+
+**Look at the last line, not only at the health.** On 2026-12-28 a start straight after the stop cancelled it: the old server went on from its renamed directory and was healthy.
 
 Then follow [live verification](live-verification.md).
 
@@ -237,12 +251,13 @@ Then follow [live verification](live-verification.md).
 lines about the database:
 
 ```sh
-cd ~ && sprite-env service stop http
-mv myside myside-failed && mv myside-before myside
+cd ~ && OLD=$(pgrep -f apps/api/dist/server.js); sprite-env service stop http
+while kill -0 "$OLD" 2>/dev/null; do sleep 0.25; done
+mv myside myside-failed && mv "$PREVIOUS" myside   # In a new console, write the name from step 5.
 mkdir -p myside-data/failed && mv myside-data/myside.db* myside-data/failed/
 cp "$BACKUP" myside-data/myside.db   # In a new console, write the path from step 3.
 sprite-env service start http
 ```
 
 If the Sprite itself is damaged, `fly sprites restore -o my-org -s myside <ID>` returns the whole disk and its services to the
-checkpoint. Everything since then is gone. Delete `myside-before` and old backups only when the new version has been verified.
+checkpoint. Everything since then is gone. Delete the previous version and old backups only when the new version has been verified.

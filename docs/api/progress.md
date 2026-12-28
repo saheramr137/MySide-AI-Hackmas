@@ -39,6 +39,27 @@ access token expires; `node:sqlite` instead of Drizzle ([decision](../architectu
 
 ## Deployed version
 
+2026-12-28, `d75d408` on the private Sprite `myside-api`, from `4b8fc72`. CI had passed on this commit.
+
+**Rehearsed** on the Sprite with a copy of the live data and a stand-in for Gemini, 21 checks. **Live** on the deployed app, in it or through a private tunnel:
+
+| Part                                                                                                                   | Rehearsed                | Live                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Data: accounts, sessions, orders, views, memory and preferences identical before and after                             | Yes                      | Yes, also after all checks with demonstrations                                                                                 |
+| Two visitors apart, both roles in one, each with their own view, shared trays                                          | Yes                      | Yes                                                                                                                            |
+| The cookie of a demonstration opens no real account                                                                    | Yes                      | Yes. The other way, with a real account signed in to the same browser: automated tests only                                    |
+| Demonstrations kept over a restart                                                                                     | Yes, after a crash       | Yes, after a restart of the service                                                                                            |
+| Ending deletes the records at once                                                                                     | Yes                      | Yes                                                                                                                            |
+| Expiry refuses at once, and the files are deleted                                                                      | Yes, with the time moved | Not yet: two were left open to expire at 08:15 AM in Cairo                                                                     |
+| Gemini cannot answer                                                                                                   | Yes                      | Yes: Google refused with a used-up quota. One call was sent, the set phrase was answered and marked, the other request got 503 |
+| A budget of 0 sends nothing, and a share of 1 for demonstrations sends one                                             | Yes                      |                                                                                                                                |
+| From the landing page to a kept view: English on a desktop, Arabic on a phone, with the real Gemini, axe on every page |                          | Yes, no finding. In Arabic, one question that was not needed                                                                   |
+| From outside                                                                                                           |                          | 302 to Fly.io, or 401                                                                                                          |
+
+Not checked: which header has the visitor's address, a real account signing in on this version, and speech on it.
+
+Before that, on the same day:
+
 2026-12-28, `3974b3c` on the Sprite `myside-api`, [updated as described](deployment.md#update-a-running-sprite):
 
 | Part                            | Result                                                                                                                                                                 |
