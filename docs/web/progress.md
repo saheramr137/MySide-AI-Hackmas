@@ -3,15 +3,15 @@
 **Next:** nothing that can be done here alone. What needs real accounts, devices or people: [integration plan](../INTEGRATION.md#what-is-left).
 Everything of this area is on `main`. The sections below were written while the work was on branches.
 
-| Task      | Status      | What is left                                                    |
-| --------- | ----------- | --------------------------------------------------------------- |
-| MS-00     | Verified    |                                                                 |
-| MS-D01-01 | Verified    |                                                                 |
-| MS-D01-02 | Verified    |                                                                 |
-| MS-D01-03 | Implemented | Real speech, in both languages                                  |
-| MS-D01-04 | Verified    |                                                                 |
-| MS-D01-05 | Implemented | A person's pass with a screen reader, and of the Arabic wording |
-| MS-D01-06 | Implemented | The demonstration on the deployed app                           |
+| Task      | Status      | What is left                         |
+| --------- | ----------- | ------------------------------------ |
+| MS-00     | Verified    |                                      |
+| MS-D01-01 | Verified    |                                      |
+| MS-D01-02 | Verified    |                                      |
+| MS-D01-03 | Verified    |                                      |
+| MS-D01-04 | Verified    |                                      |
+| MS-D01-05 | Implemented | A person's pass with a screen reader |
+| MS-D01-06 | Implemented | The recorded demonstration           |
 
 ## Memory and the last integration
 
