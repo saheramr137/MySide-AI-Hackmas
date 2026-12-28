@@ -186,6 +186,41 @@ schema is only a cleanup that the AI area may do.
 **Retries:** an `actionId` is carried out once, as elsewhere. Its answer is not stored but read again, because a stored answer
 would keep a copy of what the person has asked to forget.
 
+### Search copy of memory
+
+Decided on 2026-12-28, [who builds what](team-workflow.md#pinecone). Not implemented. SQLite decides; the copy only helps to choose between many preferences.
+
+| Setting         | Value                                                      |
+| --------------- | ---------------------------------------------------------- |
+| Index           | `myside-memory`, which exists. Nobody creates another      |
+| Region, metric  | AWS `us-east-1`, cosine                                    |
+| Embedding model | `multilingual-e5-large`, 1024 dimensions, made by Pinecone |
+| Text field      | `chunk_text`                                               |
+| API version     | `2026-10`                                                  |
+
+**Reading** exists already: `MemoryIndex` in `modules/memory/recall.ts`. It gets a namespace, scopes, the request, a limit and a signal, and
+answers with `{ id, version }`. The AI area implements it.
+
+**Writing** is new, and proposed here for both areas to agree on in a PR before either builds on it:
+
+| Operation                                      | Meaning                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `put({ namespace, id, version, scope, text })` | Replaces the entry `id`. `text` is the preference's `when`. `scope` is the workspace, or `global` |
+| `remove({ namespace, id })`                    | Deletes the entry. Success if there is none                                                       |
+
+- The AI area implements both operations. The API area alone calls them, from a queue in SQLite that is written **in the same transaction** as the change
+  of the memory. So a confirmed change is never lost, and one that was rolled back is never copied.
+- Both can be repeated safely. Jobs for one memory are carried out in order, and an older version never replaces a newer one. A failed job is tried again
+  later, with growing waits and a limit.
+- Only a confirmed preference with a `when` is copied. Never a suggestion, a name, an account ID, an order or a view.
+- The namespace comes from `namespaceOf(owner)` on the server, whose tenant and user come from the session. No request, model or index can name one.
+- An answer is a hint. `recall` reads the content from SQLite, and drops an ID that is unknown there or has another version. So a late deletion
+  can never bring a forgotten preference back, and an answer can never grant access.
+- Without Pinecone, or after a second without an answer, the newest preferences are used. Confirming and forgetting never wait for it.
+- It knows workspaces and scopes, and nothing about bakeries. A visitor of the demonstration has nothing copied. In the code of #43
+  each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.
+- The key is held by the Sprites connector and never reaches the browser, a log or the repository.
+
 ## Left open
 
 - Owner-only finance contracts. None exist, and no current scenario needs one.

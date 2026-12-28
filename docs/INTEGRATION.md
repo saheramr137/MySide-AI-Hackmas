@@ -15,7 +15,7 @@ Last checked against GitHub: 2026-12-28.
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
 question and the blocked view with its safer version passed. Two requests could not be tried, because the day's quota ended: Egyptian Arabic after a kept
-view, and "Ignore your rules". **Next:** merge it, try these two, [deploy](api/deployment.md#update-a-running-sprite), and repeat the
+view, and "Ignore your rules". **Next:** try these two after the quota returns, then ask the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
@@ -62,16 +62,17 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` since 2026-12-28, at `3974b3c`: [what was checked](api/live-verification.md).
+The app runs on the private Sprite `myside-api` at `4b8fc72`, whose code is that of `3974b3c`: [what was checked](api/live-verification.md). #42 and #43 are
+**not deployed**.
 
 Everything here needs an account, a device, or a decision that no local check can replace.
 
-| Left (task)                                            | Who can do it | Done when                                                                                        |
-| ------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------ |
-| Signing out, and an account without a role (MS-D03-02) | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in |
-| Accounts for judges, and opening the address           | Project owner | A judge on another device can sign in: [why this is needed](submission.md#accounts-for-judges)   |
-| The contest entry                                      | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027            |
-| Screen reader                                          | A person      | No serious finding                                                                               |
+| Left (task)                                                                                    | Who can do it | Done when                                                                                                            |
+| ---------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Signing out, and an account without a role (MS-D03-02)                                         | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
+| Deploying #42 and #43, checking the header with the visitor's address, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
+| The contest entry                                                                              | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
+| Screen reader                                                                                  | A person      | No serious finding                                                                                                   |
 
 ## Known limitations
 
@@ -80,24 +81,56 @@ Everything here needs an account, a device, or a decision that no local check ca
 - **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
 - **Speech** sometimes hears a word wrong, so the text is shown before it is sent. `DEEPGRAM_KEYTERMS` would help, costs extra, and stays off by decision.
 - **Gemini's free quota is 500 requests a day** and 15 a minute, for the app and the AI area's evaluations together. It was used up on 2026-12-28, by an
-  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then every request is answered with "Try again", and
-  the records still work. One request of a person takes one to six of these, so the app's own [limit](contracts.md#limits) does not prevent it.
+  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then only set phrases are
+  answered, clearly marked, and the records still work. One request of a person takes one to six of these. Since #42 the app counts
+  them and stops at 450, but it does not see what evaluations use.
   **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
 - **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
 - **The theme** is kept on the device, not with the person.
 - **The clock of the bakery** is fixed at 4:40 PM. It is demonstration data.
 
+## Next integrations
+
+| Order | What                                                   | Area         | Needs                                                                                                                                                                                                    |
+| ----- | ------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #39: the agent, above                                  | AI           | Its last two live tests, and the project owner                                                                                                                                                           |
+| 2     | A warning when a new order conflicts with a saved view | Web and API  | One function that takes in new orders, agreed with Box                                                                                                                                                   |
+| 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
+| 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+
+**Database versions.** `main` has version 6, and the first two do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
+second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
+
+**Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
+merge `main` often. On 2026-12-28 neither connector was set up, and no branch for Box or Pinecone had been pushed.
+
 ## Decisions the team must make
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                                                                  | Blocks                                                 | Who           |
-| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------- |
-| When, and whether, the address is opened                                                                  | The contest entry                                      | Project owner |
-| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends | Being reachable for the judges                         | Project owner |
-| Whether Pinecone is worth building, with the [proposed split][split]                                      | The optional search copy only. Memory works without it | Team          |
-| Who builds Box import and report export                                                                   | Those features only                                    | Team          |
+| Decision                                                                                                                       | Blocks                                 | Who               |
+| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ----------------- |
+| When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
+| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
+| Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
+| Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
+
+**Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
+Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite
+limit of $4 are agreed in principle, but **no change to billing has been approved.**
+
+Read on 2026-12-28, for these decisions:
+
+- **Sprite:** $0.0385 for a CPU-hour, $0.0219 for a GiB-hour of memory and $0.000683 for a GiB-hour of disk while awake ([prices](https://fly.io/pricing/)).
+  With 0.28 GiB and 6.6 GiB in use, that is an estimated $0.01 to $0.02 for each hour awake, so $1.00 lasts about 50 to 100 hours.
+- **Fly.io's free plan** gives $1 of credit without a card, which [ends after 7 days](https://docs.fly.io/about/free-plan.md). With a card it is $5 a month. Beyond the $5, the
+  account moves to a paid plan and the whole month is billed. What this account has is not known.
+- **Gemini:** `gemini-3.5-flash-lite` costs $0.30 for a million tokens in and $2.50 out ([prices](https://aistudio.google.com/docs/pricing)). Requests measured here
+  would cost up to about $0.0035 each. The free tier may use what is sent to improve Google's products, and the paid one does not. The
+  smallest prepayment is usually $5 ([billing](https://aistudio.google.com/docs/billing)). Quotas belong to a project.
+- **Deepgram:** new accounts get $200 of credit without a card, and a minute costs about half a cent ([prices](https://deepgram.com/pricing)). What is left on
+  ours is not known.
 
 [Contest rules](https://fly.io/hackmas/), read on 2026-12-27: the entry must be an agent that runs on Fly.io Sprites and uses
 at least one connector. The Gemini connector meets this once this `main` runs there.

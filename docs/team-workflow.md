@@ -43,16 +43,29 @@ another to start. What remains is behavior:
 | Session, view storage and preference storage used by the workspace APIs      | API      | Web      |
 | Authorized, finance-free order data used for model input                     | API      | AI       |
 
+### Pinecone
+
+Decided on 2026-12-28. Pinecone holds a search copy of confirmed preferences. What the parts exchange is in the
+[contracts](contracts.md#search-copy-of-memory).
+
+| Area | Owns                                                                                                                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AI   | The adapter for Pinecone's documents, semantic retrieval and ranking, checking what was retrieved, and evaluating it in both languages                                                                                                      |
+| API  | Configuration and secrets on the server, SQLite as the authoritative store, the durable synchronization of confirmed preferences with their corrections and deletions, trusted tenant and user, and the wiring at runtime and in deployment |
+| Web  | Coordinating the shared contracts, compatibility of the interface, verifying the parts together, and the final acceptance and release                                                                                                       |
+
+### Box
+
+Decided on 2026-12-28: the API area owns the Box integration and the backend it needs. It comes before Pinecone. This includes exporting reports to Box. What a
+person sees and approves in the app is agreed with the web area first.
+
 ### Unresolved ownership
 
 The team must decide these. Nobody, including an agent, should start them before then.
 
-| Question                                                              | Why it is open                                                                                                                                                                                                                                                                                                                                                                      | Decide before       |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Who builds the Box connector (order CSV import)?                      | No role names it; API owns only general integration infrastructure                                                                                                                                                                                                                                                                                                                  | MS-D03-05           |
-| Who builds report export: content, approval interface and Box upload? | No role names it, and it spans all three areas                                                                                                                                                                                                                                                                                                                                      | MS-D03-05           |
-| Is Pinecone built, and with this split?                               | Proposed. AI: the adapter for search, copying and deleting, retrieval, and its evaluation in both languages. API: keys and the connector, the index, and a queue in SQLite that copies confirmed changes. Neither side starts before both agree. Memory works without it, and search could change an answer only for a person with more than five preferences that have a situation | MS-D02-05           |
-| Who holds the Gemini account?                                         | Its quota is known since 2026-12-28: the free tier, with 500 requests a day and 15 a minute for each model. The holder is not recorded                                                                                                                                                                                                                                              | Opening the address |
+| Question                      | Why it is open                                                                                                                         | Decide before       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Who holds the Gemini account? | Its quota is known since 2026-12-28: the free tier, with 500 requests a day and 15 a minute for each model. The holder is not recorded | Opening the address |
 
 ## Status terms
 
