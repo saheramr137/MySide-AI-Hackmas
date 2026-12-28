@@ -36,12 +36,19 @@ const basedOn = z.strictObject({
   clock: ClockTimeSchema,
 });
 
+/**
+ * The AI model could not be reached, and a set phrase was matched instead. The interface must say so: no AI answered.
+ * What a view shows, hides and risks is calculated from the live records in either case.
+ */
+const withoutModel = z.literal(true).optional();
+
 /** Proposed. Left out unless they apply, so a preview without them is what it always was. */
 const personal = {
   /** A lasting change that was asked for with this view. It is decided separately from the view. */
   memory: MemorySuggestionSchema.optional(),
   /** Asked for only for now. Applying it must not replace the saved view. */
   temporary: z.literal(true).optional(),
+  withoutModel,
 };
 
 export const PreviewResponseSchema = z.discriminatedUnion("status", [
@@ -52,6 +59,7 @@ export const PreviewResponseSchema = z.discriminatedUnion("status", [
     question: z.string().min(1),
     /** Ready-made answers; the person can also type their own. */
     choices: z.array(z.string().min(1)).max(4),
+    withoutModel,
   }),
   z
     .strictObject({

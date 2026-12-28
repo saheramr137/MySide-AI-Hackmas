@@ -35,6 +35,26 @@ export const en = {
       deniedHelp: "Ask the owner to add you, or sign in with another account.",
     },
   },
+  demo: {
+    label: "About this demo",
+    badge: "Demo",
+    about: (time: string) =>
+      `These orders are made up and only yours. No account is involved, and everything here is deleted at ${time}.`,
+    seeAs: "See the workspace as",
+    beside: {
+      owner: "Open the owner's screen in a new tab",
+      baker: "Open the baker's screen in a new tab",
+    },
+    start: "Try the live demo",
+    starting: "Preparing your workspace…",
+    startHint:
+      "No account needed. You get a bakery of your own with made-up orders, and can be its owner and its baker.",
+    busy: "Many people are trying MySide right now. Try again in a while.",
+    failed: "The demo didn't start. Try again.",
+    over: "The demo has ended.",
+    overHelp: "Its records were deleted. You can start a new one.",
+    end: "End demo",
+  },
   settings: {
     title: "Settings",
     intro: "These are yours alone and never change anyone else's screen.",
@@ -77,6 +97,7 @@ export const en = {
     intro:
       "Everyone shares the same records. MySide lets each person describe how they want to see them, then tests the change before it's kept.",
     open: "Open the workspace",
+    signIn: "Sign in",
     seeSafety: "See how a change is tested",
     example: "Example",
     nav: { label: "On this page", safety: "How it stays safe", pilot: "Pilot pricing" },
@@ -231,6 +252,14 @@ export const en = {
     thinking: "Trying it on your records…",
     questionExpired: "That question is too old to answer. Send your whole request again.",
     unreachable: "MySide couldn't reach the agent. Your request is saved here.",
+    noModel: {
+      title: "The AI is unavailable right now",
+      matched:
+        "No AI answered this. MySide matched a set phrase, and calculated the result from your live records.",
+      unanswered: "Your request is saved here. Orders, views and trays still work.",
+      examples: "These set phrases work without AI",
+      retry: "Ask the AI again",
+    },
     limited: (isLong: boolean): string =>
       isLong
         ? "MySide has answered as many requests as it can for today. Everything else still works, and your request is saved here."

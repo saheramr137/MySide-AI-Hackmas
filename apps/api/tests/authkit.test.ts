@@ -419,6 +419,7 @@ describe("demo accounts", () => {
     const person = browser();
     expect((await person.get("/api/session/options")).body).toEqual({
       workos: true,
+      visitorDemo: false,
       demoUsers: [],
     });
     const attempt = await person.send("POST", "/api/session", { userId: "user-owner" });

@@ -26,6 +26,7 @@ Every endpoint below exists and is used by the web app. "Approved" marks those t
 | `POST /api/view/apply`       | `PersonalApplyViewRequest`, `ViewResponse`        | API   | Approved |
 | `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Approved |
 | `POST /api/demo/reset`       | `ResetDemoRequest`, `OrdersResponse`              | API   | Approved |
+| `POST /api/demo/start`       | `MeResponse`, `DEMO_ROLE_HEADER`, `DemoRole`      | API   | Proposed |
 | `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Approved |
 | `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Approved |
 | `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Approved |
@@ -105,6 +106,14 @@ request --> preview --> question | failure
 - `permissions` tells the interface what to offer. The server checks its own copy on every request.
 - Another person's preview, or an unknown one, is `NOT_FOUND`.
 
+**Demonstrations for visitors**
+
+- `POST /api/demo/start`, without a body, opens a workspace for this browser, or returns to the one it has. It is `NOT_FOUND` unless the server sets
+  `VISITOR_DEMOS`, and `visitorDemo` in `SignInOptions` says so beforehand.
+- A request belongs to the demonstration only if the header `x-myside-demo` names a role, `owner` or `baker`. The cookie alone proves the right to it.
+  With the header, the server never looks at a real session, and an invalid one is `UNAUTHENTICATED`. Without it, the server never looks at a demonstration.
+- `MeResponse` then has `demo.expiresAt`. `DELETE /api/session` with the header deletes the demonstration, and signs no real person out.
+
 **Errors**
 
 | Code                   | Meaning                                                                    | What the interface does                  |
@@ -130,7 +139,25 @@ the provider is asked, so a failed or cancelled request counts too:
 | One person             | 10 in a minute, and 150 in 24 hours                     |
 | Everyone on the server | 500 in 24 hours, or `DAILY_REQUEST_LIMIT`. 0 stops both |
 
-One request makes at most six calls to the model. Set phrases, and everything else in the app, are not limited. Who asked and when is kept
+One request makes one to six calls to the model, and a provider counts calls. So calls are counted too, with every retry, and kept below Gemini's
+free tier: 14 in a minute (`MODEL_CALLS_PER_MINUTE`) and 450 in 24 hours (`MODEL_CALLS_PER_DAY`). When Google itself says that the quota is used up or
+refuses the key, nothing is sent for at least ten minutes.
+
+**When the model cannot answer,** a request that is one of the set phrases is still understood. The response then has `withoutModel: true`, and the
+interface must say that no AI answered. Any other request gets `PROVIDER_UNAVAILABLE`. An answer to a question is never guessed at this way.
+
+**Demonstrations for visitors** have limits of their own:
+
+| For               | Limit                                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One demonstration | 4 hours, 40 requests to the model and 40 recordings for both roles together, 600 requests of any kind in a minute                                        |
+| Its records       | 16 MB                                                                                                                                                    |
+| One address       | 10 new ones in an hour, if `CLIENT_ADDRESS_HEADER` is set. An IPv6 network (/64) counts as one address                                                   |
+| All together      | As many at once as `VISITOR_DEMOS` says, 120 new ones in an hour, and 300 calls to the model and 300 recordings in 24 hours (`DEMO_MODEL_CALLS_PER_DAY`) |
+
+The limit of calls in a minute is shared with real accounts.
+
+Set phrases, and everything else in the app, are not limited. Who asked and when is kept
 for a day, never what was asked.
 
 ## Personal memory

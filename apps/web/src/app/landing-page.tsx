@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
-import { lazy, Suspense, type ReactNode } from "react";
-import { Link } from "react-router";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
 import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
 import { OneSource } from "@/features/landing/one-source";
@@ -21,6 +21,7 @@ const TasksExample = lazy(async () => ({
 export function LandingPage() {
   const { t } = useI18n();
   const worlds = useWorlds();
+  const demo = useVisitorDemo();
 
   return (
     <div className="overflow-x-clip">
@@ -38,6 +39,14 @@ export function LandingPage() {
             MySide
           </p>
           <div className="flex items-center gap-1">
+            {demo && (
+              <Link
+                to="/orders"
+                className="focus-ring flex h-11 items-center rounded-md px-3 text-sm font-medium transition-colors hover:text-primary"
+              >
+                {t.landing.signIn}
+              </Link>
+            )}
             <nav aria-label={t.landing.nav.label} className="flex gap-1 max-md:hidden">
               <HeaderLink href="#safety">{t.landing.nav.safety}</HeaderLink>
               <HeaderLink href="#pilot">{t.landing.nav.pilot}</HeaderLink>
@@ -61,7 +70,7 @@ export function LandingPage() {
                 {t.landing.intro}
               </p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <OpenWorkspace />
+                <OpenWorkspace demo={demo} />
                 <a
                   href="#safety"
                   className="focus-ring flex min-h-11 items-center rounded-sm font-medium underline decoration-input underline-offset-8 transition-colors hover:decoration-primary"
@@ -132,7 +141,7 @@ export function LandingPage() {
             <p className="max-w-md text-lg text-pretty text-muted-foreground">
               {t.landing.start.text}
             </p>
-            <OpenWorkspace />
+            <OpenWorkspace demo={demo} />
           </div>
           <div className="flex flex-col gap-3 border-t pt-6">
             <h3 className="font-semibold">{t.landing.pilot.title}</h3>
@@ -153,13 +162,57 @@ export function LandingPage() {
   );
 }
 
-function OpenWorkspace() {
+interface VisitorDemo {
+  isStarting: boolean;
+  start: () => void;
+}
+
+/** Null until the server has said that anyone can try the app, which is asked after the page has appeared. */
+function useVisitorDemo(): VisitorDemo | null {
+  const navigate = useNavigate();
+  const [isOffered, setIsOffered] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  useEffect(() => {
+    let isShown = true;
+    void import("@/features/demo/start")
+      .then(({ demoIsOffered }) => demoIsOffered())
+      .then((offered) => {
+        if (isShown) setIsOffered(offered);
+      });
+    return () => {
+      isShown = false;
+    };
+  }, []);
+  if (!isOffered) return null;
+  return {
+    isStarting,
+    start: () => {
+      setIsStarting(true);
+      void import("@/features/demo/start")
+        .then(({ startDemo }) => startDemo())
+        // The next page offers it again, and explains why it did not work.
+        .catch(() => undefined)
+        .then(() => navigate("/orders", { viewTransition: true }));
+    },
+  };
+}
+
+function OpenWorkspace({ demo }: { demo: VisitorDemo | null }) {
   const { t } = useI18n();
+  const arrow = <ArrowRight aria-hidden className="rtl:-scale-x-100" />;
+  if (demo) {
+    return (
+      <Button size="large" disabled={demo.isStarting} onClick={demo.start}>
+        {demo.isStarting ? t.demo.starting : t.demo.start}
+        {arrow}
+      </Button>
+    );
+  }
   return (
     <Button asChild size="large">
       <Link to="/orders" viewTransition>
         {t.landing.open}
-        <ArrowRight aria-hidden className="rtl:-scale-x-100" />
+        {arrow}
       </Link>
     </Button>
   );

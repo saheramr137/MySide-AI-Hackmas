@@ -1,12 +1,14 @@
 import type { MeResponse } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CircleAlert, Info } from "lucide-react";
+import { ArrowRight, CircleAlert, Info, TimerOff } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
+import { hasCode } from "@/lib/api-client";
+import { demoHasEnded } from "@/lib/demo";
 import { signInOptionsQuery } from "@/lib/queries";
-import { useSignIn } from "./session";
+import { useSignIn, useStartDemo } from "./session";
 
 interface SignInProps {
   /** An account is pointed at or focused, before it is chosen. */
@@ -17,6 +19,8 @@ export function SignIn({ onConsider }: SignInProps) {
   const { t } = useI18n();
   const options = useQuery(signInOptionsQuery);
   const signIn = useSignIn();
+  const demo = useStartDemo();
+  const hasDemo = options.data?.visitorDemo === true;
   const users = options.data?.demoUsers;
   const hasRealSignIn = options.data?.workos === true;
   // The server leads back here when a sign-in did not work. Anything but "denied" can be tried again.
@@ -57,8 +61,33 @@ export function SignIn({ onConsider }: SignInProps) {
           </Notice>
         </div>
       )}
+      {demoHasEnded() && (
+        <div role="status">
+          <Notice icon={TimerOff} title={t.demo.over}>
+            <p>{t.demo.overHelp}</p>
+          </Notice>
+        </div>
+      )}
+      {hasDemo && (
+        <div className="flex flex-col gap-3">
+          <Button size="large" disabled={demo.isPending} onClick={() => demo.mutate()}>
+            {demo.isPending ? t.demo.starting : t.demo.start}
+            <ArrowRight aria-hidden className="rtl:-scale-x-100" />
+          </Button>
+          <p className="text-sm text-pretty text-muted-foreground">{t.demo.startHint}</p>
+          {demo.isError && (
+            <div role="alert">
+              <Notice
+                tone="error"
+                icon={CircleAlert}
+                title={hasCode(demo.error, "RATE_LIMITED") ? t.demo.busy : t.demo.failed}
+              />
+            </div>
+          )}
+        </div>
+      )}
       {hasRealSignIn && (
-        <Button asChild size="large">
+        <Button asChild size="large" variant={hasDemo ? "outline" : "default"}>
           {/* A page of the server, which leads to the sign-in service and back. */}
           <a href="/api/session/sign-in">
             {t.session.signIn.action}
@@ -66,7 +95,7 @@ export function SignIn({ onConsider }: SignInProps) {
           </a>
         </Button>
       )}
-      {users?.length === 0 && !hasRealSignIn && (
+      {users?.length === 0 && !hasRealSignIn && !hasDemo && (
         <Notice icon={Info} title={t.session.unavailable}>
           <p>{t.session.unavailableHelp}</p>
         </Notice>

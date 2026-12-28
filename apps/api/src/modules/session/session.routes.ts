@@ -38,7 +38,12 @@ const CallbackSchema = z.object({ code: z.string().min(1), state: z.string().min
  * Signing in and out. Demo accounts need no password, so they exist only while `demoSignIn` is true.
  * Otherwise the browser is sent to the identity provider and comes back to the callback.
  */
-export function sessionRoutes(db: Database, access: Access, secureCookies: boolean): Router {
+export function sessionRoutes(
+  db: Database,
+  access: Access,
+  secureCookies: boolean,
+  visitorDemo = false,
+): Router {
   const { demoSignIn, identity } = access;
   const router = Router();
   const names = cookieNames(secureCookies);
@@ -57,7 +62,8 @@ export function sessionRoutes(db: Database, access: Access, secureCookies: boole
 
   router.get("/session/options", (_req, res) => {
     const demoUsers = demoSignIn ? listDemoUsers(db) : [];
-    res.json(SignInOptionsSchema.parse({ workos: identity !== undefined, demoUsers }));
+    const workos = identity !== undefined;
+    res.json(SignInOptionsSchema.parse({ workos, visitorDemo, demoUsers }));
   });
 
   router.post("/session", async (req, res) => {

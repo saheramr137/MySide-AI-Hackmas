@@ -126,6 +126,27 @@ const saved = () => {
 const health = async () =>
   (await fetch(`http://127.0.0.1:${service.process.env.PORT}/api/health`)).status;
 
+const freePort = () =>
+  new Promise<number>((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+
+/** Starts the live server and waits until it holds its port. Until then, any other test could be given the same one. */
+async function startLive(): Promise<void> {
+  for (;;) {
+    await host.restart();
+    while (live?.exitCode === null) {
+      if (await health().catch(() => null)) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const port = String(await freePort());
+    Object.assign(service.process.env, { PORT: port, LIVE_PORT: port });
+  }
+}
+
 beforeEach(async () => {
   home = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), "myside-deploy-")));
   database = join(home, "myside-data", "myside.db");
@@ -142,12 +163,7 @@ beforeEach(async () => {
   fs.writeFileSync(join(first, "server.js"), app());
   host.point(current(), join(home, "myside"));
 
-  const port = await new Promise<number>((resolve) => {
-    const server = createServer().listen(0, "127.0.0.1", () => {
-      const { port: free } = server.address() as AddressInfo;
-      server.close(() => resolve(free));
-    });
-  });
+  const port = await freePort();
   const flags = ["--disable-warning=ExperimentalWarning", "apps/api/dist/server.js"];
   gateway = GATEWAY;
   failInstall = false;
@@ -168,7 +184,7 @@ beforeEach(async () => {
       },
     },
   };
-  await host.restart();
+  await startLive();
 });
 
 afterEach(async () => {

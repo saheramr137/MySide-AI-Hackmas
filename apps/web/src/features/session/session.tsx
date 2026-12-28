@@ -1,8 +1,15 @@
-import { MeResponseSchema, type MeResponse } from "@myside/contracts";
+import {
+  DEMO_ROLE_HEADER,
+  MeResponseSchema,
+  type DemoRole,
+  type MeResponse,
+} from "@myside/contracts";
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createContext, use, type ReactNode } from "react";
 import { z } from "zod";
+import { startDemo } from "@/features/demo/start";
 import { apiPost, apiRequest } from "@/lib/api-client";
+import { enterDemo, leaveDemo } from "@/lib/demo";
 import { meQuery } from "@/lib/queries";
 
 const SessionContext = createContext<MeResponse | null>(null);
@@ -34,11 +41,37 @@ export function useSignIn() {
   });
 }
 
+export function useStartDemo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: startDemo,
+    onSuccess: (me) => {
+      switchPerson(queryClient, me);
+    },
+  });
+}
+
+/** In a demonstration, the same visitor can be either person. */
+export function useSwitchRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (role: DemoRole) =>
+      apiRequest("/api/me", MeResponseSchema, { headers: { [DEMO_ROLE_HEADER]: role } }),
+    // Only now, so that a switch that fails leaves the tab as the person whose screen it still shows.
+    onSuccess: (me) => {
+      enterDemo(me.role);
+      switchPerson(queryClient, me);
+    },
+  });
+}
+
+/** Signing out of a demonstration deletes it. */
 export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => apiRequest("/api/session", z.undefined(), { method: "DELETE" }),
     onSuccess: () => {
+      leaveDemo();
       switchPerson(queryClient, null);
     },
   });
