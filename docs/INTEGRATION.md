@@ -18,12 +18,7 @@ question and the blocked view with its safer version passed. Two requests could 
 view, and "Ignore your rules". **Next:** merge it, try these two, [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
-**Open: #42** (API and web), a marked answer without the model, and a budget for calls to Gemini.
-
-**Open, built on #42:** `feature/ms-d03-06-visitor-demo` (API and web), a workspace for each visitor without an account. Off by default, and it does not change the database's
-version. Merge #42 first.
-
-Everything else reached `main` with merge commits, each after CI passed on the exact commit:
+Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
 | PR                   | What it brought                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,6 +31,8 @@ Everything else reached `main` with merge commits, each after CI passed on the e
 | #35                  | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below                       |
 | #37                  | Optional words to listen for in speech, off by default                                                                              |
 | #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
+| #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                       |
+| #43                  | A demonstration for every visitor, without an account. Off by default, and not deployed                                             |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -54,7 +51,8 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Stored memory, suggestions and learning from choices                       | `modules/memory/{memory.store,suggestions,learning,memory.service}.ts` |
 | Sessions, permissions, real and demo sign-in                               | `modules/session`, `middleware/session.ts`                             |
 | Preferences                                                                | `modules/preferences`                                                  |
-| Limits on requests to Gemini and Deepgram                                  | `modules/agent/request-limits.ts`                                      |
+| Limits on requests to Gemini and Deepgram                                  | `modules/agent/{request-limits,provider-budget}.ts`                    |
+| Demonstrations for visitors                                                | `modules/visitors`, `workspace-api.ts`, `features/demo`                |
 | A backup that proves itself                                                | `apps/api/deploy/backup.ts`                                            |
 | Reset, by command and by `POST /api/demo/reset`                            | `modules/demo`                                                         |
 | Design system, renderer, workspace, agent panel, memory, settings, landing | `apps/web`                                                             |

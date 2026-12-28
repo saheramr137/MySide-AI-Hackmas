@@ -15,7 +15,7 @@ Everything of this area is on `main`. The sections below were written while the 
 
 ## Demonstrations for visitors
 
-2026-12-28, on `feature/ms-d03-06-visitor-demo`, built on PR #42. Not merged and not deployed. How it works: [architecture](../architecture.md#demonstrations-for-visitors).
+2026-12-28, in PR #43. Not deployed. How it works: [architecture](../architecture.md#demonstrations-for-visitors).
 
 | Part                                                                             | Evidence                                                              |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
