@@ -59,7 +59,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > Then open the owner's screen in a new tab, record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
 > The bakery's clock always says 4:40 PM, and everything is deleted after four hours.
 
-**This text needs #44 on the Sprite.** The version there, `d112e3f`, does not have the arriving order. Until then, the second step is: ask "Only show full trays of six", choose "Show the safer version" and keep it.
+Everything in this text was done on the deployed version, `afd7fff`, on 2026-12-28: [results](api/progress.md#deployed-version).
 
 ## Accounts for judges
 
@@ -97,7 +97,7 @@ and both accounts for judges can sign in. **To close it again,** the same comman
 
 ## Demonstration, 110 seconds
 
-**Needs #44 on the Sprite,** which is not deployed yet. Use a new visitor's demonstration, because only there can an order arrive on request. Two windows of the same browser side by side, the baker on the
+Use a new visitor's demonstration, because only there can an order arrive on request. Two windows of the same browser side by side, the baker on the
 left and the owner on the right (`/orders?demo=owner`), English, light theme. Close every other tab, and hide bookmarks and notifications.
 
 | Time      | On screen                                                                      | Say                                                                                                                            |
@@ -111,8 +111,13 @@ left and the owner on the right (`/orders?demo=owner`), English, light theme. Cl
 | 90–102 s  | Tasks, in Arabic: "اعرضلي المهام كروت والمستعجل الأول"                         | "In English, or in Egyptian Arabic."                                                                                           |
 | 102–110 s | The landing page                                                               | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."        |
 
-These requests were tried in this order with the real model, through the API and typed, twice: [results](api/progress.md#live-checks-of-the-open-pull-requests). **Not yet:** the whole recording on the screen, and the
-spoken sentence. A synthetic voice once turned "full trays" into "fold trays", so check the text before it is sent. **Do not ask for trays in Arabic here:** at this point the agent asks for their size.
+The whole sequence passed twice on the deployed version, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak, except one answer. **For the recording:**
+
+- The warning appears four to five seconds after the click. Say the sentence about Layla while waiting, and do not click again.
+- One answer in Arabic took 14 seconds, because Gemini failed once and the app asked again. If that happens, stop and record from the start.
+- Check the spoken text before it is sent. A synthetic voice was understood in four of five tries, and once "full trays" became "fold trays".
+
+**Not yet:** a person who speaks and clicks, with a real microphone and two windows side by side. **Do not ask for trays in Arabic here:** at this point the agent asks for their size.
 
 ## The post
 
@@ -137,7 +142,8 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 - [ ] #39: the AI area corrects how a tray size is understood, with tests in Arabic and English. Then the live tests again, and the project owner decides
 - [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
 - [x] #44: its contract is agreed, and the project owner approved merging it
-- [ ] #44 on the Sprite, once the project owner approves deploying it. Then one rehearsal of the demonstration on the screen, with a spoken request
+- [x] #44 on the Sprite, as `afd7fff`, and the demonstration of 110 seconds rehearsed there twice by a program
+- [ ] The same demonstration once by a person, with a real microphone and two windows side by side
 - [x] Demonstrations that end by themselves are deleted on the Sprite
 - [ ] By December 30: whether the datasets (#47 to #49) are part of the entry. **They are not, unless** every [condition](INTEGRATION.md#decisions-the-team-must-make) is met
 
