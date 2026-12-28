@@ -15,7 +15,7 @@ interface PickupBriefProps {
 
 /** What is left to bake and when it is due, on a line whose lengths are real minutes. */
 export function PickupBrief({ orders, clock }: PickupBriefProps) {
-  const { t, formatNumber, formatClockTime } = useI18n();
+  const { t, formatNumber, formatClockTime, formatList } = useI18n();
   const open = orders
     .filter((order) => order.completed < order.quantity)
     .toSorted((a, b) => a.pickupTime.localeCompare(b.pickupTime));
@@ -33,6 +33,15 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
     "--narrow": `auto ${times.slice(0, MAX_STOPS_NARROW).map(stops("min(4.5rem, 36%)")).join(" ")}`,
     "--wide": `minmax(4rem, auto) ${times.map(stops("5.25rem")).join(" ")}`,
   } as CSSProperties;
+  /** What the line has no room for is still said, because it can be just as urgent. */
+  const alsoDue = (room: number) => {
+    const shown = times.slice(0, room);
+    const rest = open.filter((order) => !shown.includes(order.pickupTime));
+    const what = rest.map((order) =>
+      t.orders.arrivedFor(cookies(left(order)), order.customer, formatClockTime(order.pickupTime)),
+    );
+    return what.length > 0 && t.orders.alsoDue(formatList(what));
+  };
   const toBake = open.reduce((sum, order) => sum + left(order), 0);
 
   return (
@@ -94,6 +103,12 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
           </li>
         ))}
       </ol>
+      <p className="text-sm text-muted-foreground empty:hidden @md:hidden">
+        {alsoDue(MAX_STOPS_NARROW)}
+      </p>
+      <p className="text-sm text-muted-foreground empty:hidden @max-md:hidden">
+        {alsoDue(MAX_STOPS)}
+      </p>
     </div>
   );
 }

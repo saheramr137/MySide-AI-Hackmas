@@ -8,6 +8,11 @@ export const bakeryOrders: readonly Readonly<Order>[] = [
   { id: "john-001", customer: "John", quantity: 10, completed: 0, pickupTime: "17:00" },
 ];
 
+/** Arrives while people work: due within half an hour, so no view may hide it. */
+export const incomingOrder: Readonly<Order> = {
+  ...{ id: "layla-001", customer: "Layla", quantity: 3, completed: 0, pickupTime: "17:05" },
+};
+
 export const genericTasks: readonly Readonly<Task>[] = [
   { id: "task-001", title: "Prepare notes", priority: "normal" },
   { id: "task-002", title: "Review proposal", priority: "urgent" },

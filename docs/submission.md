@@ -58,6 +58,13 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
 > The bakery's clock always says 4:40 PM, and everything is deleted after four hours.
 
+**If the warning about new orders is deployed too,** this is the strongest second step, before anything is baked:
+
+> Now start a new demo and choose "Baker". Ask: "Only show full trays of seven", and keep it. It hides nothing. Then choose "Let an urgent order arrive". MySide notices that your view
+> would now hide it, says so, and offers a safer version that it has tested. Nothing changes until you choose it.
+
+So far this was tried with set phrases ("Show trays of 7", then "Only show full trays"). Try the single sentence with the real model before using this text.
+
 ## Accounts for judges
 
 - Two accounts made only for this, one `baker` and one `owner`, on addresses the team controls. **Never a personal account,** and no access to the

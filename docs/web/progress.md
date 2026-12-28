@@ -13,6 +13,24 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## A warning when new work arrives
+
+2026-12-28, on `feature/ms-d01-06-urgent-order-warning`. A draft, not merged or deployed. How it works: [contracts](../contracts.md#how-a-view-is-changed).
+
+| Part                                                                                  | Evidence                                                                 |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A view that hid nothing becomes unsafe, and the baker is told without doing anything  | `urgent-order.spec.ts`, with the order arriving in the owner's tab       |
+| Also told on Tasks and Settings, with a way to the orders                             | `urgent-order.spec.ts`                                                   |
+| Nothing changes until the safer version is chosen, and the owner's view stays         | `urgent-order.spec.ts`, `review.test.tsx`                                |
+| The server repeats the test, refuses old versions, and learns nothing from the choice | `apps/api/tests/order-arrival.test.ts`                                   |
+| An order that the line of pickups has no room for is named below it                   | `urgent-order.spec.ts`. On a phone, the third pickup used to be left out |
+| Accessible, and fits: English 320 px, Arabic 390 and 1280 px, light and dark          | axe in `urgent-order.spec.ts`, and screens looked at                     |
+
+The new order is made up: a visitor of the demonstration lets it arrive. No real source of orders is connected.
+
+On 2026-12-28, with this branch on `main` at `d75d408`: `npm run check` in parts, and every part passed (contracts 154, API 728 with 1 skipped, web 79), and the browser tests
+in both configurations (130). Not tested: the real model, a Sprite, and a screen reader.
+
 ## Demonstrations for visitors
 
 2026-12-28, in PR #43. Not deployed. How it works: [architecture](../architecture.md#demonstrations-for-visitors).
