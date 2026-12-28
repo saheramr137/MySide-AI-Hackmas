@@ -8,6 +8,8 @@ export const ERROR_STATUS = {
   NOT_FOUND: 404,
   STALE_VERSION: 409,
   ACTION_ID_REUSED: 409,
+  /** It would delete records that MySide cannot bring back. */
+  RECORDS_PROTECTED: 409,
   PREVIEW_EXPIRED: 410,
   UNSAFE_VIEW: 422,
   /** `Retry-After` gives the seconds until it can work again. */
