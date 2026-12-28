@@ -181,22 +181,23 @@ can be deleted.
 The new version is built and tried beside the running one, on a copy of the data. The live database is touched only at the restart. These steps are
 for an app in `~/myside`, whose data is in `~/myside-data`. The [pipeline](pipeline.md) does the same by itself, once it is set up.
 
-**Done this way three times on 2026-12-28:** from an unnamed build with version 4 of the database to `3974b3c` with version 6, from `4b8fc72` to `d75d408`, and from there to `d112e3f`, all with version 6. Nothing was lost, and the app was away for
+**Done this way four times on 2026-12-28:** from an unnamed build with version 4 of the database to `3974b3c` with version 6, from `4b8fc72` to `d75d408`, from there to `d112e3f`, and from there to `afd7fff`, all with version 6. Nothing was lost, and the app was away for
 a few seconds. The way back was rehearsed on a developer's machine, and on the Sprite only as far as starting the version before on a copy of the backup.
 
-| On the Sprite `myside-api`             | What it is                                                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `~/myside`                             | The live version, a Git clone at the deployed commit                                                                            |
-| `~/myside-d75d408`, `~/myside-4b8fc72` | The versions before it. They use the same version of the database                                                               |
-| `~/myside-before`                      | An older version, which needs version 4 of the database                                                                         |
-| `~/myside-data/myside.db`              | The live data                                                                                                                   |
-| `~/myside-data/workos.env`             | The variables for sign-in, `DEEPGRAM_CONNECTOR_URL`, `VISITOR_DEMOS` and `CLIENT_ADDRESS_HEADER`. The others are in the service |
-| `~/myside-data/operations.db`          | Calls to the providers, and which demonstrations are open. Can be lost without harm                                             |
-| `~/myside-data/demos`                  | The records of open demonstrations                                                                                              |
-| `~/myside-data/backups`                | Verified copies of the data from before the update, and the earlier `workos.env`                                                |
-| Checkpoints `v1` to `v4`               | Before the first version, before and after `3974b3c`, and `4b8fc72` with records reset                                          |
-| Checkpoints `v5` and `v6`              | Before and after `d75d408`                                                                                                      |
-| Checkpoints `v7` and `v8`              | Before and after `d112e3f`                                                                                                      |
+| On the Sprite `myside-api`                                 | What it is                                                                                                                      |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `~/myside`                                                 | The live version, a Git clone at the deployed commit                                                                            |
+| `~/myside-d112e3f`, `~/myside-d75d408`, `~/myside-4b8fc72` | The versions before it. They use the same version of the database                                                               |
+| `~/myside-before`                                          | An older version, which needs version 4 of the database                                                                         |
+| `~/myside-data/myside.db`                                  | The live data                                                                                                                   |
+| `~/myside-data/workos.env`                                 | The variables for sign-in, `DEEPGRAM_CONNECTOR_URL`, `VISITOR_DEMOS` and `CLIENT_ADDRESS_HEADER`. The others are in the service |
+| `~/myside-data/operations.db`                              | Calls to the providers, and which demonstrations are open. Can be lost without harm                                             |
+| `~/myside-data/demos`                                      | The records of open demonstrations                                                                                              |
+| `~/myside-data/backups`                                    | Verified copies of the data from before the update, and the earlier `workos.env`                                                |
+| Checkpoints `v1` to `v4`                                   | Before the first version, before and after `3974b3c`, and `4b8fc72` with records reset                                          |
+| Checkpoints `v5` and `v6`                                  | Before and after `d75d408`                                                                                                      |
+| Checkpoints `v9` and `v10`                                 | Before and after `afd7fff`                                                                                                      |
+| Checkpoints `v7` and `v8`                                  | Before and after `d112e3f`                                                                                                      |
 
 **Checkpoints hold credentials.** Each has the settings of its time. Two backups that an editor had left beside `workos.env` were deleted on 2026-12-28, but checkpoints from before
 `v5` may still have them, and one had a secret that is in use. Nothing pointed to exposure, so nothing was replaced. Restoring such a checkpoint brings the files back.
@@ -246,12 +247,14 @@ Go on only with `{"status":"ok"}` and `{"workos":true,"visitorDemo":false,"demoU
 
 ```sh
 cd ~ && export PREVIOUS=myside-$(git -C myside rev-parse --short HEAD) && ls -d "$PREVIOUS"   # Must not exist yet.
-OLD=$(pgrep -f apps/api/dist/server.js); sprite-env service stop http
+OLD=$(pgrep -f '^[^ ]*node .*apps/api/dist/server.js'); sprite-env service stop http
 while kill -0 "$OLD" 2>/dev/null; do sleep 0.25; done   # "stop" returns before the server has ended.
 mv myside "$PREVIOUS" && mv myside-next myside
 sprite-env service start http && sleep 3 && curl -s http://127.0.0.1:8080/api/health
-readlink /proc/$(pgrep -f apps/api/dist/server.js)/cwd   # Must be ~/myside.
+readlink /proc/$(pgrep -f '^[^ ]*node .*apps/api/dist/server.js')/cwd   # Must be ~/myside.
 ```
+
+The pattern begins with `node`, because in `fly sprites exec` the shorter one would also find the shell that runs these lines.
 
 **Look at the last line, not only at the health.** On 2026-12-28 a start straight after the stop cancelled it: the old server went on from its renamed directory and was healthy.
 
@@ -261,7 +264,7 @@ Then follow [live verification](live-verification.md).
 lines about the database:
 
 ```sh
-cd ~ && OLD=$(pgrep -f apps/api/dist/server.js); sprite-env service stop http
+cd ~ && OLD=$(pgrep -f '^[^ ]*node .*apps/api/dist/server.js'); sprite-env service stop http
 while kill -0 "$OLD" 2>/dev/null; do sleep 0.25; done
 mv myside myside-failed && mv "$PREVIOUS" myside   # In a new console, write the name from step 5.
 mkdir -p myside-data/failed && mv myside-data/myside.db* myside-data/failed/
