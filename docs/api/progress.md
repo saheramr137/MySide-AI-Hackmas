@@ -9,7 +9,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service |
 | MS-D03-03 | Verified    |                                                                   |
 | MS-D03-04 | Verified    |                                                                   |
-| MS-D03-05 | In progress | Opening the address. Box is next. Reports need a decision         |
+| MS-D03-05 | In progress | Opening the address. Box is next, then the export of reports      |
 | MS-D03-06 | In progress | The remaining checks on the deployed application                  |
 
 ## State of each integration
