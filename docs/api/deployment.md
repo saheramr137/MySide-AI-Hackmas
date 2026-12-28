@@ -151,7 +151,7 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 
 ## Demonstrations for visitors
 
-Off unless `VISITOR_DEMOS` is set. On the private Sprite `myside-api` it has been on, with `200`, since 2026-12-28. The address header is not set there, as explained below.
+Off unless `VISITOR_DEMOS` is set. On the private Sprite `myside-api` it has been on, with `200`, since 2026-12-28. The address header is set too, since `d112e3f`.
 
 | Variable                   | Value                                                                                                                 |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -159,8 +159,8 @@ Off unless `VISITOR_DEMOS` is set. On the private Sprite `myside-api` it has bee
 | `DEMO_MODEL_CALLS_PER_DAY` | Their share of the calls to Gemini. Defaults to 300 of the 450                                                        |
 | `CLIENT_ADDRESS_HEADER`    | The header in which the Sprite's proxy names the visitor's address. `fly-client-ip` on a Sprite, as follows           |
 
-**Which header: `fly-client-ip`,** once the version that runs has the limit for requests without it (below). Checked on 2026-12-28 on `myside-api`, through its private address, over HTTP/1.1 and
-HTTP/2, from two IPv4 networks. Not checked: IPv6, and the address while it is public. Repeat it if Fly.io changes its proxy.
+**Which header: `fly-client-ip`.** Checked on 2026-12-28 on `myside-api`, through its private address, over HTTP/1.1 and
+HTTP/2, from two IPv4 networks. Not checked: IPv6, and the address while it is public. **Repeat it when the address is opened,** and if Fly.io changes its proxy.
 
 | Sent by the client                                                       | What the app receives                                                      |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
@@ -170,8 +170,8 @@ HTTP/2, from two IPv4 networks. Not checked: IPv6, and the address while it is p
 | Made-up `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP`, `X-Client-IP` | **The made-up ones.** Never use these                                      |
 | `Connection: close, fly-client-ip, x-forwarded-for, x-real-ip`           | **Neither header.** A client cannot write an address, but can leave it out |
 
-So everyone without an address shares one, with its limit of 10. **`d75d408` does not do this yet,** and there the limit could be escaped: leave the variable empty until the correction runs.
-Until then one person can use up the 120 new demonstrations of an hour, and nothing worse.
+So everyone without an address shares one, with its limit of 10. Versions before `d112e3f` do not do this: leave the variable empty there. A large event on one Wi-Fi also shares an address, and its
+eleventh visitor in an hour is asked to wait.
 
 **To stop them,** remove `VISITOR_DEMOS` and restart. Pages that are open say that the demo has ended. The files stay in `~/myside-data/demos`, and that directory
 can be deleted.
@@ -181,21 +181,22 @@ can be deleted.
 The new version is built and tried beside the running one, on a copy of the data. The live database is touched only at the restart. These steps are
 for an app in `~/myside`, whose data is in `~/myside-data`. The [pipeline](pipeline.md) does the same by itself, once it is set up.
 
-**Done this way twice on 2026-12-28:** from an unnamed build with version 4 of the database to `3974b3c` with version 6, and from `4b8fc72` to `d75d408`, both with version 6. Nothing was lost, and the app was away for
-a few seconds. The way back was rehearsed on a developer's machine, not on the Sprite.
+**Done this way three times on 2026-12-28:** from an unnamed build with version 4 of the database to `3974b3c` with version 6, from `4b8fc72` to `d75d408`, and from there to `d112e3f`, all with version 6. Nothing was lost, and the app was away for
+a few seconds. The way back was rehearsed on a developer's machine, and on the Sprite only as far as starting the version before on a copy of the backup.
 
-| On the Sprite `myside-api`    | What it is                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `~/myside`                    | The live version, a Git clone at the deployed commit                                                   |
-| `~/myside-4b8fc72`            | The version before it. It uses the same version of the database                                        |
-| `~/myside-before`             | An older version, which needs version 4 of the database                                                |
-| `~/myside-data/myside.db`     | The live data                                                                                          |
-| `~/myside-data/workos.env`    | The variables for sign-in, `DEEPGRAM_CONNECTOR_URL` and `VISITOR_DEMOS`. The others are in the service |
-| `~/myside-data/operations.db` | Calls to the providers, and which demonstrations are open. Can be lost without harm                    |
-| `~/myside-data/demos`         | The records of open demonstrations                                                                     |
-| `~/myside-data/backups`       | Verified copies of the data from before the update, and the earlier `workos.env`                       |
-| Checkpoints `v1` to `v4`      | Before the first version, before and after `3974b3c`, and `4b8fc72` with records reset                 |
-| Checkpoints `v5` and `v6`     | Before and after `d75d408`                                                                             |
+| On the Sprite `myside-api`             | What it is                                                                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `~/myside`                             | The live version, a Git clone at the deployed commit                                                                            |
+| `~/myside-d75d408`, `~/myside-4b8fc72` | The versions before it. They use the same version of the database                                                               |
+| `~/myside-before`                      | An older version, which needs version 4 of the database                                                                         |
+| `~/myside-data/myside.db`              | The live data                                                                                                                   |
+| `~/myside-data/workos.env`             | The variables for sign-in, `DEEPGRAM_CONNECTOR_URL`, `VISITOR_DEMOS` and `CLIENT_ADDRESS_HEADER`. The others are in the service |
+| `~/myside-data/operations.db`          | Calls to the providers, and which demonstrations are open. Can be lost without harm                                             |
+| `~/myside-data/demos`                  | The records of open demonstrations                                                                                              |
+| `~/myside-data/backups`                | Verified copies of the data from before the update, and the earlier `workos.env`                                                |
+| Checkpoints `v1` to `v4`               | Before the first version, before and after `3974b3c`, and `4b8fc72` with records reset                                          |
+| Checkpoints `v5` and `v6`              | Before and after `d75d408`                                                                                                      |
+| Checkpoints `v7` and `v8`              | Before and after `d112e3f`                                                                                                      |
 
 **Checkpoints hold credentials.** Each has the settings of its time. Two backups that an editor had left beside `workos.env` were deleted on 2026-12-28, but checkpoints from before
 `v5` may still have them, and one had a secret that is in use. Nothing pointed to exposure, so nothing was replaced. Restoring such a checkpoint brings the files back.
