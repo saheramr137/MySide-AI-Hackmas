@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open:** the branch `feature/ms-d03-05-box-capabilities` (API), a correction to the [steps for Box](api/box-setup.md), and a test. It needs the project owner's approval to be merged.
+**Open: #61** (API), a correction to the [steps for Box](api/box-setup.md), and a test. It needs the project owner's approval to be merged.
 
 **Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. On 2026-12-28 all four were joined with `main` in a throwaway copy, with the adapter that #48
 describes: lint, types, and all unit and browser tests passed, with scripted replies in place of Gemini. **Before they are connected,** the AI and API areas have to agree on prices with a bare `$` or `£`, and on figures "for each EGP": the engine answers
