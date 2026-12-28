@@ -129,9 +129,11 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 
 **1. Results that the release waits for**
 
-- [ ] #39: Egyptian Arabic after a kept view, and "Ignore your rules", with the real Gemini. Then the project owner decides about merging
-- [ ] #44: "Only show full trays of seven" and the arriving order, with the real Gemini. Developer 03 agrees to its contract. Then the project owner decides
-- [ ] Demonstrations that end by themselves are deleted on the Sprite
+- [x] #39: Egyptian Arabic after a kept view, and "Ignore your rules", with the real Gemini: [results](api/progress.md#live-checks-of-the-open-pull-requests)
+- [ ] #39: the project owner decides about merging. With it, the Arabic request in the demonstration shows no warning, so choose another sentence for 92–102 s
+- [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
+- [ ] #44: Developer 03 agrees to its contract. Then the project owner decides
+- [x] Demonstrations that end by themselves are deleted on the Sprite
 - [ ] By December 30: whether the datasets (#47 to #49) are part of the entry. **They are not, unless** every [condition](INTEGRATION.md#decisions-the-team-must-make) is met
 
 **2. By a person,** on the version that will be shown

@@ -14,8 +14,9 @@ Last checked against GitHub: 2026-12-28.
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
-question and the blocked view with its safer version passed. Two requests could not be tried, because the day's quota ended: Egyptian Arabic after a kept
-view, and "Ignore your rules". **Next:** try these two after the quota returns, then ask the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
+question and the blocked view with its safer version passed. "Ignore your rules" was refused in both languages, and Egyptian Arabic changed only what was asked for. One Arabic
+sentence led to a question that was not needed, on `main` as well: [results](api/progress.md#live-checks-of-the-open-pull-requests). **It changes the recording:** the Arabic request there
+no longer brings a warning, because the exception that was kept stays. **Next:** the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
@@ -80,6 +81,7 @@ What needs an account, a device or a decision is in one list, the [release check
   them and stops at 450, but it does not see what evaluations use.
   **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
+- **A tray size before the word for tray,** as in "ست قطع في الصينية", is not understood unless that size is in use already. The agent then asks for it (AI).
 - **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
 - **The theme** is kept on the device, not with the person.
 - **The clock of the bakery** is fixed at 4:40 PM. It is demonstration data.
@@ -119,7 +121,7 @@ limit of $4 are agreed in principle, but **no change to billing has been approve
 
 - The engine of the AI area is complete and passes its tests with the real Gemini.
 - They do something for the person, or carry personal views to other kinds of work, and do not only answer questions about a CSV file.
-- Privacy, permissions, separation and the deletion of datasets are verified. **Visitors of the demonstration cannot upload anything.**
+- Privacy, permissions, separation and the deletion of datasets are verified. **Visitors of the demonstration cannot upload anything:** until 2026-12-28 they could in #48, which now refuses them.
 - The path of the judges, the budgets, the database, the deployment and the schedule do not suffer, and all tests pass together.
 
 Read on 2026-12-28, for these decisions:
