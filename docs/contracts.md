@@ -5,28 +5,36 @@ settled it is, and the rules a schema cannot express.
 
 - **Baseline:** set by the project owner before parallel work began, so that every area can build against
   it. Additions follow the normal PR flow. A breaking change needs the agreement of every consumer.
+- **Proposed:** an addition that its owner has not agreed to yet.
 - **Approved:** also confirmed by its owning area while implementing it.
 
 ## Status
 
-Nothing is approved yet. Only the first two endpoints exist; the rest are agreements to build to.
+Every endpoint below exists and is used by the web app. "Approved" marks those that both sides have implemented and tested together.
 
-| Endpoint or contract         | Schemas                                           | Owner | Status   | Built by  |
-| ---------------------------- | ------------------------------------------------- | ----- | -------- | --------- |
-| `GET /api/health`            | `HealthResponse`                                  | API   | Baseline | Exists    |
-| `GET /api/orders`            | `OrdersResponse`, `Order`                         | API   | Baseline | Exists    |
-| Every error                  | `ApiErrorResponse`, `ERROR_STATUS`                | API   | Baseline | Exists    |
-| View configuration           | `ViewSpec`                                        | AI    | Baseline | MS-D02-01 |
-| Trays                        | `Tray`, `OrderPortion`                            | AI    | Baseline | MS-D02-02 |
-| Simulation and risks         | `AssessedView`, `Simulation`, `Risk`, `canApply`  | AI    | Baseline | MS-D02-03 |
-| `POST /api/agent/preview`    | `PreviewRequest`, `PreviewResponse`               | AI    | Baseline | MS-D03-04 |
-| `POST /api/agent/transcribe` | Audio body, `TranscribeResponse`                  | API   | Baseline | MS-D03-04 |
-| `POST /api/view/apply`       | `ApplyViewRequest`, `ViewResponse`                | API   | Baseline | MS-D03-03 |
-| `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Baseline | MS-D03-03 |
-| `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Baseline | MS-D01-04 |
-| `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Baseline | MS-D01-04 |
-| `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Baseline | MS-D01-04 |
-| Generic demo record          | `Task`                                            | Web   | Baseline | Exists    |
+| Endpoint or contract         | Schemas                                           | Owner | Status   |
+| ---------------------------- | ------------------------------------------------- | ----- | -------- |
+| `GET /api/health`            | `HealthResponse`                                  | API   | Approved |
+| `GET /api/orders`            | `OrdersResponse`, `Order`                         | API   | Approved |
+| Every error                  | `ApiErrorResponse`, `ERROR_STATUS`                | API   | Approved |
+| View configuration           | `ViewSpec`                                        | AI    | Approved |
+| Trays                        | `Tray`, `OrderPortion`                            | AI    | Approved |
+| Simulation and risks         | `AssessedView`, `Simulation`, `Risk`, `canApply`  | AI    | Approved |
+| `POST /api/agent/preview`    | `PreviewRequest`, `PersonalPreviewResponse`       | AI    | Approved |
+| `POST /api/agent/transcribe` | Audio body, `TranscribeResponse`                  | API   | Approved |
+| `GET /api/agent/status`      | `AgentStatus`                                     | API   | Approved |
+| `POST /api/view/apply`       | `PersonalApplyViewRequest`, `ViewResponse`        | API   | Approved |
+| `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Approved |
+| `POST /api/demo/reset`       | `ResetDemoRequest`, `OrdersResponse`              | API   | Approved |
+| `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Approved |
+| `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Approved |
+| `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Approved |
+| `GET /api/memory`            | `MemoriesResponse`                                | AI    | Approved |
+| `POST /api/memory/decide`    | `DecideMemoryRequest`, `MemoriesResponse`         | AI    | Approved |
+| `POST /api/memory/forget`    | `ForgetMemoryRequest`, `MemoriesResponse`         | AI    | Approved |
+| `GET /api/tasks`             | `TasksResponse`, `Task`                           | Web   | Approved |
+| `GET /api/session/options`   | `SignInOptions`                                   | API   | Approved |
+| `/api/session`               | `DemoSignInRequest`, `MeResponse`                 | API   | Approved |
 
 `@myside/contracts/fixtures` has a valid example of every exchange above, tested against its schema.
 Build and test against these before the other side exists.
@@ -76,6 +84,9 @@ request --> preview --> question | failure
 - The client names a tray, not quantities. The server repeats the allocation at that capacity and records
   version, then updates every portion in one transaction.
 
+- `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. It raises every version instead of returning it to
+  the first, and keeps preferences, memories and sign-ins.
+
 **Versions and retries**
 
 - `viewVersion` counts one person's changes to one workspace, from 0. `recordsVersion` counts changes to
@@ -86,31 +97,70 @@ request --> preview --> question | failure
 
 **Sessions**
 
-- Everything except health requires a session, once MS-D03-02 exists. The person always comes from the
+- Everything except health and sign-in requires a session. The person always comes from the
   session. No request has a user ID, and one is never accepted.
+- `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
+  out. It works only while the server listens on its own machine, so it can never be reached from outside. Real people open
+  `/api/session/sign-in`. A failure returns them to `/orders?signin=failed`, or `?signin=denied` if they have no access.
 - `permissions` tells the interface what to offer. The server checks its own copy on every request.
 - Another person's preview, or an unknown one, is `NOT_FOUND`.
 
 **Errors**
 
-| Code                   | Meaning                                                 | What the interface does           |
-| ---------------------- | ------------------------------------------------------- | --------------------------------- |
-| `UNAUTHENTICATED`      | No session, or it has expired                           | Offers sign-in, keeps typed text  |
-| `FORBIDDEN`            | Signed in, but not permitted                            | Explains; offers no retry         |
-| `STALE_VERSION`        | Something changed since it was read                     | Reads again, asks to review again |
-| `PREVIEW_EXPIRED`      | The stored preview is gone, or its records have changed | Offers to run the request again   |
-| `UNSAFE_VIEW`          | The view now has a blocking risk                        | Shows the risk                    |
-| `ACTION_ID_REUSED`     | An action ID was sent with different content            | Client defect                     |
-| `PROVIDER_UNAVAILABLE` | A model or speech provider failed or timed out          | Keeps the request, offers a retry |
+| Code                   | Meaning                                                                    | What the interface does                  |
+| ---------------------- | -------------------------------------------------------------------------- | ---------------------------------------- |
+| `UNAUTHENTICATED`      | No session, or it has expired                                              | Offers sign-in, keeps typed text         |
+| `FORBIDDEN`            | Signed in, but not permitted                                               | Explains; offers no retry                |
+| `STALE_VERSION`        | Something changed since it was read                                        | Reads again, asks to review again        |
+| `PREVIEW_EXPIRED`      | The stored preview is gone, or its records have changed                    | Offers to run the request again          |
+| `UNSAFE_VIEW`          | The view now has a blocking risk                                           | Shows the risk                           |
+| `ACTION_ID_REUSED`     | An action ID was sent with different content                               | Client defect                            |
+| `RATE_LIMITED`         | Too many requests to a paid service. `Retry-After` has the seconds to wait | Keeps the request, says how long to wait |
+| `PROVIDER_UNAVAILABLE` | A model or speech provider failed or timed out                             | Keeps the request, offers a retry        |
 
 An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, not an error.
 
+### Limits
+
+`POST /api/agent/preview` with a model, and `POST /api/agent/transcribe`, cost money or use up a quota. Each is counted on its own, before
+the provider is asked, so a failed or cancelled request counts too:
+
+| For                    | Limit                                                   |
+| ---------------------- | ------------------------------------------------------- |
+| One person             | 10 in a minute, and 150 in 24 hours                     |
+| Everyone on the server | 500 in 24 hours, or `DAILY_REQUEST_LIMIT`. 0 stops both |
+
+One request makes at most six calls to the model. Set phrases, and everything else in the app, are not limited. Who asked and when is kept
+for a day, never what was asked.
+
+## Personal memory
+
+Agreed by the AI, API and Web areas. Examples: `fixtures/memory.ts`. `PersonalPreviewResponse` and `PersonalApplyViewRequest` extend
+`PreviewResponse` and `ApplyViewRequest` with the cases of memory. Both sides use the extended ones, so merging each pair into one
+schema is only a cleanup that the AI area may do.
+
+**Rules**
+
+- The person comes from the session. No request has a user or tenant, and a schema refuses one that is added.
+- A suggestion saves nothing. The server stores it with its owner and the versions it was based on, and the browser
+  names only its ID. Confirming carries out every change in it, or none.
+- Memory answers with the existing errors: `STALE_VERSION` if a memory or setting has changed since, `PREVIEW_EXPIRED`
+  if the suggestion is too old, `NOT_FOUND` if it is unknown, decided already or another person's.
+- Rejecting saves no preference. The server may keep a refused `suggestion` of a view, so as not to repeat it.
+- `workspace: null` means every workspace. Sorting always belongs to a workspace that shows its source.
+- `when` is data in the person's words. It is shown as text and never followed as an instruction.
+- A temporary view is applied like any other and keeps the saved one behind it. The server assesses it again on
+  every read, so the browser must not keep it by itself. Applying another view ends it, and so do `saved` and `original`.
+- `suggestion` in a `ViewResponse` comes only with the answer to an apply, never from `GET /api/view`.
+- A list request has `suggestion: null` and is not a failure. The interface then reads `GET /api/memory`.
+
+**Lifetimes:** a suggestion can be confirmed for one hour. A temporary view ends after 12 hours, or with the next view.
+
+**Retries:** an `actionId` is carried out once, as elsewhere. Its answer is not stored but read again, because a stored answer
+would keep a copy of what the person has asked to forget.
+
 ## Left open
 
-Owners decide these while implementing; none of them blocks starting.
-
-- How long a preview is stored (API), and recording limits. The interface stops at 60 seconds.
-- How a confirmed preference is suggested during a conversation (AI, MS-D02-05). It will be an addition.
 - Owner-only finance contracts. None exist, and no current scenario needs one.
 
 ## Conventions

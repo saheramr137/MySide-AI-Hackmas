@@ -1,20 +1,82 @@
 # Web and workspace progress
 
-**Next:** get PR #8 (API: storage, sessions and services) accepted, changed or replaced by its owner. The web work
-is finished on top of it, in this order: PR #9 (real services), PR #11 (preferences and settings), PR #16 (sign-in and
-shared updates). PR #7 is closed, because PR #14 put the AI area's own version on `main`. PR #8 cannot pass the browser
-tests alone, since its API needs the sign-in from PR #9, so the two must reach `main` together. Until then, `main` keeps
-the sample agent.
+**Next:** nothing that can be done here alone. What needs real accounts, devices or people: [integration plan](../INTEGRATION.md#what-is-left).
+Everything of this area is on `main`. The sections below were written while the work was on branches.
 
-| Task      | Status      | Branch                                                                                   |
-| --------- | ----------- | ---------------------------------------------------------------------------------------- |
-| MS-00     | Verified    | `main`                                                                                   |
-| MS-D01-01 | Verified    | `main`                                                                                   |
-| MS-D01-02 | Verified    | `main`                                                                                   |
-| MS-D01-03 | Blocked     | `main`: interface done; needs the real agent and transcription                           |
-| MS-D01-04 | In progress | PR #9; preferences and settings are stacked on it                                        |
-| MS-D01-05 | Blocked     | `main`: independent parts; PR #9: sign-in and sessions; settings need stored preferences |
-| MS-D01-06 | In progress | PR #9: end-to-end tests and demonstration steps                                          |
+| Task      | Status      | What is left                                                    |
+| --------- | ----------- | --------------------------------------------------------------- |
+| MS-00     | Verified    |                                                                 |
+| MS-D01-01 | Verified    |                                                                 |
+| MS-D01-02 | Verified    |                                                                 |
+| MS-D01-03 | Implemented | Real speech, in both languages                                  |
+| MS-D01-04 | Verified    |                                                                 |
+| MS-D01-05 | Implemented | A person's pass with a screen reader, and of the Arabic wording |
+| MS-D01-06 | Implemented | The demonstration on the deployed app                           |
+
+## Memory and the last integration
+
+2026-12-27, with the real API. In the browser tests the network of Gemini and Deepgram is replaced, so they say nothing about understanding.
+
+| Part                                                                          | Evidence                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Suggestions with Remember and Not now, apart from the view                    | `memory.spec.ts`, also in Arabic on a 320 px phone            |
+| What is remembered, and forgetting it, in the settings                        | `memory.spec.ts`: private, gone after a reload                |
+| "Only for now", and the way back                                              | `memory.spec.ts`                                              |
+| Typed answers continue the question; an outage is shown as one                | `memory.spec.ts`                                              |
+| Real sign-in where the server has it, and what to do after a failed one       | `access.spec.ts`. The provider itself is not part of the test |
+| Resetting the example records, for owners                                     | `access.spec.ts`                                              |
+| A recording becomes text that can be edited; nobody records without a service | `proposal.spec.ts`                                            |
+
+**Found in other browsers.** The suite was run once in WebKit and Firefox. WebKit crashed on phones when a proposal arrived: the records
+moved behind the sheet while it closed. Such a change now happens without the movement, with a unit test. After that everything passes in both,
+except the test that needs a simulated microphone, which only Chromium has.
+
+**Performance** of the production build with the server's own compression, on one Windows 11 machine at its local address:
+
+| Page                       | Lighthouse performance, accessibility | LCP              | CLS   |
+| -------------------------- | ------------------------------------- | ---------------- | ----- |
+| Landing, desktop           | 100, 100                              | 0.2 s            | 0.009 |
+| Landing, phone (simulated) | 99, 100                               | 1.8 s            | 0     |
+| Sign-in, phone (simulated) | 96, 100                               | **2.6 to 2.8 s** | 0     |
+
+The sign-in page still misses the 2.5 s target, because the app's code has to arrive first. It was improved by asking for the workspace's files and
+the session together with the main script (`vite-preload.ts`, `index.html`). Three runs each, with real sign-in configured and never contacted:
+
+| LCP of the sign-in page on a phone      | Before       | After        |
+| --------------------------------------- | ------------ | ------------ |
+| Simulated by Lighthouse                 | 2.8 to 2.9 s | 2.6 to 2.8 s |
+| With the slow connection really applied | 4.0 to 4.1 s | 2.9 to 3.2 s |
+
+What remains is mostly React, the router and the schemas. Preloading `/api/me` as a link was tried and left out: WebKit sent it twice. The
+deployed address has not been measured.
+
+## MS-D01-04, 05, 06 — Integration
+
+On `feature/ms-d01-04-workspace-integration`, stacked on the draft services in PR #8 (2026-12-27).
+Not merged, so none of these tasks is complete.
+
+| Scenario | Evidence, on the integration branch                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A1, A7   | API tests against the hand-written trays                                                                                                                                                                                             |
+| A2, A3   | Browser: the baker records a tray and the owner sees it; a retry after a lost answer counts once                                                                                                                                     |
+| A4 to A6 | Browser: 12 of 14 visible, no way to keep it, a safer version with 14, and unchanged orders on cancel                                                                                                                                |
+| A8       | Browser: the owner's view stays the same. API tests for isolation                                                                                                                                                                    |
+| A9       | Partly. API test that the interpreter gets no customer or payment data. No model exists to test                                                                                                                                      |
+| A10      | Browser: a preview of changed orders must be made again. API tests for stale versions                                                                                                                                                |
+| A11      | Browser: tasks and orders through one renderer                                                                                                                                                                                       |
+| A12      | Browser and unit tests: microphone, failed and lost requests, unknown components                                                                                                                                                     |
+| A13      | Browser: both languages, themes and sizes, with axe on every state                                                                                                                                                                   |
+| A14      | In PR #21, not merged. Browser, against the store of PR #20: an oven size is saved, survives a reload, belongs to one person and limits their views; failed and stale saves are handled. On this branch: API tests with a test store |
+
+Settings (2026-12-27): language and theme work. The language is saved for the person, and an oven size is saved only
+when they press Save; both are unit-tested against the endpoint's rules. This branch has no store, so its page says it cannot
+save. With the store of PR #20 the same page saves, without any change.
+
+Also tested: sign-in, sign-out, an ended session, and nothing of one person shown to the next. Each browser
+test starts its own API with a new database, so tests cannot affect each other.
+
+Still to do by a person: a screen reader pass, a physical microphone, browsers other than Chromium, and a
+fluent Arabic reader for the wording.
 
 ## MS-D01-05 — Public landing page and shared identity
 
@@ -50,7 +112,30 @@ Done 2026-12-27 on `main`. No feature, contract or dependency was added.
   1920, 2560 and 3840 px, in English and light and in Arabic and dark: no sideways scrolling, clipped or overlapping text,
   or small touch targets.
 
-What other areas still have to provide is listed under [open dependencies](../INTEGRATION.md#open-dependencies).
+Added in PR #16, on the complete app: settings as one ruled panel, a pickup line that stays straight beside long names, and no
+sideways scrolling with 60-letter names or 150% text at 320, 390, 1024 and 1440 px, in both languages. Fixed on the way: a phone
+button narrower than its own label, and an agent panel that opened scrolled past its welcome when text is enlarged.
+
+Measured on that production build, on one Windows 11 machine. Runs made while the computer was busy were repeated.
+
+| Page, as served today         | Lighthouse performance, accessibility | LCP           | CLS           | Slowest interaction tried   |
+| ----------------------------- | ------------------------------------- | ------------- | ------------- | --------------------------- |
+| Landing, desktop              | 100, 100                              | 0.3 s         | 0.009         | 40 ms                       |
+| Landing, phone (simulated)    | **88**, 100                           | **3.1 s**     | 0.019         | 104 ms, 4x slower CPU       |
+| Sign-in, desktop and phone    | 98 and 100, 100                       | 1.0 and 1.1 s | 0             | Not measured                |
+| Workspace, through a proposal | Not measured: needs a session         | 0.5 s         | At most 0.002 | 40 ms; 72 ms, 4x slower CPU |
+
+The landing page's phone score still waits for compressed files from the API area. It scrolls at 60 frames per second, and at 57
+with a 4 times slower CPU.
+
+Final regression pass, 2026-12-27, on this branch with PR #25: all seven screens at the 11 widths, in English and light and in
+Arabic and dark, without a finding.
+
+**Keyboard**, checked by script on all seven screens at 1440 px in both languages and at 390 px in English: Tab reaches every
+control, and each has a name, a visible focus ring, and is in view and not covered. The sheet keeps focus and gives it back;
+versions change with the arrow keys; focus goes to the page title after a view is kept. This does not replace a person's pass.
+
+What is left: [integration plan](../INTEGRATION.md#what-is-left).
 
 ## MS-00 — Contract baseline and design refinement
 
@@ -68,8 +153,8 @@ This replaced "Keep with 2 hidden" for urgent work: that button used to approve 
 
 ## MS-D01-03 — Agent panel, voice and approval
 
-The interface is implemented and tested against a sample agent (2026-12-27). **There is no real agent or
-transcription yet, so this task is not complete.**
+The interface was first tested against a sample agent (2026-12-27), since replaced by the API. **There is no
+model or transcription yet, so this task is not complete.**
 
 | Part                        | Evidence                                                                                  |
 | --------------------------- | ----------------------------------------------------------------------------------------- |
@@ -79,9 +164,6 @@ transcription yet, so this task is not complete.**
 | Failures                    | Unit tests: denied, missing, unsupported, failed, not connected. Typing works after each  |
 | Proposal, risk, alternative | Browser test: full trays shows 12 of 14 and the 2 hidden; the alternative shows 14        |
 | Approve, choose, cancel     | Browser tests. Cancelling leaves `GET /api/orders` unchanged                              |
-
-The sample's numbers are the contract fixtures, written by hand from the scenarios. Nothing is allocated or
-simulated.
 
 Not tested: a physical microphone, and browsers other than Chromium.
 
@@ -115,12 +197,6 @@ Verified 2026-12-27.
 | Contained fallback (A12)              | Unknown components, unknown fields and a component that crashes                        |
 | No generated markup or code executed  | Markup in data appears as text, and extra configuration properties are refused         |
 
-Temporary parts, not finished functionality:
-
-- `features/agent/sample` answers a few fixed requests. MS-D01-03 replaces it.
-- `features/workspace/kept-views.tsx` remembers views until reload. MS-D01-04 replaces it.
-- Tasks come from a fixture. Orders come from the API, which still serves a fixture.
-
 ## MS-D01-01 — Design system, app shell and first task view
 
 Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
@@ -132,8 +208,6 @@ Verified 2026-12-27 on Windows 11 (Node.js 24.14.1).
 | Table to urgent-first cards, then cancel | Browser test: the original order and all three tasks return                  |
 | Temporary local configuration            | Since replaced by ViewSpec                                                   |
 | Keyboard, focus and 320 px               | Browser tests, including no sideways scrolling                               |
-
-A kept view lasts only until reload.
 
 ## MS-00 — Engineering foundation
 

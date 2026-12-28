@@ -4,11 +4,14 @@
 to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
 and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
-**Current stage:** the interface and the contracts between all parts are ready; the services behind them
-are not. Tasks and bakery orders can be previewed in a new view, compared with a safer version, kept until
-reload, or cancelled, in English and Arabic. The data is synthetic. The agent is a labelled sample that
-answers a few fixed requests with prepared results, and voice can be recorded but not transcribed. There is
-no AI, simulation engine, saved view, database, authentication or partner integration yet.
+**Current stage:** complete, and tested locally and in CI. People sign in, describe a view by voice or text in English or Arabic,
+compare the calculated result with a safer version, and keep or cancel it. The agent uses Gemini, speech uses Deepgram and sign-in uses
+WorkOS. What a person confirms is remembered for them alone. Orders are shared, and the data is synthetic. It runs on a
+private Sprite. Some checks still need a person: see [what is left](docs/INTEGRATION.md#what-is-left).
+
+Without any account or key the app still runs on your own machine, with demo accounts and an agent that understands set phrases.
+
+To show it, follow the [demonstration steps](docs/demo.md).
 
 ## Setup
 
@@ -21,7 +24,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173> and choose "Open the workspace". Tasks and Orders should both list records; Orders come from the API. Vite forwards `/api` to the API on port 3000.
+Open <http://127.0.0.1:5173>, choose "Open the workspace", then an account. Vite forwards `/api` to the API on port 3000.
 
 Defaults work without configuration. To change them, copy `.env.example` to `.env`.
 
@@ -54,17 +57,15 @@ The root commands do this for you.
 
 ## API
 
-| Method | Path          | Response                                          |
-| ------ | ------------- | ------------------------------------------------- |
-| GET    | `/api/health` | `{"status":"ok"}`                                 |
-| GET    | `/api/orders` | Demo clock, orders, version and total (synthetic) |
-
-Errors use `{"error":{"code","message"}}`. The endpoints still to be built are in [contracts](docs/contracts.md).
+Everything except health and sign-in needs a session. Errors use `{"error":{"code","message"}}`. Every
+endpoint and its status is in [contracts](docs/contracts.md).
 
 ## Documentation
 
 - [Integration plan: what exists, where, and the merge order](docs/INTEGRATION.md)
 - [Product and acceptance scenarios](docs/product.md)
+- [Demonstration steps](docs/demo.md)
+- [Contest submission checklist](docs/submission.md)
 - [Architecture](docs/architecture.md)
 - [Contracts: status, rules and examples](docs/contracts.md)
 - [Team ownership and workflow](docs/team-workflow.md)

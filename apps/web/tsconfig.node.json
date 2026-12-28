@@ -6,7 +6,8 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM"],
     "types": ["node"],
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "tests/e2e"]
+  "include": ["vite.config.ts", "vite-preload.ts", "playwright.config.ts", "tests/e2e"]
 }

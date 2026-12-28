@@ -7,6 +7,69 @@ const minutes = count("minute", "minutes");
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
   nav: { label: "Workspaces" },
+  session: {
+    title: "Choose an account",
+    intro:
+      "Everyone works on the same orders. Each account has its own view and permissions. These demo accounts need no password.",
+    loading: "Loading accounts…",
+    accounts: "Demo accounts",
+    roles: { owner: "Owner", baker: "Baker" },
+    duties: {
+      owner: "Follows customer orders and pickup times",
+      baker: "Plans trays and records what is baked",
+    },
+    failed: "Signing in didn't work. Try again.",
+    unavailable: "Sign-in isn't connected on this server.",
+    unavailableHelp:
+      "Demo accounts work only on the computer that runs MySide, because they need no password.",
+    signOut: (name: string) => `Sign out ${name}`,
+    home: "MySide home",
+    signIn: {
+      title: "Sign in to MySide",
+      intro:
+        "Everyone works on the same records. Your account decides what you can do, and your view is yours alone.",
+      action: "Continue to sign in",
+      failed: "Signing in didn't work.",
+      failedHelp: "Nothing was changed. You can try again.",
+      denied: "This account has no access to MySide.",
+      deniedHelp: "Ask the owner to add you, or sign in with another account.",
+    },
+  },
+  settings: {
+    title: "Settings",
+    intro: "These are yours alone and never change anyone else's screen.",
+    signOut: "Sign out",
+    language: "Language",
+    languageHint: "The language of MySide. You can ask the agent in English or Arabic either way.",
+    languageNotSaved: "The language changed here, but MySide couldn't remember it for next time.",
+    theme: "Appearance",
+    themeHint: "Kept on this device.",
+    light: "Light",
+    dark: "Dark",
+    loading: "Loading your preferences…",
+    failed: "Your preferences could not be loaded.",
+    save: "Save",
+    notSaved: "That couldn't be saved. Try again.",
+    changed: "Your settings changed somewhere else. Check the number, then save again.",
+    oven: {
+      label: "How many cookies fit in your oven at once?",
+      hint: "From 1 to 48. Views that need larger trays can't be kept. Leave it empty if it doesn't apply.",
+      invalid: "Enter a whole number from 1 to 48, or leave it empty.",
+      saved: (count: string) => `Saved. Your oven fits ${count}.`,
+      cleared: "Saved. No oven size is set.",
+      unavailable: "Your oven size can't be saved yet.",
+      unavailableHelp: "This server doesn't store personal preferences.",
+    },
+    reset: {
+      title: "Start the demonstration again",
+      hint: "Everyone's screens return to the first example orders and tasks. What people confirmed in their settings is kept.",
+      start: "Reset the example records",
+      confirm: "Reset for everyone",
+      cancel: "Cancel",
+      done: "Done. The example records are back at their start.",
+      failed: "That didn't work. Try again.",
+    },
+  },
   landing: {
     title: "Same data. Different worlds.",
     sameData: "Same data.",
@@ -102,7 +165,39 @@ export const en = {
       note: "A proposal for early pilots, not a subscription you can buy. Nothing here takes a payment.",
     },
     status:
-      "MySide is an early prototype that runs on made-up records. No AI model is connected yet, so the agent answers a small set of example requests.",
+      "MySide is an early prototype that runs on made-up records. On a server without an AI model, the agent answers a small set of example requests.",
+  },
+  memory: {
+    title: "What MySide remembers",
+    hint: "Only what you confirmed. It fills in what a request leaves open, and never hides a warning.",
+    loading: "Loading what MySide remembers…",
+    notLoaded: "What MySide remembers could not be loaded.",
+    empty: "Nothing yet. Tell the agent how you like to work, and confirm it.",
+    list: "This is what you asked MySide to remember.",
+    manage: "Open settings",
+    ask: "Remember this from now on?",
+    askForget: "Forget this?",
+    habit: "You keep choosing this. Remember it?",
+    remember: "Remember",
+    forget: "Forget",
+    notNow: "Not now",
+    remembered: "Remembered. You can change this in settings.",
+    forgotten: "Forgotten.",
+    declined: "Nothing was saved.",
+    gone: "Something changed since this was suggested. Ask again.",
+    failed: "That couldn't be saved. Try again.",
+    prefers: (choice: string) => `Prefer ${choice}`,
+    forgets: (choice: string) => `Stop preferring ${choice}`,
+    forgetThis: (what: string) => `Forget: ${what}`,
+    replaces: (choice: string) => `Replaces ${choice}`,
+    everywhere: "In every workspace",
+    inWorkspace: (name: string) => `In ${name}`,
+    onlyWhen: "Only for:",
+    oven: (count: string | null) => (count ? `Oven size: ${count}` : "No oven size"),
+    language: (locale: "en" | "ar" | null) =>
+      locale === null
+        ? "No language of your own"
+        : `Language: ${{ en: "English", ar: "Arabic" }[locale]}`,
   },
   theme: { useLight: "Use light theme", useDark: "Use dark theme" },
   agent: {
@@ -113,6 +208,20 @@ export const en = {
     welcome: "How do you want to work?",
     promise:
       "Describe a view in your own words. It's tried on your records first, and nothing changes until you keep it.",
+    limits: {
+      label: "No AI model here",
+      notice:
+        "The agent understands set phrases like these. What it shows is calculated from your live records.",
+    },
+    requests: {
+      orders: [
+        "Only show full trays",
+        "My oven only fits five at a time",
+        "Help me focus",
+        "Show the biggest orders first, as cards",
+      ],
+      tasks: ["Show my tasks as cards, urgent ones first"],
+    },
     label: "What would you like to change?",
     placeholder: "Describe the view you need",
     send: "Send",
@@ -120,7 +229,12 @@ export const en = {
     retry: "Try again",
     asked: "You asked:",
     thinking: "Trying it on your records…",
+    questionExpired: "That question is too old to answer. Send your whole request again.",
     unreachable: "MySide couldn't reach the agent. Your request is saved here.",
+    limited: (isLong: boolean): string =>
+      isLong
+        ? "MySide has answered as many requests as it can for today. Everything else still works, and your request is saved here."
+        : "That was a lot of requests at once. Wait a minute, then try again. Your request is saved here.",
     examples: "Try asking",
     answers: "Choose one, or type your answer",
     failure: {
@@ -155,8 +269,8 @@ export const en = {
     unsupported: "This browser can't record audio. Type your request instead.",
     missing: "No microphone was found. Connect one, or type your request.",
     failed: "That recording didn't work. Try again, or type your request.",
-    unavailable:
-      "Voice requests aren't connected yet, so your recording was discarded. Type your request instead.",
+    limited: "That's too many recordings for now. Type your request, or speak again later.",
+    unavailable: "Voice requests aren't connected on this server. Type your request instead.",
   },
   view: {
     showing: (view: string) => `Current view: ${view}.`,
@@ -169,7 +283,10 @@ export const en = {
     progress: (done: string, total: string) => `${done} of ${total}`,
     coverage: (shown: string, total: string, hidden: string | null) =>
       `${shown} of ${total} visible${hidden ? ` — ${hidden} hidden` : ""}`,
+    actions: "Actions",
     hidden: "Hidden by this view",
+    temporary: "Only for now",
+    returnToSaved: "Back to my view",
     full: "Full",
     free: (count: string) => `${count} free`,
     timeLeft: (left: number, format: Format) =>
@@ -194,7 +311,15 @@ export const en = {
       `${amount} for ${customer} would be out of sight, with pickup at ${time}.`,
     ovenTooSmall: (capacity: string) =>
       `These trays are larger than the ${capacity} you confirmed for your oven.`,
+    savedRiskTitle:
+      "Your view now hides urgent work. Restore the original, or ask for another view.",
+    outdatedTitle: "Something changed since this preview.",
+    outdatedHelp: "Preview it again to see the effect on the records as they are now.",
+    repeat: "Preview again",
+    failed: "MySide couldn't save that. Your view is unchanged. Try again.",
     keep: "Keep this view",
+    useForNow: "Use for now",
+    temporaryNote: "Your saved view stays as it is.",
     keepHiding: (hidden: string) => `Keep with ${hidden} hidden`,
     showSafer: "Show the safer version",
     showProposed: "Show the proposed view",
@@ -203,6 +328,7 @@ export const en = {
     restore: "Restore original view",
   },
   failure: {
+    stale: "MySide can't reach the server. You're seeing the last records it loaded.",
     help: "MySide can't reach the server. Check your connection, then try again.",
     retry: "Try again",
     retrying: "Trying again…",
@@ -212,6 +338,8 @@ export const en = {
     brief: (tasks: string, urgent: string) => `${tasks}, ${urgent} urgent.`,
     record: "Task",
     empty: "There are no tasks here yet.",
+    loading: "Loading your tasks…",
+    failed: "Your tasks could not be loaded.",
     priority: "Priority",
     urgent: "Urgent",
     normal: "Normal",
@@ -229,6 +357,9 @@ export const en = {
             : `Next pickup in ${minutes(left, format)}.`
       }`,
     allBaked: "Everything is baked.",
+    cookiesFor: (cookies: string, customer: string) => `${cookies} for ${customer}`,
+    justBaked: (what: string) => `Just baked: ${what}.`,
+    justBakedHelp: "The shared orders are updated for everyone. Each person keeps their own view.",
     schedule: "Upcoming pickups",
     now: "Now",
     record: "Customer",
@@ -255,19 +386,13 @@ export const en = {
     all: (capacity: string) => `trays of ${capacity}`,
     fullOnly: "full trays only",
     fullPlusSoon: (left: string) => `Show partial trays when pickup is within ${left} min`,
-  },
-  sample: {
-    label: "Sample answer",
-    notice:
-      "No AI is connected yet. The agent answers these examples with prepared results, and a view you keep lasts until you reload the page.",
-    question: "What would help most right now?",
-    requests: {
-      fullTrays: "Only show full trays",
-      traysOfFive: "My oven only fits five at a time",
-      focus: "Help me focus",
-      biggestOrders: "Show the biggest orders first, as cards",
-      urgentTasks: "Show my tasks as cards, urgent ones first",
-    },
+    markBaked: "Mark as baked",
+    confirmBaked: (cookies: string) =>
+      `Record ${cookies} as baked for everyone? This can't be undone.`,
+    confirm: "Record as baked",
+    notYet: "Not yet",
+    changed: "The orders changed. Check the trays, then try again.",
+    failed: "MySide couldn't confirm that. Trying again won't count it twice.",
   },
 };
 

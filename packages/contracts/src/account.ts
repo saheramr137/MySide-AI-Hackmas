@@ -2,7 +2,12 @@ import { z } from "zod";
 import { LocaleSchema, VersionSchema } from "./primitives.js";
 import { TrayCapacitySchema } from "./trays.js";
 
-export const PermissionSchema = z.enum(["orders.read", "trays.complete", "finance.read"]);
+export const PermissionSchema = z.enum([
+  "orders.read",
+  "trays.complete",
+  "finance.read",
+  "demo.reset",
+]);
 export type Permission = z.infer<typeof PermissionSchema>;
 
 /**
@@ -15,6 +20,27 @@ export const MeResponseSchema = z.strictObject({
   permissions: z.array(PermissionSchema),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+/**
+ * GET /api/session/options. Demo accounts that can be used without a password. The list is empty, and
+ * POST /api/session answers NOT_FOUND, unless the server is reachable only from its own machine.
+ */
+export const SignInOptionsSchema = z.strictObject({
+  /** Whether real people can sign in, by opening /api/session/sign-in. */
+  workos: z.boolean(),
+  demoUsers: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      role: z.enum(["owner", "baker"]),
+    }),
+  ),
+});
+export type SignInOptions = z.infer<typeof SignInOptionsSchema>;
+
+/** POST /api/session starts a demo session and answers with `MeResponse`. DELETE ends it. */
+export const DemoSignInRequestSchema = z.strictObject({ userId: z.string().min(1) });
+export type DemoSignInRequest = z.infer<typeof DemoSignInRequestSchema>;
 
 /** Values the person has confirmed. Null means not set. */
 export const PreferencesSchema = z.strictObject({

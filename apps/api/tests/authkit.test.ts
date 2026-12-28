@@ -1,0 +1,452 @@
+import { inspect } from "node:util";
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
+import { authKit } from "../src/integrations/workos/authkit.js";
+import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
+import { startServer, type TestServer } from "./server.js";
+import {
+  API_KEY,
+  CLIENT_ID,
+  ORGANIZATION_ID,
+  startFakeWorkOS,
+  type FakeWorkOS,
+  type Member,
+} from "./fake-workos.js";
+
+const ORIGIN = "https://myside.test";
+const SESSION = "__Host-myside_session";
+const STATE = "__Host-myside_sign_in";
+const layla: Member = { id: "user_01LAYLA", firstName: "Layla", role: "baker" };
+const ziad: Member = { id: "user_01ZIAD", firstName: "Ziad", role: "owner" };
+
+let workos: FakeWorkOS;
+let server: TestServer;
+let log: MockInstance<typeof console.error>;
+
+const provider = (cookiePassword = "a-test-password-of-32-characters") =>
+  authKit({
+    apiKey: API_KEY,
+    clientId: CLIENT_ID,
+    organizationId: ORGANIZATION_ID,
+    cookiePassword,
+    redirectUri: `${ORIGIN}/api/session/callback`,
+    api: workos.api,
+  });
+
+beforeEach(async () => {
+  log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  workos = await startFakeWorkOS();
+  server = await startServer({ demoSignIn: false, identity: provider(), origin: ORIGIN });
+});
+afterEach(async () => {
+  await server.stop();
+  await workos.stop();
+  vi.restoreAllMocks();
+});
+
+/** A browser: it keeps cookies and does not follow redirects. */
+function browser(target = server) {
+  const cookies = new Map<string, string>();
+  const send = async (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) => {
+    const response = await fetch(target.url + path, {
+      method,
+      redirect: "manual",
+      headers: {
+        cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+        "content-type": "application/json",
+        ...headers,
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+    const set = response.headers.getSetCookie();
+    for (const line of set) {
+      const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(line) ?? [];
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    const text = await response.text();
+    const isJson = response.headers.get("content-type")?.includes("json");
+    return {
+      status: response.status,
+      location: response.headers.get("location"),
+      set,
+      body: (isJson ? JSON.parse(text) : text) as unknown,
+    };
+  };
+  return {
+    cookies,
+    send,
+    get: (path: string) => send("GET", path),
+    async begin(member: Member) {
+      const { location } = await send("GET", "/api/session/sign-in");
+      const { code, state } = workos.approve(location ?? "", member);
+      return `/api/session/callback?code=${code}&state=${state}`;
+    },
+    async signIn(member: Member) {
+      return send("GET", await this.begin(member));
+    },
+  };
+}
+/** Every failure leads back to the app, in the same way and without any detail. */
+const FAILED = { status: 302, location: "/orders?signin=failed" };
+const DENIED = { status: 302, location: "/orders?signin=denied" };
+const code = ({ body }: { body: unknown }) => (body as { error: { code: string } }).error.code;
+const count = (table: string) =>
+  server.db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number };
+
+describe("signing in", () => {
+  test("uses PKCE and a state, and gives the browser only an opaque, protected cookie", async () => {
+    const person = browser();
+    const started = await person.get("/api/session/sign-in");
+    const url = new URL(started.location ?? "");
+    expect([started.status, url.pathname]).toEqual([302, "/user_management/authorize"]);
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      client_id: CLIENT_ID,
+      code_challenge_method: "S256",
+      organization_id: ORGANIZATION_ID,
+      provider: "authkit",
+      redirect_uri: `${ORIGIN}/api/session/callback`,
+      state: person.cookies.get(STATE),
+    });
+
+    const { code, state } = workos.approve(url.href, layla);
+    const done = await person.get(`/api/session/callback?code=${code}&state=${state}`);
+    expect([done.status, done.location]).toEqual([302, "/orders"]);
+    const cookie = done.set.find((line) => line.startsWith(SESSION)) ?? "";
+    for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) {
+      expect(cookie).toContain(part);
+    }
+    expect([...person.cookies.keys()]).toEqual([SESSION]);
+
+    expect((await person.get("/api/me")).body).toEqual({
+      user: { id: layla.id, name: "Layla" },
+      role: "baker",
+      permissions: ["orders.read", "trays.complete"],
+    });
+    // Neither the cookie's value nor a readable token is stored.
+    const stored = JSON.stringify([
+      server.db.prepare("SELECT * FROM sessions").all(),
+      server.db.prepare("SELECT * FROM provider_sessions").all(),
+    ]);
+    expect(stored).not.toContain(person.cookies.get(SESSION));
+    expect(stored).not.toMatch(/eyJ|session_/);
+  });
+
+  test("a callback works once, and only in the browser that began it", async () => {
+    const victim = browser();
+    const callback = await victim.begin(layla);
+    const attacker = browser();
+    expect(await attacker.get(callback)).toMatchObject(FAILED);
+    // An attacker who has begun their own sign-in cannot use it for this one either.
+    await attacker.begin(ziad);
+    expect(await attacker.get(callback)).toMatchObject(FAILED);
+    expect(count("sessions").n).toBe(0);
+
+    const stateCookie = victim.cookies.get(STATE) ?? "";
+    expect((await victim.get(callback)).location).toBe("/orders");
+    victim.cookies.set(STATE, stateCookie);
+    expect(await victim.get(callback)).toMatchObject(FAILED);
+    expect(count("sessions").n).toBe(1);
+  });
+
+  test.each(["", "?code=x", "?state=x", "?code=x&state=x", "?state=a&state=b&code=x"])(
+    "a callback of '%s' is refused before WorkOS is asked",
+    async (query) => {
+      const person = browser();
+      await person.begin(layla);
+      const res = await person.get(`/api/session/callback${query}`);
+      expect(res).toMatchObject(FAILED);
+      expect(workos.state.tokenRequests).toBe(0);
+      expect(count("sessions").n).toBe(0);
+    },
+  );
+
+  test("a sign-in that took too long has to start again", async () => {
+    const person = browser();
+    const callback = await person.begin(layla);
+    server.db.prepare("UPDATE sign_ins SET expires_at = ?").run(Date.now() - 1);
+    expect(await person.get(callback)).toMatchObject(FAILED);
+  });
+
+  test("the browser always goes to the workspace, whatever address it asks for", async () => {
+    const person = browser();
+    const callback = await person.begin(layla);
+    const res = await person.get(`${callback}&returnTo=https://evil.test&redirect=//evil.test`);
+    expect(res.location).toBe("/orders");
+  });
+
+  test("never adopts a session that was already in the browser", async () => {
+    const person = browser();
+    await person.signIn(ziad);
+    const before = person.cookies.get(SESSION);
+    await person.signIn(layla);
+    const after = person.cookies.get(SESSION);
+    expect(after).not.toBe(before);
+    person.cookies.set(SESSION, before ?? "");
+    expect((await person.get("/api/me")).status).toBe(401);
+  });
+
+  test("cancelling at WorkOS creates no session and repeats nothing it said", async () => {
+    const person = browser();
+    const callback = (await person.begin(layla)).replace(/code=[^&]+/, "error=access_denied");
+    const res = await person.get(`${callback}&error_description=<script>`);
+    expect(res).toMatchObject(FAILED);
+    expect(JSON.stringify(res)).not.toMatch(/script|access_denied/);
+    expect(count("sessions").n).toBe(0);
+  });
+});
+
+describe("who may sign in", () => {
+  test.each<[string, Partial<Member>]>([
+    ["a role MySide does not have", { role: "member" }],
+    ["a role that only looks like one", { role: "Owner" }],
+    ["another organization", { role: "owner", organizationId: "org_other" }],
+  ])("not someone with %s", async (_name, change) => {
+    const person = browser();
+    expect(await person.signIn({ ...layla, ...change })).toMatchObject(DENIED);
+    expect(person.cookies.size).toBe(0);
+    expect([count("sessions").n, count("users").n]).toEqual([0, 2]);
+    expect(workos.state.revoked).toHaveLength(1);
+  });
+
+  test("permissions come from the verified role, never from the request", async () => {
+    const [baker, owner] = [browser(), browser()];
+    await baker.signIn(layla);
+    await owner.signIn(ziad);
+    const tray = {
+      actionId: crypto.randomUUID(),
+      expectedRecordsVersion: 1,
+      capacity: 6,
+      trayNumber: 1,
+    };
+    const forbidden = await owner.send("POST", "/api/trays/complete", tray);
+    expect([forbidden.status, code(forbidden)]).toEqual([403, "FORBIDDEN"]);
+    const spoofed = { ...tray, userId: layla.id, role: "baker" };
+    expect((await owner.send("POST", "/api/trays/complete", spoofed)).status).toBe(400);
+    const headers = { "x-user-id": layla.id, "x-role": "baker" };
+    const claimed = await owner.send("POST", "/api/trays/complete", tray, headers);
+    expect(claimed.status).toBe(403);
+    expect((await baker.send("POST", "/api/trays/complete", tray)).status).toBe(200);
+  });
+
+  test("two people never see each other's preferences or views", async () => {
+    await server.stop();
+    const { db } = server;
+    server = await startServer({
+      ...{ db, demoSignIn: false, identity: provider(), origin: ORIGIN },
+      preferences: sqlitePreferences(db),
+    });
+    const [baker, owner] = [browser(), browser()];
+    await baker.signIn(layla);
+    await owner.signIn(ziad);
+    const change = { expectedVersion: 0, changes: { ovenCapacity: 5 } };
+    expect((await baker.send("PATCH", "/api/preferences", change)).status).toBe(200);
+    expect((await owner.get(`/api/preferences?userId=${layla.id}`)).body).toMatchObject({
+      version: 0,
+    });
+
+    const ask = { workspace: "orders", request: "Trays of five", locale: "en" };
+    const { body } = await baker.send("POST", "/api/agent/preview", ask);
+    const apply = {
+      ...{ target: "preview", actionId: crypto.randomUUID(), expectedViewVersion: 0 },
+      ...{ previewId: (body as { previewId: string }).previewId, option: "requested" },
+    };
+    expect((await owner.send("POST", "/api/view/apply", apply)).status).toBe(404);
+    expect((await baker.send("POST", "/api/view/apply", apply)).status).toBe(200);
+    expect((await owner.get("/api/view?workspace=orders")).body).toMatchObject({ viewVersion: 0 });
+  });
+});
+
+describe("a session", () => {
+  test("is renewed when the access token expires, and follows a changed role", async () => {
+    workos.state.tokenLife = -60;
+    const person = browser();
+    // A token that has expired already cannot prove who signed in.
+    expect(await person.signIn(layla)).toMatchObject(FAILED);
+
+    workos.state.tokenLife = 1;
+    await person.signIn(layla);
+    const [sessionId = ""] = [...workos.sessions.keys()].slice(-1);
+    workos.sessions.set(sessionId, { ...layla, role: "owner" });
+    workos.state.tokenLife = 300;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect((await person.get("/api/me")).body).toMatchObject({ role: "owner" });
+    const { tokenRequests } = workos.state;
+    expect((await person.get("/api/me")).status).toBe(200);
+    expect(workos.state.tokenRequests).toBe(tokenRequests);
+  });
+
+  test("survives a page that sends several requests just after the access token expired", async () => {
+    workos.state.tokenLife = 1;
+    const person = browser();
+    await person.signIn(layla);
+    workos.state.tokenLife = 300;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const { tokenRequests } = workos.state;
+    const paths = ["/api/me", "/api/orders", "/api/tasks", "/api/memory", "/api/agent/status"];
+    const answers = await Promise.all(paths.map((path) => person.get(path)));
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200]);
+    // The refresh token works once, so the requests have to share the renewal.
+    expect(workos.state.tokenRequests).toBe(tokenRequests + 1);
+    expect((await person.get("/api/me")).status).toBe(200);
+  });
+
+  test("ends when WorkOS has ended it, but not when WorkOS cannot be reached", async () => {
+    workos.state.tokenLife = 1;
+    const person = browser();
+    await person.signIn(layla);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+
+    workos.state.failure = { status: 500, body: '{"message":"secret detail"}' };
+    const outage = await person.get("/api/orders");
+    expect([outage.status, code(outage)]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
+    expect(inspect([outage.body, log.mock.calls], { depth: 9 })).not.toMatch(/secret|sk_test|eyJ/);
+    expect(count("sessions").n).toBe(1);
+
+    workos.state.failure = null;
+    workos.state.tokenLife = 300;
+    expect((await person.get("/api/orders")).status).toBe(200);
+
+    server.db.exec("UPDATE provider_sessions SET session = 'damaged'");
+    expect((await person.get("/api/orders")).status).toBe(401);
+    expect(count("sessions").n).toBe(0);
+  }, 15_000);
+
+  test("ends when WorkOS has revoked it", async () => {
+    workos.state.tokenLife = 1;
+    const person = browser();
+    await person.signIn(layla);
+    workos.sessions.clear();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const res = await person.get("/api/me");
+    expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
+    expect([count("sessions").n, count("provider_sessions").n]).toEqual([0, 0]);
+  });
+
+  test("ends here and at WorkOS when the person signs out", async () => {
+    const person = browser();
+    await person.signIn(layla);
+    const token = person.cookies.get(SESSION) ?? "";
+    expect((await person.send("DELETE", "/api/session")).status).toBe(204);
+    expect(person.cookies.size).toBe(0);
+    expect([workos.sessions.size, workos.state.revoked.length]).toEqual([0, 1]);
+    person.cookies.set(SESSION, token);
+    expect((await person.get("/api/me")).status).toBe(401);
+  });
+
+  test("ends here even when WorkOS cannot be reached", async () => {
+    const person = browser();
+    await person.signIn(layla);
+    const token = person.cookies.get(SESSION) ?? "";
+    await workos.stop();
+    expect((await person.send("DELETE", "/api/session")).status).toBe(204);
+    person.cookies.set(SESSION, token);
+    expect((await person.get("/api/me")).status).toBe(401);
+  }, 15_000);
+
+  test("missing, invented or expired ones are refused everywhere", async () => {
+    const person = browser();
+    expect((await person.get("/api/orders")).status).toBe(401);
+    person.cookies.set(SESSION, "invented");
+    expect((await person.get("/api/orders")).status).toBe(401);
+    await person.signIn(layla);
+    server.db.prepare("UPDATE sessions SET expires_at = ?").run(Date.now() - 1);
+    expect((await person.get("/api/orders")).status).toBe(401);
+  });
+});
+
+describe("answers from WorkOS that cannot be trusted", () => {
+  test.each<[string, () => void]>([
+    ["not JSON", () => (workos.state.failure = { status: 200, body: "<html>secret" })],
+    ["an empty object", () => (workos.state.failure = { status: 200, body: "{}" })],
+    ["a wrong API key", () => (workos.state.failure = { status: 401, body: "{}" })],
+    ["an access token signed by someone else", () => (workos.state.forge = true)],
+    ["an access token for another application", () => (workos.state.clientId = "client_other")],
+  ])("%s: no session, and a safe error", async (_name, breakIt) => {
+    breakIt();
+    const person = browser();
+    expect(await person.signIn(layla)).toMatchObject(FAILED);
+    expect(count("sessions").n).toBe(0);
+    expect(inspect(log.mock.calls, { depth: 9 })).not.toMatch(/sk_test|eyJ|secret/);
+  });
+
+  test("a code that WorkOS refuses creates no session", async () => {
+    const person = browser();
+    const callback = (await person.begin(layla)).replace(/code=[^&]+/, "code=guessed");
+    expect(await person.get(callback)).toMatchObject(FAILED);
+    expect(count("sessions").n).toBe(0);
+  });
+});
+
+test("a failure of our own while signing in is logged and leads back to the app too", async () => {
+  const person = browser();
+  const callback = await person.begin(layla);
+  server.db.exec(`CREATE TRIGGER fail BEFORE INSERT ON sessions
+    BEGIN SELECT RAISE(ABORT, 'broken storage'); END`);
+  const res = await person.get(callback);
+  expect(res).toMatchObject(FAILED);
+  expect(person.cookies.size).toBe(0);
+  expect(JSON.stringify(res)).not.toContain("broken");
+  expect(inspect(log.mock.calls)).toContain("broken storage");
+});
+
+describe("requests from other sites", () => {
+  test.each<[string, Record<string, string>, number]>([
+    ["another site", { "sec-fetch-site": "cross-site" }, 403],
+    ["a neighbour on the same domain", { "sec-fetch-site": "same-site" }, 403],
+    ["another origin", { origin: "https://evil.test" }, 403],
+    ["a hidden origin", { origin: "null" }, 403],
+    ["MySide itself", { "sec-fetch-site": "same-origin", origin: ORIGIN }, 204],
+    ["MySide in an older browser", { origin: ORIGIN }, 204],
+  ])("changes asked for by %s", async (_name, headers, status) => {
+    const person = browser();
+    await person.signIn(layla);
+    const res = await person.send("DELETE", "/api/session", undefined, headers);
+    expect(res.status).toBe(status);
+    expect(count("sessions").n).toBe(status === 204 ? 0 : 1);
+  });
+});
+
+describe("demo accounts", () => {
+  test("cannot be used beside real sign-in, even with a session from before", async () => {
+    const demo = await startServer({ db: server.db });
+    const { cookie } = await demo.signIn("owner");
+    await demo.stop();
+    const person = browser();
+    expect((await person.get("/api/session/options")).body).toEqual({
+      workos: true,
+      demoUsers: [],
+    });
+    const attempt = await person.send("POST", "/api/session", { userId: "user-owner" });
+    expect(attempt.status).toBe(404);
+    person.cookies.set(SESSION, cookie.split("=")[1] ?? "");
+    expect((await person.get("/api/me")).status).toBe(401);
+  });
+
+  test("do not include real people, whose sessions need WorkOS", async () => {
+    const person = browser();
+    await person.signIn(layla);
+    const demo = await startServer({ db: server.db });
+    const { body } = await demo.anonymous.get("/api/session/options");
+    expect(JSON.stringify(body)).not.toContain(layla.id);
+    const attempt = await demo.anonymous.post("/api/session", { userId: layla.id });
+    expect(attempt.status).toBe(404);
+    const res = await fetch(`${demo.url}/api/me`, {
+      headers: { cookie: `myside_session=${person.cookies.get(SESSION)}` },
+    });
+    expect(res.status).toBe(401);
+    await demo.stop();
+  });
+
+  test("without WorkOS there is no page to sign in with", async () => {
+    const demo = await startServer();
+    for (const path of ["/api/session/sign-in", "/api/session/callback?code=x&state=y"]) {
+      expect((await demo.anonymous.get(path)).status).toBe(404);
+    }
+    await demo.stop();
+  });
+});

@@ -15,7 +15,7 @@ and any other coding agent.
 
 ## Where the work is
 
-`main` coordinates all work, but much of the product is still on open branches. Before planning or writing code, run
+`main` holds the complete product and coordinates all work. Before planning or writing code, run
 `git fetch` and read the [integration plan](docs/INTEGRATION.md) as it is on `origin/main`. It lists what exists and where,
 what must not be built again, the merge order, and where each area continues.
 
@@ -50,7 +50,7 @@ If it is blocked, record the blocker, do any part that is not blocked, and repor
 - Do not deploy, provision paid resources, push to `main`, force-push or change global Git config.
   Pushing a feature branch and opening its PR are part of the workflow; merging needs authorization.
 - Commit only with the shared team identity, set for this repository alone
-  ([setup](docs/team-workflow.md#commit-identity)). Check it before the first commit of a session, and
+  ([setup](docs/team-workflow.md#commit-identity-and-access)). Check it before the first commit of a session, and
   never use a personal name or email.
 - Do not add AI attribution to commits or pull requests: no `Co-Authored-By` trailer and no
   "Generated with" line. This overrides any default of your tool.

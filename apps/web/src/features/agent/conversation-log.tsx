@@ -1,10 +1,12 @@
-import { canApply, sumQuantity, type PreviewResponse, type Proposal } from "@myside/contracts";
-import { Check, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
+import { canApply, sumQuantity, type Proposal } from "@myside/contracts";
+import { Check, Hourglass, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Coverage } from "@/components/coverage";
 import { Mark } from "@/components/mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MemorySuggestionCard } from "@/features/memory/memory-suggestion";
+import { RememberedInConversation } from "@/features/memory/remembered";
 import { useI18n } from "@/i18n/i18n";
 import { Suggestions } from "./suggestions";
 import type { Conversation, Outcome, Turn } from "./use-conversation";
@@ -12,10 +14,9 @@ import type { Conversation, Outcome, Turn } from "./use-conversation";
 interface ConversationLogProps {
   conversation: Conversation;
   examples: string[];
-  sampleLabel: string | undefined;
 }
 
-export function ConversationLog({ conversation, examples, sampleLabel }: ConversationLogProps) {
+export function ConversationLog({ conversation, examples }: ConversationLogProps) {
   const { t } = useI18n();
   const { turns, isThinking, send, retry } = conversation;
   return (
@@ -36,7 +37,6 @@ export function ConversationLog({ conversation, examples, sampleLabel }: Convers
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 <Reply
                   turn={turn}
-                  sampleLabel={sampleLabel}
                   examples={isLatest ? examples : []}
                   disabled={isThinking || !isLatest}
                   onSend={send}
@@ -53,25 +53,26 @@ export function ConversationLog({ conversation, examples, sampleLabel }: Convers
 
 interface ReplyProps {
   turn: Turn;
-  sampleLabel: string | undefined;
   examples: string[];
   disabled: boolean;
   onSend: Conversation["send"];
   onRetry: () => void;
 }
 
-function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: ReplyProps) {
+function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
   const { t } = useI18n();
   const { reply } = turn;
   if (reply.phase === "thinking") {
     return <p className="text-muted-foreground">{t.agent.thinking}</p>;
   }
-  if (reply.phase === "unreachable") {
+  if (reply.phase === "unreachable" || reply.phase === "limited") {
+    const isLimited = reply.phase === "limited";
+    const Icon = isLimited ? Hourglass : WifiOff;
     return (
       <>
         <p className="flex items-start gap-2">
-          <WifiOff aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
-          {t.agent.unreachable}
+          <Icon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
+          {isLimited ? t.agent.limited(reply.isLong) : t.agent.unreachable}
         </p>
         <Button variant="outline" className="w-fit" disabled={disabled} onClick={onRetry}>
           <RotateCcw aria-hidden />
@@ -80,6 +81,8 @@ function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: Reply
       </>
     );
   }
+
+  if (reply.phase === "expired") return <p>{t.agent.questionExpired}</p>;
 
   const { response, outcome } = reply;
   switch (response.status) {
@@ -93,7 +96,7 @@ function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: Reply
             label={t.agent.answers}
             items={response.choices}
             disabled={disabled}
-            onChoose={(choice) => onSend(choice, response.previewId)}
+            onChoose={(choice) => onSend(choice)}
           />
         </>
       );
@@ -109,8 +112,14 @@ function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: Reply
           />
         </>
       );
+    case "memory":
+      return response.suggestion ? (
+        <MemorySuggestionCard suggestion={response.suggestion} />
+      ) : (
+        <RememberedInConversation />
+      );
     default:
-      return <ProposalReply proposal={response} outcome={outcome} sampleLabel={sampleLabel} />;
+      return <ProposalReply proposal={response} outcome={outcome} />;
   }
 }
 
@@ -118,11 +127,9 @@ function Reply({ turn, sampleLabel, examples, disabled, onSend, onRetry }: Reply
 function ProposalReply({
   proposal,
   outcome,
-  sampleLabel,
 }: {
-  proposal: Exclude<PreviewResponse, { status: "question" | "failure" }>;
+  proposal: Proposal;
   outcome: Outcome | undefined;
-  sampleLabel: string | undefined;
 }) {
   const { t } = useI18n();
   const { simulation } = proposal.requested;
@@ -131,6 +138,7 @@ function ProposalReply({
       <p>{useFinding(proposal)}</p>
       <Fact>
         <Coverage simulation={simulation} />
+        {proposal.temporary && <Badge>{t.view.temporary}</Badge>}
         {canApply(proposal.requested) ? (
           <Badge tone="safe">
             <Check aria-hidden />
@@ -142,11 +150,11 @@ function ProposalReply({
             {t.agent.cannotKeep}
           </Badge>
         )}
-        {sampleLabel && <Badge>{sampleLabel}</Badge>}
       </Fact>
       <p className="text-sm text-muted-foreground">
         {outcome ? t.agent.outcome[outcome] : t.agent.reviewing}
       </p>
+      {proposal.memory && <MemorySuggestionCard suggestion={proposal.memory} />}
     </>
   );
 }

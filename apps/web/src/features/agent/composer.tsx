@@ -2,12 +2,13 @@ import { ArrowUp, Check, Mic, Square, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n";
+import { hasCode } from "@/lib/api-client";
 import { VoiceUnavailableError, type AgentPort } from "./agent-port";
 import { MicLevel } from "./mic-level";
 import type { Conversation } from "./use-conversation";
 import { useRecorder } from "./use-recorder";
 
-type Transcription = "idle" | "working" | "done" | "failed" | "unavailable";
+type Transcription = "idle" | "working" | "done" | "failed" | "limited" | "unavailable";
 
 interface ComposerProps {
   agent: AgentPort;
@@ -46,7 +47,8 @@ export function Composer({ agent, conversation }: ComposerProps) {
       setTranscription(text ? "done" : "failed");
     } catch (error) {
       if (controller.signal.aborted) return;
-      setTranscription(error instanceof VoiceUnavailableError ? "unavailable" : "failed");
+      if (error instanceof VoiceUnavailableError) setTranscription("unavailable");
+      else setTranscription(hasCode(error, "RATE_LIMITED") ? "limited" : "failed");
     }
   }
 
@@ -75,11 +77,13 @@ export function Composer({ agent, conversation }: ComposerProps) {
       ? t.voice[problem]
       : transcription === "unavailable"
         ? t.voice.unavailable
-        : transcription === "failed"
-          ? t.voice.failed
-          : transcription === "done"
-            ? t.voice.check
-            : null;
+        : transcription === "limited"
+          ? t.voice.limited
+          : transcription === "failed"
+            ? t.voice.failed
+            : transcription === "done"
+              ? t.voice.check
+              : null;
 
   return (
     <form
@@ -117,6 +121,10 @@ export function Composer({ agent, conversation }: ComposerProps) {
             className="px-3"
             disabled={isThinking || isTranscribing}
             onClick={() => {
+              if (agent.canHear === false) {
+                setTranscription("unavailable");
+                return;
+              }
               setTranscription("idle");
               recorder.start((recording) => void transcribe(recording));
             }}

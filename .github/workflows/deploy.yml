@@ -1,0 +1,119 @@
+# Puts `main` on the Fly.io Sprite: docs/api/pipeline.md
+# Off unless the repository variable SPRITE_DEPLOY is "manual" or "automatic".
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      allow_schema_change:
+        description: Allow a database upgrade. There is no automatic rollback after one.
+        type: boolean
+        default: false
+
+permissions: {}
+
+env:
+  # The commit that CI tested. Never a branch name, which could have moved.
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  # Runs the project's code, so it gets no deployment secret.
+  package:
+    if: >-
+      (github.event_name == 'workflow_dispatch'
+        && github.ref == 'refs/heads/main'
+        && (vars.SPRITE_DEPLOY == 'manual' || vars.SPRITE_DEPLOY == 'automatic'))
+      || (github.event_name == 'workflow_run'
+        && vars.SPRITE_DEPLOY == 'automatic'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - name: Require a successful CI run of this commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$COMMIT" -f branch=main -f event=push -f status=success --jq .total_count)"
+          if [ "$passed" -lt 1 ]; then echo "::error::CI has not passed for $COMMIT"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # A cache could carry files from another run into the package.
+      - run: npm ci
+      - run: npm run check # ends with the production build
+      - id: package
+        run: node apps/api/deploy/package.ts myside.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: myside
+          path: myside.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    environment: sprite
+    # One at a time. A running deployment is never interrupted, and only the newest waiting one is kept.
+    concurrency:
+      group: deploy-sprite
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+          sparse-checkout: apps/api/deploy
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: myside
+      - name: Install flyctl
+        env:
+          VERSION: 0.5.42
+          SHA256: d6f84b79fc986403c0f569b55164e59348d80d2a6645ca618a507b7e3c658493
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fly.tgz" \
+            "https://github.com/superfly/flyctl/releases/download/v$VERSION/flyctl_${VERSION}_Linux_x86_64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/fly.tgz" | sha256sum --check --quiet
+          mkdir "$RUNNER_TEMP/fly"
+          tar -xzf "$RUNNER_TEMP/fly.tgz" -C "$RUNNER_TEMP/fly" flyctl
+          ln -s flyctl "$RUNNER_TEMP/fly/fly"
+          echo "$RUNNER_TEMP/fly" >> "$GITHUB_PATH"
+      - name: Refuse a commit that is no longer the newest on main
+        run: |
+          newest="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)"
+          if [ "$newest" != "$COMMIT" ]; then echo "::error::main has moved on to $newest"; exit 1; fi
+      - name: Deploy
+        env:
+          SPRITE_TOKEN: ${{ secrets.SPRITE_TOKEN }}
+          SPRITE_NAME: ${{ vars.SPRITE_NAME }}
+          PACKAGE: myside.tgz
+          PACKAGE_SHA256: ${{ needs.package.outputs.sha256 }}
+          ALLOW_SCHEMA_CHANGE: ${{ inputs.allow_schema_change }}
+          FLY_NO_UPDATE_CHECK: "1"
+        run: node apps/api/deploy/send.ts
+      - run: echo "Deployed \`$COMMIT\` at $(date -u +%FT%TZ)" >> "$GITHUB_STEP_SUMMARY"

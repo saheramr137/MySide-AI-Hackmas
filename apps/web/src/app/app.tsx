@@ -1,10 +1,14 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { KeptViewsProvider } from "@/features/workspace/kept-views";
 import { I18nProvider } from "@/i18n/i18n";
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+// These load once the person is known, so that signing in does not wait for the whole workspace.
+const OrdersPage = lazy(async () => ({ default: (await import("./orders-page")).OrdersPage }));
+const TasksPage = lazy(async () => ({ default: (await import("./tasks-page")).TasksPage }));
+const SettingsPage = lazy(async () => ({
+  default: (await import("./settings-page")).SettingsPage,
+}));
 
 // Each page loads with its own code, so the public page does not wait for the workspace.
 const router = createBrowserRouter([
@@ -14,26 +18,30 @@ const router = createBrowserRouter([
     hydrateFallbackElement: <></>,
   },
   {
-    path: "/orders",
-    lazy: async () => ({ Component: (await import("./orders-page")).OrdersPage }),
+    lazy: async () => ({ Component: (await import("./workspace")).Workspace }),
     hydrateFallbackElement: <></>,
+    children: [
+      {
+        path: "/orders",
+        element: <OrdersPage />,
+      },
+      {
+        path: "/tasks",
+        element: <TasksPage />,
+      },
+      {
+        path: "/settings",
+        element: <SettingsPage />,
+      },
+      { path: "*", element: <Navigate to="/orders" replace /> },
+    ],
   },
-  {
-    path: "/tasks",
-    lazy: async () => ({ Component: (await import("./tasks-page")).TasksPage }),
-    hydrateFallbackElement: <></>,
-  },
-  { path: "*", element: <Navigate to="/orders" replace /> },
 ]);
 
 export function App() {
   return (
     <I18nProvider>
-      <QueryClientProvider client={queryClient}>
-        <KeptViewsProvider>
-          <RouterProvider router={router} />
-        </KeptViewsProvider>
-      </QueryClientProvider>
+      <RouterProvider router={router} />
     </I18nProvider>
   );
 }

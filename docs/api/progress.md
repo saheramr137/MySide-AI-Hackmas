@@ -1,28 +1,234 @@
 # API and integrations progress
 
-**Next:** MS-D03-01. Begin with the requirements check, because it can change the deployment plan.
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `3974b3c` runs on the
+private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
-| Task      | Status  | Branch |
-| --------- | ------- | ------ |
-| MS-D03-01 | Planned |        |
-| MS-D03-02 | Planned |        |
-| MS-D03-03 | Planned |        |
-| MS-D03-04 | Planned |        |
-| MS-D03-05 | Planned |        |
-| MS-D03-06 | Planned |        |
+| Task      | Status      | What is left                                                     |
+| --------- | ----------- | ---------------------------------------------------------------- |
+| MS-D03-01 | Verified    |                                                                  |
+| MS-D03-02 | Implemented | Signing in as both roles, and signing out, with the real account |
+| MS-D03-03 | Verified    |                                                                  |
+| MS-D03-04 | Implemented | Real speech in both languages                                    |
+| MS-D03-05 | In progress | Opening the address. Box and reports need a decision             |
+| MS-D03-06 | In progress | The remaining checks on the deployed application                 |
 
-## Useful starting points
+## State of each integration
 
-- `GET /api/orders` currently returns an in-memory fixture with no authentication, from
-  `apps/api/src/modules/orders`. It is safe only because the data is synthetic.
-- Request and response schemas for every planned endpoint, with rules and examples:
-  [contracts](../contracts.md).
-- Errors: `apps/api/src/middleware/errors.ts`. Environment: `apps/api/src/config/env.ts`.
+| Integration            | State                                                                                                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQLite                 | Working                                                                                                                                                                                      |
+| AI model               | Working through the Sprites connector, with memory                                                                                                                                           |
+| WorkOS                 | Configured on the private Sprite with a staging account. The project owner reported a completed sign-in with an earlier version. Both roles, sign-out and a long session have not been tried |
+| Deepgram               | Working through the Sprites connector with synthetic voices. **Not tried with a person's voice**                                                                                             |
+| Sprites and connectors | `3974b3c` runs on a private Sprite, with the connectors for Gemini and Deepgram                                                                                                              |
+| Pinecone, Box, reports | Absent. [Proposed split for Pinecone](../team-workflow.md#unresolved-ownership)                                                                                                              |
+
+## Final backend review
+
+2026-12-27, of every module, against the requirements of this area. Permissions are checked on the server for each endpoint, actions are
+atomic and happen once, providers have deadlines, and no key, token, name or transcript is logged. Corrected on the way:
+
+| Found                                                                                                                                                                    | Correction                                                   | Test                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------- |
+| When an access token had expired, requests sent together each renewed the WorkOS session. A refresh token works once, so the others failed and the person was signed out | Requests of one session share one check                      | `authkit.test.ts`, fails without it   |
+| The content policy only stopped other sites from framing the app                                                                                                         | Scripts, connections and forms are limited to the app itself | `app.test.ts`, and every browser test |
+| The reset was a command only                                                                                                                                             | `POST /api/demo/reset`, for owners, once for each action ID  | `personal-memory.test.ts`             |
+
+Accepted, and recorded: one organization for each server; a session ended in WorkOS works until its
+access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
+
+## Deployed version
+
+2026-12-28, `3974b3c` on the Sprite `myside-api`, [updated as described](deployment.md#update-a-running-sprite):
+
+| Part                            | Result                                                                                                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data                            | Version 4 to 6. Three accounts, the session, orders and records unchanged, also after a cold stop                                                                                            |
+| Access                          | From outside, 302 to Fly.io, or 401. Inside, every record needs a session, demo sign-in is 404, another site's request 403                                                                   |
+| WorkOS                          | Configured on the private Sprite with a staging account. The project owner reported a completed sign-in with an earlier version. Both roles, sign-out and a long session have not been tried |
+| Agent                           | 28 of 29 checks through the API with the real Gemini, on a throwaway database. In the other, it asked a question that was not needed                                                         |
+| Memory, for the AI area         | Its live evaluation, 8 of 13 scenarios, among them all with "Put the urgent tasks first": 8 passed, no failure of the provider. Its own page still lists these as open                       |
+| Speech                          | Synthetic voices: three English sentences right. Of four short Egyptian Arabic ones, the word for trays was wrong in both that had it, right with `DEEPGRAM_KEYTERMS`                        |
+| Speed, through a private tunnel | Phone, simulated: sign-in 96 with LCP 2.7 s, landing 95 with 2.2 s. Desktop: 98 with 1.0 s, and 98 with 0.6 s. Accessibility 100 on each                                                     |
+
+## Before a public address
+
+2026-12-27, on `feature/ms-d03-06-release-readiness`:
+
+| Part                 | Evidence                                                                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Limits               | `request-limits.test.ts`: simultaneous requests, each person and everyone, `Retry-After`, 0 as a stop, speech apart, kept over a restart, no content stored. `memory.spec.ts` in the browser            |
+| Upgrade and way back | Rehearsed once with the last server before stored memory and this one, with a baked tray, an oven size, a saved view and a session. All unchanged after the upgrade, and after the return to the backup |
+| Backup               | `backup.test.ts`: taken while the server runs, and none is left if it is missing, damaged or empty                                                                                                      |
+| Production settings  | With real sign-in configured and never contacted: 15 endpoints answer 401 without a session or with a forged one, demo sign-in is off, HTTPS is insisted on                                             |
+| Secrets              | None in the built web app. No key of WorkOS, Google, Fly.io or GitHub in the whole history, by their known forms                                                                                        |
+
+A session that is ended in WorkOS still works here until its access token expires. The public address itself has no limit for visitors who are not
+signed in: they reach the page and the start of a sign-in, and no paid service.
+
+## Stored memory
+
+`modules/memory` implements the AI area's `MemoryStore` in SQLite (since version 5 of the database). Tests, in `personal-memory.test.ts`, use the
+real agent and rules with scripted replies:
+
+| Criterion           | Evidence                                                                                                              |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Lifecycle           | Confirmed, kept over a restart, recalled in a new session, corrected, and forgotten without a copy                    |
+| Isolation           | Another person and another organization can neither read nor decide                                                   |
+| Once, or not at all | Repeats and simultaneous decisions count once. A change since, or a failure in the middle, keeps nothing of it        |
+| Too late            | A suggestion ends after an hour                                                                                       |
+| Temporary views     | In front of the saved view, which returns unchanged. Ends after 12 hours or with the next view                        |
+| Learning            | Suggested when the same choice was made three times, saved only if confirmed, not after a refusal or after forgetting |
+| Outage              | Works without a search index. A damaged row is left out and the rest still works                                      |
+
+## Requests to other areas
+
+**AI**
+
+- `followUp` holds one earlier question. The server keeps everything the person said, as agreed, but a bare number that answered
+  an older question ("6") has lost its meaning: the agent refuses it as `capacity_not_stated` unless the oven size is saved.
+  A list of earlier questions and answers would solve it.
+- `runViewAgent` takes no signal. The server cancels through the `AgentModel` it passes in, which works.
+- An interpreter that throws, takes over 60 seconds or answers in another shape becomes `PROVIDER_UNAVAILABLE`. It is never
+  called twice. Only the error's name is logged.
+
+**Web:** none is open. The app offers real sign-in, explains a failed one, sends a typed answer with its question, shows what the server
+has, and can reset the demonstration.
 
 ## Verification evidence
 
-None yet.
+Before the merge of stored memory (2026-12-27, Windows 11, Node.js 24), after a clean `npm ci`: `npm run check` passed with 147 contract, 675 API and 70 web tests, and
+`npm run test:e2e` with 102 in both ways of serving. The sections below were written on earlier branches, and all of them are on `main` now.
+
+Storage hardening on `feature/ms-d03-01-backend-hardening`, on top of the draft in PR #8 (2026-12-27, Windows 11,
+Node.js 24.24.0). It is not on `main`.
+
+| Check                                    | Result                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `npm run check`                          | Passed: 49 contract, 115 API and 52 web tests                                                                |
+| `npm run test:e2e`                       | 10 passed, 24 failed, the same tests as before the change: the web app here cannot sign in, which PR #9 adds |
+| Simultaneous starts, new file            | 0 of 1,000 failed (before: 39 of 250)                                                                        |
+| Simultaneous starts, existing file       | 0 of 800 failed (before: 22 of 200)                                                                          |
+| Simultaneous upgrades of an old file     | 0 of 320 failed                                                                                              |
+| Two real servers at once, 40 pairs       | 0 of 80 failed (before: 10 of 40)                                                                            |
+| Start while the file stays locked        | Fails after 5.1 seconds                                                                                      |
+| Request while another process is writing | Reads answer in 4 ms (before: a 500 after 5.3 s). A write gets a safe 500 after 1.1 s                        |
+
+Tests: `apps/api/tests/database.test.ts` and `reliability.test.ts`.
+
+Still open: a waiting write stops the server from answering for up to one second.
+
+Stored preferences (part of MS-D03-02) on `feature/ms-d03-02-preferences`, which joins the work above with PR #11
+(2026-12-27). It is not on `main`.
+
+| Criterion                                 | Evidence                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kept across restarts, private to a person | `preference-store.test.ts`, and the built server stopped and started again                                                                       |
+| Late changes refused                      | Two connections changing one version: one succeeds                                                                                               |
+| Older files gain the table                | `database.test.ts`; 0 of 320 simultaneous upgrades failed                                                                                        |
+| Confirmed oven capacity in assessments    | Preview, approval and `GET /api/view` use the signed-in person's value, or null                                                                  |
+| `npm run check`                           | Passed: 49 contract, 146 API and 58 web tests                                                                                                    |
+| `npm run test:e2e`                        | 70 passed, 2 failed: one settings test, in both ways of serving, expects a server that cannot store preferences. The Web area needs to update it |
+
+Sign-in with WorkOS AuthKit (the rest of MS-D03-02), same branch, 2026-12-27. `authkit.test.ts` runs the real SDK against a local
+stand-in for the WorkOS API. The checks with a real account are at the end of this section.
+
+| Part          | How it works                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Signing in    | `GET /api/session/sign-in`, then `/api/session/callback`. PKCE, and a state that works once in one browser           |
+| Sessions      | The browser holds only an opaque cookie. WorkOS tokens are encrypted in SQLite, checked on every request and renewed |
+| Outages       | `PROVIDER_UNAVAILABLE`, and the session is kept. A session that WorkOS has ended is removed                          |
+| Demo accounts | Only on this machine, without WorkOS variables and without `NODE_ENV=production`                                     |
+| Other sites   | A change is refused unless it comes from the app's own origin                                                        |
+| Checks        | `npm run check`: 49 contract, 192 API and 58 web tests passed. `npm run test:e2e`: 70 passed, and the same 2 failed  |
+
+A session that is ended in the WorkOS dashboard works here until its access token expires. Keep that duration short.
+
+To try it, set the variables in `.env.example`, and in the WorkOS dashboard:
+
+1. Application, Redirects: the redirect address `<APP_URL>/api/session/callback`, the sign-in address
+   `<APP_URL>/api/session/sign-in`, and `<APP_URL>` as the default sign-out address.
+2. Roles: create `owner` and `baker`. The default role `member` has no access.
+3. Create one organization, add each person to it with one of these roles, and use its ID.
+
+Preview, speech and operations, on `feature/backend-agent-integration`, which joins them with PR #20 after PR #21 was merged
+(2026-12-27). The two browser tests that failed in the sections above now pass.
+
+| Check                                  | Result                                                                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                        | Passed: 49 contract, 256 API and 64 web tests                                                                                 |
+| `npm run test:e2e`                     | 84 passed, in both ways of serving                                                                                            |
+| A1 to A8, A10 and A14 over HTTP        | `acceptance.test.ts`, `workflow.test.ts` and `preference-store.test.ts`                                                       |
+| Interpreter answers and questions      | `agent-boundary.test.ts`: 11 malformed answers, thrown errors, no answer, and another person's, workspace's or old question   |
+| Speech                                 | `transcribe.test.ts`: real HTTP to a stand-in, 8 kinds of provider failure, and cancelling                                    |
+| Built server, one-off                  | 21 of 21: restart after a hard stop, reset while running, production without sign-in, partial configuration                   |
+| Browser, one-off, both ways of serving | 16 of 16: the oven size survives a reload and a restart, and a recording from the browser becomes text that can be edited     |
+| Two servers on one file, one-off       | 150 rounds of 8 simultaneous completions with 2 action IDs, each round reset: one action counted every time. 95% within 17 ms |
+
+The agent of PR #24 behind `POST /api/agent/preview`, on `feature/backend-gemini-integration` (2026-12-27). This branch contains
+PR #24. In the automated checks Gemini's network is replaced, so they say nothing about how well it understands people.
+
+| Part             | How it works                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model            | Created once at startup if `GEMINI_API_KEY` is set. Without it, set phrases are understood, as before. A failure is never replaced by a phrase result                                |
+| What Gemini gets | The request, the current view, the confirmed oven size, and quantities and pickup times. No names, real IDs or money, and nothing of another workspace                               |
+| Questions        | The person's words are stored with the question (schema version 4), can be answered for an hour, and are deleted with it. A question from an older version answers `PREVIEW_EXPIRED` |
+| Proposals        | Both versions are tested again on the current records. An alternative that is no longer safe is replaced by the server's own                                                         |
+| Failures         | `PROVIDER_UNAVAILABLE`. The agent alone repeats requests. The log gets counts, time and the kind of outcome                                                                          |
+| Cancelling       | Stopping a request in the app also stops the one to Gemini                                                                                                                           |
+
+| Check                             | Result                                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Lint, types, tests and build      | Passed: 49 contract, 463 API and 64 web tests                                                                                     |
+| `npm run test:e2e`                | 84 passed. They use set phrases, as they have no key                                                                              |
+| `agent-gemini.test.ts`            | The real agent, SDK, server and database, with scripted replies: proposals, questions, changes during a run, failures, cancelling |
+| Upgrade                           | `database.test.ts`: a filled file of version 3 keeps everything                                                                   |
+| Built server and browser, one-off | 11 of 11: a question, a restart, its answer, approval, and an outage                                                              |
+
+One real request on a private Sprite (2026-12-27), with this code and PR #16, as a demo baker in a temporary copy that only the
+machine itself could reach. A small recorder in the server let requests go to the gateway only:
+
+| What              | Result                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Request           | "Organize today's bakery work into trays of six cookies. Show only full trays, but make sure I don't miss any urgent pickups."        |
+| Path              | `sprite.internal`, the Gemini connector, with a placeholder instead of a key. HTTP 200                                                |
+| Model and tools   | `gemini-3.5-flash-lite`, 1 request, no retries, `propose_view`, 2,299 tokens, 1.2 s in the browser                                    |
+| Answer            | Trays of six, full ones only, but every pickup within 60 minutes: 14 of 14 cookies shown, no risks                                    |
+| Records           | Orders, tasks and saved views unchanged. Nothing was approved                                                                         |
+| Restart           | The database was unchanged after a service restart and after a cold stop of the Sprite                                                |
+| Not shown by this | A question and its answer, Arabic, an outage or a used-up quota with the real Gemini. Whether the account is free is the owner's word |
+
+Sign-in with a real WorkOS staging account on the same Sprite (2026-12-27). First, what was checked from inside the Sprite, without
+signing in:
+
+| Check                     | Result                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Configuration             | WorkOS accepts the key and the organization, which has the roles `owner` and `baker` with one member each |
+| Sign-in                   | Redirects to the WorkOS page. WorkOS accepts the callback address, and refuses a wrong one                |
+| Invalid or empty callback | Returns to `/orders?signin=failed`                                                                        |
+| Without a session         | Orders, tasks, the person and preferences answer 401. Demo sign-in answers 404                            |
+| Data                      | Business records unchanged by the change of settings. The app stayed private                              |
+
+Then, **reported by the project owner from a manual test in a browser, not checked independently:**
+
+| Step                                | Reported result                                    |
+| ----------------------------------- | -------------------------------------------------- |
+| Sign in through the private address | Reached the orders page with live application data |
+| Ask for an oven capacity of six     | A preview with trays of 6, 6 and 2 cookies         |
+
+Not covered: which of the two roles was used, the other role, a denied account, sign-out, and Deepgram.
 
 ## Decisions
 
-None yet.
+- 2026-12-27: the schema version is kept in SQLite's `user_version`. Starting the server upgrades an older file in
+  one transaction. A record that breaks a new rule stops the upgrade with nothing changed, and a person decides
+  how to correct it. A file from a newer version is refused.
+- 2026-12-27, to be confirmed by the team: the WorkOS role slugs are the application's own role names, and only
+  members of one configured organization may sign in. Anyone else is refused.
+- 2026-12-27: a saved view that is unreadable or belongs to another workspace is shown as the original view, with
+  its stored version, so that the person can restore or replace it. Reading never changes it.
+- 2026-12-27: a preview is tied to the view that was interpreted, not to the one saved when the answer arrives. If they
+  differ, it cannot be applied. A question can be answered more than once, so that a failed answer can be retried.
+- 2026-12-27: speech uses Deepgram's multilingual `nova-3` with hints for English and Arabic. Its language detection does not
+  know Arabic. Without a connector or a key, the endpoint does not exist and the app offers typing.
+- 2026-12-27: resetting raises every version instead of returning it to 1, and keeps past actions, sign-ins and preferences.

@@ -9,6 +9,7 @@ bar; do not copy their interfaces.
 **The idea: one mark per unit.** Every real unit of work is one dot. The same dots count what is baked,
 fill a tray, stand on the pickup line, and show what a view would hide. The brand mark is one dot seen from
 two sides. Quantities come from data, always; a dot that stands for nothing is a defect.
+An order keeps its color while others finish.
 
 ## Tokens
 
@@ -72,7 +73,11 @@ to these tokens and delete variants nobody uses.
 - **Page order:** title, a sentence naming the current view, the brief, the records. The brief is one
   true statement about what matters now, with a picture only if it adds something. Never a row of statistics.
 - Leave space empty rather than fill it. If a page looks bare, give its real content more presence.
-- Sign-in and settings use the same page surface with one column of at most 28 rem.
+- Settings are one centered panel of at most 42 rem on the same page surface, with a ruled row for each setting.
+- **Long names and enlarged text** are normal content. Let text wrap, let a group of buttons wrap before one shrinks below
+  its words, and never fix the height of something that holds text.
+- **Before the workspace** (`EntryFrame`): one column of at most 28 rem. From 1024 px, sign-in puts the landing page's
+  sculpture beside it. The scene has no ambient motion there; it moves to the view of the account being considered.
 
 **Right to left:** logical classes only; `rtl:-scale-x-100` on icons that point; `<bdi>` around data;
 `dir="auto"` on free text. Numbers and times come from `useI18n`. Arabic counts use `units`, which handles
@@ -82,8 +87,12 @@ the dual and plural forms.
 the hint, uses `text-destructive` with an icon, says how to fix it, and is linked with `aria-describedby`.
 Never clear what a person typed.
 
+**Settings:** a choice (`Choices`) applies at once; a value a person must confirm has its own Save button and says
+what was saved, in place of the hint.
+
 **Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step.
 Confirm by showing the changed thing, not with a toast.
+A change to shared records is also named for everyone who has them open (`NewlyBaked`), for 20 seconds.
 
 ## Public pages
 
@@ -92,6 +101,7 @@ The landing page (`app/landing-page.tsx`, `features/landing`) uses the same toke
 - **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
   look: the shared records and the view in use. It is never a background texture.
 - **The opening and the last screen are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
+- **Sign-in** shares the stage, the sculpture and the threads, which are still there. Nothing else from this list.
 - **The sculpture** is CSS 3D with no library. It has one solid plate of shared records and glass views above it, and
   its pieces travel; they are never copied. Captions keep clear of the floating pieces, which a unit test checks. Its controls are real text, and the scene is hidden from screen readers.
 - **The threads** (`living-threads.tsx`) are the living background: one thread of light per shared record, with the
@@ -122,7 +132,7 @@ The landing page (`app/landing-page.tsx`, `features/landing`) uses the same toke
 | Unreachable  | The request is kept, with a retry                                                         |
 | Decided      | The proposal stays in the conversation with its outcome                                   |
 
-While answers are samples, `AgentPort.sample` labels every one, in the conversation and the workspace.
+While requests are not interpreted by a model, `AgentPort.limits` keeps a label in sight in the conversation.
 
 ## The transformation
 
@@ -135,6 +145,12 @@ The signature interaction (`features/workspace/proposal-review.tsx`). Protect it
 3. A verdict names the people affected, not the rule that was broken.
 4. When a view is blocked there is no keep button. The main action shows the safer version, which is then
    approved separately. Cancel is always beside it.
+
+5. When the records or the view change during a review, the verdict says so and the main action previews
+   again.
+
+An **operation** changes shared records, so it never looks like a view choice: it stays on the record it
+concerns, is absent from previews, and asks once more in place when it cannot be undone.
 
 ## Motion
 

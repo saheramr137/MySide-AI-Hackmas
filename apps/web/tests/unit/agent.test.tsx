@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AgentPanel } from "@/features/agent/agent-panel";
 import { VoiceUnavailableError, type AgentPort } from "@/features/agent/agent-port";
 import { useConversation } from "@/features/agent/use-conversation";
+import { ApiError } from "@/lib/api-client";
 import { I18nProvider } from "@/i18n/i18n";
 
 const onProposal = vi.fn();
@@ -80,6 +81,40 @@ describe("typed requests", () => {
     );
   });
 
+  test("a typed answer refers to the question too, and only that one", async () => {
+    const preview = vi
+      .fn<AgentPort["preview"]>()
+      .mockResolvedValueOnce(questionResponse)
+      .mockResolvedValue(failureResponse);
+    setup({ preview });
+    for (const text of ["Help", "6", "Something else"]) {
+      type(text);
+      press("Send");
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Stop" })).toBeNull());
+    }
+    expect(preview.mock.calls.map(([query]) => query.answersPreviewId)).toEqual([
+      undefined,
+      "preview-question",
+      undefined,
+    ]);
+  });
+
+  test("an answer that comes too late says that the whole request is needed", async () => {
+    setup({
+      preview: vi
+        .fn<AgentPort["preview"]>()
+        .mockResolvedValueOnce(questionResponse)
+        .mockRejectedValue(new ApiError(410, "PREVIEW_EXPIRED", "Too old")),
+    });
+    type("Help");
+    press("Send");
+    await screen.findByRole("button", { name: "Only show full trays" });
+    type("6");
+    press("Send");
+    expect(await screen.findByText(/too old to answer/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   test("a request that cannot be met is explained, with examples that can", async () => {
     setup({ preview: () => Promise.resolve(failureResponse) });
     type("Play music");
@@ -87,6 +122,23 @@ describe("typed requests", () => {
     await screen.findByText(/can't show that yet/);
     expect(screen.getByRole("button", { name: "Try this" })).toBeTruthy();
     expect(onProposal).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [40, /Wait a minute/],
+    [3600, /for today/],
+  ])("too many requests, with %i seconds to wait, are explained", async (seconds, message) => {
+    const preview = vi
+      .fn<AgentPort["preview"]>()
+      .mockRejectedValueOnce(new ApiError(429, "RATE_LIMITED", "Later", seconds))
+      .mockResolvedValue(failureResponse);
+    setup({ preview });
+    type("Show cards");
+    press("Send");
+    await screen.findByText(message);
+    press("Try again");
+    await screen.findByText(/can't show that yet/);
+    expect(preview.mock.calls[1]?.[0].request).toBe("Show cards");
   });
 
   test("a request that did not get through can be sent again", async () => {
@@ -211,6 +263,13 @@ describe("voice requests", () => {
     await waitFor(() => expect(onProposal).toHaveBeenCalled());
   });
 
+  test("nobody records in vain on a server that cannot hear", async () => {
+    setup({ canHear: false });
+    press("Speak");
+    expect(await screen.findByText(/aren't connected on this server/)).toBeTruthy();
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
   test("a browser without recording support says so", async () => {
     vi.stubGlobal("MediaRecorder", undefined);
     setup();
@@ -219,8 +278,9 @@ describe("voice requests", () => {
   });
 
   test.each([
-    ["an unconnected service", new VoiceUnavailableError(), /aren't connected yet/],
+    ["an unconnected service", new VoiceUnavailableError(), /aren't connected on this server/],
     ["a failed transcription", new Error("500"), /didn't work/],
+    ["too many recordings", new ApiError(429, "RATE_LIMITED", "Later"), /too many recordings/],
   ])("%s keeps what was already typed", async (_name, error, message) => {
     setup({ transcribe: () => Promise.reject(error) });
     type("Cards");

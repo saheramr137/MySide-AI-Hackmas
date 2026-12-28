@@ -1,7 +1,9 @@
 # AI and simulation progress
 
-**Next:** merge `main` into MS-D02-06 with the update of `memory.spec.ts` that its evidence describes, and open its PR. Then try
-the memory lifecycle in the app with the real model.
+**Next:** open the PR of MS-D02-06. Once it is merged and deployed, the project owner tries memory in the deployed interface: part 6 of
+the [live verification](../api/live-verification.md). The agent and its memory are connected and on `main`. Through the API, the
+memory lifecycle passed with the real model on 2026-12-28, before the changes of MS-D02-06. The five live memory cases about
+"urgent first" passed again on 2026-12-28, in the full check of all 13.
 
 | Task      | Status      | Branch                               |
 | --------- | ----------- | ------------------------------------ |
@@ -17,6 +19,44 @@ the memory lifecycle in the app with the real model.
 - Fixtures: `packages/contracts/src/fixtures`. Contract conventions: [contracts](../contracts.md).
 - Expected results to compare with: `previews.ts` in the fixtures. They are written by hand, not computed.
 - The browser never allocates or simulates; it shows the `AssessedView` it receives.
+- Memory contracts of MS-D02-05: [agreed](../contracts.md#personal-memory) with the API and Web areas, which store and show it.
+  `npm run check` passed on 2026-12-27: 102 contract, 40 API and 58 web tests. Merged in a copy with #33, #29 and #16, 627 API
+  and 66 web tests passed.
+
+## MS-D02-01 — Confirm ViewSpec
+
+Reviewed 2026-12-27. The schema needed no change. It stays **Baseline** in [contracts](../contracts.md):
+approval needs the open points below.
+
+| Criterion                               | State                                                                                                                                                                |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Demonstration requests expressible      | Yes: full trays, the pickup exception, trays of five, biggest orders, earliest pickup, urgent tasks                                                                  |
+| Structured output from the schema       | JSON Schema is generated, with closed objects, field lists and limits. Not tried with a provider: none is chosen                                                     |
+| Rules missing from the generated schema | Zod's JSON Schema output omits the custom refinement against repeated fields. `ViewSpecSchema` enforces it, so model output must always be parsed with it afterwards |
+| Approved in contracts                   | Open                                                                                                                                                                 |
+
+Tests: `packages/contracts/tests/view-spec.test.ts` adds 45 cases to the 49 that existed. They cover
+numeric limits, nested unknown properties, invalid source and field combinations, authority fields, JSON
+round trips, the generated JSON Schema, workspace sources and fixture isolation.
+
+### Findings
+
+- **Sort direction follows rank, not importance.** `asc` on `priority` is urgent first; `desc` is urgent
+  last. `asc` on `filled` is fullest first and on `baked` is fewest left first, because both sort by what
+  is left. Checked by running the web adapters and renderer. Neither the schema nor the generated JSON
+  Schema says so, so MS-D02-04 must tell the model, or it will guess.
+- **Provider support is unknown.** The generated schema has `oneOf` at its root, optional properties and
+  numeric limits, which some structured-output modes restrict. Check this when the provider is chosen.
+- **The workspace is not part of a ViewSpec.** `ViewResponseSchema` accepts a tray view for the tasks
+  workspace, so the server must check `WORKSPACE_SOURCES`. PR #8 does, on preview and on apply.
+- **Stored views are parsed again when read** (PR #8). Narrowing the schema later would make saved views
+  unreadable, so that needs a new `schemaVersion` and a migration.
+- Tray fixtures share nested objects. Parse or copy them before changing one.
+
+### Integration with the draft PRs
+
+`view-spec.ts` is identical on `main` and in PRs #7, #8 and #9, and all 94 contract tests pass with each
+PR's contracts. The PRs only add to other contract files.
 
 ## MS-D02-02 and MS-D02-03 — Allocation and simulation
 
@@ -517,7 +557,7 @@ score from one run does not mean that the agent is always right: 9 of the 44 nee
 
 `npm run test:e2e` matters since the app on `main` uses this agent. In the copy with `main`, 94 of 102 browser tests passed. The
 other 8 were four tests of `memory.spec.ts`, each run in two ways, whose scripted model still made calls in the old format. With
-those calls updated and the expectations unchanged, all 104 browser tests passed on 2026-12-28, on `main` with #38. **This update must be made when `main` is merged**, because the file is only there.
+those calls updated and the expectations unchanged, all 104 browser tests passed on 2026-12-28, on `main` with #38. This update came with the merge of `main`, because the file was only there.
 
 ## Decisions
 

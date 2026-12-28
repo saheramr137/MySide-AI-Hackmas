@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./app";
 
 test.use({
   permissions: ["microphone"],
@@ -42,6 +43,16 @@ test("a risky request shows what it hides, and the safer version hides nothing",
   expect(await (await page.request.get("/api/orders")).json()).toEqual(before);
 });
 
+test("on a phone, the way to the safer version is shown in full", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/orders");
+  await page.getByRole("button", { name: "Change how this looks" }).click();
+  await page.getByRole("button", { name: "Only show full trays" }).click();
+  const safer = page.getByRole("button", { name: "Show the safer version" });
+  await expect(safer).toBeVisible();
+  expect(await safer.evaluate((button) => button.scrollWidth - button.clientWidth)).toBe(0);
+});
+
 test("the safer version can be kept, and the original restored", async ({ page }) => {
   await page.goto("/orders");
   await page.getByRole("button", { name: "Only show full trays" }).click();
@@ -63,16 +74,37 @@ test("the agent asks when a request is unclear, and one press answers it", async
   await expect(cards).toHaveText(["John", "Sarah"]);
 });
 
-test("a real recording ends with a clear message, and typing still works", async ({ page }) => {
+test("without a speech service nobody records in vain, and typing still works", async ({
+  page,
+}) => {
   await page.goto("/orders");
+  await expect(page.getByText("No AI model here")).toBeVisible();
   await page.getByRole("button", { name: "Speak" }).click();
-  await expect(page.getByRole("timer")).toHaveText("0:01");
-  await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
-  await page.getByRole("button", { name: "Done" }).click();
-
-  await expect(page.getByText("Voice requests aren't connected yet")).toBeVisible();
-  await expect(page.getByRole("textbox")).toBeFocused();
-  await page.keyboard.type("Something else");
+  await expect(page.getByText("Voice requests aren't connected on this server")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  await page.getByRole("textbox").fill("Something else");
   await page.keyboard.press("Enter");
   await expect(page.getByText("MySide can't show that yet")).toBeVisible();
+});
+
+test.describe("with a speech service", () => {
+  test.use({ hasSpeech: true });
+
+  test("a real recording becomes text that is checked before it is sent", async ({
+    page,
+    providers,
+  }) => {
+    providers.speech.transcript = "only show full trays";
+    await page.goto("/orders");
+    await page.getByRole("button", { name: "Speak" }).click();
+    await expect(page.getByRole("timer")).toHaveText("0:01");
+    await expect(page.getByRole("button", { name: "Done" })).toBeFocused();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("textbox")).toHaveValue("only show full trays");
+    await expect(page.getByRole("textbox")).toBeFocused();
+    expect(providers.speech.recordings[0]?.length).toBeGreaterThan(500);
+    await expect(page.getByRole("group", { name: "Proposed view" })).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("group", { name: "Proposed view" })).toBeVisible();
+  });
 });

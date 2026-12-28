@@ -3,13 +3,18 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { preloadWorkspace } from "./vite-preload.ts";
 
 export default defineConfig(({ mode }) => {
   // Follow the API's PORT from the root .env so the two cannot drift apart.
   const { PORT } = loadEnv(mode, join(import.meta.dirname, "../.."), "PORT");
 
+  // Set by the browser tests, which run several of these servers next to a developer's own.
+  const cacheDir = process.env.VITE_CACHE_DIR;
+
   return {
-    plugins: [react(), tailwindcss()],
+    ...(cacheDir && { cacheDir }),
+    plugins: [react(), tailwindcss(), preloadWorkspace()],
     resolve: { alias: { "@": join(import.meta.dirname, "src") } },
     server: {
       host: "127.0.0.1",

@@ -1,131 +1,95 @@
 # Integration plan
 
-Where all work is, finished or not, and how it reaches `main`. **Read this before writing code.** Much of the
-product exists on branches that are not merged yet, so its absence from `main` does not mean it is missing.
+What exists, where, and what is left. **Read this before writing code.** The complete product is on `main`. No other branch
+holds work that `main` lacks.
 
 - The copy on `main` is the one that counts. On any other branch: `git fetch`, then
   `git show origin/main:docs/INTEGRATION.md`.
-- For the state of a branch or PR, this page takes precedence over the area progress files, which their owners update.
+- For the state of a branch or PR, this page takes precedence over the area progress files.
 - Whoever opens, closes, merges or replaces a PR updates this page: in that PR, or in a small one to `main`.
 
-Last checked against GitHub: 2026-12-27, `main` at `0498577`.
+Last checked against GitHub: 2026-12-27.
 
-## Open pull requests
+## Pull requests
 
-| PR                                                                  | Branch                                    | Into   | Contains                                                                                                                                                                                                                                              | State                                                                 |
-| ------------------------------------------------------------------- | ----------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| [#13](https://github.com/saheramr137/MySide-AI-Hackmas/pull/13) AI  | `feature/ms-d02-01-confirm-viewspec`      | `main` | 45 more ViewSpec contract tests. No production code                                                                                                                                                                                                   | CI passes. API and Web agreed. Conflict in `docs/ai/progress.md` only |
-| [#8](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8) API   | `feature/ms-d03-01-services`              | `main` | SQLite, order service, sessions and demo sign-in, permissions, tray completion, saving views, previews                                                                                                                                                | Draft. Needs the API owner's decision. Browser tests fail without #9  |
-| [#9](https://github.com/saheramr137/MySide-AI-Hackmas/pull/9) Web   | `feature/ms-d01-04-workspace-integration` | #8     | The web app on those services: sign-in, saved views, approval, tray completion, offline handling, per-test servers, [demonstration steps](https://github.com/saheramr137/MySide-AI-Hackmas/blob/feature/ms-d01-04-workspace-integration/docs/demo.md) | Draft, CI passes                                                      |
-| [#11](https://github.com/saheramr137/MySide-AI-Hackmas/pull/11) Web | `feature/ms-d01-04-preferences`           | #9     | `GET` and `PATCH /api/preferences` behind a `PreferenceStore` interface, settings page, personal language                                                                                                                                             | Draft, CI passes. Nothing is stored until the API area adds a store   |
-| [#16](https://github.com/saheramr137/MySide-AI-Hackmas/pull/16) Web | `feature/ms-d01-06-demo-experience`       | #11    | New sign-in page, "Just baked" updates for everyone, stable order colors                                                                                                                                                                              | Draft, CI passes. **The complete app: run this branch to see it all** |
-| [#20](https://github.com/saheramr137/MySide-AI-Hackmas/pull/20) API | `feature/backend-reliability-and-auth`    | #11    | Safer SQLite, the preference store with the saved oven size in every assessment, WorkOS sign-in                                                                                                                                                       | Draft. One outdated browser test fails, which #21 replaces            |
-| [#21](https://github.com/saheramr137/MySide-AI-Hackmas/pull/21) Web | `feature/ms-d01-04-preference-tests`      | #20    | Browser tests of saved preferences against the real store. No production code of its own                                                                                                                                                              | For the API owner to merge into #20, with a merge commit              |
+None is open once the PR that carries this version is merged. Everything reached `main` on 2026-12-27 with merge commits, each
+after CI passed on the exact commit:
 
-Closed without merging: [#7](https://github.com/saheramr137/MySide-AI-Hackmas/pull/7), superseded by #14. Do not reuse its
-branch. Every other `feature/*` branch on GitHub is already merged.
+| PR                   | What it brought                                                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| #8 with #9           | SQLite, orders, sessions, permissions, trays, views, previews, and the web app on them                                              |
+| #11, #16             | Preferences and settings, sign-in page, shared "Just baked" updates                                                                 |
+| #20 with #21 and #27 | Safer storage, stored preferences, WorkOS, transcription, compressed files, reset command                                           |
+| #24, #29             | The Gemini agent, connected to the preview endpoint                                                                                 |
+| #33, #34             | The agent's memory, and its contracts                                                                                               |
+| #13, #31, #30        | More ViewSpec tests, contest requirements, a deployment pipeline that is off                                                        |
+| #35                  | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below                       |
+| #37                  | Optional words to listen for in speech, off by default                                                                              |
+| #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
 
-## Merge order
-
-1. **#13**, whenever its owner has resolved the conflict. It is independent of the rest.
-2. **The API owner accepts, changes or replaces #8**, recorded as a comment there.
-3. **#9 into #8's branch.** Wait for CI there. #8 cannot pass alone: its API needs a session, and only #9 signs in.
-4. **#8 into `main`.** API and web services arrive together, so `main` is never broken.
-5. **#11 into `main`**, then **#16 into `main`**. Retarget each one first, and wait for CI.
-6. **#21 into #20's branch** at any time, and **#20 into `main`** after #11. Its order against #16 does not matter: #21 and #16
-   were combined on 2026-12-27 without conflicts.
-
-Rules for steps 3 to 6:
-
-- **Use "Create a merge commit", not squash.** Tried on 2026-12-27: with merge commits, #11 and #16 have no conflicts. After
-  a squash they have 12 and 16.
-- Keep every branch until #16 and #20 are merged.
-- Do not merge `main` into the middle of the stack by hand unless you carry it up: #8, then #9, #11 and #16.
-- If the API owner replaces #8, keep the [contracts](contracts.md). The Web area then moves #9 onto the new services.
+Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
 ## Already implemented: do not build again
 
-| What                                                                            | Where                                                                    |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Contracts and fixtures for every planned exchange                               | `main`, `packages/contracts`                                             |
-| Tray allocation, simulation, risks, safer alternatives (MS-D02-02, MS-D02-03)   | `main`, `modules/trays/allocate.ts`, `modules/views/{assess,propose}.ts` |
-| The interpreter interface, and set phrases that stand in for a model            | `main`, `modules/agent/{interpreter,phrases}.ts`                         |
-| Design system, renderer, agent panel, voice recording, landing page             | `main`, `apps/web`                                                       |
-| SQLite schema and seed, order service, record versions (part of MS-D03-01)      | #8, `infrastructure/database.ts`, `modules/orders`                       |
-| Sessions, permissions, demo sign-in on the local machine (part of MS-D03-02)    | #8, `middleware/session.ts`, `modules/session`                           |
-| `POST /api/trays/complete` and `/api/view/apply` with safe retries (MS-D03-03)  | #8, `modules/{trays,views}`, `infrastructure/actions.ts`                 |
-| `POST /api/agent/preview` (part of MS-D03-04)                                   | #8, `modules/agent/agent.{routes,service}.ts`                            |
-| `GET /api/me`, `GET /api/view`, `GET /api/tasks`                                | #8                                                                       |
-| Preference store, and the saved oven size in previews and approvals (MS-D03-02) | #20, `modules/preferences/preferences.store.ts`                          |
-| WorkOS sign-in, not yet tried with a real account (MS-D03-02)                   | #20, `integrations/workos`, `modules/session`                            |
-| `GET` and `PATCH /api/preferences`, and the settings page                       | #11, `modules/preferences`, `features/settings`                          |
-| Sign-in, saved views, tray completion and offline handling in the web app       | #9, refined in #16                                                       |
+Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
-Paths without a workspace are in `apps/api/src` or `apps/web/src`. Existing in a draft is not acceptance: the API owner may
-still change or replace #8, but should start from it or say on the PR that it is being replaced.
+| What                                                                       | Where                                                                  |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Contracts and fixtures for every exchange                                  | `packages/contracts`                                                   |
+| Tray allocation, simulation, risks, safer alternatives                     | `modules/trays/allocate.ts`, `modules/views/{assess,propose}.ts`       |
+| The agent, its rules and memory tools; set phrases without a model         | `modules/agent`, `modules/memory/{memory,recall,feedback}.ts`          |
+| Gemini, Deepgram and WorkOS                                                | `integrations/`                                                        |
+| Database, upgrades to version 6, actions that happen once                  | `infrastructure/{database,schema,actions}.ts`                          |
+| Orders, tasks, trays, views, temporary views, previews                     | `modules/{orders,tasks,trays,views}`                                   |
+| Stored memory, suggestions and learning from choices                       | `modules/memory/{memory.store,suggestions,learning,memory.service}.ts` |
+| Sessions, permissions, real and demo sign-in                               | `modules/session`, `middleware/session.ts`                             |
+| Preferences                                                                | `modules/preferences`                                                  |
+| Limits on requests to Gemini and Deepgram                                  | `modules/agent/request-limits.ts`                                      |
+| A backup that proves itself                                                | `apps/api/deploy/backup.ts`                                            |
+| Reset, by command and by `POST /api/demo/reset`                            | `modules/demo`                                                         |
+| Design system, renderer, workspace, agent panel, memory, settings, landing | `apps/web`                                                             |
+| Steps for a Sprite, and the pipeline (off, never run)                      | `docs/api/{deployment,pipeline}.md`, `apps/api/deploy`                 |
 
-**Not implemented anywhere on GitHub:** a real AI model, transcription, resetting the demonstration, compressed responses, Pinecone, Box, report export,
-Sprites and deployment. Unpushed work is invisible to everyone else, so push a branch early.
+**Not implemented:** Pinecone, Box and report export. No contest rule needs them, and the product must not claim them.
 
-## Where each area continues
+## What is left
 
-Ownership of every file and endpoint: [team workflow](team-workflow.md#ownership). Work outside your area is a request to its
-owner, never a commit.
+The app runs on the private Sprite `myside-api` since 2026-12-28, at `3974b3c`: [what was checked](api/live-verification.md).
 
-### API and integrations
+Everything here needs an account, a device, or a decision that no local check can replace.
 
-Owns the server, storage, sessions, integrations and deployment.
+| Left (task)                                         | Who can do it | Done when                                                                                                                                |
+| --------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory in the deployed interface (MS-D02-05)        | Project owner | Part 6 of the [live verification](api/live-verification.md) passes with a real account. Through the API, on a copy, it did on 2026-12-28 |
+| A person's speech through Deepgram (MS-D03-04)      | Project owner | English and Egyptian Arabic become text that can be edited. A synthetic voice worked, except that "الصواني" was heard as "الثواني"       |
+| WorkOS with both roles, and signing out (MS-D03-02) | Project owner | An owner, a baker, an account without a role, and a cancelled sign-in each end as described                                              |
+| Accounts for judges, and opening the address        | Project owner | A judge on another device can sign in: [why this is needed](submission.md#how-judges-get-in)                                             |
+| The contest entry                                   | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                                    |
+| Screen reader, real phone, Arabic wording           | A person      | No serious finding                                                                                                                       |
 
-1. Record the decision on #8, which #20 builds on. Do not start storage or sessions from `main`.
-2. Merge [#21](https://github.com/saheramr137/MySide-AI-Hackmas/pull/21) into #20's branch, then try sign-in with a real WorkOS account. Agree with Web how a failed sign-in returns
-   to the app: the callback now answers with JSON. After that the
-   [demonstration reset](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8108838176) and transcription.
-3. Possible from `main` today: the requirements check in MS-D03-01, and compressing what `infrastructure/web-app.ts` serves.
-   Compression alone raised the landing page's phone score from 86 to 99.
+## Known limitations
 
-### AI and simulation
-
-Owns interpretation, ViewSpec, allocation, simulation and retrieval logic.
-
-1. Merge `main` into #13's branch, resolve `docs/ai/progress.md`, and merge #13.
-2. MS-D02-04 from `main`: a model-backed `Interpreter` beside `phrases.ts`, tested without network access. Choosing the
-   provider needs the team decision below.
-3. Keep to the `Interpreter` interface. #8 already calls it, so nothing in the API has to be rewritten.
-
-### Web and workspace
-
-Owns `apps/web` and the endpoints for the current user, view and preferences.
-
-1. No independent feature is left. Keep #9, #11 and #16 passing, and move them onto whatever is decided about #8.
-2. When #16 and #20 are together: the button for real sign-in and the page for a failed one. Then connect transcription and the reset, then repeat the tests of the whole flow.
-
-## Open dependencies
-
-What the product still needs from outside the Web area. "Verify" is how the Web area, or anyone, can tell it is done.
-Request and response shapes are in the [contracts](contracts.md).
-
-| Needed (task, owner)                                | Provide                                                                                                                | Accepted when                                                                        | Connect it in                                                                       | Verify                                                                       |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Services: MS-D03-01 to 03, API                      | #8 accepted or replaced                                                                                                | A2, A3, A8, A9, A10 pass on `main`                                                   | Merge order above                                                                   | `npm run test:e2e` on `main` after #16                                       |
-| Preference store: MS-D03-02, API                    | #20 merged                                                                                                             | A saved oven size survives a restart, and a view that needs a larger tray is refused | Done: the settings page on #11 works with it unchanged                              | `preferences.spec.ts` in #21 passes                                          |
-| Transcription: MS-D03-04, API                       | `POST /api/agent/transcribe`                                                                                           | English and Egyptian Arabic, with size, type and time limits; no key in the browser  | `transcribe` in `features/agent/api-agent.ts` on #9                                 | Speak both languages into a real microphone, and edit the text               |
-| Real sign-in: MS-D03-02, API                        | #20 merged, a WorkOS account, whether sign-in is available in `SignInOptions`, and a redirect to the app when it fails | A visitor on another machine can sign in and out, and a failure is explained         | A button in `features/session/sign-in.tsx` on #16 that opens `/api/session/sign-in` | Sign in from a second device on the deployed address, and cancel one sign-in |
-| Demonstration reset: MS-D03-06, API                 | The endpoint [proposed on #8](https://github.com/saheramr137/MySide-AI-Hackmas/pull/8#issuecomment-8108838176)         | Orders, views and versions return to the seed in one transaction                     | A confirmed button in `app/settings-page.tsx` on #11                                | Complete a tray, reset, and see 0 of 14 everywhere                           |
-| Compressed files: MS-D03-05, API                    | Compression in `infrastructure/web-app.ts`, or by the host                                                             | Text files arrive with `content-encoding`                                            | Nothing to connect                                                                  | Lighthouse, mobile: performance 95 and LCP 2.5 s                             |
-| Understanding: MS-D02-04, AI                        | A model-backed `Interpreter`                                                                                           | Free requests in both languages become valid views or a question; failures are safe  | Same endpoint. Then remove the "set phrases" note in `features/agent`               | Ask for full trays in words that are not in `phrases.ts`                     |
-| Contest entry: MS-D03-05, API after a team decision | The agent on Sprites with a connector                                                                                  | The rules below are met                                                              | Depends on the decision                                                             | Read the rules again, against the running entry                              |
+- **One organization for each server.** Memory also stores the organization, but orders and tasks are shared by everyone who can sign
+  in. This is not isolation between tenants, so do not describe it as such.
+- **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
+- **Limits on the model** count [requests](contracts.md#limits), not tokens or money. Set a quota with each provider as well.
+- **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
+- **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
+- **The theme** is kept on the device, not with the person.
+- **The clock of the bakery** is fixed at 4:40 PM. It is demonstration data.
 
 ## Decisions the team must make
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                        | Blocks                                                  | Who            |
-| --------------------------------------------------------------- | ------------------------------------------------------- | -------------- |
-| Accept, change or replace #8                                    | #9, #11, #16, #20, and so the working product on `main` | API owner      |
-| The AI model provider, and who holds the account and pays       | Understanding free requests                             | Team           |
-| How the entry meets the contest rules, and with which connector | Eligibility, so this is the most urgent                 | Team, then API |
-| Who builds the Pinecone adapter, Box import and report export   | Those features only. The app must work without them     | Team           |
+| Decision                                                                                         | Blocks                                                 | Who           |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------- |
+| When, and whether, the address is opened                                                         | The contest entry                                      | Project owner |
+| Whether to pay for `DEEPGRAM_KEYTERMS` ($0.0013 a minute), which corrected the Arabic word above | Better Arabic speech only                              | Project owner |
+| Whether Pinecone is worth building, with the [proposed split][split]                             | The optional search copy only. Memory works without it | Team          |
+| Who builds Box import and report export                                                          | Those features only                                    | Team          |
 
 [Contest rules](https://fly.io/hackmas/), read on 2026-12-27: the entry must be an agent that runs on Fly.io Sprites and uses
-at least one connector, and entries close before midnight PST on January 1, 2027. Demo sign-in works only on the machine
-that runs the server, so a public deployment also needs real sign-in.
+at least one connector. The Gemini connector meets this once this `main` runs there.
+
+[split]: team-workflow.md#unresolved-ownership
