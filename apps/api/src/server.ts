@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createApp } from "./app.js";
 import { allowsDemoSignIn, loadEnv } from "./config/env.js";
 import { openDatabase } from "./infrastructure/database.js";
@@ -9,9 +9,18 @@ import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { modelAssistant } from "./modules/agent/model-assistant.js";
-import { DEFAULT_BUDGET, providerBudget, withinBudget } from "./modules/agent/provider-budget.js";
+import { interpretPhrases } from "./modules/agent/phrases.js";
+import {
+  DEFAULT_BUDGET,
+  providerBudget,
+  speechWithinBudget,
+  withinBudget,
+} from "./modules/agent/provider-budget.js";
+import { DEFAULT_DAILY_LIMIT } from "./modules/agent/request-limits.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
+import { REQUESTS_PER_DEMO, visitorDemos } from "./modules/visitors/visitors.service.js";
+import { workspaceApi } from "./workspace-api.js";
 
 const env = loadEnv();
 const { HOST, PORT, DATABASE_PATH, signIn } = env;
@@ -48,18 +57,38 @@ const operations = openOperations(DATABASE_PATH);
 const budget = providerBudget(operations, {
   ...DEFAULT_BUDGET,
   callsPerDay: env.MODEL_CALLS_PER_DAY ?? DEFAULT_BUDGET.callsPerDay,
+  demoCallsPerDay: env.DEMO_MODEL_CALLS_PER_DAY ?? DEFAULT_BUDGET.demoCallsPerDay,
   callsPerMinute: env.MODEL_CALLS_PER_MINUTE ?? DEFAULT_BUDGET.callsPerMinute,
 });
-const interpret = GEMINI_API_KEY
-  ? modelAssistant(
-      withinBudget(
-        createGeminiModel({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL }),
-        budget,
-        "accounts",
-      ),
-    )
+const model = GEMINI_API_KEY
+  ? createGeminiModel({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL })
   : undefined;
+const interpret = model && modelAssistant(withinBudget(model, budget, "accounts"));
 if (!interpret) console.warn("Only set phrases are understood: GEMINI_API_KEY is not set");
+
+// The same app as for everyone else, on records of their own and with a smaller share of the providers.
+const demoAgent = {
+  interpret: model ? modelAssistant(withinBudget(model, budget, "demo")) : interpretPhrases,
+  hasModel: model !== undefined,
+  transcribe: transcribe && speechWithinBudget(transcribe, budget, "demo"),
+  dailyLimit: Math.min(REQUESTS_PER_DEMO, env.DAILY_REQUEST_LIMIT ?? DEFAULT_DAILY_LIMIT),
+};
+const visitors =
+  env.VISITOR_DEMOS > 0
+    ? visitorDemos({
+        registry: operations,
+        directory: DATABASE_PATH === ":memory:" ? null : join(dirname(DATABASE_PATH), "demos"),
+        mostAtOnce: env.VISITOR_DEMOS,
+        addressHeader: env.CLIENT_ADDRESS_HEADER,
+        open: (demoDb, tenantId) =>
+          workspaceApi({
+            db: demoDb,
+            tenantId,
+            agent: demoAgent,
+            preferences: sqlitePreferences(demoDb),
+          }),
+      })
+    : undefined;
 
 const app = createApp({
   db,
@@ -71,6 +100,7 @@ const app = createApp({
   transcribe,
   dailyLimit: env.DAILY_REQUEST_LIMIT,
   preferences: sqlitePreferences(db),
+  visitors,
   webDistDir,
 });
 const server = app.listen(PORT, HOST, (error) => {
@@ -85,6 +115,7 @@ function shutdown(): void {
   if (stopping) return;
   stopping = true;
   void stopServer(server, db).then(() => {
+    visitors?.close();
     operations.close();
     process.exit(0);
   });

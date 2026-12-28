@@ -18,6 +18,8 @@ export const MeResponseSchema = z.strictObject({
   user: z.strictObject({ id: z.string().min(1), name: z.string().min(1) }),
   role: z.enum(["owner", "baker"]),
   permissions: z.array(PermissionSchema),
+  /** Only in a visitor's demonstration, which has records of its own and ends at this time. */
+  demo: z.strictObject({ expiresAt: z.iso.datetime() }).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 
@@ -28,6 +30,8 @@ export type MeResponse = z.infer<typeof MeResponseSchema>;
 export const SignInOptionsSchema = z.strictObject({
   /** Whether real people can sign in, by opening /api/session/sign-in. */
   workos: z.boolean(),
+  /** Whether anyone can try the app in a workspace of their own, with POST /api/demo/start. */
+  visitorDemo: z.boolean(),
   demoUsers: z.array(
     z.strictObject({
       id: z.string().min(1),

@@ -42,7 +42,7 @@ test.describe("without a session", () => {
   }) => {
     // This server has no WorkOS account, so only its answer about that is replaced.
     await page.route("**/api/session/options", (route) =>
-      route.fulfill({ json: { workos: true, demoUsers: [] } }),
+      route.fulfill({ json: { workos: true, visitorDemo: false, demoUsers: [] } }),
     );
     await page.goto("/orders");
     const button = page.getByRole("link", { name: "Continue to sign in" });

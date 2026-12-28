@@ -29,7 +29,7 @@ interface SessionRow extends Identity {
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** The only place where permissions are decided. */
-const toPerson = ({ id, name, role }: Identity): MeResponse => ({
+export const toPerson = ({ id, name, role }: Identity): MeResponse => ({
   user: { id, name },
   role,
   permissions: [...PERMISSIONS[role]],

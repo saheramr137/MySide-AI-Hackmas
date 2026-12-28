@@ -5,9 +5,9 @@ import { useI18n } from "@/i18n/i18n";
 
 export function SignOutButton() {
   const { t } = useI18n();
-  const { user } = useMe();
+  const { user, demo } = useMe();
   const signOut = useSignOut();
-  const label = t.session.signOut(user.name);
+  const label = demo ? t.demo.end : t.session.signOut(user.name);
   return (
     <Button
       variant="ghost"
@@ -19,7 +19,11 @@ export function SignOutButton() {
       onClick={() => signOut.mutate()}
     >
       <LogOut aria-hidden className="rtl:-scale-x-100" />
-      <bdi className="max-w-full truncate max-lg:sr-only">{user.name}</bdi>
+      {demo ? (
+        <span className="max-w-full whitespace-normal max-lg:sr-only">{label}</span>
+      ) : (
+        <bdi className="max-w-full truncate max-lg:sr-only">{user.name}</bdi>
+      )}
     </Button>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "@myside/contracts";
 import { MutationCache, QueryCache, QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiRequest, hasCode } from "./api-client";
+import { demoIsOver } from "./demo";
 
 /** Shared records change while people work, so what is on screen is read again this often. */
 const SYNC_MS = 4000;
@@ -38,8 +39,9 @@ export const meQuery = queryOptions({
     try {
       return await apiRequest("/api/me", MeResponseSchema, { signal }, takeEarlySession());
     } catch (error) {
-      if (hasCode(error, "UNAUTHENTICATED")) return null;
-      throw error;
+      if (!hasCode(error, "UNAUTHENTICATED")) throw error;
+      demoIsOver();
+      return null;
     }
   },
   staleTime: Infinity,
@@ -100,7 +102,9 @@ export const viewQuery = (workspace: WorkspaceId) =>
 export function createQueryClient(): QueryClient {
   // Whichever request notices that the session has ended, the app returns to sign-in.
   const onError = (error: unknown) => {
-    if (hasCode(error, "UNAUTHENTICATED")) client.setQueryData(meQuery.queryKey, null);
+    if (!hasCode(error, "UNAUTHENTICATED")) return;
+    demoIsOver();
+    client.setQueryData(meQuery.queryKey, null);
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError }),

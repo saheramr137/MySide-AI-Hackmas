@@ -100,6 +100,7 @@ umask 077 && cp .env.example .env && nano .env
 | `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION` | As above, for the connector                                                                |
 | `DEEPGRAM_CONNECTOR_URL`                             | The address found above. Leave `DEEPGRAM_API_KEY` empty                                    |
 | `DAILY_REQUEST_LIMIT`                                | Optional: [limits](../contracts.md#limits). Choose it from the quota of the Gemini account |
+| `VISITOR_DEMOS`                                      | Optional: [demonstrations without an account](#demonstrations-for-visitors)                |
 
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` makes a `WORKOS_COOKIE_PASSWORD`.
 
@@ -147,6 +148,23 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 - **Stop all paid requests:** `DAILY_REQUEST_LIMIT=0` in the file, and restart. Everything but the agent and speech goes on.
 - **One Sprite only.** Two cannot share the file, and a fork gets its own copy.
 - **Stopping:** the server finishes requests for up to five seconds. A Sprite ends a service by force after ten.
+
+## Demonstrations for visitors
+
+Off unless `VISITOR_DEMOS` is set. It has not run on a Sprite yet.
+
+| Variable                   | Value                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `VISITOR_DEMOS`            | How many can be open at once. `200` is proposed: one address can then not take them all, and they need at most 3.2 GB          |
+| `DEMO_MODEL_CALLS_PER_DAY` | Their share of the calls to Gemini. Defaults to 300 of the 450                                                                 |
+| `CLIENT_ADDRESS_HEADER`    | The header in which the Sprite's proxy names the visitor's address. **Leave it empty until this has been checked**, as follows |
+
+**Which header.** A wrong one is worse than none, because a visitor could then write any address. On the Sprite, stop the service, run a small server that prints
+its request headers on port 8080, and send it requests from two networks, also with made-up `Fly-Client-IP` and `X-Forwarded-For`. Use a header only if its last
+address is always the real one. Without it, one person can use up the 120 new demonstrations of an hour, and nothing worse.
+
+**To stop them,** remove `VISITOR_DEMOS` and restart. Pages that are open say that the demo has ended. The files stay in `~/myside-data/demos`, and that directory
+can be deleted.
 
 ## Update a running Sprite
 
@@ -203,7 +221,7 @@ sleep 3; curl -s http://127.0.0.1:8099/api/health; curl -s http://127.0.0.1:8099
 kill %1; wait; rm -f /tmp/rehearsal.db*
 ```
 
-Go on only with `{"status":"ok"}` and `{"workos":true,"demoUsers":[]}`.
+Go on only with `{"status":"ok"}` and `{"workos":true,"visitorDemo":false,"demoUsers":[]}`, or `true` if `VISITOR_DEMOS` is set.
 
 **5. Switch.** The app is away for a few seconds, and then the database is upgraded:
 

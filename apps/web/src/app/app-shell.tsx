@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
+import { DemoBar } from "@/features/demo/demo-bar";
 import { useLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
@@ -71,6 +72,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
           !agent && "lg:me-2.5",
         )}
       >
+        <DemoBar />
         {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
           {children}

@@ -32,7 +32,17 @@
           document.head.append(link);
         });
         // Whether somebody is signed in decides what to show first. Used once, in src/lib/queries.ts.
-        window.earlySession = fetch("/api/me");
+        // Shared with src/lib/demo.ts: which role of a visitor's demonstration this tab shows, if any.
+        var demo = null;
+        try {
+          var wanted = new URLSearchParams(location.search).get("demo");
+          if (wanted === "owner" || wanted === "baker") {
+            sessionStorage.setItem("myside-demo", wanted);
+            history.replaceState(null, "", location.pathname);
+          }
+          demo = sessionStorage.getItem("myside-demo");
+        } catch (e) {}
+        window.earlySession = fetch("/api/me", demo ? { headers: { "x-myside-demo": demo } } : {});
         window.earlySession.catch(function () {}); // Asked again there, and explained if it fails again.
       }
     </script>

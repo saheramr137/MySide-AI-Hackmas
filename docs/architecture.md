@@ -91,6 +91,21 @@ A proposal is held apart from the kept view, so cancelling never has to undo any
 - **Forgetting** removes the row and the choices it was learned from, and the record of the action holds no copy. The preview in which it was
   suggested is deleted like any other, and the stored answer to an approval may still name a layout or sort that was suggested with it.
 
+## Demonstrations for visitors
+
+Anyone can try the app without an account, if the server offers it (`VISITOR_DEMOS`, off by default). Code: `modules/visitors` in the API, `features/demo`
+in the web app.
+
+- **A database for each visitor.** A demonstration is a SQLite file of its own in `demos/`, beside the live one, served by the same `workspaceApi` as real accounts. So
+  keeping visitors apart does not depend on a query being right, and no table of the live database is involved.
+- **One way in.** The token is in an `HttpOnly`, `SameSite=Strict` cookie, and only its hash is stored. `visitorRoutes` comes before everything about real
+  sessions, and answers every request that names a role in a demonstration.
+- **Both roles.** The role belongs to the browser tab, so the owner and the baker can be side by side. This is no loss of protection: the visitor owns the whole
+  workspace. What each role may do is still decided by the server.
+- **The end.** After four hours, or when the visitor ends it, access stops at once and the file is deleted. A file that cannot be deleted is tried again every five
+  minutes and at the next start. While the Sprite sleeps nothing is deleted, but nothing can be read either.
+- **`operations.db`** lists the open demonstrations and counts the calls to providers. It never says who a visitor is.
+
 ## Shared data in the browser
 
 - Every query is in `apps/web/src/lib/queries.ts`. Orders, tasks and the saved view are read again every few
