@@ -3,9 +3,11 @@ import {
   ViewResponseSchema,
   ViewSpecSchema,
   WORKSPACE_SOURCES,
+  type AssessedView,
   type MeResponse,
   type PersonalApplyViewRequest,
   type ViewResponse,
+  type UseSaferViewRequest,
   type ViewSpec,
   type WorkspaceId,
 } from "@myside/contracts";
@@ -19,6 +21,7 @@ import { confirmedOvenCapacity } from "../preferences/preferences.store.js";
 import { readTasks } from "../tasks/tasks.service.js";
 import { assessView, type Situation } from "./assess.js";
 import { findProposal } from "./previews.store.js";
+import { proposeView } from "./propose.js";
 
 /** "Just this time" ends by itself, like a working day. */
 const TEMPORARY_MS = 12 * 60 * 60 * 1000;
@@ -89,14 +92,24 @@ export function viewResponse(
 ): ViewResponse {
   assertWorkspaceAccess(person, workspace);
   const { version, view, temporary } = readCurrentView(db, person.user.id, workspace);
+  const situation = readSituation(db, person.user.id);
+  const safer = view && saferThan(view, situation);
   return {
     workspace,
     viewVersion: version,
     recordsVersion: readRecordsVersion(db),
     clock: currentClock(),
-    current: view && assessView(view, readSituation(db, person.user.id)),
+    current: view && assessView(view, situation),
+    ...(safer && { safer }),
     ...(temporary && { temporary }),
   };
+}
+
+/** For a view that was safe when it was kept and no longer is. Null if it still is, or if no version of it would be. */
+function saferThan(view: ViewSpec, situation: Situation): AssessedView | null {
+  const findings = proposeView(view, situation);
+  if (findings.status === "success" || canApply(findings.requested)) return null;
+  return findings.alternative;
 }
 
 /** Changes only the signed-in person's view, and only to one that has been tested and is safe. */
@@ -108,7 +121,12 @@ export function applyView(
 ): ViewResponse {
   const userId = person.user.id;
   return performOnce(db, userId, request, ViewResponseSchema, () => {
-    const chosen = request.target === "preview" ? chooseOption(db, userId, request) : null;
+    const chosen =
+      request.target === "preview"
+        ? chooseOption(db, userId, request)
+        : request.target === "safer"
+          ? chooseSafer(db, person, request)
+          : null;
     const { workspace } = chosen ?? (request as Exclude<typeof request, { target: "preview" }>);
     assertWorkspaceAccess(person, workspace);
 
@@ -167,6 +185,33 @@ export function applyView(
     );
     return suggestion ? { ...response, suggestion } : response;
   });
+}
+
+/** Worked out again on the records as they are, which must be those that the person has seen. */
+function chooseSafer(
+  db: Database,
+  person: MeResponse,
+  { workspace, expectedRecordsVersion }: UseSaferViewRequest,
+) {
+  const userId = person.user.id;
+  assertWorkspaceAccess(person, workspace);
+  const { version, view, temporary } = readCurrentView(db, userId, workspace);
+  const safer = view && saferThan(view, readSituation(db, userId));
+  if (!safer || expectedRecordsVersion !== readRecordsVersion(db)) {
+    throw new HttpError(
+      "STALE_VERSION",
+      "The view or the records have changed since this was seen",
+    );
+  }
+  return {
+    workspace,
+    view: safer.view,
+    requested: safer.view,
+    basedOnVersion: version,
+    temporary,
+    // Chosen for safety, so it says nothing about what the person likes.
+    asked: null,
+  };
 }
 
 function chooseOption(

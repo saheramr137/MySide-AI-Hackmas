@@ -1,4 +1,4 @@
-import { canApply, sumQuantity } from "@myside/contracts";
+import { sumQuantity } from "@myside/contracts";
 import { CircleAlert, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,7 @@ import { DataView } from "@/features/renderer/data-view";
 import { useI18n } from "@/i18n/i18n";
 import { ProposalReview } from "./proposal-review";
 import type { WorkspaceReview } from "./use-review";
-import { RiskNotice } from "./verdict";
+import { SavedRisk } from "./saved-risk";
 import { WorkspaceTitle } from "./workspace-title";
 
 interface WorkspaceProps {
@@ -135,10 +135,14 @@ export function Workspace({
           )}
           {current && current.risks.length > 0 && (
             <div className="mt-6">
-              <RiskNotice
-                assessed={current}
-                blocked={!canApply(current)}
-                title={canApply(current) ? t.proposal.warningTitle : t.proposal.savedRiskTitle}
+              <SavedRisk
+                current={current}
+                safer={state.safer}
+                isSaving={state.isSaving}
+                onUseSafer={() => {
+                  titleRef.current?.focus();
+                  state.useSafer();
+                }}
               />
             </div>
           )}

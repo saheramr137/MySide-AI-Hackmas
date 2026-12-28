@@ -9,6 +9,13 @@ export const ResetDemoRequestSchema = z.strictObject({ actionId: ActionIdSchema 
 export type ResetDemoRequest = z.infer<typeof ResetDemoRequestSchema>;
 
 /**
+ * POST /api/demo/order. Only in a visitor's demonstration: a made-up urgent order arrives, as it would from another system.
+ * If it is there already, nothing changes. The answer is the shared orders.
+ */
+export const ArriveDemoOrderRequestSchema = z.strictObject({ actionId: ActionIdSchema });
+export type ArriveDemoOrderRequest = z.infer<typeof ArriveDemoOrderRequestSchema>;
+
+/**
  * A visitor's demonstration: a workspace with made-up records that belongs to one browser. POST /api/demo/start, without a
  * body, opens it and answers with `MeResponse` for the owner. DELETE /api/session deletes it.
  *
