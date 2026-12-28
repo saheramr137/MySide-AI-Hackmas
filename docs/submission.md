@@ -57,6 +57,9 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
   dashboards of WorkOS, Fly.io, Google or Deepgram. In the app, an owner can see orders and reset the example records, and nothing more.
 - With email and password. If WorkOS sends a code by email instead, a judge cannot get in: turn on passwords under Authentication in WorkOS.
 - Try both in a private window before sending the form. If WorkOS asks for a confirmation or another factor, finish it, then try again.
+- **Two accounts are not enough for several judges at once.** When 20 people on one account saved a view or baked a tray at the same moment, one succeeded and
+  19 were told that their screen was out of date. Nothing was damaged, but it is a poor first impression. A baked tray also changes the numbers of the
+  demonstration for the next judge, and only an owner can reset them. How to solve this is [undecided](INTEGRATION.md#decisions-the-team-must-make).
 - Everyone who shares an account also shares its view, memories and [limits](contracts.md#limits): 10 requests a minute, 150 a day.
 - Delete both after the winners are announced.
 
@@ -121,7 +124,7 @@ Attach the video. Never add a password.
 7. [ ] Record the video after 10:00 AM in Cairo, when Gemini's quota is new, and with no evaluation that day, and reset the example records again
 8. [ ] **Approve** and publish the post. Open its link in a private window
 9. [ ] **Approve** and send the form, and keep the confirmation
-10. [ ] Change nothing until the winners are announced (January 4 to 7)
+10. [ ] After sending the form, change nothing until the winners are announced (January 4 to 7)
 
 ## Limitations to be honest about
 

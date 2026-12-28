@@ -60,6 +60,20 @@ Tried again on the Sprite after the project owner's own checks, before the examp
 | Failures, a copy | A provider that cannot be reached: 503 after 2.3 s. The eleventh request in a minute, and a limit of 0: 429. The orders were read each time                |
 | Reset            | 0 of 14 baked and everyone on the original view. Two real accounts, their sessions, one memory and one preference kept. A verified copy was made before it |
 
+Many people at once, on 2026-12-28: the built app of `4b8fc72` on a developer's machine, with demo accounts and no model. 20 sessions of the baker and 20 of
+the owner, 599 requests:
+
+| Part                       | Result                                                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Separate persons           | 400 reads at once: everyone got themselves. Ten times, both saved different views at the same moment, and each kept their own                                                     |
+| Another's preview          | Cannot be applied: `NOT_FOUND`                                                                                                                                                    |
+| One account, twenty people | One view was saved and one tray baked. The other 19 were refused each time with `STALE_VERSION`                                                                                   |
+| Reset during work          | The old preview is refused, and nothing is half done                                                                                                                              |
+| Signing out                | Ends one session, not the others of the account. A copied cookie ends with it. In Chromium, going back shows no table of orders, and a second tab left the orders after about 3 s |
+| Speed                      | Half of the requests took under 104 ms, and 99 % under 162 ms                                                                                                                     |
+
+Signing out at WorkOS itself, and an account without a role, still need a real account.
+
 ## Before a public address
 
 2026-12-27, on `feature/ms-d03-06-release-readiness`:

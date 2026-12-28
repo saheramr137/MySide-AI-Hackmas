@@ -89,12 +89,25 @@ Everything here needs an account, a device, or a decision that no local check ca
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                                                                  | Blocks                                                 | Who           |
-| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------- |
-| When, and whether, the address is opened                                                                  | The contest entry                                      | Project owner |
-| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends | Being reachable for the judges                         | Project owner |
-| Whether Pinecone is worth building, with the [proposed split][split]                                      | The optional search copy only. Memory works without it | Team          |
-| Who builds Box import and report export                                                                   | Those features only                                    | Team          |
+| Decision                                                                                                                                        | Blocks                                                 | Who               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------- |
+| When, and whether, the address is opened                                                                                                        | The contest entry                                      | Project owner     |
+| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                                       | Being reachable for the judges                         | Project owner     |
+| Whether Pinecone is worth building, with the [proposed split][split]                                                                            | The optional search copy only. Memory works without it | Team              |
+| Who builds Box import and report export                                                                                                         | Those features only                                    | Team              |
+| How judges get in: a private copy of the example records for each visitor without a password (proposed), or several accounts that share records | Opening the address, and several judges at once        | Project owner     |
+| Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own                  | Being available on a busy day                          | Project owner, AI |
+| Whether set phrases answer, clearly marked, when Gemini cannot                                                                                  | The demonstration surviving a used-up quota            | API, AI and web   |
+
+Read on 2026-12-28, for these decisions:
+
+- **Sprite:** $0.0385 for a CPU-hour, $0.0219 for a GiB-hour of memory and $0.000683 for a GiB-hour of disk while awake ([prices](https://fly.io/pricing/)).
+  With 0.28 GiB and 6.6 GiB in use, that is an estimated $0.01 to $0.02 for each hour awake, so $1.00 lasts about 50 to 100 hours.
+- **Gemini:** `gemini-3.5-flash-lite` costs $0.30 for a million tokens in and $2.50 out ([prices](https://aistudio.google.com/docs/pricing)). Requests measured here
+  would cost up to about $0.0035 each. The free tier may use what is sent to improve Google's products, and the paid one does not. The
+  smallest prepayment is usually $5 ([billing](https://aistudio.google.com/docs/billing)). Quotas belong to a project.
+- **Deepgram:** new accounts get $200 of credit without a card, and a minute costs about half a cent ([prices](https://deepgram.com/pricing)). What is left on
+  ours is not known.
 
 [Contest rules](https://fly.io/hackmas/), read on 2026-12-27: the entry must be an agent that runs on Fly.io Sprites and uses
 at least one connector. The Gemini connector meets this once this `main` runs there.
