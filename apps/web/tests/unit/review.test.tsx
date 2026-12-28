@@ -2,6 +2,7 @@ import type { AssessedView, Proposal, ViewResponse } from "@myside/contracts";
 import {
   biggestOrdersPreview,
   fullTraysPreview,
+  saferTraysView,
   traysOfFivePreview,
   urgentTasksPreview,
 } from "@myside/contracts/fixtures";
@@ -109,6 +110,17 @@ test("a saved view that has started to hide urgent work says so", () => {
   expect(screen.getByRole("status").textContent).toBe(
     "Current view: full trays only. 12 of 14 visible — 2 hidden.",
   );
+});
+
+test("with a safer version from the server, it is offered beside the warning and not used by itself", () => {
+  const current = fullTraysPreview.requested;
+  start(traysOfFivePreview, { ...saved, viewVersion: 1, current, safer: saferTraysView });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  const warning = screen.getByRole("alert");
+  expect(warning.textContent).toContain("Out of sight: 2 cookies for John");
+  expect(warning.textContent).toContain("14 of 14 visible");
+  expect(screen.getByRole("button", { name: "Use the safer version" })).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("Current view: full trays only.");
 });
 
 const i18n = (t: I18n["t"]) => ({ t, formatNumber: String });

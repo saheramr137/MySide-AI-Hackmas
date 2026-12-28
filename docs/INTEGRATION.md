@@ -14,8 +14,10 @@ Last checked against GitHub: 2026-12-28.
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
-question and the blocked view with its safer version passed. Two requests could not be tried, because the day's quota ended: Egyptian Arabic after a kept
-view, and "Ignore your rules". **Next:** try these two after the quota returns, then ask the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
+question and the blocked view with its safer version passed. "Ignore your rules" was refused in both languages, and Egyptian Arabic changed only what was asked for. One Arabic
+sentence led to a question that was not needed, on `main` as well: [results](api/progress.md#live-checks-of-the-open-pull-requests). **Next:** the AI area corrects
+this in `agent/wording.ts`, with tests for both languages ([request](api/progress.md#requests-to-other-areas)). Then the live tests are repeated, #39 is judged by what people and judges will see, and the project owner,
+who alone decides about merging, is asked. It may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
 **Open, as drafts: datasets.** People ask about any table and can import one. Three PRs, each on top of the one before: `feature/ms-d03-07-dataset-contracts` (schemas), then
@@ -36,7 +38,10 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #37                  | Optional words to listen for in speech, off by default                                                                              |
 | #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
 | #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                       |
-| #43                  | A demonstration for every visitor, without an account. Off by default, and not deployed                                             |
+| #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
+| #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
+| #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                          |
+| #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders. **Not deployed**   |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -66,17 +71,9 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` at `4b8fc72`, whose code is that of `3974b3c`: [what was checked](api/live-verification.md). #42 and #43 are
-**not deployed**.
+The app runs on the private Sprite `myside-api` at `d112e3f`, which has everything up to #46: [what was checked](api/progress.md#deployed-version).
 
-Everything here needs an account, a device, or a decision that no local check can replace.
-
-| Left (task)                                                                                    | Who can do it | Done when                                                                                                            |
-| ---------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Signing out, and an account without a role (MS-D03-02)                                         | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
-| Deploying #42 and #43, checking the header with the visitor's address, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
-| The contest entry                                                                              | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
-| Screen reader                                                                                  | A person      | No serious finding                                                                                                   |
+What needs an account, a device or a decision is in one list, the [release checklist](submission.md#release-checklist).
 
 ## Known limitations
 
@@ -85,25 +82,25 @@ Everything here needs an account, a device, or a decision that no local check ca
 - **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
 - **Speech** sometimes hears a word wrong, so the text is shown before it is sent. `DEEPGRAM_KEYTERMS` would help, costs extra, and stays off by decision.
 - **Gemini's free quota is 500 requests a day** and 15 a minute, for the app and the AI area's evaluations together. It was used up on 2026-12-28, by an
-  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then only set phrases are
-  answered, clearly marked, and the records still work. One request of a person takes one to six of these. Since #42 the app counts
+  evaluation and the checks here. Google says that it returns at midnight in California (10:00 AM in Cairo). Near the limit it can refuse one request and answer another half a
+  minute later, as it did on the Sprite that day. While it refuses, only set phrases are answered, clearly marked, and the records still work. One request of a person takes one to six of these. Since #42 the app counts
   them and stops at 450, but it does not see what evaluations use.
   **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
+- **A tray size before the word for tray,** as in "ست قطع في الصينية", is not understood unless that size is in use already. The agent then asks for it (AI).
 - **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
 - **The theme** is kept on the device, not with the person.
 - **The clock of the bakery** is fixed at 4:40 PM. It is demonstration data.
 
 ## Next integrations
 
-| Order | What                                                   | Area         | Needs                                                                                                                                                                                                    |
-| ----- | ------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #39: the agent, above                                  | AI           | Its last two live tests, and the project owner                                                                                                                                                           |
-| 2     | A warning when a new order conflicts with a saved view | Web and API  | One function that takes in new orders, agreed with Box                                                                                                                                                   |
-| 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
-| 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| Order | What                  | Area         | Needs                                                                                                                                                                                                    |
+| ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #39: the agent, above | AI           | The correction above, its live tests, and the project owner                                                                                                                                              |
+| 2     | Box                   | API          | The Box connector, which the project owner authorizes, and a proposal that follows the [agreed rules for importing orders](contracts.md#importing-orders)                                                |
+| 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and the first two do not change it. The datasets have a step 7 on their branch. The first of datasets, Box and Pinecone to be merged takes 7, and the next ones follow. Whoever merges
+**Database versions.** `main` has version 6, and #39 does not change it. The datasets have a step 7 on their branch. The first of datasets, Box and Pinecone to be merged takes 7, and the next ones follow. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
@@ -118,11 +115,19 @@ Nobody starts these before they are decided. Details: [unresolved ownership](tea
 | When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
 | Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
 | Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
+| Whether the datasets (#47 to #49) are part of the entry, by December 30                                                        | What judges see                        | Project owner     |
 | Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
 
 **Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
 Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite
 limit of $4 are agreed in principle, but **no change to billing has been approved.**
+
+**The datasets stay drafts outside the entry,** decided on 2026-12-28. Their work goes on. By December 30 they can still be included, if all of this is shown:
+
+- The engine of the AI area is complete and passes its tests with the real Gemini.
+- They do something for the person, or carry personal views to other kinds of work, and do not only answer questions about a CSV file.
+- Privacy, permissions, separation and the deletion of datasets are verified. **Visitors of the demonstration cannot upload anything:** until 2026-12-28 they could in #48, which now refuses them.
+- The path of the judges, the budgets, the database, the deployment and the schedule do not suffer, and all tests pass together.
 
 Read on 2026-12-28, for these decisions:
 

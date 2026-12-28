@@ -117,6 +117,8 @@ export function useReview(saved: ViewResponse, source: Dataset) {
 
   return {
     current,
+    /** The way out when the view in use has become unsafe, tested by the server on the same records. */
+    safer: saved.safer ? presentView(saved.safer, saved.clock, i18n, source) : null,
     isOriginal: current === null,
     /** The view in use is only for now, and the saved one is kept behind it. */
     isTemporary: saved.temporary === true,
@@ -148,6 +150,13 @@ export function useReview(saved: ViewResponse, source: Dataset) {
         { onSuccess: onKept },
       );
     },
+    useSafer: () =>
+      apply.mutate({
+        target: "safer",
+        expectedViewVersion: saved.viewVersion,
+        expectedRecordsVersion: saved.recordsVersion,
+        workspace,
+      }),
     returnToSaved: () =>
       apply.mutate({ target: "saved", expectedViewVersion: saved.viewVersion, workspace }),
     restore: () =>

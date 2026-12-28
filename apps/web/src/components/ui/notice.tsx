@@ -28,7 +28,7 @@ export function Notice({ tone, icon: Icon, title, children }: NoticeProps) {
   return (
     <div className={noticeVariants({ tone })}>
       <Icon aria-hidden />
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="font-semibold">{title}</p>
         {children}
       </div>

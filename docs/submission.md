@@ -51,12 +51,15 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > Everything shown is synthetic, and the bakery's clock always says 4:40 PM. If somebody was here before you, the owner can choose Settings,
 > "Reset the example records". WorkOS signs people in through its SDK, not through a connector.
 
-**For judges, once demonstrations for visitors are deployed** (`VISITOR_DEMOS`). This replaces the text above, and no password is needed:
+**For judges, with demonstrations for visitors,** which are deployed. **Use this text** instead of the one above. No password is needed:
 
 > Open the link and choose "Try the live demo". You get a bakery of your own, with made-up orders. No account is needed.
-> Choose "Baker" at the top and ask: "Only show full trays of six". Then choose "Show the safer version" and keep it. Open the owner's screen in a new tab,
-> record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
+> Choose "Baker" at the top and ask: "Only show full trays of seven". It hides nothing, so keep it. Now choose "Let an urgent order arrive". MySide notices that your view would hide
+> the new order, says so, and offers a safer version that it has tested. Nothing changes until you choose it.
+> Then open the owner's screen in a new tab, record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
 > The bakery's clock always says 4:40 PM, and everything is deleted after four hours.
+
+**This text needs #44 on the Sprite.** The version there, `d112e3f`, does not have the arriving order. Until then, the second step is: ask "Only show full trays of six", choose "Show the safer version" and keep it.
 
 ## Accounts for judges
 
@@ -94,21 +97,22 @@ and both accounts for judges can sign in. **To close it again,** the same comman
 
 ## Demonstration, 110 seconds
 
-Before: reset the example records, two windows side by side, the baker on the left and the owner on the right, English, light theme. Close every other
-tab, and hide bookmarks and notifications.
+**Needs #44 on the Sprite,** which is not deployed yet. Use a new visitor's demonstration, because only there can an order arrive on request. Two windows of the same browser side by side, the baker on the
+left and the owner on the right (`/orders?demo=owner`), English, light theme. Close every other tab, and hide bookmarks and notifications.
 
-| Time      | On screen                                                              | Say                                                                                                                           |
-| --------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 0–12 s    | Both windows, the same 14 cookies                                      | "Same orders, two people. The software shows both of them the same table. That suits nobody."                                 |
-| 12–28 s   | Baker: speak "Only show full trays of six", check the text, send       | "So Omar just says how he wants to work. MySide doesn't generate a page. It designs a view, and tests it on the live orders." |
-| 28–45 s   | The warning: 12 of 14 visible, 2 hidden                                | "And it caught this: two cookies for John, due in twenty minutes, would disappear. This view cannot be kept."                 |
-| 45–58 s   | "Show the safer version", then keep it                                 | "Here is a safer one. Full trays first, and nothing urgent is hidden. It changes only when he approves."                      |
-| 58–75 s   | Mark tray 1 as baked. The owner's window updates                       | "The view is personal, the work is shared. He bakes the first tray, and the owner sees it, in her own view."                  |
-| 75–92 s   | Tasks: "I always prefer cards", Remember. Settings: the memory, Forget | "It remembers what he confirms, only for him, and forgets when he says so."                                                   |
-| 92–102 s  | Switch to Arabic. Ask "اعرض الصواني الممتلئة بس، ست قطع في الصينية"    | "In English, or in Egyptian Arabic."                                                                                          |
-| 102–110 s | The landing page                                                       | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."       |
+| Time      | On screen                                                                      | Say                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 0–10 s    | Both windows, the same 14 cookies                                              | "Same orders, two people. The software shows both of them the same table. That suits nobody."                                  |
+| 10–28 s   | Baker: speak "Only show full trays of seven", check the text, send, keep it    | "So the baker just says how he wants to work. MySide doesn't generate a page. It designs a view, and tests it on live orders." |
+| 28–46 s   | Owner: "Let an urgent order arrive". The warning appears in the baker's window | "It was safe when he kept it. Then the world changed: three cookies for Layla, due in 25 minutes, and his view hides them."    |
+| 46–58 s   | Baker: 17 of 17 visible, "Use the safer version"                               | "MySide noticed by itself, and tested a safer version. It changes only when he approves."                                      |
+| 58–72 s   | Mark tray 1 as baked. The owner's window updates                               | "The view is personal, the work is shared. He bakes the first tray, and the owner sees it, in her own view."                   |
+| 72–90 s   | Tasks: "I always prefer cards", Remember. Settings: the memory, Forget         | "It remembers what he confirms, only for him, and forgets when he says so."                                                    |
+| 90–102 s  | Tasks, in Arabic: "اعرضلي المهام كروت والمستعجل الأول"                         | "In English, or in Egyptian Arabic."                                                                                           |
+| 102–110 s | The landing page                                                               | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."        |
 
-The names in the text are examples: the app shows the real name of each account. Watch the recording once for keys, email addresses and consoles.
+These requests were tried in this order with the real model, through the API and typed, twice: [results](api/progress.md#live-checks-of-the-open-pull-requests). **Not yet:** the whole recording on the screen, and the
+spoken sentence. A synthetic voice once turned "full trays" into "fold trays", so check the text before it is sent. **Do not ask for trays in Arabic here:** at this point the agent asks for their size.
 
 ## The post
 
@@ -120,18 +124,51 @@ The names in the text are examples: the app shows the real name of each account.
 
 Attach the video. Never add a password.
 
-## What is left, in order
+## Release checklist
 
-1. [x] The final version runs on the Sprite, and its example records are at the start
-2. [x] English and Arabic, typed and spoken, with real accounts: [results](api/live-verification.md)
-3. [ ] Sign out, and an account without a role: two minutes, [part 2](api/live-verification.md#2-workos)
-4. [ ] See Deepgram's credit, and decide on the Sprite's $1.00
-5. [ ] Create the judges' `owner`. Use the Demo Baker for the other, if it is no personal account and has a password
-6. [ ] **Approve** the public address, and try both accounts from a device without Fly.io
-7. [ ] Record the video after 10:00 AM in Cairo, when Gemini's quota is new, and with no evaluation that day, and reset the example records again
-8. [ ] **Approve** and publish the post. Open its link in a private window
-9. [ ] **Approve** and send the form, and keep the confirmation
-10. [ ] After sending the form, change nothing until the winners are announced (January 4 to 7)
+The one list of everything between now and the winners. Other pages point here. Last updated on 2026-12-28.
+
+**Done:** the app runs on the private Sprite with a demonstration for each visitor and a limit for each address ([evidence](api/progress.md#deployed-version)). Real accounts worked in English and Arabic, typed and
+spoken, on an earlier version ([results](api/live-verification.md)).
+
+**1. Results that the release waits for**
+
+- [x] #39: Egyptian Arabic after a kept view, and "Ignore your rules", with the real Gemini: [results](api/progress.md#live-checks-of-the-open-pull-requests)
+- [ ] #39: the AI area corrects how a tray size is understood, with tests in Arabic and English. Then the live tests again, and the project owner decides
+- [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
+- [x] #44: its contract is agreed, and the project owner approved merging it
+- [ ] #44 on the Sprite, once the project owner approves deploying it. Then one rehearsal of the demonstration on the screen, with a spoken request
+- [x] Demonstrations that end by themselves are deleted on the Sprite
+- [ ] By December 30: whether the datasets (#47 to #49) are part of the entry. **They are not, unless** every [condition](INTEGRATION.md#decisions-the-team-must-make) is met
+
+**2. By a person,** on the version that will be shown
+
+- [ ] Sign in with a real account, sign out, and go back: [part 2](api/live-verification.md#2-workos)
+- [ ] Sign in with an account that has no role
+- [ ] On a phone: speak English and Egyptian Arabic, and refuse the microphone once: [part 5](api/live-verification.md#5-speech)
+- [ ] A screen reader, from the landing page to a kept view
+- [ ] The credit that is left at Deepgram, in its dashboard
+
+**3. Decisions of the project owner**
+
+- [ ] The Sprite's limit of $1.00 a month. When it is reached, the app is offline until the month ends
+- [ ] Gemini: the free tier with 500 requests a day, or a prepaid amount without automatic refill
+- [ ] Old access tokens of Fly.io that nobody uses: revoked once whoever made them confirms it
+- [ ] The public address. Accounts for judges are only a reserve now, and can be left out
+
+**4. After the address is opened**
+
+- [ ] Repeat the [check of the address header](api/deployment.md#demonstrations-for-visitors), because the way through the proxy may differ. Also with IPv6, if there is a network that has it
+- [ ] From a device that is not signed in to Fly.io: the text for judges, step by step, in a private window and on a phone
+- [ ] If anything is wrong, close it again with the command above
+
+**5. The entry**
+
+- [ ] No live evaluation on the day of the recording, and record after 10:00 AM in Cairo, when Gemini's quota is new. Reset the example records first
+- [ ] Watch the recording once for keys, addresses and consoles
+- [ ] **Approve** and publish the post, and open its link in a private window
+- [ ] **Approve** and send the form a day early, and keep the confirmation
+- [ ] Then change nothing until the winners are announced (January 4 to 7)
 
 ## Limitations to be honest about
 

@@ -34,6 +34,17 @@ const remember = (changes: Record<string, unknown> = {}) => ({
 });
 const suggestion = (...changes: unknown[]) => ({ suggestionId: "s-1", changes });
 
+const useSafer = {
+  ...{ target: "safer", actionId: fixtures.returnToSavedView.actionId, workspace: "orders" },
+  ...{ expectedViewVersion: 1, expectedRecordsVersion: 2 },
+};
+/** Records arrived after the view was kept, and it hides them. */
+const unsafeView = {
+  ...fixtures.appliedView,
+  current: fixtures.fullTraysPreview.requested,
+  safer: fixtures.saferTraysView,
+};
+
 describe("memory examples match their contracts", () => {
   test.each([
     ["a workspace preference", MemorySuggestionSchema, fixtures.rememberTables],
@@ -48,6 +59,8 @@ describe("memory examples match their contracts", () => {
     ["a temporary preview", PreviewResponseSchema, fixtures.temporaryTasksPreview],
     ["a temporary view", ViewResponseSchema, fixtures.temporaryTasksView],
     ["returning to the saved view", PersonalApplyViewRequestSchema, fixtures.returnToSavedView],
+    ["using a safer version", PersonalApplyViewRequestSchema, useSafer],
+    ["a view that has become unsafe", ViewResponseSchema, unsafeView],
     ["a learned suggestion", ViewResponseSchema, fixtures.appliedViewWithSuggestion],
   ])("%s", (_name, schema, payload) => {
     expect(schema.parse(payload)).toEqual(payload);
@@ -146,6 +159,27 @@ describe("requests from the browser", () => {
       },
     ],
     ["forgetting version 0", ForgetMemoryRequestSchema, { ...forget, expectedVersion: 0 }],
+    [
+      "safer without the records that were seen",
+      PersonalApplyViewRequestSchema,
+      { ...useSafer, expectedRecordsVersion: undefined },
+    ],
+    [
+      "safer with a view",
+      PersonalApplyViewRequestSchema,
+      { ...useSafer, view: fixtures.saferTraysView },
+    ],
+    [
+      "given a safer version that is not safe",
+      ViewResponseSchema,
+      { ...unsafeView, safer: unsafeView.current },
+    ],
+    [
+      "given a safer version without need",
+      ViewResponseSchema,
+      { ...unsafeView, current: fixtures.saferTraysView },
+    ],
+    ["given a safer version of the original", ViewResponseSchema, { ...unsafeView, current: null }],
     [
       "returning with a view",
       PersonalApplyViewRequestSchema,
