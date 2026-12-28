@@ -1,32 +1,32 @@
 # API and integrations progress
 
-**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `afd7fff` runs on the
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `e00c55a` runs on the
 private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
-| Task      | Status      | What is left                                                      |
-| --------- | ----------- | ----------------------------------------------------------------- |
-| MS-D03-01 | Verified    |                                                                   |
-| MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service |
-| MS-D03-03 | Verified    |                                                                   |
-| MS-D03-04 | Verified    |                                                                   |
-| MS-D03-05 | In progress | Opening the address, and Box in the running app                   |
-| MS-D03-06 | In progress | The remaining checks on the deployed application                  |
+| Task      | Status      | What is left                                                          |
+| --------- | ----------- | --------------------------------------------------------------------- |
+| MS-D03-01 | Verified    |                                                                       |
+| MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service     |
+| MS-D03-03 | Verified    |                                                                       |
+| MS-D03-04 | Verified    |                                                                       |
+| MS-D03-05 | In progress | Opening the address, and an owner who looks at Box in the running app |
+| MS-D03-06 | In progress | The remaining checks on the deployed application                      |
 
 ## State of each integration
 
-| Integration            | State                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| SQLite                 | Working                                                                            |
-| AI model               | Working through the Sprites connector, with memory                                 |
-| WorkOS                 | Working with a staging account, for both roles                                     |
-| Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic |
-| Sprites and connectors | `afd7fff` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
-| Box, reports           | [Built](box.md), proved with the real Box in a trial, and not deployed             |
-| Pinecone               | Absent. [Who builds it](../team-workflow.md#pinecone)                              |
+| Integration            | State                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| SQLite                 | Working                                                                              |
+| AI model               | Working through the Sprites connector, with memory                                   |
+| WorkOS                 | Working with a staging account, for both roles                                       |
+| Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic   |
+| Sprites and connectors | `e00c55a` runs on a private Sprite, with the connectors for Gemini, Deepgram and Box |
+| Box, reports           | [Built](box.md), proved with the real Box in a trial, and running in the private app |
+| Pinecone               | Absent. [Who builds it](../team-workflow.md#pinecone)                                |
 
 ## Box
 
-2026-12-28, on `main` since #56. **Proved with the real Box, and not deployed.** How it works: [Box](box.md). How it is connected and proved: [steps](box-setup.md).
+2026-12-28, on `main` since #56. **Proved with the real Box, and running in the private app** since `e00c55a`. How it works: [Box](box.md). How it is connected and proved: [steps](box-setup.md).
 
 **The trial with the real Box,** on 2026-12-28 on the Sprite `myside-api`, with `9f25420` in a directory of its own and a copy of the records. The commands ended with exit code 0:
 
@@ -44,7 +44,16 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | The upload address                                 | `/upload/files/content` works. `/2.0`, which the steps named until then, is refused with 403, and so are `/upload/2.0` and `/upload/api/2.0`                 |
 | The running app, before and after                  | `afd7fff`, healthy, the same process, and the same checksums of the database and the settings. The trial was removed. One report is left in `MySide reports` |
 
-Not tried with the real Box: too many requests, an outage, and an expired connection. The stand-in covers them.
+**What was real, and what was simulated:**
+
+| With the real Box                                                      | Only with a stand-in                                                                   |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Listing, download and checksum, preview, import, duplicates, conflicts | Too many requests, an outage, an answer that is too slow                               |
+| Upload, reading it back, the same upload again, a name that is taken   | An answer that is lost on the way, a damaged download, a redirect to a strange address |
+| A failure in the middle of storing, made to happen in the database     | A connection without access                                                            |
+
+The [demonstration on made-up records](box-demo.md) was tried on the Sprite with the real Box, through a private tunnel in Chromium: four mistakes, six orders imported, the baker seeing them and refused by Box's endpoints (403), two conflicts, and the
+report, without an error on the page. The report was not sent there. The live records were identical afterwards.
 
 | Part                                                                                                                                                     | Evidence, with a stand-in for Box                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -74,6 +83,21 @@ Accepted, and recorded: one organization for each server; a session ended in Wor
 access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
 
 ## Deployed version
+
+2026-12-28, 20:04 UTC, `e00c55a` on the private Sprite `myside-api`, from `afd7fff`. CI had passed on this commit on `main`. New is Box: orders from a file, and reports.
+
+| Part                                                             | Result                                                                                                                                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every table of the database, before, after, and after all checks | Identical. Version 6, integrity check passed, no broken reference                                                                                                             |
+| Away                                                             | About 2.2 s. The running process is the new one, in `~/myside`, at `e00c55a`                                                                                                  |
+| Way back                                                         | `afd7fff` started on the Sprite with a copy of the new backup and the new settings, and answered. Its directory, the backup `before-e00c55a.db` and checkpoint `v11` are kept |
+| Box, with the deployed files and settings, by command            | 4 files listed, and one downloaded with the right checksum. Nothing imported, nothing sent                                                                                    |
+| Nobody signed in                                                 | 401                                                                                                                                                                           |
+| A visitor's demonstration, as owner and as baker                 | Its own orders 200, and all six endpoints of Box 404                                                                                                                          |
+| A baker                                                          | 403, with the same version and the real Box, on a copy, because only a person can sign in with WorkOS                                                                         |
+| From outside                                                     | 302 to the sign-in of Fly.io                                                                                                                                                  |
+
+**Not checked:** a real owner who lists and previews in the running app ([four steps](box-setup.md#3-switch-it-on)), a real baker there, and the demonstration of 110 seconds on this version. It passed on the one before:
 
 2026-12-28, 15:08 UTC, `afd7fff` on the private Sprite `myside-api`, from `d112e3f`. CI had passed on this commit. New is the urgent order that arrives, with its warning (#44).
 

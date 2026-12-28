@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "box:live": "tsx --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env tests/live/box-live.ts",
+    "box:demo": "tsx --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env tests/live/box-demo.ts",
     "agent:live": "tsx --env-file-if-exists=../../.env tests/live/agent-live.ts",
     "agent:trace": "npm run agent:live -- --trace",
     "agent:memory": "tsx --env-file-if-exists=../../.env tests/live/memory-live.ts",

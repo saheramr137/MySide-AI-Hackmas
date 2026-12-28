@@ -1,6 +1,6 @@
 # Connecting Box, and proving that it works
 
-**Parts 1 and 2 are done: on 2026-12-28 everything passed with the real Box,** also the upload ([results](progress.md#box)). Part 3 is not done, so the running app has no Box. What it does: [Box](box.md).
+**Parts 1 and 2 are done: on 2026-12-28 everything passed with the real Box,** also the upload ([results](progress.md#box)). It is switched on in the private app since then, and what is left of part 3 is that an owner looks at it. What it does: [Box](box.md).
 
 | Part                               | Who           | Touches the running app                         |
 | ---------------------------------- | ------------- | ----------------------------------------------- |
@@ -117,6 +117,8 @@ The project owner deletes the test files in `MySide reports`.
 
 ## 3. Switch it on
 
+**Approved and done on 2026-12-28,** with `e00c55a`: [results](progress.md#deployed-version). There the settings were rehearsed on a copy and came with the new version. The four steps of the project owner below are still open.
+
 Needs an approval of its own. [Deploy](deployment.md#update-a-running-sprite) first, without the settings, and check that Box does not appear. Then add those that part 2 proved to `~/myside-data/workos.env`, and restart.
 
 The project owner, signed in as an owner with a real account, in both languages:
@@ -126,7 +128,7 @@ The project owner, signed in as an owner with a real account, in both languages:
 3. Chooses `orders.csv`, sees six orders, **and goes back without importing.**
 4. Opens the report and downloads it. The names in Arabic are whole.
 
-**Do not import into the live records before the recording and the judging.** An imported order cannot be deleted in the app, it changes the numbers of the [demonstration](../submission.md#demonstration-110-seconds), and the
+**Do not import into the live records before the recording and the judging.** To show an import, use the [demonstration on made-up records](box-demo.md). An imported order cannot be deleted in the app, it changes the numbers of the [demonstration](../submission.md#demonstration-110-seconds), and the
 reset of the examples is refused from then on. The way back is the backup from before.
 
 **To switch it off:** remove the settings that begin with `BOX_`, and restart. The orders that are there stay.
