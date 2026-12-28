@@ -27,7 +27,7 @@ export function Slots({ capacity, groups, hidden = false }: SlotsProps) {
           isDense && "gap-1 p-3",
         )}
         style={{
-          gridTemplateColumns: `repeat(${Math.min(capacity, isDense ? 12 : 3)}, minmax(0, ${isDense ? 1.25 : 2.75}rem))`,
+          gridTemplateColumns: `repeat(${Math.min(capacity, isDense ? 12 : 3)}, ${isDense ? "minmax(0, 1.25rem)" : "minmax(1.5rem, 2.75rem)"})`,
         }}
       >
         {places.map((group, index) => (
