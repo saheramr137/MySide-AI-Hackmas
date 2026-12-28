@@ -58,6 +58,11 @@ export const ar: Messages = {
     over: "انتهت التجربة.",
     overHelp: "حُذفت سجلاتها. يمكنك بدء تجربة جديدة.",
     end: "إنهاء التجربة",
+    order: {
+      action: "استقبل طلبًا عاجلًا",
+      hint: "شاهد هل يبقى كل ما يهمّ ظاهرًا في عرضك.",
+      failed: "لم يصل الطلب. حاول مرة أخرى.",
+    },
   },
   settings: {
     title: "الإعدادات",
@@ -335,7 +340,6 @@ export const ar: Messages = {
     outOfSight: (amount, customer, time) =>
       `لن ترى ${amount} لـ ${customer}، وموعد الاستلام ${time}.`,
     ovenTooSmall: (capacity) => `هذه الصواني أكبر من السعة التي أكدتها لفرنك، وهي ${capacity}.`,
-    savedRiskTitle: "عرضك يخفي الآن عملًا عاجلًا. استعد العرض الأصلي أو اطلب عرضًا آخر.",
     outdatedTitle: "تغيّر شيء منذ هذه المعاينة.",
     outdatedHelp: "أعد المعاينة لترى أثرها على السجلات كما هي الآن.",
     repeat: "إعادة المعاينة",
@@ -349,6 +353,18 @@ export const ar: Messages = {
     cancel: "إلغاء",
     note: "لم يتغير عرضك بعد.",
     restore: "استعادة العرض الأصلي",
+  },
+  savedRisk: {
+    hidesUrgent: "عرضك يخفي الآن عملًا عاجلًا.",
+    ovenTooSmall: "لم يعد عرضك يناسب فرنك.",
+    outOfSight: (amount, customer, time) =>
+      `غير ظاهر الآن: ${amount} لـ ${customer}، والاستلام ${time}.`,
+    elsewhere: "لم يعد عرضك للطلبات آمنًا.",
+    open: "افتح الطلبات",
+    saferTitle: "اختبر MySide صيغة أكثر أمانًا منه",
+    useSafer: "استخدم الصيغة الأكثر أمانًا",
+    note: "يبقى عرضك كما هو حتى تختار.",
+    noSafer: "استعد العرض الأصلي أو اطلب عرضًا آخر.",
   },
   failure: {
     stale: "يتعذر على MySide الوصول إلى الخادم. ما تراه هو آخر سجلات تم تحميلها.",
@@ -383,8 +399,13 @@ export const ar: Messages = {
     cookiesFor: (cookies, customer) => `${cookies} لـ ${customer}`,
     justBaked: (what) => `تم خبز: ${what}.`,
     justBakedHelp: "تحدّثت الطلبات المشتركة لدى الجميع، ويبقى لكل شخص عرضه.",
+    arrivedFor: (cookies, customer, time) => `${cookies} لـ ${customer}، والاستلام ${time}`,
+    justArrived: (what) => `طلب جديد: ${what}.`,
+    arrivedVisible: "عرضك يُبقيه ظاهرًا.",
+    arrivedHidden: "عرضك لا يُظهره.",
     schedule: "مواعيد الاستلام القادمة",
     now: "الآن",
+    alsoDue: (what) => `ومواعيد أخرى: ${what}.`,
     record: "العميل",
     empty: "لا توجد طلبات مفتوحة.",
     loading: "جارٍ تحميل طلباتك…",

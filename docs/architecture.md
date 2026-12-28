@@ -104,6 +104,7 @@ in the web app.
   workspace. What each role may do is still decided by the server.
 - **The end.** After four hours, or when the visitor ends it, access stops at once and the file is deleted. A file that cannot be deleted is tried again every five
   minutes and at the next start. While the Sprite sleeps nothing is deleted, but nothing can be read either.
+- **An order that arrives.** The visitor can let one made-up urgent order arrive. It goes through `receiveOrders`, like an order from any later import, so the warning about it is the real one.
 - **`operations.db`** lists the open demonstrations and counts the calls to providers. It never says who a visitor is.
 
 ## Shared data in the browser
