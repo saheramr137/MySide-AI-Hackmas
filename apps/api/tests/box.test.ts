@@ -53,8 +53,25 @@ describe("reading", () => {
       const second = await read(id);
       expect(text(second.bytes)).toBe("changed");
       expect([second.version, second.checksum]).not.toEqual([first.version, first.checksum]);
+      // Where Box sends us learns nothing about who asks.
+      const followed = fake.requests.filter(({ path }) => path.startsWith("/download"));
+      expect(followed).toHaveLength(followsRedirects ? 0 : 2);
+      for (const { method, headers } of followed) {
+        expect(method).toBe("GET");
+        expect(Object.keys(headers)).not.toEqual(
+          expect.arrayContaining([expect.stringMatching(/auth|cookie|token|key|referer|origin/)]),
+        );
+      }
     },
   );
+
+  test("a second redirect is not followed", async () => {
+    const id = fake.put("today.csv", "a");
+    // Its own answer to a download is another redirect.
+    fake.state.redirectTo = `${fake.baseUrl}/files/${id}/content`;
+    await expect(read(id)).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
+    expect(fake.requests.filter(({ path }) => path.endsWith("/content"))).toHaveLength(2);
+  });
 
   test("a file that changes while it is read is read as it was described", async () => {
     const id = fake.put("today.csv", "before");

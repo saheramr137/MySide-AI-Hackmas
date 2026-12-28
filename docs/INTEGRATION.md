@@ -12,12 +12,13 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #58** (tests only): a browser test that failed once on `main` by chance. **Open: #59** (API), with the example files, the [steps to connect Box](api/box-setup.md) and the
-command that proves it. Both need the project owner's approval to be merged.
+**Open: #61** (API), a correction to the [steps for Box](api/box-setup.md), and a test. It needs the project owner's approval to be merged.
 
 **Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. On 2026-12-28 all four were joined with `main` in a throwaway copy, with the adapter that #48
 describes: lint, types, and all unit and browser tests passed, with scripted replies in place of Gemini. **Before they are connected,** the AI and API areas have to agree on prices with a bare `$` or `£`, and on figures "for each EGP": the engine answers
 with `$` and `1/EGP`, which the contract refuses.
+
+**Open: #60** (AI), spoken summaries of answers about datasets. Nothing calls it. It holds the commits of #47 and points at `main`, so **it must not be merged before #47**. It passed lint, types and the unit tests together with #47 to #49 and #57.
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
@@ -50,6 +51,8 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #54 (squashed)       | Sign-in tests that no longer fail by chance                                                                                         |
 | #55 (squashed)       | A reset never deletes orders that came from outside                                                                                 |
 | #56 (squashed)       | Orders from Box and a report back. Off without its settings, and never tried with the real Box                                      |
+| #58 (squashed)       | A browser test that no longer fails by chance                                                                                       |
+| #59 (squashed)       | Example files for Box, the steps to connect it, and a command that proves it                                                        |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
