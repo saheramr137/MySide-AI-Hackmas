@@ -9,7 +9,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service |
 | MS-D03-03 | Verified    |                                                                   |
 | MS-D03-04 | Verified    |                                                                   |
-| MS-D03-05 | In progress | Opening the address, and Box with a real account                  |
+| MS-D03-05 | In progress | Opening the address, and Box in the running app                   |
 | MS-D03-06 | In progress | The remaining checks on the deployed application                  |
 
 ## State of each integration
@@ -21,12 +21,30 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | WorkOS                 | Working with a staging account, for both roles                                     |
 | Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic |
 | Sprites and connectors | `afd7fff` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
-| Box, reports           | [Built](box.md), off, and tried only with a stand-in                               |
+| Box, reports           | [Built](box.md), proved with the real Box in a trial, and not deployed             |
 | Pinecone               | Absent. [Who builds it](../team-workflow.md#pinecone)                              |
 
 ## Box
 
-2026-12-28, on `main` since #56. **Not deployed, and never tried with the real Box.** How it works: [Box](box.md). How it is connected and proved: [steps](box-setup.md).
+2026-12-28, on `main` since #56. **Proved with the real Box, and not deployed.** How it works: [Box](box.md). How it is connected and proved: [steps](box-setup.md).
+
+**The trial with the real Box,** on 2026-12-28 on the Sprite `myside-api`, with `9f25420` in a directory of its own and a copy of the records. The commands ended with exit code 0:
+
+| Tried                                              | Result                                                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The account                                        | Exactly the two folders. The four files have the SHA-1 of those in the project                                                                               |
+| Download                                           | 200 from the gateway, without a redirect. The same bytes as in the project                                                                                   |
+| Preview, validation                                | 6 new orders and nothing stored. 4 problems, and no way to confirm                                                                                           |
+| All or nothing                                     | A failure made to happen at the last order left 0 of 6                                                                                                       |
+| Import, duplicates, next file                      | 6 orders. Again: 0. Next file: 1 new, 2 known, 1 line twice, and 4 baked cookies kept                                                                        |
+| Conflicts                                          | 2, with both values, and nothing stored                                                                                                                      |
+| Protection, permission                             | The reset was refused, and a baker got 403                                                                                                                   |
+| Report                                             | 9 orders. Downloaded, sent once for a repeated request, and read back from Box with the same content                                                         |
+| The same report sent again, as after a lost answer | Taken as already there. Other content under the same name was refused. One file in the folder, unchanged                                                     |
+| The upload address                                 | `/upload/files/content` works. `/2.0`, which the steps named until then, is refused with 403, and so are `/upload/2.0` and `/upload/api/2.0`                 |
+| The running app, before and after                  | `afd7fff`, healthy, the same process, and the same checksums of the database and the settings. The trial was removed. One report is left in `MySide reports` |
+
+Not tried with the real Box: too many requests, an outage, and an expired connection. The stand-in covers them.
 
 | Part                                                                                                                                                     | Evidence, with a stand-in for Box                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |

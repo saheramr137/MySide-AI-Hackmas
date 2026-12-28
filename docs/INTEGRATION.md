@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #61** (API), a correction to the [steps for Box](api/box-setup.md), and a test. It needs the project owner's approval to be merged.
+**Open: #62** (API), the results of the [trial with the real Box](api/progress.md#box), and the right address for uploads in the steps. It needs the project owner's approval to be merged.
 
 **Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. On 2026-12-28 all four were joined with `main` in a throwaway copy, with the adapter that #48
 describes: lint, types, and all unit and browser tests passed, with scripted replies in place of Gemini. **Before they are connected,** the AI and API areas have to agree on prices with a bare `$` or `£`, and on figures "for each EGP": the engine answers
@@ -50,9 +50,10 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #53 (squashed)       | What was deployed as `afd7fff`, and the rehearsed demonstration                                                                     |
 | #54 (squashed)       | Sign-in tests that no longer fail by chance                                                                                         |
 | #55 (squashed)       | A reset never deletes orders that came from outside                                                                                 |
-| #56 (squashed)       | Orders from Box and a report back. Off without its settings, and never tried with the real Box                                      |
+| #56 (squashed)       | Orders from Box and a report back. Off without its settings. Proved with the real Box later                                         |
 | #58 (squashed)       | A browser test that no longer fails by chance                                                                                       |
 | #59 (squashed)       | Example files for Box, the steps to connect it, and a command that proves it                                                        |
+| #61 (squashed)       | How to report what the connector for Box can do, without showing a link that opens a file                                           |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
@@ -80,7 +81,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Import of orders from Box, reports, reading and writing CSV                | `integrations/box`, `modules/{files,orders}`, `features/exchange`      |
 | Steps for a Sprite, and the pipeline (off, never run)                      | `docs/api/{deployment,pipeline}.md`, `apps/api/deploy`                 |
 
-**Not implemented:** Pinecone. **On `main`, off, and never tried with the real service:** Box and the export of reports. No contest rule needs them, and the product must not claim them.
+**Not implemented:** Pinecone. **On `main`, off, and proved with the real Box, but not deployed:** the import from Box and the export of reports. No contest rule needs them, and the product must not claim them before they run.
 
 ## What is left
 
@@ -110,14 +111,14 @@ What needs an account, a device or a decision is in one list, the [release check
 | Order | What                  | Area         | Needs                                                                                                                                                                                                    |
 | ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | #39: the agent, above | AI           | The correction above, its live tests, and the project owner                                                                                                                                              |
-| 2     | Box                   | API          | A Box account only for MySide, and the [steps to connect and prove it](api/box-setup.md)                                                                                                                 |
+| 2     | Box                   | API          | The project owner's approval to [switch it on](api/box-setup.md#3-switch-it-on). It is connected and proved                                                                                              |
 | 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
 **Database versions.** `main` has version 6, and #39 does not change it. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
-merge `main` often. On 2026-12-28 neither connector was set up, and no branch for Pinecone had been pushed.
+merge `main` often. On 2026-12-28 the connector for Box was set up, the one for Pinecone was not, and no branch for Pinecone had been pushed.
 
 ## Decisions the team must make
 

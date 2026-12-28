@@ -14,8 +14,8 @@ interface FakeFile {
 }
 
 /**
- * Stands in for Box, as its documentation describes it, behind a Sprites connector. What the real connector does with downloads
- * and uploads is not known yet, so passing these tests does not show that it works there.
+ * Stands in for Box, as its documentation describes it, behind a Sprites connector. The real connector follows the redirect of a
+ * download itself and takes files at "/upload", as `followsRedirects` and `uploadUrl` do here: docs/api/progress.md
  */
 export async function startFakeBox() {
   const files = new Map<string, FakeFile>();

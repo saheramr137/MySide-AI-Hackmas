@@ -1,6 +1,6 @@
 # Connecting Box, and proving that it works
 
-**Not done yet.** Until part 2 has passed on the Sprite, nothing may say that MySide works with Box. What it does: [Box](box.md).
+**Parts 1 and 2 are done: on 2026-12-28 everything passed with the real Box,** also the upload ([results](progress.md#box)). Part 3 is not done, so the running app has no Box. What it does: [Box](box.md).
 
 | Part                               | Who           | Touches the running app                         |
 | ---------------------------------- | ------------- | ----------------------------------------------- |
@@ -76,20 +76,20 @@ error named `made up`, which it causes itself to see that nothing is stored half
 | Conflicts              | `orders-conflict.csv` | Order 1043, 12 against 15 cookies, and 1044, 18:45 against 20:00. The new order beside them is not stored |
 | Protection, permission |                       | The reset is refused, and a baker gets 403                                                                |
 | Report to download     |                       | Every order, with what is baked and what is left                                                          |
-| Upload of the report   |                       | Not tried yet: next                                                                                       |
+| Upload of the report   |                       | One file, also when the request is repeated, with the same content as the download                        |
 
-**Last, the upload.** It is expected to fail: Box takes files at `upload.box.com`, and the connector is for `api.box.com`. Try once whether it passes them on:
+**Last, the upload.** The connector takes files at `/upload`, without `/2.0`: MySide adds `/files/content`. `$BOX/2.0`, `$BOX/upload/2.0` and `$BOX/upload/api/2.0` are refused with 403.
 
 ```sh
-printf 'BOX_UPLOAD_CONNECTOR_URL=%s/2.0\nBOX_REPORTS_FOLDER_ID=%s\n' "$BOX" "$REPORTS" >> ~/myside-data/box-trial.env
-trial apps/api/src/check-files.ts
-trial apps/api/tests/live/box-live.ts ~/myside-data/myside.db   # Only if the first one works.
+printf 'BOX_UPLOAD_CONNECTOR_URL=%s/upload\nBOX_REPORTS_FOLDER_ID=%s\n' "$BOX" "$REPORTS" >> ~/myside-data/box-trial.env
+trial apps/api/src/check-files.ts                              # Adds one small made-up file, once.
+trial apps/api/tests/live/box-live.ts ~/myside-data/myside.db  # Adds one report each time.
 ```
 
 If it fails, leave both settings out: reports are then downloaded, and the page says so. A Custom API connector for `upload.box.com` is not a way out, because it needs a token that stays valid, and those of Box
 [end after about an hour](https://developer.box.com/guides/authentication/tokens/).
 
-**What the connector can do,** to be written down as it is. Never add `-L`, and never print the whole address: Box puts the secret that opens the file into its path. This shows only the status and the host:
+**What the connector can do,** to be written down as it is. On 2026-12-28 it was the first line: `200`, without a redirect. Never add `-L`, and never print the whole address: Box puts the secret that opens the file into its path. This shows only the status and the host:
 
 ```sh
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' "$BOX/2.0/files/<number of a file>/content" | sed -E 's#(https?://[^/?]+).*#\1#'

@@ -114,7 +114,7 @@ test("Box needs real sign-in, a private address and folders of its own", () => {
   expect(loadEnv(SIGN_IN).box).toBeNull();
   expect(load({ BOX_REPORTS_FOLDER_ID: "" }).box).toEqual(BOX);
   const reports = {
-    BOX_UPLOAD_CONNECTOR_URL: "https://upload.example/api/2.0",
+    BOX_UPLOAD_CONNECTOR_URL: "http://sprite.internal/v1/gateway/box/conn_1/upload",
     BOX_REPORTS_FOLDER_ID: "7002",
   };
   expect(load(reports).box).toEqual({ ...BOX, ...reports });
