@@ -1,6 +1,6 @@
 # API and integrations progress
 
-**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `ff1764d` runs on the
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `cf7b08f` runs on the
 private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
 | Task      | Status      | What is left                                                      |
@@ -20,7 +20,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | AI model               | Working through the Sprites connector, with memory                                   |
 | WorkOS                 | Working with a staging account, for both roles                                       |
 | Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic   |
-| Sprites and connectors | `ff1764d` runs on a private Sprite, with the connectors for Gemini, Deepgram and Box |
+| Sprites and connectors | `cf7b08f` runs on a private Sprite, with the connectors for Gemini, Deepgram and Box |
 | Box, reports           | **Completed.** [How it works](box.md), and [how that was shown](#box)                |
 | Pinecone               | Absent. [Who builds it](../team-workflow.md#pinecone)                                |
 
@@ -91,6 +91,27 @@ Accepted, and recorded: one organization for each server; a session ended in Wor
 access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
 
 ## Deployed version
+
+2026-12-28, 21:52 UTC, `cf7b08f` on the private Sprite `myside-api`, from `ff1764d`: **the release candidate.** CI had passed on this commit on `main`. New is one line of the web app (#65).
+
+| Part                                                     | Result                                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every table of the database, before and after the switch | Identical. Version 6, integrity check passed. After all checks only `sign_ins` differs, by the start of a sign-in that was part of them       |
+| Away                                                     | About 0.9 s. The running process is the new one, in `~/myside`, at `cf7b08f`                                                                  |
+| Way back                                                 | `ff1764d` started on the Sprite with a copy of the new backup, and answered. Its directory, `before-cf7b08f.db` and checkpoint `v15` are kept |
+| Cookies in a table of trays (#65)                        | Round at 320, 360, 390, 430, 768, 1024, 1100 and 1440 px, 24 px or more. The page never scrolls sideways. In Chromium, not on a real phone    |
+| The demonstration of 110 seconds                         | Twice from start to end, with the real Gemini and Deepgram and a synthetic voice. No error before the demonstration ended                     |
+| After "End demo"                                         | Another tab of the demonstration asks once more, is refused with 401, and shows the landing page                                              |
+| Box                                                      | The whole [trial](box-setup.md#2-prove-it) with the real Box, on a copy, without the upload, which was not tried again                        |
+| WorkOS                                                   | The start of a sign-in leads to WorkOS. **No person has signed in on this version**                                                           |
+| Permissions                                              | Without a session 401. A visitor, as owner and as baker: own orders 200, all six endpoints of Box 404                                         |
+| From outside                                             | 302 to the sign-in of Fly.io                                                                                                                  |
+
+Slowest of both runs: speech 5.8 s, preview and keep 2.7 s, the warning 4.4 s, the safer version 1.1 s, the baked tray 3.9 s, remembering 3.0 s, forgetting 1.1 s, and the request in Arabic 6.1 s of 12 s.
+
+**Not checked:** a person with a real microphone, a real phone, and a real account on this version.
+
+Before that, `ff1764d`:
 
 2026-12-28, 21:17 UTC, `ff1764d` on the private Sprite `myside-api`, from `e00c55a`. CI had passed on this commit on `main`. New is the more reliable agent (#39).
 

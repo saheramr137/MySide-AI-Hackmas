@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #65** (Web), one line that keeps the cookies in a table of trays round on narrow screens. **Open: #66** (API), what was deployed as `ff1764d`, and the final script. Both need the project owner's approval to be merged, and #65 a deployment.
+**Open: #67** (API), documentation only: what was deployed as `cf7b08f`, the release candidate. It needs no deployment.
 
 **Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. Since `de0aada` it waits until a person says which currency `$` or `£` is, and refuses "for each EGP", so all that it answers fits the
 contract. **Before they are connected,** #47 and #48 need a way to confirm a currency at import. The AI area joined all four with `main` in a copy and reports that all tests passed.
@@ -49,6 +49,8 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #63 (squashed)       | A demonstration of Box on made-up records, and what was deployed as `e00c55a`                                                                     |
 | #64 (squashed)       | The checks of Box by a person, and Box completed                                                                                                  |
 | #39 (squashed)       | A more reliable agent: it changes only what was asked for, understands tray sizes in both languages, and refuses to touch another person's memory |
+| #65 (squashed)       | Round cookies in a table of trays on narrow screens                                                                                               |
+| #66 (squashed)       | What was deployed as `ff1764d`, and the final script of the demonstration                                                                         |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                                   |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
@@ -80,7 +82,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` at `ff1764d`, which has everything up to #64, and #39: [what was checked](api/progress.md#deployed-version).
+The app runs on the private Sprite `myside-api` at `cf7b08f`, the release candidate, which has everything up to #66: [what was checked](api/progress.md#deployed-version).
 
 What needs an account, a device or a decision is in one list, the [release checklist](submission.md#release-checklist).
 

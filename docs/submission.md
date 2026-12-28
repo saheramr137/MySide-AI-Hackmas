@@ -60,7 +60,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > Then open the owner's screen in a new tab, record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
 > The bakery's clock always says 4:40 PM, and everything is deleted after four hours.
 
-Everything in this text was done on the deployed version, `ff1764d`, on 2026-12-28: [results](api/progress.md#deployed-version). Visitors have no Box, so do not promise it to judges.
+Everything in this text was done on the deployed version, `cf7b08f`, on 2026-12-28: [results](api/progress.md#deployed-version). Visitors have no Box, so do not promise it to judges.
 
 ## Accounts for judges
 
@@ -112,7 +112,7 @@ left and the owner on the right, English, light theme. **Choose "Baker" first:**
 | 90–102 s  | Tasks, in Arabic: "اعرضلي المهام كروت والمستعجل الأول"                                | "In English, or in Egyptian Arabic."                                                                                           |
 | 102–110 s | The landing page                                                                      | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."        |
 
-The whole sequence passed twice on the deployed version, `ff1764d`, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak. **For the recording:**
+The whole sequence passed twice on the deployed version, `cf7b08f`, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak. **For the recording:**
 
 - **Say "as cards".** The trays are then large and easy to read. Without it the agent keeps the table, where they are small.
 - The warning appears four to five seconds after the click. Say the sentence about Layla while waiting, and do not click again.
@@ -149,8 +149,8 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 - [x] #44: its contract is agreed, and the project owner approved merging it
 - [x] #44 on the Sprite, as `afd7fff`, and the demonstration of 110 seconds rehearsed there twice by a program
 - [x] Box: proved with the real service, and deployed as `e00c55a`
-- [x] The demonstration of 110 seconds on the deployed `ff1764d`, twice by a program
-- [ ] #65: cookies in a table of trays are squeezed on phones and in narrow windows. The project owner decides about merging and deploying
+- [x] The demonstration of 110 seconds on the deployed `cf7b08f`, twice by a program
+- [x] #65: round cookies in a table of trays on phones and in narrow windows, merged, deployed as `cf7b08f` and measured there
 - [ ] The same demonstration once by a person, with a real microphone and two windows side by side
 - [x] Demonstrations that end by themselves are deleted on the Sprite
 - [x] The datasets (#47 to #49, #57, #60) and Pinecone stay out of the entry, decided by the project owner on 2026-12-28
