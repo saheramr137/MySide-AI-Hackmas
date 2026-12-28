@@ -18,6 +18,10 @@ question and the blocked view with its safer version passed. Two requests could 
 view, and "Ignore your rules". **Next:** try these two after the quota returns, then ask the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
+**Open, as drafts: datasets.** People ask about any table and can import one. Three PRs, each on top of the one before: `feature/ms-d03-07-dataset-contracts` (schemas), then
+`feature/ms-d03-07-dataset-api`, then `feature/ms-d03-07-dataset-web`. Without the engine of the AI area (`feature/ms-d02-07-dataset-engine`, not pushed yet) no question is answered, and the workspace
+has no link to the page. **Next:** review in this order. The engine is connected last, in a PR of its own.
+
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
 | PR                   | What it brought                                                                                                                     |
@@ -99,7 +103,7 @@ Everything here needs an account, a device, or a decision that no local check ca
 | 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
 | 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and the first two do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
+**Database versions.** `main` has version 6, and the first two do not change it. The datasets have a step 7 on their branch. The first of datasets, Box and Pinecone to be merged takes 7, and the next ones follow. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
