@@ -189,7 +189,7 @@ Approved by the project owner on 2026-12-28, for Box and any later source. **Onl
 | Has a known ID, and the same customer, quantity and pickup time | Duplicate | Left out and counted. If there is nothing else, `recordsVersion` does not change         |
 | Has a known ID, and another customer, quantity or pickup time   | Conflict  | **The whole import is refused.** The answer names each order and field, with both values |
 | Is there twice in one file                                      | As above  | Compared with the other: the same counts once, a different one is a conflict             |
-| Has no identifier, or does not fit `OrderSchema`                                      | Invalid   | The whole import is refused, with the place in the file                                  |
+| Has no identifier, or does not fit `OrderSchema`                | Invalid   | The whole import is refused, with the place in the file                                  |
 
 An order that is missing from a file stays. `completed` is not compared. It is the work done here, so an order that has been baked in part would otherwise conflict with its own source. Names of customers are shown to the person who imports, and never logged.
 
