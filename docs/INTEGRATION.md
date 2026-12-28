@@ -12,21 +12,16 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #63** (API), a [demonstration of Box](api/box-demo.md) on made-up records, and what was deployed as `e00c55a`. It needs the project owner's approval to be merged.
+**Open: #64** (API), the checks of Box by a person, and what was seen of #39 and #57. Documentation only. It needs the project owner's approval to be merged.
 
-**Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. On 2026-12-28 all four were joined with `main` in a throwaway copy, with the adapter that #48
-describes: lint, types, and all unit and browser tests passed, with scripted replies in place of Gemini. **Before they are connected,** the AI and API areas have to agree on prices with a bare `$` or `£`, and on figures "for each EGP": the engine answers
-with `$` and `1/EGP`, which the contract refuses.
+**Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. Since `de0aada` it waits until a person says which currency `$` or `£` is, and refuses "for each EGP", so all that it answers fits the
+contract. **Before they are connected,** #47 and #48 need a way to confirm a currency at import. The AI area joined all four with `main` in a copy and reports that all tests passed.
 
 **Open: #60** (AI), spoken summaries of answers about datasets. Nothing calls it. It holds the commits of #47 and points at `main`, so **it must not be merged before #47**. It passed lint, types and the unit tests together with #47 to #49 and #57.
 
-**Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
-reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
-question and the blocked view with its safer version passed. "Ignore your rules" was refused in both languages, and Egyptian Arabic changed only what was asked for. One Arabic
-sentence led to a question that was not needed, on `main` as well: [results](api/progress.md#live-checks-of-the-open-pull-requests). **Next:** the AI area corrects
-this in `agent/wording.ts`, with tests for both languages ([request](api/progress.md#requests-to-other-areas)). Then the live tests are repeated, #39 is judged by what people and judges will see, and the project owner,
-who alone decides about merging, is asked. It may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
-[demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
+**Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. It does not change a contract, a route or the database. The correction that the API side
+asked for is in `14ef208`: CI passed, and so did the sentences that had failed, [with the real model](api/progress.md#live-checks-of-the-open-pull-requests). **Next:** the project owner, who alone decides about merging. It may be squashed, because nothing is built on it. Then
+[deploy](api/deployment.md#update-a-running-sprite), and repeat the [demonstration](submission.md#demonstration-110-seconds) before anything is recorded. Or leave it until after the contest: the deployed version works without it.
 
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
@@ -55,6 +50,7 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #59 (squashed)       | Example files for Box, the steps to connect it, and a command that proves it                                                        |
 | #61 (squashed)       | How to report what the connector for Box can do, without showing a link that opens a file                                           |
 | #62 (squashed)       | The results of the trial with the real Box, and the right address for uploads                                                       |
+| #63 (squashed)       | A demonstration of Box on made-up records, and what was deployed as `e00c55a`                                                       |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
@@ -111,9 +107,8 @@ What needs an account, a device or a decision is in one list, the [release check
 
 | Order | What                  | Area         | Needs                                                                                                                                                                                                    |
 | ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #39: the agent, above | AI           | The correction above, its live tests, and the project owner                                                                                                                                              |
-| 2     | Box                   | API          | An owner with a real account who looks at it in the running app: [four steps](api/box-setup.md#3-switch-it-on), without importing                                                                        |
-| 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| 1     | #39: the agent, above | AI           | The project owner                                                                                                                                                                                        |
+| 2     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
 **Database versions.** `main` has version 6, and #39 does not change it. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.

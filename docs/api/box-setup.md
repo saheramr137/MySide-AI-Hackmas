@@ -1,6 +1,6 @@
 # Connecting Box, and proving that it works
 
-**Parts 1 and 2 are done: on 2026-12-28 everything passed with the real Box,** also the upload ([results](progress.md#box)). It is switched on in the private app since then, and what is left of part 3 is that an owner looks at it. What it does: [Box](box.md).
+**Parts 1 and 2 are done: on 2026-12-28 everything passed with the real Box,** also the upload ([results](progress.md#box)). So is part 3, in the private app, on the same day. What it does: [Box](box.md).
 
 | Part                               | Who           | Touches the running app                         |
 | ---------------------------------- | ------------- | ----------------------------------------------- |
@@ -117,7 +117,7 @@ The project owner deletes the test files in `MySide reports`.
 
 ## 3. Switch it on
 
-**Approved and done on 2026-12-28,** with `e00c55a`: [results](progress.md#deployed-version). There the settings were rehearsed on a copy and came with the new version. The four steps of the project owner below are still open.
+**Approved and done on 2026-12-28,** with `e00c55a`: [results](progress.md#deployed-version). There the settings were rehearsed on a copy and came with the new version. The project owner did the four steps below on the same day, and a baker was refused: [results](live-verification.md#8-box).
 
 Needs an approval of its own. [Deploy](deployment.md#update-a-running-sprite) first, without the settings, and check that Box does not appear. Then add those that part 2 proved to `~/myside-data/workos.env`, and restart.
 

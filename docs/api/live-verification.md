@@ -115,7 +115,21 @@ The AI area's own [live cases](../ai/progress.md#live-check-of-memory): 8 of 13 
 | Set it back, and restart                                           | The agent answers again                                              | Copy: a server without the limit answers                                      |
 | Stop the Sprite with `--cold`, then open the address               | It wakes, with the same data                                         | Live                                                                          |
 
-## 8. Logs
+## 8. Box
+
+**Passed on 2026-12-28,** in the running app at `e00c55a`. **Person, live:** done by hand by the project owner with real WorkOS accounts, and reported here. **Live, by command:** read afterwards.
+
+| Step                                                            | Expected                                                                 | Result                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| As the owner, "Import orders"                                   | The four files in Box                                                    | **Person, live**                                                            |
+| `orders-mistakes.csv`                                           | Four mistakes, and no way to import                                      | **Person, live**                                                            |
+| `orders.csv`, without importing                                 | 6 orders, 46 cookies, Arabic names whole                                 | **Person, live**                                                            |
+| "Order report", in English and in Arabic                        | The right figures, and Arabic from right to left                         | **Person, live**                                                            |
+| As the baker, look for the import and open `/orders/import`     | Not offered, and refused                                                 | **Person, live**                                                            |
+| Compare the database with the backup from before the deployment | Orders, tasks, views, trays and memories as they were. No imported order | Live, by command: identical but for the owner's language and ended sessions |
+| The folders in Box                                              | Four files, and the one report of the earlier trial                      | Live, by command                                                            |
+
+## 9. Logs
 
 **Live,** 2026-12-28, after the checks by hand: starts of the server and `Agent run` lines with counts. Nothing else.
 
