@@ -89,11 +89,22 @@ trial apps/api/tests/live/box-live.ts ~/myside-data/myside.db   # Only if the fi
 If it fails, leave both settings out: reports are then downloaded, and the page says so. A Custom API connector for `upload.box.com` is not a way out, because it needs a token that stays valid, and those of Box
 [end after about an hour](https://developer.box.com/guides/authentication/tokens/).
 
-**If the download fails** with `PROVIDER_UNAVAILABLE`, look at where Box sends us. The address opens the file, so everything after `?` is cut off:
+**What the connector can do,** to be written down as it is. Never add `-L`, and never print the whole address: Box puts the secret that opens the file into its path. This shows only the status and the host:
 
 ```sh
-curl -sS -o /dev/null -D - "$BOX/2.0/files/<number of a file>/content" | grep -iE '^(HTTP|location)' | sed 's/?.*//'
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' "$BOX/2.0/files/<number of a file>/content" | sed -E 's#(https?://[^/?]+).*#\1#'
 ```
+
+| Seen                                                      | Meaning                                                                 | What is reported                                                                                       |
+| --------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `200`                                                     | The gateway follows Box's redirect itself                               | Downloads work, if the trial passes                                                                    |
+| `302 https://dl.boxcloud.com`, or another `.boxcloud.com` | The gateway passes the redirect on, and MySide follows it once          | The same                                                                                               |
+| `302` to any other host                                   | MySide refuses it. **The list of hosts is not widened to make it work** | Downloads are not supported. The project owner decides, with the documentation of Box at hand          |
+| `403` or `404`, while the list of files works             | The connector does not allow this path                                  | Downloads are not supported, so there is no import from Box                                            |
+| Sending: `Box failed: status …` in the first command      | The connector does not take files                                       | Sending is not supported. Reports are downloaded in the app, and nobody says that they are sent to Box |
+
+MySide itself holds no credential for Box, so it has none to pass on. It follows one redirect at most, only for a download, only over HTTPS and only to `.boxcloud.com`, and sends nothing there that says who asks.
+Nobody gets around a refusal: no token in the settings, no other address, no wider access than in part 1.
 
 **Then:** write the lines that were said, the commit and the date into the [progress page](progress.md), correct what [Box](box.md) says is unknown, and clean up:
 
