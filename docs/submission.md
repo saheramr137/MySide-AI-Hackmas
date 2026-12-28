@@ -19,12 +19,12 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 
 ## Integrations
 
-| Service  | How it is reached                                   | Evidence                                                                                                                                                                               |
-| -------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gemini   | **Sprites connector,** through its gateway          | The server holds only the word `placeholder` as its key. Google refuses that key directly (400), and the gateway answers (200). Used by real accounts on 2026-12-28                    |
-| Deepgram | **Sprites connector,** through its gateway          | The server has no key. A person's English and Egyptian Arabic became text on 2026-12-28                                                                                                |
-| Box      | **Sprites connector,** through its gateway          | The server has no token. On 2026-12-28 files were listed, downloaded and sent with the real Box: [results](api/progress.md#box). Only for owners with a real account, not for visitors |
-| WorkOS   | Directly, with its SDK. **Not through a connector** | An owner and a baker signed in on 2026-12-28                                                                                                                                           |
+| Service  | How it is reached                                   | Evidence                                                                                                                                                                                                                        |
+| -------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini   | **Sprites connector,** through its gateway          | The server holds only the word `placeholder` as its key. Google refuses that key directly (400), and the gateway answers (200). Used by real accounts on 2026-12-28                                                             |
+| Deepgram | **Sprites connector,** through its gateway          | The server has no key. A person's English and Egyptian Arabic became text on 2026-12-28                                                                                                                                         |
+| Box      | **Sprites connector,** through its gateway          | The server has no token. On 2026-12-28 files were listed, downloaded and sent with the real Box: [results](api/progress.md#box). A real owner used it in the running app. Only for owners with a real account, not for visitors |
+| WorkOS   | Directly, with its SDK. **Not through a connector** | An owner and a baker signed in on 2026-12-28                                                                                                                                                                                    |
 
 ## The form
 
@@ -142,7 +142,8 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 **1. Results that the release waits for**
 
 - [x] #39: Egyptian Arabic after a kept view, and "Ignore your rules", with the real Gemini: [results](api/progress.md#live-checks-of-the-open-pull-requests)
-- [ ] #39: the AI area corrects how a tray size is understood, with tests in Arabic and English. Then the live tests again, and the project owner decides
+- [x] #39: how a tray size is understood is corrected, and the live tests passed again: [results](api/progress.md#live-checks-of-the-open-pull-requests)
+- [ ] #39: the project owner decides. If it is merged, deploy it **before** the demonstration is repeated and recorded
 - [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
 - [x] #44: its contract is agreed, and the project owner approved merging it
 - [x] #44 on the Sprite, as `afd7fff`, and the demonstration of 110 seconds rehearsed there twice by a program
@@ -156,7 +157,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 
 - [ ] Sign in with a real account, sign out, and go back: [part 2](api/live-verification.md#2-workos)
 - [ ] Sign in with an account that has no role
-- [ ] As an owner, look at Box in the running app, **without importing:** [four steps](api/box-setup.md#3-switch-it-on). As a baker, see that no import is offered
+- [x] Box in the running app, as an owner and as a baker: [results](api/live-verification.md#8-box)
 - [ ] On a phone: speak English and Egyptian Arabic, and refuse the microphone once: [part 5](api/live-verification.md#5-speech)
 - [ ] A screen reader, from the landing page to a kept view
 - [ ] The credit that is left at Deepgram, in its dashboard

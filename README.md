@@ -6,7 +6,8 @@ and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
 **Current stage:** complete, and tested locally and in CI. People sign in, describe a view by voice or text in English or Arabic,
 compare the calculated result with a safer version, and keep or cancel it. The agent uses Gemini, speech uses Deepgram and sign-in uses
-WorkOS. What a person confirms is remembered for them alone. Orders are shared, and the data is synthetic. It runs on a
+WorkOS. Owners can bring in orders from Box and send a report back.
+What a person confirms is remembered for them alone. Orders are shared, and the data is synthetic. It runs on a
 private Sprite. Some checks still need a person: see [what is left](docs/INTEGRATION.md#what-is-left).
 
 Without any account or key the app still runs on your own machine, with demo accounts and an agent that understands set phrases.

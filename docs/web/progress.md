@@ -15,13 +15,13 @@ Everything of this area is on `main`. The sections below were written while the 
 
 ## Orders from a file, and a report
 
-2026-12-28, on `main` since #56, not deployed. How it works: [Box](../api/box.md). The pages were looked at in English and Arabic, light and dark, at 390 and 1280 px, and are tested with axe at 320 and 1280 px.
+2026-12-28, on `main` since #56, deployed as `e00c55a`, and checked there by a person. How it works: [Box](../api/box.md). The pages were looked at in English and Arabic, light and dark, at 390 and 1280 px, and are tested with axe at 320 and 1280 px.
 
 An import can bring 200 orders at once, so three texts that named every order now name a few and count the rest: new orders, pickups without room on the line, and hidden orders (`many-orders.test.tsx`).
 
 ## A warning when new work arrives
 
-2026-12-28, in PR #44. Not deployed. How it works: [contracts](../contracts.md#how-a-view-is-changed).
+2026-12-28, in PR #44, deployed as `afd7fff`. How it works: [contracts](../contracts.md#how-a-view-is-changed).
 
 | Part                                                                                  | Evidence                                                                 |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -39,7 +39,7 @@ in both configurations (130). With the real model, through the API on the Sprite
 
 ## Demonstrations for visitors
 
-2026-12-28, in PR #43. Not deployed. How it works: [architecture](../architecture.md#demonstrations-for-visitors).
+2026-12-28, in PR #43, deployed since `d75d408`. How it works: [architecture](../architecture.md#demonstrations-for-visitors).
 
 | Part                                                                             | Evidence                                                              |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
