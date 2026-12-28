@@ -14,15 +14,18 @@ everything but reports sent to Box is gone when it stops. **Never import in the 
 
 ## Start
 
-In PowerShell, on a machine that is signed in to Fly.io. It is ready when it names two addresses. Stop it with Ctrl+C, and start it again for a clean take.
+In PowerShell, on a machine that is signed in to Fly.io. The first command answers with two addresses, and the second one stays open while you record:
 
 ```powershell
 fly sprites exec -o personal -s myside-api -- bash /home/sprite/myside-box-demo/apps/api/deploy/box-demo.sh
+fly sprites proxy -o personal -s myside-api 8090 8091
 ```
 
 Owner: <http://127.0.0.1:8090/orders>. Baker: <http://localhost:8091/orders>. The names differ on purpose, because a browser shares cookies between ports.
 
-To prepare it once, on the Sprite, beside the running app:
+**For a clean take,** run the first command again and sign in again: it replaces the earlier demonstration. **At the end,** run it with `stop` after it, and press Ctrl+C in the second one. If it is forgotten, it ends after two hours.
+
+It is prepared on the Sprite since 2026-12-28, beside the running app, and was tried there in a browser: [results](progress.md#box). To prepare it again:
 
 ```sh
 git clone https://github.com/saheramr137/MySide-AI-Hackmas.git ~/myside-box-demo && cd ~/myside-box-demo

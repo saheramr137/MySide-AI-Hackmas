@@ -9,7 +9,7 @@ Everything for the entry is here. Rules read again on the [contest page](https:/
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | Built from December 26 to January 1  | The history of this repository                                                                                               |
 | An agent that runs on Fly.io Sprites | Met: the Sprite `myside-api`                                                                                                 |
-| At least one Sprites connector       | Met by Gemini, and by Deepgram: [evidence](#integrations)                                                                    |
+| At least one Sprites connector       | Met by Gemini, by Deepgram and by Box: [evidence](#integrations)                                                             |
 | Public code on GitHub                | Met: <https://github.com/saheramr137/MySide-AI-Hackmas>                                                                      |
 | A public address for the demo        | **Open:** the project owner decides                                                                                          |
 | A public post that tags @flydotio    | **Open.** X, Bluesky, LinkedIn or Reddit, with a short demo                                                                  |
@@ -19,11 +19,12 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 
 ## Integrations
 
-| Service  | How it is reached                                   | Evidence                                                                                                                                                            |
-| -------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gemini   | **Sprites connector,** through its gateway          | The server holds only the word `placeholder` as its key. Google refuses that key directly (400), and the gateway answers (200). Used by real accounts on 2026-12-28 |
-| Deepgram | **Sprites connector,** through its gateway          | The server has no key. A person's English and Egyptian Arabic became text on 2026-12-28                                                                             |
-| WorkOS   | Directly, with its SDK. **Not through a connector** | An owner and a baker signed in on 2026-12-28                                                                                                                        |
+| Service  | How it is reached                                   | Evidence                                                                                                                                                                               |
+| -------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini   | **Sprites connector,** through its gateway          | The server holds only the word `placeholder` as its key. Google refuses that key directly (400), and the gateway answers (200). Used by real accounts on 2026-12-28                    |
+| Deepgram | **Sprites connector,** through its gateway          | The server has no key. A person's English and Egyptian Arabic became text on 2026-12-28                                                                                                |
+| Box      | **Sprites connector,** through its gateway          | The server has no token. On 2026-12-28 files were listed, downloaded and sent with the real Box: [results](api/progress.md#box). Only for owners with a real account, not for visitors |
+| WorkOS   | Directly, with its SDK. **Not through a connector** | An owner and a baker signed in on 2026-12-28                                                                                                                                           |
 
 ## The form
 
@@ -32,7 +33,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 | Name, email, email of the Fly.io account | The person who enters                                                |
 | What is your agent called?               | MySide AI                                                            |
 | What does your agent do?                 | The description below                                                |
-| Which Sprites connector(s) did you use?  | Google Gemini and Deepgram                                           |
+| Which Sprites connector(s) did you use?  | Google Gemini, Deepgram and Box                                      |
 | Link to your code                        | <https://github.com/saheramr137/MySide-AI-Hackmas>                   |
 | Link to your demo                        | <https://myside-api-cahy2.sprites.app>, once it is public            |
 | Link to your post                        | The public post                                                      |
@@ -59,7 +60,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > Then open the owner's screen in a new tab, record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
 > The bakery's clock always says 4:40 PM, and everything is deleted after four hours.
 
-Everything in this text was done on the deployed version, `afd7fff`, on 2026-12-28: [results](api/progress.md#deployed-version).
+Everything in this text was done on `afd7fff` on 2026-12-28, the version before the deployed `e00c55a`, which added Box: [results](api/progress.md#deployed-version). Visitors have no Box, so do not promise it to judges.
 
 ## Accounts for judges
 
@@ -111,13 +112,15 @@ left and the owner on the right (`/orders?demo=owner`), English, light theme. Cl
 | 90–102 s  | Tasks, in Arabic: "اعرضلي المهام كروت والمستعجل الأول"                         | "In English, or in Egyptian Arabic."                                                                                           |
 | 102–110 s | The landing page                                                               | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."        |
 
-The whole sequence passed twice on the deployed version, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak, except one answer. **For the recording:**
+The whole sequence passed twice on `afd7fff`, the version before the deployed one, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak, except one answer. **For the recording:**
 
 - The warning appears four to five seconds after the click. Say the sentence about Layla while waiting, and do not click again.
 - One answer in Arabic took 14 seconds, because Gemini failed once and the app asked again. If that happens, stop and record from the start.
 - Check the spoken text before it is sent. A synthetic voice was understood in four of five tries, and once "full trays" became "fold trays".
 
 **Not yet:** a person who speaks and clicks, with a real microphone and two windows side by side. **Do not ask for trays in Arabic here:** at this point the agent asks for their size.
+
+**Box, if it is shown,** is recorded apart, in about 40 seconds: [demonstration on made-up records](api/box-demo.md). Never import in the running app. Its sign-in is a stand-in, so do not say that WorkOS is seen there.
 
 ## The post
 
@@ -143,6 +146,8 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 - [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
 - [x] #44: its contract is agreed, and the project owner approved merging it
 - [x] #44 on the Sprite, as `afd7fff`, and the demonstration of 110 seconds rehearsed there twice by a program
+- [x] Box: proved with the real service, and deployed as `e00c55a`
+- [ ] Repeat the demonstration of 110 seconds on `e00c55a`
 - [ ] The same demonstration once by a person, with a real microphone and two windows side by side
 - [x] Demonstrations that end by themselves are deleted on the Sprite
 - [ ] By December 30: whether the datasets (#47 to #49) are part of the entry. **They are not, unless** every [condition](INTEGRATION.md#decisions-the-team-must-make) is met
@@ -151,6 +156,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 
 - [ ] Sign in with a real account, sign out, and go back: [part 2](api/live-verification.md#2-workos)
 - [ ] Sign in with an account that has no role
+- [ ] As an owner, look at Box in the running app, **without importing:** [four steps](api/box-setup.md#3-switch-it-on). As a baker, see that no import is offered
 - [ ] On a phone: speak English and Egyptian Arabic, and refuse the microphone once: [part 5](api/live-verification.md#5-speech)
 - [ ] A screen reader, from the landing page to a kept view
 - [ ] The credit that is left at Deepgram, in its dashboard
@@ -179,7 +185,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 ## Limitations to be honest about
 
 - One organization for each server. This is not isolation between tenants.
-- The bakery and its clock are synthetic. There are no customers, and no Pinecone. Box and the export of reports passed a trial with the real Box, but are not in the running app, so they are not claimed.
+- The bakery and its clock are synthetic. There are no customers, and no Pinecone. Box works with the real service, for owners with a real account. How it behaves when Box is down, busy or disconnected was only simulated.
 - Gemini's free quota is shared by everyone. When a day's 500 requests are used, the agent pauses until 10:00 AM in Cairo. Orders, views and trays go on.
 - An unclear request can lead to a question that was not needed. A spoken word can be heard wrong, so the text is shown before it is sent.
 - The sign-in page takes about 2.7 s on a slow phone (simulated).

@@ -1,7 +1,7 @@
 # Box
 
-**Built, and proved with the real Box on 2026-12-28,** in a [trial on the Sprite](box-setup.md#2-prove-it) with a copy of the records: [results](progress.md#box). **It is not deployed,** so nothing may say yet that the
-running app works with Box. It follows the approved [rules for importing orders](../contracts.md#importing-orders).
+**Built, and proved with the real Box on 2026-12-28,** in a [trial on the Sprite](box-setup.md#2-prove-it) with a copy of the records: [results](progress.md#box). **It runs in the private app** since `e00c55a`,
+where no order has been imported. To show it, use the [demonstration on made-up records](box-demo.md). It follows the approved [rules for importing orders](../contracts.md#importing-orders).
 
 **What it does for a person:** an owner picks a file with orders from a folder in Box, sees what would change, and confirms. Every kept view is tested against the new orders, and whoever has a view
 that would now hide urgent work is warned, as in the demonstration. The owner can also see a report of all orders, download it, and send it to Box.
