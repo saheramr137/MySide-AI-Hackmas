@@ -36,7 +36,7 @@ to finish.
 - [x] The interface can show current against proposed, hidden records and a safer alternative.
 - [x] Approve, choose the alternative and cancel all work. Cancelling restores the previous view.
 - [x] A view with a blocking risk cannot be approved.
-- [ ] A recording is transcribed by the real endpoint, in English and Egyptian Arabic.
+- [x] A recording is transcribed by the real endpoint, in English and Egyptian Arabic.
 - [x] Proposals, risks and alternatives come from the real agent (A4, A5, A6), calculated from live records.
 
 ## MS-D01-04 — Workspace APIs and integration

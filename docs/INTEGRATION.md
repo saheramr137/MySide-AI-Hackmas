@@ -8,12 +8,17 @@ holds work that `main` lacks.
 - For the state of a branch or PR, this page takes precedence over the area progress files.
 - Whoever opens, closes, merges or replaces a PR updates this page: in that PR, or in a small one to `main`.
 
-Last checked against GitHub: 2026-12-27.
+Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-None is open once the PR that carries this version is merged. Everything reached `main` on 2026-12-27 with merge commits, each
-after CI passed on the exact commit:
+**Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
+reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
+question and the blocked view with its safer version passed. Two requests could not be tried, because the day's quota ended: Egyptian Arabic after a kept
+view, and "Ignore your rules". **Next:** merge it, try these two, [deploy](api/deployment.md#update-a-running-sprite), and repeat the
+[demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
+
+Everything else reached `main` with merge commits, each after CI passed on the exact commit:
 
 | PR                   | What it brought                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -58,21 +63,23 @@ The app runs on the private Sprite `myside-api` since 2026-12-28, at `3974b3c`: 
 
 Everything here needs an account, a device, or a decision that no local check can replace.
 
-| Left (task)                                         | Who can do it | Done when                                                                                                                                |
-| --------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Memory in the deployed interface (MS-D02-05)        | Project owner | Part 6 of the [live verification](api/live-verification.md) passes with a real account. Through the API, on a copy, it did on 2026-12-28 |
-| A person's speech through Deepgram (MS-D03-04)      | Project owner | English and Egyptian Arabic become text that can be edited. A synthetic voice worked, except that "الصواني" was heard as "الثواني"       |
-| WorkOS with both roles, and signing out (MS-D03-02) | Project owner | An owner, a baker, an account without a role, and a cancelled sign-in each end as described                                              |
-| Accounts for judges, and opening the address        | Project owner | A judge on another device can sign in: [why this is needed](submission.md#how-judges-get-in)                                             |
-| The contest entry                                   | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                                    |
-| Screen reader, real phone, Arabic wording           | A person      | No serious finding                                                                                                                       |
+| Left (task)                                            | Who can do it | Done when                                                                                        |
+| ------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------ |
+| Signing out, and an account without a role (MS-D03-02) | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in |
+| Accounts for judges, and opening the address           | Project owner | A judge on another device can sign in: [why this is needed](submission.md#accounts-for-judges)   |
+| The contest entry                                      | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027            |
+| Screen reader                                          | A person      | No serious finding                                                                               |
 
 ## Known limitations
 
 - **One organization for each server.** Memory also stores the organization, but orders and tasks are shared by everyone who can sign
   in. This is not isolation between tenants, so do not describe it as such.
 - **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
-- **Limits on the model** count [requests](contracts.md#limits), not tokens or money. Set a quota with each provider as well.
+- **Speech** sometimes hears a word wrong, so the text is shown before it is sent. `DEEPGRAM_KEYTERMS` would help, costs extra, and stays off by decision.
+- **Gemini's free quota is 500 requests a day** and 15 a minute, for the app and the AI area's evaluations together. It was used up on 2026-12-28, by an
+  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then every request is answered with "Try again", and
+  the records still work. One request of a person takes one to six of these, so the app's own [limit](contracts.md#limits) does not prevent it.
+  **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
 - **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
 - **The theme** is kept on the device, not with the person.
@@ -82,12 +89,12 @@ Everything here needs an account, a device, or a decision that no local check ca
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                                                         | Blocks                                                 | Who           |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------- |
-| When, and whether, the address is opened                                                         | The contest entry                                      | Project owner |
-| Whether to pay for `DEEPGRAM_KEYTERMS` ($0.0013 a minute), which corrected the Arabic word above | Better Arabic speech only                              | Project owner |
-| Whether Pinecone is worth building, with the [proposed split][split]                             | The optional search copy only. Memory works without it | Team          |
-| Who builds Box import and report export                                                          | Those features only                                    | Team          |
+| Decision                                                                                                  | Blocks                                                 | Who           |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------- |
+| When, and whether, the address is opened                                                                  | The contest entry                                      | Project owner |
+| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends | Being reachable for the judges                         | Project owner |
+| Whether Pinecone is worth building, with the [proposed split][split]                                      | The optional search copy only. Memory works without it | Team          |
+| Who builds Box import and report export                                                                   | Those features only                                    | Team          |
 
 [Contest rules](https://fly.io/hackmas/), read on 2026-12-27: the entry must be an agent that runs on Fly.io Sprites and uses
 at least one connector. The Gemini connector meets this once this `main` runs there.
