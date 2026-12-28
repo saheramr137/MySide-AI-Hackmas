@@ -27,6 +27,7 @@ one dataset, and ends after 24 hours. A choice works once, and only while the ve
 
 ## Rules for imported files
 
+- Only an owner with a real account can import. Nobody in a visitor's demonstration can, in either role.
 - UTF-8 only, up to 1 MB, 5,000 rows and 50 columns. A line with more or fewer cells is refused, and never repaired.
 - Every column is `personal` until its owner says otherwise. Personal columns are never shared with others, also if the dataset is.
 - Cells are text. A formula is kept as it is written, and is marked. Nothing here writes a file that a spreadsheet would open.

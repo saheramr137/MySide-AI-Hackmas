@@ -23,8 +23,11 @@ const KEEP_MS = 30 * 60 * 1000;
 const SAMPLES = 3;
 const SAMPLE_LENGTH = 80;
 
-/** Only this role manages data. There is no route that writes a dataset in any other way. */
-export const canImport = ({ role }: MeResponse) => role === "owner";
+/**
+ * Only an owner with a real account manages data. A visitor's demonstration has an owner too, who could be anybody.
+ * There is no route that writes a dataset in any other way.
+ */
+export const canImport = ({ role, demo }: MeResponse) => role === "owner" && !demo;
 export function assertCanImport(person: MeResponse): void {
   if (!canImport(person)) throw new HttpError("FORBIDDEN", "Your account cannot import data");
 }
