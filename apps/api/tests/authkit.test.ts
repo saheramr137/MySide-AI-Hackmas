@@ -91,6 +91,15 @@ function browser(target = server) {
     },
   };
 }
+/**
+ * What a text reveals of the secrets that WorkOS handed out: a whole value, a part of a token, or any token by its form. Looking
+ * only for "eyJ", with which tokens begin, also finds those letters by chance in what is encrypted.
+ */
+function revealed(text: string): string[] {
+  const parts = workos.issued.flatMap((secret) => [secret, ...secret.split(/[./]/)]);
+  const tokens = text.match(/eyJ[\w-]+\.eyJ[\w-]+/g) ?? [];
+  return [...new Set(parts)].filter((part) => text.includes(part)).concat(tokens);
+}
 /** Every failure leads back to the app, in the same way and without any detail. */
 const FAILED = { status: 302, location: "/orders?signin=failed" };
 const DENIED = { status: 302, location: "/orders?signin=denied" };
@@ -133,7 +142,28 @@ describe("signing in", () => {
       server.db.prepare("SELECT * FROM provider_sessions").all(),
     ]);
     expect(stored).not.toContain(person.cookies.get(SESSION));
-    expect(stored).not.toMatch(/eyJ|session_/);
+    expect(workos.issued).toHaveLength(3);
+    expect(revealed(stored)).toEqual([]);
+    expect(stored).not.toContain("session_");
+    // It is encrypted, and not only written in another way.
+    const { session } = server.db.prepare("SELECT session FROM provider_sessions").get() as {
+      session: string;
+    };
+    expect(session).toMatch(/^Fe26\.2\*/);
+    for (const part of session.split(/[*~]/)) {
+      expect(revealed(Buffer.from(part, "base64url").toString("latin1"))).toEqual([]);
+    }
+  });
+
+  test("the search for stored tokens finds each kind, and nothing in random text", async () => {
+    await browser().signIn(layla);
+    const [sessionId = "", accessToken = "", refreshToken = ""] = workos.issued;
+    const [, claims = "", signature = ""] = accessToken.split(".");
+    for (const secret of [sessionId, accessToken, refreshToken, claims, signature]) {
+      expect(revealed(`{"session":"${secret}"}`)).toContain(secret);
+    }
+    expect(revealed("eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.")).toHaveLength(1);
+    expect(revealed("Fe26.2*1*9f*kQeyJx7_session*tR-eyJ0*")).toEqual([]);
   });
 
   test("a callback works once, and only in the browser that began it", async () => {

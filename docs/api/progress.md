@@ -1,6 +1,6 @@
 # API and integrations progress
 
-**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `d112e3f` runs on the
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `afd7fff` runs on the
 private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
 | Task      | Status      | What is left                                                                                         |
@@ -34,7 +34,7 @@ Not tested: a real model through these routes, and anything on the Sprite.
 | AI model               | Working through the Sprites connector, with memory                                 |
 | WorkOS                 | Working with a staging account, for both roles                                     |
 | Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic |
-| Sprites and connectors | `d112e3f` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
+| Sprites and connectors | `afd7fff` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
 | Pinecone, Box, reports | Absent. [Who builds them](../team-workflow.md#pinecone)                            |
 
 ## Final backend review
@@ -52,6 +52,32 @@ Accepted, and recorded: one organization for each server; a session ended in Wor
 access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
 
 ## Deployed version
+
+2026-12-28, 15:08 UTC, `afd7fff` on the private Sprite `myside-api`, from `d112e3f`. CI had passed on this commit. New is the urgent order that arrives, with its warning (#44).
+
+| Part                                                               | Result                                                                                                                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real accounts, sessions, orders, tasks, views, memory, preferences | Every table identical before, after, and after all rehearsals. Version 6, integrity check passed, no broken reference                           |
+| Away                                                               | 1.25 s. The running process is the new one, in `~/myside`, at `afd7fff`                                                                         |
+| Way back                                                           | `d112e3f` started on the Sprite with a copy of the new backup, beside the new version, and answered. Its directory and checkpoint `v9` are kept |
+| From outside                                                       | 302 to the sign-in of Fly.io, also for `/api/health`                                                                                            |
+
+**The demonstration of 110 seconds** on this version, twice from start to end: two tabs of Chromium, 1100 pixels wide, through a private tunnel, with the real Gemini and Deepgram and a new demonstration for each. A program clicked and typed, and a synthetic
+voice spoke. All eight steps passed both times, without an error in the browser:
+
+| Step                                                                                                       | Took          | Of   |
+| ---------------------------------------------------------------------------------------------------------- | ------------- | ---- |
+| "Only show full trays of seven", spoken. The text was right each time. Previewed with 14 of 14, and kept   | 8.1 and 9.6 s | 18 s |
+| The owner lets the order arrive. The baker, who did nothing, is told: 3 cookies for Layla are out of sight | 4.2 and 4.4 s | 18 s |
+| The view stays as it was until "Use the safer version" is chosen. Then 17 of 17, and the warning is gone   | 2.8 s         | 12 s |
+| Tray 1 baked. The owner sees 4 of 4 for Sarah, still in the owner's own table                              | 1.8 and 2.1 s | 14 s |
+| "I always prefer cards", remembered, seen in the settings, and forgotten                                   | 3.1 s         | 18 s |
+| "اعرضلي المهام كروت والمستعجل الأول"                                                                       | 14.6 and 4 s  | 12 s |
+
+The slow one was a request to Gemini that failed and was repeated by the app: 13.5 s instead of 3. Two shorter runs before these stopped at a mistake in the program that clicked, after the same first steps had passed. Afterwards all four
+demonstrations were ended, and their files are gone.
+
+Before that, `d112e3f`:
 
 2026-12-28, `d112e3f` on the private Sprite `myside-api`, from `d75d408`. CI had passed on this commit. Only the limit for each address is new, and `CLIENT_ADDRESS_HEADER` is set.
 

@@ -1,7 +1,7 @@
 # Integration plan
 
 What exists, where, and what is left. **Read this before writing code.** The complete product is on `main`. No other branch
-holds work that `main` lacks.
+holds work that `main` lacks, except the open pull requests below.
 
 - The copy on `main` is the one that counts. On any other branch: `git fetch`, then
   `git show origin/main:docs/INTEGRATION.md`.
@@ -11,6 +11,9 @@ holds work that `main` lacks.
 Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
+
+**Open: #51** (API), tests only: a check for stored tokens that failed by chance. **Open: #52** (API): orders are only received in a transaction, the approved rules for imports, and the plan for Box. Both need the
+project owner's approval to be merged. The drafts #47 to #49 are the [datasets](#decisions-the-team-must-make).
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
@@ -41,7 +44,7 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
 | #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
 | #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                          |
-| #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders. **Not deployed**   |
+| #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -71,7 +74,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` at `d112e3f`, which has everything up to #46: [what was checked](api/progress.md#deployed-version).
+The app runs on the private Sprite `myside-api` at `afd7fff`, which has everything up to #44: [what was checked](api/progress.md#deployed-version).
 
 What needs an account, a device or a decision is in one list, the [release checklist](submission.md#release-checklist).
 
@@ -100,7 +103,7 @@ What needs an account, a device or a decision is in one list, the [release check
 | 2     | Box                   | API          | The Box connector, which the project owner authorizes, and a proposal that follows the [agreed rules for importing orders](contracts.md#importing-orders)                                                |
 | 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and #39 does not change it. The datasets have a step 7 on their branch. The first of datasets, Box and Pinecone to be merged takes 7, and the next ones follow. Whoever merges
+**Database versions.** `main` has version 6, and #39 does not change it. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
