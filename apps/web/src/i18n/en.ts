@@ -1,3 +1,4 @@
+import { datasetsEn } from "./datasets";
 import { exchangeEn } from "./exchange";
 
 type Format = (value: number) => string;
@@ -8,6 +9,7 @@ const minutes = count("minute", "minutes");
 
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
+  data: datasetsEn,
   exchange: exchangeEn,
   nav: { label: "Workspaces" },
   session: {

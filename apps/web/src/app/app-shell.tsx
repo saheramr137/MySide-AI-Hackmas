@@ -1,9 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
-import { ListChecks, Settings, ShoppingBag, type LucideIcon } from "lucide-react";
+import { ListChecks, Settings, ShoppingBag, Table2, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NavLink } from "react-router";
 import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
+import { datasetsQuery } from "@/features/datasets/queries";
 import { DemoBar } from "@/features/demo/demo-bar";
 import { useLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
@@ -28,6 +30,8 @@ interface AppShellProps {
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
   const language = useLanguage();
+  // Nobody is led to questions that this server cannot answer.
+  const canAskAboutData = useQuery(datasetsQuery).data?.canAsk === true;
   return (
     <div className="mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
@@ -44,6 +48,11 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
             <WorkspaceLink to="/tasks" icon={ListChecks}>
               {t.tasks.label}
             </WorkspaceLink>
+            {canAskAboutData && (
+              <WorkspaceLink to="/data" icon={Table2}>
+                {t.data.label}
+              </WorkspaceLink>
+            )}
           </nav>
         </div>
         <div className="flex lg:flex-col lg:gap-1">
