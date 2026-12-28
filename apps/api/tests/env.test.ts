@@ -104,3 +104,36 @@ test("words to listen for are a short list, and unset by default", () => {
   const tooMany = Array.from({ length: 51 }, () => "tray").join();
   expect(() => loadEnv({ DEEPGRAM_KEYTERMS: tooMany })).toThrow(/: DEEPGRAM_KEYTERMS$/);
 });
+
+test("Box needs real sign-in, a private address and folders of its own", () => {
+  const BOX = {
+    BOX_CONNECTOR_URL: "http://sprite.internal/v1/gateway/box/conn_1/2.0",
+    BOX_ORDERS_FOLDER_ID: "7001",
+  };
+  const load = (more: Partial<Record<string, string>>) => loadEnv({ ...SIGN_IN, ...BOX, ...more });
+  expect(loadEnv(SIGN_IN).box).toBeNull();
+  expect(load({ BOX_REPORTS_FOLDER_ID: "" }).box).toEqual(BOX);
+  const reports = {
+    BOX_UPLOAD_CONNECTOR_URL: "https://upload.example/api/2.0",
+    BOX_REPORTS_FOLDER_ID: "7002",
+  };
+  expect(load(reports).box).toEqual({ ...BOX, ...reports });
+
+  expect(() => loadEnv(BOX)).toThrow("Box needs sign-in");
+  for (const wrong of [
+    { BOX_CONNECTOR_URL: "" },
+    { BOX_CONNECTOR_URL: "http://api.box.com/2.0" },
+    { BOX_CONNECTOR_URL: "https://user:secret@api.box.com/2.0" },
+    { BOX_ORDERS_FOLDER_ID: "" },
+    // The folder that holds everything.
+    { BOX_ORDERS_FOLDER_ID: "0" },
+    { BOX_ORDERS_FOLDER_ID: "../users" },
+    { BOX_REPORTS_FOLDER_ID: "7002" },
+    { ...reports, BOX_REPORTS_FOLDER_ID: "7001" },
+    { ...reports, BOX_REPORTS_FOLDER_ID: "" },
+  ]) {
+    const attempt = () => load(wrong);
+    expect(attempt, JSON.stringify(wrong)).toThrow(/^Invalid environment variables: BOX_/);
+    expect(attempt).not.toThrow(/secret/);
+  }
+});

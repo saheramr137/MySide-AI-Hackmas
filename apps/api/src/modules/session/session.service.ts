@@ -13,6 +13,8 @@ export interface Access {
   /** Lets anyone use a demo account without a password. */
   demoSignIn: boolean;
   identity?: IdentityProvider | undefined;
+  /** Whether a file service is connected. Orders can then be brought in by owners whom `identity` has signed in. */
+  exchangesOrders?: boolean;
 }
 
 const PERMISSIONS: Record<MeResponse["role"], Permission[]> = {
@@ -91,9 +93,10 @@ function findSession(db: Database, token: string): SessionRow | undefined {
 /** The person a token belongs to, if this server still accepts the way in which they signed in. */
 export async function findPerson(
   db: Database,
-  { demoSignIn, identity: provider }: Access,
+  access: Access,
   token: string,
 ): Promise<MeResponse | undefined> {
+  const { demoSignIn, identity: provider } = access;
   const row = findSession(db, token);
   if (!row) return undefined;
   if (row.providerSession === null) return demoSignIn ? toPerson(row) : undefined;
@@ -115,7 +118,10 @@ export async function findPerson(
       );
     });
   }
-  return toPerson(identity);
+  const person = toPerson(identity);
+  // Never in `toPerson`: demo accounts and visitors are owners too, and anyone can be one of those.
+  if (access.exchangesOrders && person.role === "owner") person.permissions.push("orders.exchange");
+  return person;
 }
 
 const deleteSession = (db: Database, token: string) =>

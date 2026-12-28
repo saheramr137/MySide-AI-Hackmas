@@ -12,8 +12,8 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #51** (API), tests only: a check for stored tokens that failed by chance. **Open: #52** (API): orders are only received in a transaction, the approved rules for imports, and the plan for Box. Both need the
-project owner's approval to be merged. The drafts #47 to #49 are the [datasets](#decisions-the-team-must-make).
+**Open: #54** (API), tests only: sign-in tests that failed by chance. **Open: #55** (API and Web): a reset never deletes imported orders. **Open, on top of #55: #56, [Box](api/box.md)** (API and Web),
+from the branch `feature/ms-d03-05-box-import`. It is off without its settings, and no real Box account has been used. All need the project owner's approval to be merged. The drafts #47 to #49 are the [datasets](#decisions-the-team-must-make).
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
@@ -40,6 +40,9 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
 | #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
 | #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                          |
+| #51 (squashed)       | A check for stored tokens that no longer fails by chance                                                                            |
+| #52 (squashed)       | Orders are only received in a transaction, and the approved rules for imports                                                       |
+| #53 (squashed)       | What was deployed as `afd7fff`, and the rehearsed demonstration                                                                     |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
@@ -66,7 +69,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Design system, renderer, workspace, agent panel, memory, settings, landing | `apps/web`                                                             |
 | Steps for a Sprite, and the pipeline (off, never run)                      | `docs/api/{deployment,pipeline}.md`, `apps/api/deploy`                 |
 
-**Not implemented:** Pinecone, Box and report export. No contest rule needs them, and the product must not claim them.
+**Not implemented:** Pinecone. **Not on `main` and never tried with the real service:** Box and the export of reports. No contest rule needs them, and the product must not claim them.
 
 ## What is left
 
@@ -96,14 +99,14 @@ What needs an account, a device or a decision is in one list, the [release check
 | Order | What                  | Area         | Needs                                                                                                                                                                                                    |
 | ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | #39: the agent, above | AI           | The correction above, its live tests, and the project owner                                                                                                                                              |
-| 2     | Box                   | API          | The Box connector, which the project owner authorizes, and a proposal that follows the [agreed rules for importing orders](contracts.md#importing-orders)                                                |
+| 2     | Box                   | API          | Merging its pull request, a Box account only for MySide, and the [steps to connect it](api/box.md#connecting-the-account)                                                                                |
 | 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and #39 does not change it. The plan for Box in #52 needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
+**Database versions.** `main` has version 6, and #39 does not change it. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
-merge `main` often. On 2026-12-28 neither connector was set up, and no branch for Box or Pinecone had been pushed.
+merge `main` often. On 2026-12-28 neither connector was set up, and no branch for Pinecone had been pushed.
 
 ## Decisions the team must make
 

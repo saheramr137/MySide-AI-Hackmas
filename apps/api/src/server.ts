@@ -5,6 +5,7 @@ import { allowsDemoSignIn, loadEnv } from "./config/env.js";
 import { openDatabase } from "./infrastructure/database.js";
 import { openOperations } from "./infrastructure/operations.js";
 import { stopServer } from "./infrastructure/stop.js";
+import { box } from "./integrations/box/box.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
 import { authKit } from "./integrations/workos/authkit.js";
@@ -90,6 +91,15 @@ const visitors =
       })
     : undefined;
 
+const files =
+  env.box &&
+  box({
+    baseUrl: env.box.BOX_CONNECTOR_URL,
+    ordersFolder: env.box.BOX_ORDERS_FOLDER_ID,
+    uploadUrl: env.box.BOX_UPLOAD_CONNECTOR_URL,
+    reportsFolder: env.box.BOX_REPORTS_FOLDER_ID,
+  });
+
 const app = createApp({
   db,
   demoSignIn,
@@ -101,6 +111,7 @@ const app = createApp({
   dailyLimit: env.DAILY_REQUEST_LIMIT,
   preferences: sqlitePreferences(db),
   visitors,
+  files: files ?? undefined,
   webDistDir,
 });
 const server = app.listen(PORT, HOST, (error) => {
