@@ -214,6 +214,12 @@ describe("importing", () => {
     ["the same name twice", [0, 1].map((index) => ({ index, name: index ? "ＮＡＭＥ" : "name" }))],
     ["the same column twice", ["a", "b"].map((name) => ({ index: 0, name }))],
     ["a column that is not there", [{ index: 9, name: "a" }]],
+    // The file has three columns, and the contract cannot know that.
+    ["the column after the last one", [2, 3].map((index) => ({ index, name: `c${index}` }))],
+    [
+      "names that differ in an invisible letter",
+      ["a", "a\u200b"].map((name, index) => ({ index, name })),
+    ],
     ["an invisible name", [{ index: 0, name: "\u200b" }]],
   ])("refuses %s, and keeps the file for a correction", async (_what, columns) => {
     const { owner } = await start();
@@ -223,6 +229,7 @@ describe("importing", () => {
     });
     expect(wrong.status).toBe(400);
     expect(server.db.prepare("SELECT count(*) AS n FROM dataset_imports").get()).toEqual({ n: 1 });
+    expect(ids((await owner.get("/api/datasets")).body)).toHaveLength(EXAMPLES.length);
   });
 
   test("refuses other files, too much data and policies from the browser", async () => {

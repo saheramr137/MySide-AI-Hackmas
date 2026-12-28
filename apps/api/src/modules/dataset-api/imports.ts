@@ -5,13 +5,14 @@ import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { DatasetAnalysis, Interpretation, StoredDataset } from "./analysis.js";
 import {
+  columnNameKey,
   DatasetSummarySchema,
   type ConfirmImportRequest,
   type DatasetSummary,
   type ImportPreview,
   type ColumnReading,
 } from "@myside/contracts";
-import { cleanName, isFormula, readCsv, sameName, type CsvTable } from "./csv.js";
+import { cleanName, isFormula, readCsv, type CsvTable } from "./csv.js";
 import { addVersion, openDataset, personFor } from "./store.js";
 
 /*
@@ -132,7 +133,7 @@ export function confirmImport(
     if (
       !chosen.every(({ index, name }) => index < table.columns.length && name !== "") ||
       !isUnique(chosen.map(({ index }) => index)) ||
-      !isUnique(chosen.map(({ name }) => sameName(name)))
+      !isUnique(chosen.map(({ name }) => columnNameKey(name)))
     ) {
       throw new HttpError("BAD_REQUEST", "Each column needs a name of its own");
     }
