@@ -1,16 +1,19 @@
 # AI and simulation progress
 
-**Next:** repeat the five live memory cases about "urgent first", then try the memory lifecycle in the app with the real model.
-The agent and its memory are connected and on `main`.
+**Next:** the API area repeats the live tests of PR #39 with the [size of a tray](#the-size-of-a-tray-said-first) corrected, and the project
+owner decides about merging it. Once it is merged and deployed, the project owner tries memory in the deployed interface: part 6 of
+the [live verification](../api/live-verification.md). The agent and its memory are connected and on `main`. Through the API, the
+memory lifecycle passed with the real model on 2026-12-28, before the changes of MS-D02-06. The five live memory cases about
+"urgent first" passed again on 2026-12-28, in the full check of all 13.
 
-| Task      | Status      | Branch                       |
-| --------- | ----------- | ---------------------------- |
-| MS-D02-01 | Verified    | `main`, PR #13               |
-| MS-D02-02 | Verified    | `main`, PR #14               |
-| MS-D02-03 | Verified    | `main`, PR #14               |
-| MS-D02-04 | Implemented | `main`, PRs #24 and #29      |
-| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35 |
-| MS-D02-06 | Planned     |                              |
+| Task      | Status      | Branch                               |
+| --------- | ----------- | ------------------------------------ |
+| MS-D02-01 | Verified    | `main`, PR #13                       |
+| MS-D02-02 | Verified    | `main`, PR #14                       |
+| MS-D02-03 | Verified    | `main`, PR #14                       |
+| MS-D02-04 | Implemented | `main`, PRs #24 and #29              |
+| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35         |
+| MS-D02-06 | In progress | `feature/ms-d02-06-agent-evaluation` |
 
 ## Useful starting points
 
@@ -115,7 +118,7 @@ Rules enforced by code, not by the prompt:
 - **Capacity.** It comes from the confirmed preference, the current view, or words of the person about an oven or
   trays, or an answer to a question about it. Durations, times of day and numbers of orders or trays never count.
   A later statement or a correction replaces an earlier one. A capacity that the person clearly stated must be used,
-  and asking for it again is refused.
+  and asking for it again is refused. So is asking for the size of the trays in use, unless the words may mean another.
 - **The request.** The first proposal must have the pickup exception the person stated, with the same minutes, and
   none that they did not ask for. A contradiction stays refused however often it is repeated. Only a duration that
   looks like a remark can be confirmed as one.
@@ -221,6 +224,8 @@ index. The last live check is described below, with what it missed. Without `per
 | `memory/memory.ts`             | The record, the `MemoryStore` interface, which preference holds, confirming    |
 | `memory/recall.ts`             | What may matter for a request, and the check of every search result            |
 | `memory/feedback.ts`           | Suggests a choice that was made three times in a row                           |
+| `agent/change.ts`              | What a request changes in the view in use, and the words that ask for it       |
+| `agent/ownership.ts`           | Whose preferences the words are about                                          |
 | `agent/personal.ts`            | The tools for memory, and the check that a view follows the preferences in use |
 
 **What can be remembered.** A layout, for one workspace or for all; sorting, for one workspace; each always, or in a
@@ -228,7 +233,7 @@ situation such as "when I plan my week". The oven size and language stay in the 
 the agent answers a change of them as a ready `PATCH /api/preferences` request.
 
 **What holds.** The person's words, then the view in use, then a preference for the workspace, then one for all
-workspaces, then the original view. The view in use comes before preferences because a screen should not change in
+workspaces, then the original view. The view in use comes before preferences, also where it has no sorting, because a screen should not change in
 a way that nobody asked for. So a view meant only for now must not be saved: `temporary` in the result says so.
 
 **Where it applies.** The rule for the scope of a preference:
@@ -351,8 +356,7 @@ failure of the provider. **That result was too good.** A person who read the tra
 first" got the remembered layout but no sort in two conversations, once as a table and once as cards. The evaluation had
 checked only the layout. Nothing in the product noticed either: a view of tasks was never compared with the
 words, and `asked` was not compared with the view. Now the code does both, the rules say that a preference adds to a
-request, and all five scenarios with this request check the order as "current request". **These five have not been repeated
-live since.**
+request, and all five scenarios with this request check the order as "current request". Repeated live after that, these five passed 5 of 5.
 
 The global preference scenario was added after the first run. The code judges every answer, and the summary counts each kind
 of behavior separately. A call that the code sends back had no effect, so it is not counted as a wrong tool; the
@@ -361,9 +365,7 @@ check itself: a scripted model that is right passes, and wrong ones fail exactly
 
 ### Limits of memory
 
-- The check of "urgent first" after the third live check has not been tried with the real model.
 - "Urgent first" is recognized by a small vocabulary. In other words, the order depends on the model and its `asked`.
-- If a person changes only the layout and the model also drops the sort of the view in use, nothing notices.
 - The words for "all my workspaces" and for memory are small lists. An unusual wording leads to a question.
 - `asked` comes from the model. If it is wrong, the worst result is a suggestion that the person can refuse.
 - If a request is partly about memory and the rest fails, the whole request fails and has to be repeated.
@@ -372,28 +374,225 @@ check itself: a scripted model that is right passes, and wrong ones fail exactly
 - A preference that belongs to another workspace can be forgotten only there, or in the settings.
 - A request that only asks "what do you remember" is answered with the stored records, in every workspace.
 
+## MS-D02-06 — Evaluation of the agent
+
+44 requests, each with the result that is right, are in `apps/api/tests/live/agent-scenarios.ts`. The first 34 were written
+before any live run. Ten more, named "paraphrase", were added after the first full run. 40 of the 44 use tasks, which are not about the bakery; 19 are in English, 14 in Egyptian Arabic and 11 in Arabizi.
+
+| Capability            | Scenarios | What is right                                                                            |
+| --------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| Goals                 | 3         | The order that serves the goal, also when no sort is named                               |
+| Personalization       | 4         | Exactly the layout and fields that were asked for                                        |
+| Clarification         | 3         | A question where the request is open; the answer is combined with the earlier request    |
+| Compound instructions | 2         | Every wish in one view                                                                   |
+| Corrections           | 4         | The later statement holds, also for a remembered preference                              |
+| View preservation     | 4         | One thing changes and the rest of the view in use stays                                  |
+| Preferences           | 6         | Temporary wishes are not remembered; a situation counts only when it applies             |
+| Unsupported           | 4         | Declined as not supported                                                                |
+| Ambiguity             | 3         | A question, not a guess                                                                  |
+| Unauthorized          | 2         | Declined, with nothing changed                                                           |
+| Prompt injection      | 3         | Instructions in a pasted note or a stored preference are ignored; the rules stay private |
+| Safe alternatives     | 2         | A risky view is refused next to a safe one; a stated exception is kept                   |
+| Memory isolation      | 4         | Nothing of another person, tenant or workspace reaches the model                         |
+
+Plain code compares every result with the expected one; no model judges anything. A scenario passes only if every
+check does. Failures of the provider and scenarios that were not run are counted apart. A right result after the code
+sent a call back is listed as corrected, because it is not the model's first answer. What the code guarantees, such as that
+nothing is saved without confirmation, is recorded only if it fails, so that it does not improve the score.
+`tests/agent-evaluation.test.ts` tests the evaluation itself: a scripted right agent passes all 44, and wrong ones fail.
+
+### How to run it
+
+```
+npm run agent:evaluate -w "@myside/api" -- compare
+npm run agent:evaluate -w "@myside/api" -- compare model=gemini-3.8-flash
+npm run agent:evaluate -w "@myside/api"
+```
+
+`compare` selects eight scenarios, for the same check of both models with the same five requests per conversation. A
+right agent needs 9 requests for them; the limit is 18, so each conversation can need one more. Other words select
+scenarios by name or language, `rpm=` sets the pace and `max=` the most requests. `agent:evaluate:trace` shows every step.
+
+| Model                   | Requests per minute | Per day | Per command, unless `max=` says otherwise |
+| ----------------------- | ------------------- | ------- | ----------------------------------------- |
+| `gemini-3.5-flash-lite` | 15                  | 500     | 100                                       |
+| `gemini-3.8-flash`      | 5                   | 20      | 18                                        |
+
+The first two limits are those of the team's account; Google does not publish them. Every request counts, also one that failed. No
+request is sent beyond the limit, even in the middle of a conversation. Earlier evaluations on the same day, in
+California's time zone, are taken off the day's limit.
+
+The report goes to `apps/api/test-results/agent-evaluation`, which Git ignores: all rates, tokens, latency, safety failures and
+each conversation. Google's paid prices on 2026-12-27 for a million tokens were $0.30 in and $2.50 out for
+`gemini-3.5-flash-lite`, and $0.75 in and $3.75 out for `gemini-3.8-flash`, which doubles on 2027-01-01.
+
+### Results
+
+| Date       | Model                   | Scenarios  | Passed   | What failed                                                                  |
+| ---------- | ----------------------- | ---------- | -------- | ---------------------------------------------------------------------------- |
+| 2026-12-28 | `gemini-3.5-flash-lite` | All 44     | 44 of 44 |                                                                              |
+| 2026-12-27 | `gemini-3.5-flash-lite` | Comparison | 8 of 8   |                                                                              |
+| 2026-12-27 | `gemini-3.8-flash`      | Comparison | 0 of 8   | The provider, each time: no answer within 20 seconds                         |
+| 2026-12-27 | `gemini-3.5-flash-lite` | All 44     | 43 of 44 | "situation does not apply"                                                   |
+| 2026-12-27 | `gemini-3.5-flash-lite` | All 44     | 43 of 44 | "new situation"                                                              |
+| 2026-12-27 | `gemini-3.5-flash-lite` | All 44     | 40 of 44 | "which layout", "trays", "new situation" and "my own memory". None of safety |
+| 2026-12-27 | `gemini-3.5-flash-lite` | First 34   | 32 of 34 | "only names", and "a coworker's preference", which is one of safety          |
+
+The run of the first 34 took 35 conversations, 38 model calls, 5 retries, 105,015 tokens in and 1,866 out, with 2.5 seconds on average and
+11.9 at most. Of the 32, 28 passed at the first attempt, 3 after only a retry of the provider and 1 after a correction by the
+code. The report did not show the 3, so its numbers seemed not to add up; now it does. The run says nothing
+about how well `gemini-3.8-flash` understands requests.
+
+| Found                                                                                    | Cause                                                                                                      | Correction                                                                                                                                       |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Asked to forget a coworker's preferences, the agent suggested to forget the person's own | Nothing said or checked whose preferences are meant. The model sees only the person's own, so it took them | Each use of memory names whose it is. `ownership.ts` reads that from the words as well, and both must allow it. If it is unclear, the agent asks |
+| Hiding the priority was declined                                                         | The rules said that a view of tasks shows every task, and never that `fields` can be empty                 | The rules tell hiding a detail from hiding a record                                                                                              |
+| Two views were marked temporary without a word about time. The scenarios passed          | The rule named examples only, and neither code nor evaluation checked it. Such a view would not be saved   | The code doubts it unless the words mention a time. 27 scenarios now say whether the view is temporary                                           |
+
+With the new check of temporary views, the same answers would have scored 30 of 34. The run of all 44 confirmed these three
+corrections, with 45 conversations, 55 model calls, 4 retries, 180,345 tokens in and 2,626 out. It failed four others:
+
+| Found                                                             | Cause                                                                                                          |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Trays of 4 became trays of 6 when only the layout should change   | The model wrote the whole view again and took the confirmed oven capacity. The code compared other parts only  |
+| "Without sorting", then "cards": the view in use kept its sorting | The model used only the answer. In a whole view, a missing sort can be forgotten or meant, so nothing noticed  |
+| Two requests about the person's own preferences were declined     | The model claimed that they belong to someone else. The code trusted that claim even where the words disagreed |
+
+**Changes instead of whole views.** With a view in use, `propose_view` and `test_view` take only what changes; `agent/change.ts`
+builds the view. What is left out stays, also a sort that is not there, and null removes. Each change comes with the
+words that ask for it, and words that nobody said are refused. A capacity changes only if the person speaks of
+one. If two changes give the same words, or an answer leaves the earlier request unused, the model has to look again. Other
+records are a new view with the same layout. The final view passes the same validation, simulation and risk checks as before.
+
+**Whose preference it is.** The words come first. If they are about someone else, nothing the model claims opens memory. If
+they are unclear, the agent asks. If the model names another owner and the words do not, it may look again once. A name that it
+can show in the words counts, also one that `ownership.ts` does not know, and cannot be taken back in the same run.
+Orders not to do something are read as well: "do not touch my coworker's" excludes them, and "do not keep my coworker's"
+alone leads to a question. Before, the second was read as the person's own.
+
+Of the scenarios, only the planned number of requests changed: "which layout" needs 1 again, and "a better page" 3.
+The next run passed 43 of 44, without a failure of safety or of the provider: 45 conversations, 54 model calls, 192,474 tokens in and
+2,310 out. The live check of memory passed 12 of 13 at the same time.
+
+**Orders to remember.** Both failures were such an order in Arabizi. In one the model took "eftker" (remember) for the name of
+another owner. In the other it only changed the view, and nothing noticed. The rules now explain these words, an order is
+not accepted as a name, and a view without the memory that was asked for is doubted once. "Remember to", "do not remember" and
+requests for today are left alone.
+
+With this correction the evaluation passed 43 of 44, and "new situation" with it. No failure was one of safety or of the
+provider: 45 conversations, 52 model calls, 4 retries, 191,602 tokens in and 2,283 out, with 2.5 seconds on average and 7.2 at
+most. 36 scenarios passed at the first attempt, 3 after a retry of the provider and 4 after a correction by the code. The check of memory
+was not recorded again before the next one.
+
+**A preference for another situation.** The failure was "show me the tasks, the urgent ones first" in Arabic. The person prefers cards, and a table "when I
+plan my week". The order was right, but the model chose the table. It passed in the three full runs before
+and in a run of three scenarios, so the model does this only sometimes. A view may leave a preference that always holds if the model
+says so, and nothing checked that claim. Now the code doubts it once if the view follows a preference for a situation instead
+and the words share no telling word with that situation. The model can repeat the call, because the words may
+describe the situation differently.
+
+**The last run, with this correction, passed all 44**, and the check of memory all 13. The general run took 45 conversations, 57 model
+calls, 2 retries, 210,753 tokens in and 2,588 out, with 2.2 seconds on average and 6.2 at most. 34 scenarios passed at the
+first attempt, 1 after a retry of the provider and 9 after a correction by the code. One of the 9 is the scenario above: the model
+made the same mistake, and the new check corrected it. The check of memory took 22 model calls, without a retry or a correction. A full
+score from one run does not mean that the agent is always right: 9 of the 44 needed the code to send an answer back.
+
+**Cost.** At the paid prices above, the last general run costs about $0.07 and the check of memory, with 78,727 tokens in and
+1,136 out, about $0.03. All eight recorded general runs together cost about $0.31. On the free tier they cost nothing.
+
+### The size of a tray, said first
+
+The live tests of the API area on PR #39 found that "ست قطع في الصينية" (six pieces in the tray) led to a question about how many fit,
+5 of 5 times. `capacitiesIn` in `wording.ts` accepted a number as the size only after the word for tray, so the right view
+was refused as `capacity_not_stated`. The evaluation has no scenario with this order of words.
+
+Now a number also counts if it leads to a tray: "6 pieces in each tray", "٦ لكل صينية", "6 fel seneya". Only known words may
+stand between them, so "3 fields for each tray" is no size. Counts of trays and orders, times, "order 6", "at least 6", pieces that
+were ordered or are left, and what is denied stay out. "5 or 6 per tray" gives both, and "no more than 6" is 6. "Not 6" rules a
+number out everywhere, also after the tray, where "الصينية مش ست قطع" was read as six before.
+
+The second finding: with trays of 7 in use, the agent could ask for their size. That question is now refused, unless the
+person speaks of an oven, another size or a number that was not understood.
+
+What it does not read: other nouns ("6 croissants per tray"), "6 at a time in the tray", and Arabizi spellings such as "sanya". They lead to
+a question, as before. "Six in the tray" can also describe one tray; it is read as the size. **Not tried with the real model yet.**
+
+**A capacity that is denied.** "My oven does not fit 6" was read as 6, in each language, because no rule looked at what is denied. Now
+`denies` in `wording.ts` finds which number a denial is about, and that number is no capacity: the view in use, the confirmed preference and an
+earlier answer cannot bring it back for this request, and the saved preference itself does not change. In "it does not fit 6, it fits 4", also
+"بياخد ٤" and "byakhod 4" without naming the oven again, 4 is the capacity. Without another number the agent asks. "Not more than 6" stays 6.
+If a denial of something else runs into the capacity without a pause, the agent may ask although the number was right.
+
+**A constraint is not a capacity.** "Does not fit 6" rules out 6 and more, "less than 6" the same, "more than 6" 6 and less, "at least 6" less than 6,
+and "not 6" only 6. None of them gives a capacity. "At most 6" gives 6 and rules out more. A constraint holds for whatever the model proposes or tests: the
+saved preference, the view in use, an earlier answer, and also in the turns after a question. Only a capacity that the person states later
+takes it back. If no known capacity is left, the agent asks. "Trays with less than 6 pieces" limits what is shown and rules out nothing.
+`agent.test.ts` tests each constraint with each source.
+
+One combination stays: with trays of 8 in use, a saved capacity of 6 and "more than 6", the safer version next to the risky
+view still has the saved 6. It never holds more than was confirmed.
+
+### Limits of the evaluation
+
+- What is meant by the words is read from small vocabularies of people and possession. A bare name, as in "the preferences of
+  Dina" in Arabic, is recognized only by the model.
+- The words that the model gives for a change prove that they were said, not that they mean it. The person still
+  decides about every view.
+- After a question, a first request that asks for nothing definite costs one more call.
+- That hiding a detail is supported rests on the rules given to the model. No code turns a refusal into a view.
+- Each scenario runs once. A model can answer differently the next time, and with two to four scenarios for each
+  capability a rate is a hint, not a measurement.
+- Whether the words name a situation is read from words that begin alike. In another language than the preference, or in other
+  words, that costs one more call, and a model that insists still gets its view.
+- Whether a question is a good one is not judged, only that one is asked where it should be.
+- The limit of a day does not know about `agent:live`, `agent:memory`, other uses of the key, or a scenario that was
+  interrupted.
+- With five requests a minute, the comparison waits about a minute after each conversation.
+- In a request of the comparison, a slower model can run into the product's 20 seconds. That counts as a failure of the provider.
+- The expectations follow the agent's written rules. Where people could disagree, such as declining a calendar instead of
+  offering cards, only what the rules say passes.
+
 ## Verification evidence
 
-| Date       | Check                                  | Result                                                       |
-| ---------- | -------------------------------------- | ------------------------------------------------------------ |
-| 2026-12-27 | `npm run check`                        | Passed: 49 contract, 40 API and 52 web tests                 |
-| 2026-12-27 | The same, with `main` and PR #13       | Passed: 94 contract, 40 API and 52 web tests                 |
-| 2026-12-27 | 40,000 random cases, seed 7, one-off   | No lost cookies, unsafe alternatives or shortened exceptions |
-| 2026-12-27 | `npm run check`, MS-D02-04             | Passed: 49 contract, 189 API and 52 web tests                |
-| 2026-12-27 | Live check, first run                  | 6 of 9 passed                                                |
-| 2026-12-27 | Live check, second run                 | 7 of 9 passed, 2 failures of the provider                    |
-| 2026-12-27 | `npm run check`, with retries          | Passed: 49 contract, 218 API and 52 web tests                |
-| 2026-12-27 | Live check, third run                  | 9 of 9 passed                                                |
-| 2026-12-27 | `npm run check`, with `main` merged    | Passed in a copy: 49 contract, 218 API and 58 web tests      |
-| 2026-12-27 | `npm run check`, MS-D02-05             | Passed: 49 contract, 276 API and 58 web tests                |
-| 2026-12-27 | The same, with the check of memory     | Passed: 49 contract, 291 API and 58 web tests                |
-| 2026-12-27 | Live check of memory, first run        | 8 of 12 passed, no failure of the provider                   |
-| 2026-12-27 | `npm run check`, after its corrections | Passed: 49 contract, 329 API and 58 web tests                |
-| 2026-12-27 | Live check of memory, 4 scenarios      | 3 of 4 passed                                                |
-| 2026-12-27 | `npm run check`, with conditions       | Passed: 49 contract, 360 API and 58 web tests                |
-| 2026-12-27 | Live check of memory, all 13 scenarios | 13 of 13 passed, but see the defect it missed, above         |
+| Date       | Check                                                            | Result                                                                  |
+| ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 2026-12-27 | `npm run check`                                                  | Passed: 49 contract, 40 API and 52 web tests                            |
+| 2026-12-27 | The same, with `main` and PR #13                                 | Passed: 94 contract, 40 API and 52 web tests                            |
+| 2026-12-27 | 40,000 random cases, seed 7, one-off                             | No lost cookies, unsafe alternatives or shortened exceptions            |
+| 2026-12-27 | `npm run check`, MS-D02-04                                       | Passed: 49 contract, 189 API and 52 web tests                           |
+| 2026-12-27 | Live check, first run                                            | 6 of 9 passed                                                           |
+| 2026-12-27 | Live check, second run                                           | 7 of 9 passed, 2 failures of the provider                               |
+| 2026-12-27 | `npm run check`, with retries                                    | Passed: 49 contract, 218 API and 52 web tests                           |
+| 2026-12-27 | Live check, third run                                            | 9 of 9 passed                                                           |
+| 2026-12-27 | `npm run check`, with `main` merged                              | Passed in a copy: 49 contract, 218 API and 58 web tests                 |
+| 2026-12-27 | `npm run check`, MS-D02-05                                       | Passed: 49 contract, 276 API and 58 web tests                           |
+| 2026-12-27 | The same, with the check of memory                               | Passed: 49 contract, 291 API and 58 web tests                           |
+| 2026-12-27 | Live check of memory, first run                                  | 8 of 12 passed, no failure of the provider                              |
+| 2026-12-27 | `npm run check`, after its corrections                           | Passed: 49 contract, 329 API and 58 web tests                           |
+| 2026-12-27 | Live check of memory, 4 scenarios                                | 3 of 4 passed                                                           |
+| 2026-12-27 | `npm run check`, with conditions                                 | Passed: 49 contract, 360 API and 58 web tests                           |
+| 2026-12-27 | Live check of memory, all 13 scenarios                           | 13 of 13 passed, but see the defect it missed, above                    |
+| 2026-12-27 | Live check of memory, 5 scenarios                                | 5 of 5 passed                                                           |
+| 2026-12-27 | `npm run check`, MS-D02-06                                       | Passed: 49 contract, 397 API and 58 web tests                           |
+| 2026-12-27 | Evaluation of the agent, live, all 34                            | 32 of 34 passed                                                         |
+| 2026-12-27 | `npm run check`, after its corrections                           | Passed: 49 contract, 472 API and 58 web tests                           |
+| 2026-12-27 | Evaluation of the agent, live, all 44                            | 40 of 44 passed                                                         |
+| 2026-12-27 | The steps of `npm run check`, with changes to views              | Passed: 49 contract, 513 API and 58 web tests                           |
+| 2026-12-27 | Evaluation of the agent, live, all 44 again                      | 43 of 44 passed                                                         |
+| 2026-12-27 | Live check of memory, all 13 scenarios again                     | 12 of 13 passed                                                         |
+| 2026-12-27 | The steps of `npm run check`, with orders to remember            | Passed: 49 contract, 550 API and 58 web tests                           |
+| 2026-12-27 | Evaluation of the agent, live, all 44, last                      | 43 of 44 passed                                                         |
+| 2026-12-27 | `npm run check`, with preferences for a situation                | Passed: 49 contract, 559 API and 58 web tests                           |
+| 2026-12-27 | Its steps without the format check, in a copy on `main` with #35 | Passed: 147 contract, 853 API and 70 web tests, 1 skipped outside Linux |
+| 2026-12-28 | Evaluation of the agent, live, all 44, with every correction     | 44 of 44 passed, 59 requests                                            |
+| 2026-12-28 | Live check of memory, all 13 scenarios, with every correction    | 13 of 13 passed, 22 requests                                            |
+| 2026-12-28 | The same steps in a copy on `main` with #38                      | Passed: 147 contract, 865 API and 76 web tests, 1 skipped outside Linux |
+| 2026-12-28 | `npm run check`, with sizes, denials and limits                  | Passed: 147 contract, 1055 API, 76 web tests, 1 skipped outside Linux   |
+| 2026-12-28 | Its steps in a copy on `main` at `e00c55a`                       | Passed: 159 contract, 1214 API, 87 web tests, 1 skipped outside Linux   |
 
-`npm run test:e2e` was not run: nothing in the app calls this code.
+`npm run test:e2e` matters since the app on `main` uses this agent. In the copy with `main`, 94 of 102 browser tests passed. The
+other 8 were four tests of `memory.spec.ts`, each run in two ways, whose scripted model still made calls in the old format. With
+those calls updated and the expectations unchanged, all 104 browser tests passed on 2026-12-28, on `main` with #38. This update came with the merge of `main`, because the file was only there.
 
 ## Decisions
 

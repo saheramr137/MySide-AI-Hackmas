@@ -10,8 +10,8 @@ const cards: ViewSpec = {
   layout: "cards",
   fields: ["priority"],
 };
-const table: ViewSpec = { ...cards, layout: "table" };
 const prefer = (layout: "table" | "cards", alsoChangeView = false) => ({
+  whose: "this_person",
   preference: { key: "layout", layout },
   scope: "this_workspace",
   when: null,
@@ -82,7 +82,11 @@ test("a view for now leaves the saved one behind it", async ({ page, providers }
   await page.getByRole("button", { name: "Keep this view" }).click();
   await expect(page.getByText(/^Current view: cards/)).toBeVisible();
 
-  providers.will("propose_view", { view: table, asked: ["layout"], temporary: true });
+  // With a view in use, the model gives only what changes, and the words that ask for it.
+  providers.will("propose_view", {
+    changes: { layout: { to: "table", words: "A table" } },
+    temporary: true,
+  });
   await ask(page, "A table, just this time");
   await page.getByRole("button", { name: "Use for now" }).click();
   await expect(page.getByRole("table", { name: "Tasks" })).toBeVisible();

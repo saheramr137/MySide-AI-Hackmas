@@ -10,7 +10,10 @@ interface Task {
   conversation: { text: string }[];
   preferences: { name: string; layout?: "table" | "cards"; inUse?: boolean }[];
 }
-const call = (tool: string, input: unknown) => ({ calls: [{ tool, input }] });
+const USES_MEMORY = /^(?:remember|forget|change|show)_/;
+const call = (tool: string, input: object) => ({
+  calls: [{ tool, input: USES_MEMORY.test(tool) ? { whose: "this_person", ...input } : input }],
+});
 const view = (layout: string, more = {}) =>
   call("propose_view", {
     view: { schemaVersion: 1, source: "tasks", layout, fields: [] },
