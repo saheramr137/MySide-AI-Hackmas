@@ -143,7 +143,7 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 ## Operate
 
 - **Reset the demonstration,** also while the server runs: an owner does it in the settings, or `npm run reset -w @myside/api`. Orders, tasks and everyone's views
-  return to the start. Sign-ins and confirmed preferences stay.
+  return to the start. Sign-ins and confirmed preferences stay. **It is refused while there are imported orders,** because it would delete them.
 - **Update, or go back:** [the next section](#update-a-running-sprite).
 - **Stop all paid requests:** `DAILY_REQUEST_LIMIT=0` in the file, and restart. Everything but the agent and speech goes on.
 - **One Sprite only.** Two cannot share the file, and a fork gets its own copy.

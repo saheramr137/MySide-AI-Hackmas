@@ -50,25 +50,22 @@ const SignInSchema = z.object({
   WORKOS_ORGANIZATION_ID: z.string().startsWith("org_"),
 });
 
+/** Where private data is sent. Plain HTTP is only for the Sprites network and this machine. */
+const PrivateAddressSchema = z.string().refine((value) => {
+  if (!URL.canParse(value)) return false;
+  const { protocol, hostname, search, hash, username } = new URL(value);
+  const isPrivate = hostname === "sprite.internal" || isLoopback(hostname);
+  const isSafe = protocol === "https:" || (protocol === "http:" && isPrivate);
+  return isSafe && !search && !hash && !username;
+});
+
 /**
  * On a Sprite, a connector holds the key and the server knows only its address. Elsewhere the key itself
- * is needed. Recordings are private, so plain HTTP is only for the Sprites network and this machine.
+ * is needed.
  */
 const SpeechSchema = z
   .object({
-    DEEPGRAM_CONNECTOR_URL: z.preprocess(
-      emptyAsUnset,
-      z
-        .string()
-        .refine((value) => {
-          if (!URL.canParse(value)) return false;
-          const { protocol, hostname, search, hash, username } = new URL(value);
-          const isPrivate = hostname === "sprite.internal" || isLoopback(hostname);
-          const isSafe = protocol === "https:" || (protocol === "http:" && isPrivate);
-          return isSafe && !search && !hash && !username;
-        })
-        .optional(),
-    ),
+    DEEPGRAM_CONNECTOR_URL: z.preprocess(emptyAsUnset, PrivateAddressSchema.optional()),
     /** Separated by commas. Off by default, because Deepgram charges extra for them. */
     DEEPGRAM_KEYTERMS: z.preprocess(
       emptyAsUnset,
@@ -91,22 +88,55 @@ const SpeechSchema = z
     path: ["DEEPGRAM_API_KEY"],
   });
 
+/**
+ * Box, only through a Sprites connector: the server never holds a credential for it. Each address is everything in front of
+ * "/folders" or "/files", so that it can follow whatever form the gateway needs.
+ */
+const FilesSchema = z
+  .object({
+    BOX_CONNECTOR_URL: PrivateAddressSchema,
+    /** Not "0", which is the folder that holds everything. */
+    BOX_ORDERS_FOLDER_ID: z.string().regex(/^[1-9]\d{0,30}$/),
+    /** Box takes files at another address than it answers questions. Without these two, reports can only be downloaded. */
+    BOX_UPLOAD_CONNECTOR_URL: z.preprocess(emptyAsUnset, PrivateAddressSchema.optional()),
+    BOX_REPORTS_FOLDER_ID: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .regex(/^[1-9]\d{0,30}$/)
+        .optional(),
+    ),
+  })
+  .refine((box) => !box.BOX_UPLOAD_CONNECTOR_URL === !box.BOX_REPORTS_FOLDER_ID, {
+    message: "Set both or neither",
+    path: ["BOX_REPORTS_FOLDER_ID"],
+  })
+  .refine((box) => box.BOX_ORDERS_FOLDER_ID !== box.BOX_REPORTS_FOLDER_ID, {
+    message: "A report must not look like a file with orders",
+    path: ["BOX_REPORTS_FOLDER_ID"],
+  });
+
 export type Env = z.infer<typeof EnvSchema> &
   z.infer<typeof SpeechSchema> & {
     NODE_ENV: string | undefined;
     /** Null when none of its variables is set. */
     signIn: z.infer<typeof SignInSchema> | null;
+    box: z.infer<typeof FilesSchema> | null;
   };
 
 /** Fails fast at startup. The message names variables but never prints their values. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // All or nothing: a server that is only partly configured must not fall back to demo accounts.
   const wantsSignIn = Object.keys(SignInSchema.shape).some((name) => source[name]);
+  const wantsBox = Object.keys(FilesSchema.shape).some((name) => source[name]);
+  // Only real accounts may use it, so without them it would be connected for nobody.
+  if (wantsBox && !wantsSignIn) throw new Error("Box needs sign-in with WorkOS");
   return {
     ...parse(EnvSchema, source),
     ...parse(SpeechSchema, source),
     NODE_ENV: source.NODE_ENV,
     signIn: wantsSignIn ? parse(SignInSchema, source) : null,
+    box: wantsBox ? parse(FilesSchema, source) : null,
   };
 }
 

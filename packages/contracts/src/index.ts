@@ -6,6 +6,7 @@ export * from "./demo.js";
 export * from "./error.js";
 export * from "./health.js";
 export * from "./memory.js";
+export * from "./order-exchange.js";
 export * from "./orders.js";
 export * from "./preview.js";
 export * from "./primitives.js";

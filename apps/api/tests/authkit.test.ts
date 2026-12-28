@@ -100,6 +100,16 @@ function revealed(text: string): string[] {
   const tokens = text.match(/eyJ[\w-]+\.eyJ[\w-]+/g) ?? [];
   return [...new Set(parts)].filter((part) => text.includes(part)).concat(tokens);
 }
+/**
+ * Signs in with an access token that has expired when this returns. Its life is counted in whole seconds, so with one second
+ * it could end a moment after it was issued, before signing in is complete.
+ */
+async function signInAndExpire(person: ReturnType<typeof browser>, member: Member) {
+  workos.state.tokenLife = 2;
+  expect(await person.signIn(member)).toMatchObject({ status: 302, location: "/orders" });
+  workos.state.tokenLife = 300;
+  await new Promise((resolve) => setTimeout(resolve, 2100));
+}
 /** Every failure leads back to the app, in the same way and without any detail. */
 const FAILED = { status: 302, location: "/orders?signin=failed" };
 const DENIED = { status: 302, location: "/orders?signin=denied" };
@@ -298,12 +308,9 @@ describe("a session", () => {
     // A token that has expired already cannot prove who signed in.
     expect(await person.signIn(layla)).toMatchObject(FAILED);
 
-    workos.state.tokenLife = 1;
-    await person.signIn(layla);
+    await signInAndExpire(person, layla);
     const [sessionId = ""] = [...workos.sessions.keys()].slice(-1);
     workos.sessions.set(sessionId, { ...layla, role: "owner" });
-    workos.state.tokenLife = 300;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
     expect((await person.get("/api/me")).body).toMatchObject({ role: "owner" });
     const { tokenRequests } = workos.state;
     expect((await person.get("/api/me")).status).toBe(200);
@@ -311,11 +318,8 @@ describe("a session", () => {
   });
 
   test("survives a page that sends several requests just after the access token expired", async () => {
-    workos.state.tokenLife = 1;
     const person = browser();
-    await person.signIn(layla);
-    workos.state.tokenLife = 300;
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await signInAndExpire(person, layla);
     const { tokenRequests } = workos.state;
     const paths = ["/api/me", "/api/orders", "/api/tasks", "/api/memory", "/api/agent/status"];
     const answers = await Promise.all(paths.map((path) => person.get(path)));
@@ -326,10 +330,8 @@ describe("a session", () => {
   });
 
   test("ends when WorkOS has ended it, but not when WorkOS cannot be reached", async () => {
-    workos.state.tokenLife = 1;
     const person = browser();
-    await person.signIn(layla);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await signInAndExpire(person, layla);
 
     workos.state.failure = { status: 500, body: '{"message":"secret detail"}' };
     const outage = await person.get("/api/orders");
@@ -338,7 +340,6 @@ describe("a session", () => {
     expect(count("sessions").n).toBe(1);
 
     workos.state.failure = null;
-    workos.state.tokenLife = 300;
     expect((await person.get("/api/orders")).status).toBe(200);
 
     server.db.exec("UPDATE provider_sessions SET session = 'damaged'");
@@ -347,11 +348,9 @@ describe("a session", () => {
   }, 15_000);
 
   test("ends when WorkOS has revoked it", async () => {
-    workos.state.tokenLife = 1;
     const person = browser();
-    await person.signIn(layla);
+    await signInAndExpire(person, layla);
     workos.sessions.clear();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
     const res = await person.get("/api/me");
     expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
     expect([count("sessions").n, count("provider_sessions").n]).toEqual([0, 0]);

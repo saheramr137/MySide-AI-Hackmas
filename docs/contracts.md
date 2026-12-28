@@ -28,6 +28,8 @@ Every endpoint below exists and is used by the web app. "Approved" marks those t
 | `POST /api/demo/reset`       | `ResetDemoRequest`, `OrdersResponse`              | API   | Approved |
 | `POST /api/demo/start`       | `MeResponse`, `DEMO_ROLE_HEADER`, `DemoRole`      | API   | Proposed |
 | `POST /api/demo/order`       | `ArriveDemoOrderRequest`, `OrdersResponse`        | API   | Approved |
+| `/api/imports/orders/*`      | `OrderFilesResponse`, `OrderImportPreview`, …     | API   | Proposed |
+| `/api/reports/orders*`       | `OrderReport`, `SendOrderReportRequest`           | API   | Proposed |
 | `safer` in `ViewResponse`    | `ViewResponse`, `UseSaferViewRequest`             | Web   | Approved |
 | `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Approved |
 | `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Approved |
@@ -94,7 +96,8 @@ version that may be used, tested on the same records. It is absent if there is n
 - New orders have one way in, `receiveOrders` in `modules/orders/intake.ts`. It is called in a transaction, raises `recordsVersion` once, and refuses an ID that exists.
   Every import uses it, as [agreed for Box](#importing-orders). Nobody has to be told about a new order, because every saved view is tested again when it is read.
 - `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. It raises every version instead of returning it to
-  the first, and keeps preferences, memories and sign-ins.
+  the first, and keeps preferences, memories and sign-ins. **It never deletes an order that came from outside:** while there is one, it answers `RECORDS_PROTECTED` and changes nothing.
+  Orders that MySide made up are known by their IDs (`isExampleOrder`), so a new source is protected without doing anything. The command follows the same rule.
 
 **Versions and retries**
 
@@ -133,8 +136,10 @@ version that may be used, tested on the same records. It is absent if there is n
 | `PREVIEW_EXPIRED`      | The stored preview is gone, or its records have changed                    | Offers to run the request again          |
 | `UNSAFE_VIEW`          | The view now has a blocking risk                                           | Shows the risk                           |
 | `ACTION_ID_REUSED`     | An action ID was sent with different content                               | Client defect                            |
+| `RECORDS_PROTECTED`    | The reset would delete orders that came from outside                       | Explains; offers no retry                |
 | `RATE_LIMITED`         | Too many requests to a paid service. `Retry-After` has the seconds to wait | Keeps the request, says how long to wait |
-| `PROVIDER_UNAVAILABLE` | A model or speech provider failed or timed out                             | Keeps the request, offers a retry        |
+| `PROVIDER_UNAVAILABLE` | A model, speech or file provider failed or timed out                       | Keeps the request, offers a retry        |
+| `PROVIDER_FORBIDDEN`   | The provider answers, but MySide has no access there                       | Explains; says who can help              |
 
 An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, not an error.
 
@@ -171,8 +176,7 @@ for a day, never what was asked.
 
 ## Importing orders
 
-Approved by the project owner on 2026-12-28, for Box and any later source. **Only `receiveOrders` exists.** The import, its endpoints and its schemas do not. They are proposed in the
-[plan for Box](api/box.md), and come to this page before they are built.
+Approved by the project owner on 2026-12-28, for Box and any later source. Built for [Box](api/box.md), and tested only against a stand-in for it.
 
 **Rules**
 
@@ -197,7 +201,7 @@ Approved by the project owner on 2026-12-28, for Box and any later source. **Onl
 
 An order that is missing from a later file stays as it is. Names of customers are shown to the person who imports, and never logged.
 
-**Still open:** a conflict can only be settled at the source today, because no order can be changed in the app. The other questions are in the [plan](api/box.md#decisions-that-are-still-needed).
+A conflict can only be settled at the source today, because no order can be changed or deleted in the app: [known limits](api/box.md#known-limits).
 
 ## Personal memory
 

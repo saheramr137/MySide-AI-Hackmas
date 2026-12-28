@@ -179,7 +179,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 ## Limitations to be honest about
 
 - One organization for each server. This is not isolation between tenants.
-- The bakery and its clock are synthetic. There are no customers, and no Pinecone, Box or report export.
+- The bakery and its clock are synthetic. There are no customers, and no Pinecone. Box and the export of reports are built and were never tried with a real account, so they are not claimed.
 - Gemini's free quota is shared by everyone. When a day's 500 requests are used, the agent pauses until 10:00 AM in Cairo. Orders, views and trays go on.
 - An unclear request can lead to a question that was not needed. A spoken word can be heard wrong, so the text is shown before it is sent.
 - The sign-in page takes about 2.7 s on a slow phone (simulated).

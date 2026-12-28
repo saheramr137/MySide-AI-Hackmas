@@ -1,3 +1,5 @@
+import { exchangeEn } from "./exchange";
+
 type Format = (value: number) => string;
 
 const count = (one: string, many: string) => (value: number, format: Format) =>
@@ -6,6 +8,7 @@ const minutes = count("minute", "minutes");
 
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
+  exchange: exchangeEn,
   nav: { label: "Workspaces" },
   session: {
     title: "Choose an account",
@@ -93,6 +96,9 @@ export const en = {
       cancel: "Cancel",
       done: "Done. The example records are back at their start.",
       failed: "That didn't work. Try again.",
+      protected: "Imported orders are protected",
+      protectedHelp:
+        "The reset is off while there are orders from outside MySide. It would delete them and what is already baked.",
     },
   },
   landing: {
@@ -407,7 +413,13 @@ export const en = {
     arrivedFor: (cookies: string, customer: string, time: string) =>
       `${cookies} for ${customer}, pickup at ${time}`,
     justArrived: (what: string) => `New order: ${what}.`,
+    /** More than can be named one by one, such as after an import. */
+    manyArrived: (orders: string) => `${orders} have just arrived.`,
+    more: ({ count }: { count: string; orders: string }) => `${count} more`,
+    besides: (orders: string) => `And ${orders} besides.`,
     arrivedVisible: "Your view keeps it in sight.",
+    manyVisible: "Your view keeps them all in sight.",
+    manyHidden: "Your view leaves some of them out.",
     arrivedHidden: "Your view leaves it out.",
     schedule: "Upcoming pickups",
     now: "Now",

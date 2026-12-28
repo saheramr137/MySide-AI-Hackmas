@@ -8,6 +8,9 @@ import { useI18n } from "@/i18n/i18n";
 const MAX_STOPS = 4;
 const MAX_STOPS_NARROW = 2;
 
+/** How many of the others are named. An import can bring hundreds. */
+const MAX_ALSO_DUE = 4;
+
 interface PickupBriefProps {
   orders: readonly Order[];
   clock: string;
@@ -37,9 +40,20 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
   const alsoDue = (room: number) => {
     const shown = times.slice(0, room);
     const rest = open.filter((order) => !shown.includes(order.pickupTime));
-    const what = rest.map((order) =>
-      t.orders.arrivedFor(cookies(left(order)), order.customer, formatClockTime(order.pickupTime)),
-    );
+    const what = rest
+      .slice(0, MAX_ALSO_DUE)
+      .map((order) =>
+        t.orders.arrivedFor(
+          cookies(left(order)),
+          order.customer,
+          formatClockTime(order.pickupTime),
+        ),
+      );
+    const unnamed = rest.length - what.length;
+    if (unnamed > 0) {
+      const orders = t.exchange.orders(unnamed, formatNumber);
+      what.push(t.orders.more({ count: formatNumber(unnamed), orders }));
+    }
     return what.length > 0 && t.orders.alsoDue(formatList(what));
   };
   const toBake = open.reduce((sum, order) => sum + left(order), 0);
