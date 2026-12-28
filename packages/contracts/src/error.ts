@@ -16,6 +16,8 @@ export const ERROR_STATUS = {
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
   PROVIDER_UNAVAILABLE: 503,
+  /** The service answers, but MySide has no access there. Trying again does not help. */
+  PROVIDER_FORBIDDEN: 503,
 } as const;
 export type ErrorCode = keyof typeof ERROR_STATUS;
 

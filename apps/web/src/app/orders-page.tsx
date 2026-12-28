@@ -2,6 +2,7 @@ import { sumQuantity } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ordersToDataset } from "@/adapters/orders";
 import { SimulateOrder } from "@/features/demo/simulate-order";
+import { ExchangeLinks } from "@/features/exchange/exchange-links";
 import { NewOrders, useNewOrders } from "@/features/orders/new-orders";
 import { NewlyBaked, useNewlyBaked } from "@/features/orders/newly-baked";
 import { PickupBrief } from "@/features/orders/pickup-brief";
@@ -60,6 +61,7 @@ export function OrdersPage() {
           />
           <NewlyBaked baked={baked} />
           <SimulateOrder orders={orders.data.orders} />
+          <ExchangeLinks />
         </>
       }
       offline={orders.isError || view.isError}

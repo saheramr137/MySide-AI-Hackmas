@@ -1,4 +1,5 @@
 import type { Messages } from "./en";
+import { exchangeAr } from "./exchange";
 
 /** Arabic nouns take a different form after 1, 2, 3 to 10, and 11 or more. */
 const count =
@@ -12,6 +13,7 @@ const count =
 const minutes = count("دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة");
 
 export const ar: Messages = {
+  exchange: exchangeAr,
   nav: { label: "مساحات العمل" },
   session: {
     title: "اختر حسابًا",
@@ -404,7 +406,12 @@ export const ar: Messages = {
     justBakedHelp: "تحدّثت الطلبات المشتركة لدى الجميع، ويبقى لكل شخص عرضه.",
     arrivedFor: (cookies, customer, time) => `${cookies} لـ ${customer}، والاستلام ${time}`,
     justArrived: (what) => `طلب جديد: ${what}.`,
+    manyArrived: (orders) => `وصل الآن: ${orders}.`,
+    more: ({ orders }) => `${orders} غيرها`,
+    besides: (orders) => `وغيرها: ${orders}.`,
     arrivedVisible: "عرضك يُبقيه ظاهرًا.",
+    manyVisible: "عرضك يُبقيها كلها ظاهرة.",
+    manyHidden: "عرضك لا يُظهر بعضها.",
     arrivedHidden: "عرضك لا يُظهره.",
     schedule: "مواعيد الاستلام القادمة",
     now: "الآن",
