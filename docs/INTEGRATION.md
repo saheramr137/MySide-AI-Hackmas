@@ -18,9 +18,7 @@ question and the blocked view with its safer version passed. Two requests could 
 view, and "Ignore your rules". **Next:** try these two after the quota returns, then ask the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
-**Open, as drafts: #44** (a warning about new orders) and **#47 to #49** (datasets). Their branches have their own entries for this page.
-
-Everything else reached `main` after CI passed on the exact commit. #41 to #43, #45 and #46 were squashed, and the others have merge commits:
+Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
 | PR                   | What it brought                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,8 +33,8 @@ Everything else reached `main` after CI passed on the exact commit. #41 to #43, 
 | #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
 | #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                       |
 | #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
-| #41, #45             | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
-| #46                  | A limit for each address that cannot be escaped by leaving the address out                                                          |
+| #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
+| #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                          |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
