@@ -61,3 +61,12 @@ Depends on: MS-D02-05.
 
 - A small set of English, Arabic, ambiguous and hostile requests is recorded with expected results.
 - Results, known limits and costs are documented for the demonstration.
+
+## MS-D02-08 — Spoken answers about tables
+
+Depends on: the contract of dataset answers (MS-D03-07). Voices also need a decision about providers and disclosure.
+
+- A calculated answer is worded in English and Egyptian Arabic from its evidence, without a model and without new calculations.
+- Missing, withheld and rounded values, several currencies, percentage points and material warnings keep their meaning.
+- What a text gives away is known before anything is sent to a provider.
+- What is heard is what is on the page, also after the data or the access of the person changed.

@@ -3,14 +3,15 @@
 **Next:** repeat the five live memory cases about "urgent first", then try the memory lifecycle in the app with the real model.
 The agent and its memory are connected and on `main`.
 
-| Task      | Status      | Branch                       |
-| --------- | ----------- | ---------------------------- |
-| MS-D02-01 | Verified    | `main`, PR #13               |
-| MS-D02-02 | Verified    | `main`, PR #14               |
-| MS-D02-03 | Verified    | `main`, PR #14               |
-| MS-D02-04 | Implemented | `main`, PRs #24 and #29      |
-| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35 |
-| MS-D02-06 | Planned     |                              |
+| Task      | Status      | Branch                                          |
+| --------- | ----------- | ----------------------------------------------- |
+| MS-D02-01 | Verified    | `main`, PR #13                                  |
+| MS-D02-02 | Verified    | `main`, PR #14                                  |
+| MS-D02-03 | Verified    | `main`, PR #14                                  |
+| MS-D02-04 | Implemented | `main`, PRs #24 and #29                         |
+| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35                    |
+| MS-D02-06 | Planned     |                                                 |
+| MS-D02-08 | In progress | `feature/ms-d02-08-spoken-summaries`, on PR #47 |
 
 ## Useful starting points
 
@@ -372,26 +373,45 @@ check itself: a scripted model that is right passes, and wrong ones fail exactly
 - A preference that belongs to another workspace can be forgotten only there, or in the settings.
 - A request that only asks "what do you remember" is answered with the stored records, in every workspace.
 
+## MS-D02-08 — Spoken answers about tables
+
+Step 1 is done: `apps/api/src/modules/speech` words a calculated answer in English and Egyptian Arabic, without a model or a provider. Nothing
+calls it. What it says, and the proposal for API and Web, is in [spoken answers](spoken-summaries.md). MS-D02-07, the engine, is in PR #57.
+
+**There is no voice yet:** no text-to-speech, route, player or audio exists, and no provider was called.
+
+The first policy for providers is decided: [public fields only](spoken-summaries.md#what-a-provider-may-get).
+
+Next: a review of the Arabic by a native speaker, a decision about the ID of an answer, then the voices.
+
 ## Verification evidence
 
-| Date       | Check                                  | Result                                                       |
-| ---------- | -------------------------------------- | ------------------------------------------------------------ |
-| 2026-12-27 | `npm run check`                        | Passed: 49 contract, 40 API and 52 web tests                 |
-| 2026-12-27 | The same, with `main` and PR #13       | Passed: 94 contract, 40 API and 52 web tests                 |
-| 2026-12-27 | 40,000 random cases, seed 7, one-off   | No lost cookies, unsafe alternatives or shortened exceptions |
-| 2026-12-27 | `npm run check`, MS-D02-04             | Passed: 49 contract, 189 API and 52 web tests                |
-| 2026-12-27 | Live check, first run                  | 6 of 9 passed                                                |
-| 2026-12-27 | Live check, second run                 | 7 of 9 passed, 2 failures of the provider                    |
-| 2026-12-27 | `npm run check`, with retries          | Passed: 49 contract, 218 API and 52 web tests                |
-| 2026-12-27 | Live check, third run                  | 9 of 9 passed                                                |
-| 2026-12-27 | `npm run check`, with `main` merged    | Passed in a copy: 49 contract, 218 API and 58 web tests      |
-| 2026-12-27 | `npm run check`, MS-D02-05             | Passed: 49 contract, 276 API and 58 web tests                |
-| 2026-12-27 | The same, with the check of memory     | Passed: 49 contract, 291 API and 58 web tests                |
-| 2026-12-27 | Live check of memory, first run        | 8 of 12 passed, no failure of the provider                   |
-| 2026-12-27 | `npm run check`, after its corrections | Passed: 49 contract, 329 API and 58 web tests                |
-| 2026-12-27 | Live check of memory, 4 scenarios      | 3 of 4 passed                                                |
-| 2026-12-27 | `npm run check`, with conditions       | Passed: 49 contract, 360 API and 58 web tests                |
-| 2026-12-27 | Live check of memory, all 13 scenarios | 13 of 13 passed, but see the defect it missed, above         |
+| Date       | Check                                                                      | Result                                                                                                                                              |
+| ---------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-27 | `npm run check`                                                            | Passed: 49 contract, 40 API and 52 web tests                                                                                                        |
+| 2026-12-27 | The same, with `main` and PR #13                                           | Passed: 94 contract, 40 API and 52 web tests                                                                                                        |
+| 2026-12-27 | 40,000 random cases, seed 7, one-off                                       | No lost cookies, unsafe alternatives or shortened exceptions                                                                                        |
+| 2026-12-27 | `npm run check`, MS-D02-04                                                 | Passed: 49 contract, 189 API and 52 web tests                                                                                                       |
+| 2026-12-27 | Live check, first run                                                      | 6 of 9 passed                                                                                                                                       |
+| 2026-12-27 | Live check, second run                                                     | 7 of 9 passed, 2 failures of the provider                                                                                                           |
+| 2026-12-27 | `npm run check`, with retries                                              | Passed: 49 contract, 218 API and 52 web tests                                                                                                       |
+| 2026-12-27 | Live check, third run                                                      | 9 of 9 passed                                                                                                                                       |
+| 2026-12-27 | `npm run check`, with `main` merged                                        | Passed in a copy: 49 contract, 218 API and 58 web tests                                                                                             |
+| 2026-12-27 | `npm run check`, MS-D02-05                                                 | Passed: 49 contract, 276 API and 58 web tests                                                                                                       |
+| 2026-12-27 | The same, with the check of memory                                         | Passed: 49 contract, 291 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Live check of memory, first run                                            | 8 of 12 passed, no failure of the provider                                                                                                          |
+| 2026-12-27 | `npm run check`, after its corrections                                     | Passed: 49 contract, 329 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Live check of memory, 4 scenarios                                          | 3 of 4 passed                                                                                                                                       |
+| 2026-12-27 | `npm run check`, with conditions                                           | Passed: 49 contract, 360 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Live check of memory, all 13 scenarios                                     | 13 of 13 passed, but see the defect it missed, above                                                                                                |
+| 2026-12-28 | 19 rules of spoken answers broken on purpose                               | Each made a test fail. One did only after a test was added                                                                                          |
+| 2026-12-28 | `npm run check`, MS-D02-08 step 1                                          | Passed: 180 contract, 761 API and 76 web tests, 1 skipped outside Linux                                                                             |
+| 2026-12-28 | 935 results of the tests of the engine in #57, each said in both languages | 934 fit the contract of #47 at `a004ce9`. Their 3,736 texts have no hidden value, withheld group, or number, unit or currency that the answer lacks |
+| 2026-12-28 | The same step on #47 at `a004ce9`, in a copy                               | One test fails: it uses the units "$" and "<b>", which this contract refuses                                                                        |
+| 2026-12-28 | After the fixes: 12 rules of contacts and disclosure broken on purpose     | Each made a test fail                                                                                                                               |
+| 2026-12-28 | After the fixes: the same 935 results                                      | No finding, and every text is the same as before                                                                                                    |
+| 2026-12-28 | After the fixes: `npm run check`                                           | Passed: 180 contract, 768 API and 76 web tests, 1 skipped. The first run failed in a sign-in test, by the chance that #51 removes on `main`         |
+| 2026-12-28 | After the fixes: `npm run check` on #47 at `5a986e0`, in a copy            | Passed: 251 contract, 888 API and 87 web tests, 1 skipped                                                                                           |
 
 `npm run test:e2e` was not run: nothing in the app calls this code.
 
