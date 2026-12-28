@@ -26,16 +26,18 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 
 ## Box
 
-2026-12-28, on `feature/ms-d03-05-box-import`. **Not merged, not deployed, and never tried with the real Box.** How it works: [Box](box.md).
+2026-12-28, on `main` since #56. **Not deployed, and never tried with the real Box.** How it works: [Box](box.md). How it is connected and proved: [steps](box-setup.md).
 
-| Part                                                                                                                         | Evidence, with a stand-in for Box                  |
-| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| All or nothing, also after a failure in the middle, for the same file six times at once, and for a repeated request          | `order-exchange.test.ts`                           |
-| Duplicates add nothing, conflicts refuse everything and name both values, what is baked and what is missing stays            | `order-import.test.ts`, `order-exchange.test.ts`   |
-| A file or an order that changes between preview and confirmation                                                             | `order-exchange.test.ts`, `order-exchange.spec.ts` |
-| Nobody but an owner whom WorkOS has signed in, at each of the six endpoints: bakers, demo accounts, visitors, a changed role | `order-exchange.test.ts`                           |
-| No other folder, no other address, no other content than Box described, nothing too large, no name in the log                | `box.test.ts`                                      |
-| The whole way in the browser, every failure, 200 orders, axe, 320 and 1280 px, both languages and themes                     | `order-exchange.spec.ts`                           |
+| Part                                                                                                                                                     | Evidence, with a stand-in for Box                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| All or nothing, also after a failure in the middle, for the same file six times at once, and for a repeated request                                      | `order-exchange.test.ts`                                                             |
+| Duplicates add nothing, conflicts refuse everything and name both values, what is baked and what is missing stays                                        | `order-import.test.ts`, `order-exchange.test.ts`                                     |
+| A file or an order that changes between preview and confirmation                                                                                         | `order-exchange.test.ts`, `order-exchange.spec.ts`                                   |
+| Nobody but an owner whom WorkOS has signed in, at each of the six endpoints: bakers, demo accounts, visitors, a changed role                             | `order-exchange.test.ts`                                                             |
+| No other folder, no other address, no other content than Box described, nothing too large, no name in the log                                            | `box.test.ts`                                                                        |
+| Without the settings, in the built server: all six endpoints are 404 for a demo account and for a visitor. Settings that are not complete stop the start | By hand, and `env.test.ts`                                                           |
+| The four example files, the whole way through the endpoints                                                                                              | `box-trial.test.ts`. The same code runs against the real Box with `npm run box:live` |
+| The whole way in the browser, every failure, 200 orders, axe, 320 and 1280 px, both languages and themes                                                 | `order-exchange.spec.ts`                                                             |
 
 Each of ten safeguards, one of them the refusal of the reset, was removed once, and a test failed each time.
 

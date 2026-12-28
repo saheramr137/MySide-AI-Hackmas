@@ -1,0 +1,6 @@
+order_id,customer,quantity,pickup_time,pickup_date,notes
+1050,Nour,2,20:00,2026-12-30,Right and must not be stored
+,Tarek,3,20:15,2026-12-30,No number
+1052,سارة,2.5,20:30,2026-12-30,Half a cookie
+1053,Adam,4,8:45 PM,2026-12-30,A 12-hour clock
+1054,Farida,6,21:00,2026-12-31,Another day
