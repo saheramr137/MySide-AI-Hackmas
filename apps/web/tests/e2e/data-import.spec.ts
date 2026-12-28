@@ -98,8 +98,8 @@ test("a file that cannot be used is refused with the reason, and another can be 
   await choose(page, FILE);
   await expect(page.getByRole("heading", { name: "Check your data" })).toBeVisible();
 
-  // What the person has to correct is said next to the button.
-  await page.getByRole("textbox", { name: "Column name" }).first().fill("fee");
+  // What the person has to correct is said next to the button. "Fee" is there, and nobody could see the difference.
+  await page.getByRole("textbox", { name: "Column name" }).first().fill("fee\u200b");
   await page.getByRole("button", { name: "Import this data" }).click();
   await expect(alert).toContainText("a name of its own");
 });

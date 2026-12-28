@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n";
 import {
+  columnNameKey,
   IMPORT_LIMITS,
   type ConfirmImportRequest,
   type DatasetSummary,
@@ -38,7 +39,6 @@ interface ColumnChoice {
 
 const READINGS: ColumnReading[] = ["auto", "text", "number", "day_first", "month_first"];
 const CLASSES: DatasetFieldClass[] = ["personal", "internal", "public"];
-const sameName = (name: string) => name.normalize("NFKC").trim().toLowerCase();
 
 /** Everything about a file that a person has to agree to. Until then nothing is saved. */
 export function ImportReview(props: ImportReviewProps) {
@@ -62,9 +62,9 @@ export function ImportReview(props: ImportReviewProps) {
   const [isChecked, setIsChecked] = useState(false);
 
   const kept = columns.filter(({ isKept }) => isKept);
-  const names = kept.map(({ name }) => sameName(name));
+  const names = kept.map(({ name }) => columnNameKey(name));
   const isRepeated = (name: string) =>
-    sameName(name) === "" || names.filter((other) => other === sameName(name)).length > 1;
+    columnNameKey(name) === "" || names.filter((other) => other === columnNameKey(name)).length > 1;
   const mistake = !title.trim()
     ? words.needName
     : kept.length === 0
