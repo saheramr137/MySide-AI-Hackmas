@@ -62,16 +62,17 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` since 2026-12-28, at `3974b3c`: [what was checked](api/live-verification.md).
+The app runs on the private Sprite `myside-api` at `4b8fc72`, whose code is that of `3974b3c`: [what was checked](api/live-verification.md). #42 and #43 are
+**not deployed**.
 
 Everything here needs an account, a device, or a decision that no local check can replace.
 
-| Left (task)                                            | Who can do it | Done when                                                                                        |
-| ------------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------------ |
-| Signing out, and an account without a role (MS-D03-02) | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in |
-| Accounts for judges, and opening the address           | Project owner | A judge on another device can sign in: [why this is needed](submission.md#accounts-for-judges)   |
-| The contest entry                                      | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027            |
-| Screen reader                                          | A person      | No serious finding                                                                               |
+| Left (task)                                                                                    | Who can do it | Done when                                                                                                            |
+| ---------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Signing out, and an account without a role (MS-D03-02)                                         | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
+| Deploying #42 and #43, checking the header with the visitor's address, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
+| The contest entry                                                                              | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
+| Screen reader                                                                                  | A person      | No serious finding                                                                                                   |
 
 ## Known limitations
 
@@ -80,8 +81,9 @@ Everything here needs an account, a device, or a decision that no local check ca
 - **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
 - **Speech** sometimes hears a word wrong, so the text is shown before it is sent. `DEEPGRAM_KEYTERMS` would help, costs extra, and stays off by decision.
 - **Gemini's free quota is 500 requests a day** and 15 a minute, for the app and the AI area's evaluations together. It was used up on 2026-12-28, by an
-  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then every request is answered with "Try again", and
-  the records still work. One request of a person takes one to six of these, so the app's own [limit](contracts.md#limits) does not prevent it.
+  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then only set phrases are
+  answered, clearly marked, and the records still work. One request of a person takes one to six of these. Since #42 the app counts
+  them and stops at 450, but it does not see what evaluations use.
   **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
 - **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
@@ -90,15 +92,14 @@ Everything here needs an account, a device, or a decision that no local check ca
 
 ## Next integrations
 
-| Order | What                                                                                                                                               | Area         | Needs                                                                                                                                                                                                    |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #42: a marked answer without the model, and a budget for calls                                                                                     | API and web  | The project owner. CI passes. It and #39 both change `memory.spec.ts`, in different places, and merge without a conflict                                                                                 |
-| 2     | #39: the agent, below                                                                                                                              | AI           | Its last two live tests, and the project owner                                                                                                                                                           |
-| 3     | #43: a private demonstration for each visitor, off by default. Then a warning when a new order conflicts with a saved view, on a branch of its own | Web and API  | #42                                                                                                                                                                                                      |
-| 4     | Box                                                                                                                                                | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
-| 5     | Pinecone                                                                                                                                           | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| Order | What                                                   | Area         | Needs                                                                                                                                                                                                    |
+| ----- | ------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #39: the agent, above                                  | AI           | Its last two live tests, and the project owner                                                                                                                                                           |
+| 2     | A warning when a new order conflicts with a saved view | Web and API  | One function that takes in new orders, agreed with Box                                                                                                                                                   |
+| 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
+| 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and orders 1 to 3 do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
+**Database versions.** `main` has version 6, and the first two do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and

@@ -66,7 +66,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 - Try both in a private window before sending the form. If WorkOS asks for a confirmation or another factor, finish it, then try again.
 - **Two accounts are not enough for several judges at once.** When 20 people on one account saved a view or baked a tray at the same moment, one succeeded and
   19 were told that their screen was out of date. Nothing was damaged, but it is a poor first impression. A baked tray also changes the numbers of the
-  demonstration for the next judge, and only an owner can reset them. How to solve this is [undecided](INTEGRATION.md#decisions-the-team-must-make).
+  demonstration for the next judge, and only an owner can reset them. This is why judges get a demonstration of their own once it is deployed; these accounts are then only a reserve.
 - Everyone who shares an account also shares its view, memories and [limits](contracts.md#limits): 10 requests a minute, 150 a day.
 - Delete both after the winners are announced.
 
