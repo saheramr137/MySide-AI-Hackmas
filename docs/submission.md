@@ -55,12 +55,12 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 **For judges, with demonstrations for visitors,** which are deployed. **Use this text** instead of the one above. No password is needed:
 
 > Open the link and choose "Try the live demo". You get a bakery of your own, with made-up orders. No account is needed.
-> Choose "Baker" at the top and ask: "Only show full trays of seven". It hides nothing, so keep it. Now choose "Let an urgent order arrive". MySide notices that your view would hide
+> Choose "Baker" at the top and ask: "Only show full trays of seven, as cards". It hides nothing, so keep it. Now choose "Let an urgent order arrive". MySide notices that your view would hide
 > the new order, says so, and offers a safer version that it has tested. Nothing changes until you choose it.
 > Then open the owner's screen in a new tab, record a tray as baked, and see it arrive there, in the owner's own view. Speak, or ask in Arabic, if you like.
 > The bakery's clock always says 4:40 PM, and everything is deleted after four hours.
 
-Everything in this text was done on `afd7fff` on 2026-12-28, the version before the deployed `e00c55a`, which added Box: [results](api/progress.md#deployed-version). Visitors have no Box, so do not promise it to judges.
+Everything in this text was done on the deployed version, `ff1764d`, on 2026-12-28: [results](api/progress.md#deployed-version). Visitors have no Box, so do not promise it to judges.
 
 ## Accounts for judges
 
@@ -99,26 +99,27 @@ and both accounts for judges can sign in. **To close it again,** the same comman
 ## Demonstration, 110 seconds
 
 Use a new visitor's demonstration, because only there can an order arrive on request. Two windows of the same browser side by side, the baker on the
-left and the owner on the right (`/orders?demo=owner`), English, light theme. Close every other tab, and hide bookmarks and notifications.
+left and the owner on the right, English, light theme. **Choose "Baker" first:** only then does the page offer "Open the owner's screen in a new tab". Close every other tab, and hide bookmarks and notifications.
 
-| Time      | On screen                                                                      | Say                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| 0–10 s    | Both windows, the same 14 cookies                                              | "Same orders, two people. The software shows both of them the same table. That suits nobody."                                  |
-| 10–28 s   | Baker: speak "Only show full trays of seven", check the text, send, keep it    | "So the baker just says how he wants to work. MySide doesn't generate a page. It designs a view, and tests it on live orders." |
-| 28–46 s   | Owner: "Let an urgent order arrive". The warning appears in the baker's window | "It was safe when he kept it. Then the world changed: three cookies for Layla, due in 25 minutes, and his view hides them."    |
-| 46–58 s   | Baker: 17 of 17 visible, "Use the safer version"                               | "MySide noticed by itself, and tested a safer version. It changes only when he approves."                                      |
-| 58–72 s   | Mark tray 1 as baked. The owner's window updates                               | "The view is personal, the work is shared. He bakes the first tray, and the owner sees it, in her own view."                   |
-| 72–90 s   | Tasks: "I always prefer cards", Remember. Settings: the memory, Forget         | "It remembers what he confirms, only for him, and forgets when he says so."                                                    |
-| 90–102 s  | Tasks, in Arabic: "اعرضلي المهام كروت والمستعجل الأول"                         | "In English, or in Egyptian Arabic."                                                                                           |
-| 102–110 s | The landing page                                                               | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."        |
+| Time      | On screen                                                                             | Say                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 0–10 s    | Both windows, the same 14 cookies                                                     | "Same orders, two people. The software shows both of them the same table. That suits nobody."                                  |
+| 10–28 s   | Baker: speak "Only show full trays of seven, as cards", check the text, send, keep it | "So the baker just says how he wants to work. MySide doesn't generate a page. It designs a view, and tests it on live orders." |
+| 28–46 s   | Owner: "Let an urgent order arrive". The warning appears in the baker's window        | "It was safe when he kept it. Then the world changed: three cookies for Layla, due in 25 minutes, and his view hides them."    |
+| 46–58 s   | Baker: 17 of 17 visible, "Use the safer version"                                      | "MySide noticed by itself, and tested a safer version. It changes only when he approves."                                      |
+| 58–72 s   | Mark tray 1 as baked. The owner's window updates                                      | "The view is personal, the work is shared. He bakes the first tray, and the owner sees it, in her own view."                   |
+| 72–90 s   | Tasks: "I always prefer cards", Remember. Settings: the memory, Forget                | "It remembers what he confirms, only for him, and forgets when he says so."                                                    |
+| 90–102 s  | Tasks, in Arabic: "اعرضلي المهام كروت والمستعجل الأول"                                | "In English, or in Egyptian Arabic."                                                                                           |
+| 102–110 s | The landing page                                                                      | "MySide. Same data, different worlds. Running on a Fly.io Sprite, with Gemini and Deepgram through Sprites connectors."        |
 
-The whole sequence passed twice on `afd7fff`, the version before the deployed one, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak, except one answer. **For the recording:**
+The whole sequence passed twice on the deployed version, `ff1764d`, with a synthetic voice: [results](api/progress.md#deployed-version). Every step fitted its time with room to speak. **For the recording:**
 
+- **Say "as cards".** The trays are then large and easy to read. Without it the agent keeps the table, where they are small.
 - The warning appears four to five seconds after the click. Say the sentence about Layla while waiting, and do not click again.
-- One answer in Arabic took 14 seconds, because Gemini failed once and the app asked again. If that happens, stop and record from the start.
+- On an earlier version, one answer in Arabic took 14 seconds, because Gemini failed once and the app asked again. If that happens, stop and record from the start.
 - Check the spoken text before it is sent. A synthetic voice was understood in four of five tries, and once "full trays" became "fold trays".
 
-**Not yet:** a person who speaks and clicks, with a real microphone and two windows side by side. **Do not ask for trays in Arabic here:** at this point the agent asks for their size.
+**Not yet:** a person who speaks and clicks, with a real microphone and two windows side by side. Asking for trays in Arabic works since `ff1764d`, but it is not part of the script.
 
 **Box, if it is shown,** is recorded apart, in about 40 seconds: [demonstration on made-up records](api/box-demo.md). Never import in the running app. Its sign-in is a stand-in, so do not say that WorkOS is seen there.
 
@@ -143,15 +144,16 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 
 - [x] #39: Egyptian Arabic after a kept view, and "Ignore your rules", with the real Gemini: [results](api/progress.md#live-checks-of-the-open-pull-requests)
 - [x] #39: how a tray size is understood is corrected, and the live tests passed again: [results](api/progress.md#live-checks-of-the-open-pull-requests)
-- [ ] #39: the project owner decides. If it is merged, deploy it **before** the demonstration is repeated and recorded
+- [x] #39: approved, merged and deployed as `ff1764d`
 - [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
 - [x] #44: its contract is agreed, and the project owner approved merging it
 - [x] #44 on the Sprite, as `afd7fff`, and the demonstration of 110 seconds rehearsed there twice by a program
 - [x] Box: proved with the real service, and deployed as `e00c55a`
-- [ ] Repeat the demonstration of 110 seconds on `e00c55a`
+- [x] The demonstration of 110 seconds on the deployed `ff1764d`, twice by a program
+- [ ] #65: cookies in a table of trays are squeezed on phones and in narrow windows. The project owner decides about merging and deploying
 - [ ] The same demonstration once by a person, with a real microphone and two windows side by side
 - [x] Demonstrations that end by themselves are deleted on the Sprite
-- [ ] By December 30: whether the datasets (#47 to #49) are part of the entry. **They are not, unless** every [condition](INTEGRATION.md#decisions-the-team-must-make) is met
+- [x] The datasets (#47 to #49, #57, #60) and Pinecone stay out of the entry, decided by the project owner on 2026-12-28
 
 **2. By a person,** on the version that will be shown
 

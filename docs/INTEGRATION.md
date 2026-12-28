@@ -12,46 +12,44 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #64** (API), the checks of Box by a person, and what was seen of #39 and #57. Documentation only. It needs the project owner's approval to be merged.
+**Open: #65** (Web), one line that keeps the cookies in a table of trays round on narrow screens. **Open: #66** (API), what was deployed as `ff1764d`, and the final script. Both need the project owner's approval to be merged, and #65 a deployment.
 
 **Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. Since `de0aada` it waits until a person says which currency `$` or `£` is, and refuses "for each EGP", so all that it answers fits the
 contract. **Before they are connected,** #47 and #48 need a way to confirm a currency at import. The AI area joined all four with `main` in a copy and reports that all tests passed.
 
 **Open: #60** (AI), spoken summaries of answers about datasets. Nothing calls it. It holds the commits of #47 and points at `main`, so **it must not be merged before #47**. It passed lint, types and the unit tests together with #47 to #49 and #57.
 
-**Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. It does not change a contract, a route or the database. The correction that the API side
-asked for is in `14ef208`: CI passed, and so did the sentences that had failed, [with the real model](api/progress.md#live-checks-of-the-open-pull-requests). **Next:** the project owner, who alone decides about merging. It may be squashed, because nothing is built on it. Then
-[deploy](api/deployment.md#update-a-running-sprite), and repeat the [demonstration](submission.md#demonstration-110-seconds) before anything is recorded. Or leave it until after the contest: the deployed version works without it.
-
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
-| PR                   | What it brought                                                                                                                     |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| #8 with #9           | SQLite, orders, sessions, permissions, trays, views, previews, and the web app on them                                              |
-| #11, #16             | Preferences and settings, sign-in page, shared "Just baked" updates                                                                 |
-| #20 with #21 and #27 | Safer storage, stored preferences, WorkOS, transcription, compressed files, reset command                                           |
-| #24, #29             | The Gemini agent, connected to the preview endpoint                                                                                 |
-| #33, #34             | The agent's memory, and its contracts                                                                                               |
-| #13, #31, #30        | More ViewSpec tests, contest requirements, a deployment pipeline that is off                                                        |
-| #35                  | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below                       |
-| #37                  | Optional words to listen for in speech, off by default                                                                              |
-| #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
-| #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                       |
-| #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
-| #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
-| #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                          |
-| #51 (squashed)       | A check for stored tokens that no longer fails by chance                                                                            |
-| #52 (squashed)       | Orders are only received in a transaction, and the approved rules for imports                                                       |
-| #53 (squashed)       | What was deployed as `afd7fff`, and the rehearsed demonstration                                                                     |
-| #54 (squashed)       | Sign-in tests that no longer fail by chance                                                                                         |
-| #55 (squashed)       | A reset never deletes orders that came from outside                                                                                 |
-| #56 (squashed)       | Orders from Box and a report back. Off without its settings. Proved with the real Box later                                         |
-| #58 (squashed)       | A browser test that no longer fails by chance                                                                                       |
-| #59 (squashed)       | Example files for Box, the steps to connect it, and a command that proves it                                                        |
-| #61 (squashed)       | How to report what the connector for Box can do, without showing a link that opens a file                                           |
-| #62 (squashed)       | The results of the trial with the real Box, and the right address for uploads                                                       |
-| #63 (squashed)       | A demonstration of Box on made-up records, and what was deployed as `e00c55a`                                                       |
-| #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
+| PR                   | What it brought                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #8 with #9           | SQLite, orders, sessions, permissions, trays, views, previews, and the web app on them                                                            |
+| #11, #16             | Preferences and settings, sign-in page, shared "Just baked" updates                                                                               |
+| #20 with #21 and #27 | Safer storage, stored preferences, WorkOS, transcription, compressed files, reset command                                                         |
+| #24, #29             | The Gemini agent, connected to the preview endpoint                                                                                               |
+| #33, #34             | The agent's memory, and its contracts                                                                                                             |
+| #13, #31, #30        | More ViewSpec tests, contest requirements, a deployment pipeline that is off                                                                      |
+| #35                  | Stored memory, temporary views, the reset in the app, real sign-in in the web app, and the fixes listed below                                     |
+| #37                  | Optional words to listen for in speech, off by default                                                                                            |
+| #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting               |
+| #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                                     |
+| #43                  | A demonstration for every visitor, without an account. Off by default                                                                             |
+| #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                                      |
+| #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                                        |
+| #51 (squashed)       | A check for stored tokens that no longer fails by chance                                                                                          |
+| #52 (squashed)       | Orders are only received in a transaction, and the approved rules for imports                                                                     |
+| #53 (squashed)       | What was deployed as `afd7fff`, and the rehearsed demonstration                                                                                   |
+| #54 (squashed)       | Sign-in tests that no longer fail by chance                                                                                                       |
+| #55 (squashed)       | A reset never deletes orders that came from outside                                                                                               |
+| #56 (squashed)       | Orders from Box and a report back. Off without its settings. Proved with the real Box later                                                       |
+| #58 (squashed)       | A browser test that no longer fails by chance                                                                                                     |
+| #59 (squashed)       | Example files for Box, the steps to connect it, and a command that proves it                                                                      |
+| #61 (squashed)       | How to report what the connector for Box can do, without showing a link that opens a file                                                         |
+| #62 (squashed)       | The results of the trial with the real Box, and the right address for uploads                                                                     |
+| #63 (squashed)       | A demonstration of Box on made-up records, and what was deployed as `e00c55a`                                                                     |
+| #64 (squashed)       | The checks of Box by a person, and Box completed                                                                                                  |
+| #39 (squashed)       | A more reliable agent: it changes only what was asked for, understands tray sizes in both languages, and refuses to touch another person's memory |
+| #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                                   |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -82,7 +80,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` at `e00c55a`, which has everything up to #62, with Box: [what was checked](api/progress.md#deployed-version).
+The app runs on the private Sprite `myside-api` at `ff1764d`, which has everything up to #64, and #39: [what was checked](api/progress.md#deployed-version).
 
 What needs an account, a device or a decision is in one list, the [release checklist](submission.md#release-checklist).
 
@@ -105,12 +103,11 @@ What needs an account, a device or a decision is in one list, the [release check
 
 ## Next integrations
 
-| Order | What                  | Area         | Needs                                                                                                                                                                                                    |
-| ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #39: the agent, above | AI           | The project owner                                                                                                                                                                                        |
-| 2     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| Order | What                        | Area         | Needs                                                                                                                                                                                                    |
+| ----- | --------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Pinecone, after the contest | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and #39 does not change it. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
+**Database versions.** `main` has version 6. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and

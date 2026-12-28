@@ -1,6 +1,6 @@
 # API and integrations progress
 
-**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `e00c55a` runs on the
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `ff1764d` runs on the
 private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
 | Task      | Status      | What is left                                                      |
@@ -20,7 +20,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | AI model               | Working through the Sprites connector, with memory                                   |
 | WorkOS                 | Working with a staging account, for both roles                                       |
 | Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic   |
-| Sprites and connectors | `e00c55a` runs on a private Sprite, with the connectors for Gemini, Deepgram and Box |
+| Sprites and connectors | `ff1764d` runs on a private Sprite, with the connectors for Gemini, Deepgram and Box |
 | Box, reports           | **Completed.** [How it works](box.md), and [how that was shown](#box)                |
 | Pinecone               | Absent. [Who builds it](../team-workflow.md#pinecone)                                |
 
@@ -91,6 +91,35 @@ Accepted, and recorded: one organization for each server; a session ended in Wor
 access token expires; `node:sqlite` instead of Drizzle ([decision](../architecture.md#decisions)).
 
 ## Deployed version
+
+2026-12-28, 21:17 UTC, `ff1764d` on the private Sprite `myside-api`, from `e00c55a`. CI had passed on this commit on `main`. New is the more reliable agent (#39).
+
+| Part                                                     | Result                                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every table of the database, before and after the switch | Identical. Version 6, integrity check passed. After all checks only `sign_ins` differs, by the start of a sign-in that was part of them       |
+| Away                                                     | About half a second. The running process is the new one, in `~/myside`, at `ff1764d`                                                          |
+| Way back                                                 | `e00c55a` started on the Sprite with a copy of the new backup, and answered. Its directory, `before-ff1764d.db` and checkpoint `v13` are kept |
+| Box                                                      | The whole [trial](box-setup.md#2-prove-it) with the real Box, on a copy, without the upload, which was not tried again                        |
+| WorkOS                                                   | The start of a sign-in leads to WorkOS. **No person has signed in on this version**                                                           |
+| Permissions                                              | Without a session 401. A visitor, as owner and as baker: own orders 200, all six endpoints of Box 404. A baker 403 at Box, on a copy          |
+| From outside                                             | 302 to the sign-in of Fly.io                                                                                                                  |
+
+**The demonstration of 110 seconds** on this version, twice from start to end: two tabs of Chromium, 1100 pixels wide, through a private tunnel, with the real Gemini and Deepgram, a new demonstration for each, and a synthetic voice. No error in the browser:
+
+| Step                                                                                                                                 | Took          | Of                  |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ------------------- |
+| "Only show full trays of seven, as cards", spoken. The text was right both times, and once more on a copy. With the recording itself | 6.0 and 6.0 s | 18 s, with the next |
+| Previewed with 14 of 14, and kept                                                                                                    | 3.7 and 3.0 s |                     |
+| The owner lets the order arrive. The baker is told: 3 cookies for Layla are out of sight, and the view stays as it was               | 4.5 and 4.6 s | 18 s                |
+| The safer version, with 17 of 17                                                                                                     | 0.3 s         | 12 s                |
+| Tray 1 baked. The owner sees 4 of 4 for Sarah                                                                                        | 3.9 s         | 14 s                |
+| "I always prefer cards", remembered                                                                                                  | 2.5 and 4.2 s | 18 s, with the next |
+| The owner's memory is empty, at the endpoint and on the page. Seen in the settings, and forgotten                                    | 0.3 s         |                     |
+| "اعرضلي المهام كروت والمستعجل الأول"                                                                                                 | 2.0 and 3.1 s | 12 s                |
+
+**Not checked:** a person with a real microphone, and a real account on this version.
+
+Before that, `e00c55a`:
 
 2026-12-28, 20:04 UTC, `e00c55a` on the private Sprite `myside-api`, from `afd7fff`. CI had passed on this commit on `main`. New is Box: orders from a file, and reports.
 
@@ -277,9 +306,9 @@ Merged with `main` in a copy, #39 passed 1,215 API tests and #57 (`de0aada`) 1,1
 
 **AI**
 
-- **Corrected in #39** (`14ef208`), not on `main` yet: a size that is said before the word for tray, and the size in use that was asked for again. [Checked](#live-checks-of-the-open-pull-requests).
+- **Corrected in #39,** deployed as `ff1764d`: a size that is said before the word for tray, and the size in use that was asked for again. [Checked](#live-checks-of-the-open-pull-requests).
 - **Asked to add what is there already, #39 refuses.** With tasks as cards that show the priority, "ضيفلي الأولوية جنب كل مهمة" gave `not_supported` or `not_understood`, 3 of 3. The deployed agent offers the view as it is. Nothing is lost, so
-  it need not hold #39 back.
+  it did not hold #39 back.
 - `followUp` holds one earlier question. The server keeps everything the person said, as agreed, but a bare number that answered
   an older question ("6") has lost its meaning: the agent refuses it as `capacity_not_stated` unless the oven size is saved.
   A list of earlier questions and answers would solve it.
