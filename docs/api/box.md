@@ -1,7 +1,7 @@
 # Box
 
 **Built, and tested only against a stand-in for Box.** No Box account is connected, so nobody has seen a real download or upload, and nothing may say that MySide works with Box.
-What decides that is [below](#connecting-the-account). It follows the approved [rules for importing orders](../contracts.md#importing-orders).
+What decides that is the [trial on the Sprite](box-setup.md#2-prove-it). It follows the approved [rules for importing orders](../contracts.md#importing-orders).
 
 **What it does for a person:** an owner picks a file with orders from a folder in Box, sees what would change, and confirms. Every kept view is tested against the new orders, and whoever has a view
 that would now hide urgent work is warned, as in the demonstration. The owner can also see a report of all orders, download it, and send it to Box.
@@ -19,19 +19,8 @@ do not have it, and the app that serves visitors has none of these endpoints.
 | Scope    | `root_readwrite`: **every file that the connected Box account can open,** to read and to write. No smaller one is offered by default |
 | Address  | `api.box.com`, through the gateway                                                                                                   |
 
-**So the account decides what is at risk.** The project owner:
-
-1. Makes a **Box account only for MySide**, never a personal one. It holds two folders and nothing else, `MySide orders` and `MySide reports`.
-2. Puts the [example](#the-file) below into the first folder as `orders.csv`. Only made-up names.
-3. Opens **Connectors, Add connection, Box** in the Fly.io dashboard, signs in with that account and approves.
-4. Turns off **Allow all sprites**, gives access to the name prefix `myside-api`, and saves. Until then, every Sprite is refused.
-5. Tells the API area the numbers of the two folders: the last part of their addresses in Box. They are settings, not secrets. No password or token is needed, and none should be sent.
-
-Then the API area, on the Sprite, without touching the running app or its data:
-
-1. Reads the address with `sprite-env connectors find box`, and writes `BOX_CONNECTOR_URL` (`<gateway_base_url>/2.0`) and the two folders into a **separate** file of settings.
-2. Runs `npm run check:files -w @myside/api` with it. It lists, downloads and sends one small made-up file, says what works, and names no file.
-3. Tries the import in a second copy of the app with a **copy of the database.** An imported order cannot be deleted in the app, so the first real import into the live data is a decision of the project owner.
+**So the account decides what is at risk:** one only for MySide, with two folders and made-up files. **[The steps](box-setup.md)** say how the project owner connects it, how the API area proves it on the Sprite without touching the
+running app or its data, and how it is switched on.
 
 | Open question                                   | Why                                                                                            | What the code does                                                                                                              |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

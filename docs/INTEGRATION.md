@@ -12,8 +12,12 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #54** (API), tests only: sign-in tests that failed by chance. **Open: #55** (API and Web): a reset never deletes imported orders. **Open, on top of #55: #56, [Box](api/box.md)** (API and Web),
-from the branch `feature/ms-d03-05-box-import`. It is off without its settings, and no real Box account has been used. All need the project owner's approval to be merged. The drafts #47 to #49 are the [datasets](#decisions-the-team-must-make).
+**Open: #58** (tests only): a browser test that failed once on `main` by chance. **Open:** the branch `feature/ms-d03-05-box-verification` (API), with the example files, the [steps to connect Box](api/box-setup.md) and the
+command that proves it. Both need the project owner's approval to be merged.
+
+**Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. On 2026-12-28 all four were joined with `main` in a throwaway copy, with the adapter that #48
+describes: lint, types, and all unit and browser tests passed, with scripted replies in place of Gemini. **Before they are connected,** the AI and API areas have to agree on prices with a bare `$` or `£`, and on figures "for each EGP": the engine answers
+with `$` and `1/EGP`, which the contract refuses.
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
@@ -43,6 +47,9 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #51 (squashed)       | A check for stored tokens that no longer fails by chance                                                                            |
 | #52 (squashed)       | Orders are only received in a transaction, and the approved rules for imports                                                       |
 | #53 (squashed)       | What was deployed as `afd7fff`, and the rehearsed demonstration                                                                     |
+| #54 (squashed)       | Sign-in tests that no longer fail by chance                                                                                         |
+| #55 (squashed)       | A reset never deletes orders that came from outside                                                                                 |
+| #56 (squashed)       | Orders from Box and a report back. Off without its settings, and never tried with the real Box                                      |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                     |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
@@ -67,9 +74,10 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | A backup that proves itself                                                | `apps/api/deploy/backup.ts`                                            |
 | Reset, by command and by `POST /api/demo/reset`                            | `modules/demo`                                                         |
 | Design system, renderer, workspace, agent panel, memory, settings, landing | `apps/web`                                                             |
+| Import of orders from Box, reports, reading and writing CSV                | `integrations/box`, `modules/{files,orders}`, `features/exchange`      |
 | Steps for a Sprite, and the pipeline (off, never run)                      | `docs/api/{deployment,pipeline}.md`, `apps/api/deploy`                 |
 
-**Not implemented:** Pinecone. **Not on `main` and never tried with the real service:** Box and the export of reports. No contest rule needs them, and the product must not claim them.
+**Not implemented:** Pinecone. **On `main`, off, and never tried with the real service:** Box and the export of reports. No contest rule needs them, and the product must not claim them.
 
 ## What is left
 
@@ -99,7 +107,7 @@ What needs an account, a device or a decision is in one list, the [release check
 | Order | What                  | Area         | Needs                                                                                                                                                                                                    |
 | ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | #39: the agent, above | AI           | The correction above, its live tests, and the project owner                                                                                                                                              |
-| 2     | Box                   | API          | Merging its pull request, a Box account only for MySide, and the [steps to connect it](api/box.md#connecting-the-account)                                                                                |
+| 2     | Box                   | API          | A Box account only for MySide, and the [steps to connect and prove it](api/box-setup.md)                                                                                                                 |
 | 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
 **Database versions.** `main` has version 6, and #39 does not change it. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
