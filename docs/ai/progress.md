@@ -1,6 +1,7 @@
 # AI and simulation progress
 
-**Next:** open the PR of MS-D02-06. Once it is merged and deployed, the project owner tries memory in the deployed interface: part 6 of
+**Next:** the API area repeats the live tests of PR #39 with the [size of a tray](#the-size-of-a-tray-said-first) corrected, and the project
+owner decides about merging it. Once it is merged and deployed, the project owner tries memory in the deployed interface: part 6 of
 the [live verification](../api/live-verification.md). The agent and its memory are connected and on `main`. Through the API, the
 memory lifecycle passed with the real model on 2026-12-28, before the changes of MS-D02-06. The five live memory cases about
 "urgent first" passed again on 2026-12-28, in the full check of all 13.
@@ -117,7 +118,7 @@ Rules enforced by code, not by the prompt:
 - **Capacity.** It comes from the confirmed preference, the current view, or words of the person about an oven or
   trays, or an answer to a question about it. Durations, times of day and numbers of orders or trays never count.
   A later statement or a correction replaces an earlier one. A capacity that the person clearly stated must be used,
-  and asking for it again is refused.
+  and asking for it again is refused. So is asking for the size of the trays in use, unless the words may mean another.
 - **The request.** The first proposal must have the pickup exception the person stated, with the same minutes, and
   none that they did not ask for. A contradiction stays refused however often it is repeated. Only a duration that
   looks like a remark can be confirmed as one.
@@ -499,6 +500,38 @@ score from one run does not mean that the agent is always right: 9 of the 44 nee
 **Cost.** At the paid prices above, the last general run costs about $0.07 and the check of memory, with 78,727 tokens in and
 1,136 out, about $0.03. All eight recorded general runs together cost about $0.31. On the free tier they cost nothing.
 
+### The size of a tray, said first
+
+The live tests of the API area on PR #39 found that "ست قطع في الصينية" (six pieces in the tray) led to a question about how many fit,
+5 of 5 times. `capacitiesIn` in `wording.ts` accepted a number as the size only after the word for tray, so the right view
+was refused as `capacity_not_stated`. The evaluation has no scenario with this order of words.
+
+Now a number also counts if it leads to a tray: "6 pieces in each tray", "٦ لكل صينية", "6 fel seneya". Only known words may
+stand between them, so "3 fields for each tray" is no size. Counts of trays and orders, times, "order 6", "at least 6", pieces that
+were ordered or are left, and what is denied stay out. "5 or 6 per tray" gives both, and "no more than 6" is 6. "Not 6" rules a
+number out everywhere, also after the tray, where "الصينية مش ست قطع" was read as six before.
+
+The second finding: with trays of 7 in use, the agent could ask for their size. That question is now refused, unless the
+person speaks of an oven, another size or a number that was not understood.
+
+What it does not read: other nouns ("6 croissants per tray"), "6 at a time in the tray", and Arabizi spellings such as "sanya". They lead to
+a question, as before. "Six in the tray" can also describe one tray; it is read as the size. **Not tried with the real model yet.**
+
+**A capacity that is denied.** "My oven does not fit 6" was read as 6, in each language, because no rule looked at what is denied. Now
+`denies` in `wording.ts` finds which number a denial is about, and that number is no capacity: the view in use, the confirmed preference and an
+earlier answer cannot bring it back for this request, and the saved preference itself does not change. In "it does not fit 6, it fits 4", also
+"بياخد ٤" and "byakhod 4" without naming the oven again, 4 is the capacity. Without another number the agent asks. "Not more than 6" stays 6.
+If a denial of something else runs into the capacity without a pause, the agent may ask although the number was right.
+
+**A constraint is not a capacity.** "Does not fit 6" rules out 6 and more, "less than 6" the same, "more than 6" 6 and less, "at least 6" less than 6,
+and "not 6" only 6. None of them gives a capacity. "At most 6" gives 6 and rules out more. A constraint holds for whatever the model proposes or tests: the
+saved preference, the view in use, an earlier answer, and also in the turns after a question. Only a capacity that the person states later
+takes it back. If no known capacity is left, the agent asks. "Trays with less than 6 pieces" limits what is shown and rules out nothing.
+`agent.test.ts` tests each constraint with each source.
+
+One combination stays: with trays of 8 in use, a saved capacity of 6 and "more than 6", the safer version next to the risky
+view still has the saved 6. It never holds more than was confirmed.
+
 ### Limits of the evaluation
 
 - What is meant by the words is read from small vocabularies of people and possession. A bare name, as in "the preferences of
@@ -554,6 +587,8 @@ score from one run does not mean that the agent is always right: 9 of the 44 nee
 | 2026-12-28 | Evaluation of the agent, live, all 44, with every correction     | 44 of 44 passed, 59 requests                                            |
 | 2026-12-28 | Live check of memory, all 13 scenarios, with every correction    | 13 of 13 passed, 22 requests                                            |
 | 2026-12-28 | The same steps in a copy on `main` with #38                      | Passed: 147 contract, 865 API and 76 web tests, 1 skipped outside Linux |
+| 2026-12-28 | `npm run check`, with sizes, denials and limits                  | Passed: 147 contract, 1055 API, 76 web tests, 1 skipped outside Linux   |
+| 2026-12-28 | Its steps in a copy on `main` at `e00c55a`                       | Passed: 159 contract, 1214 API, 87 web tests, 1 skipped outside Linux   |
 
 `npm run test:e2e` matters since the app on `main` uses this agent. In the copy with `main`, 94 of 102 browser tests passed. The
 other 8 were four tests of `memory.spec.ts`, each run in two ways, whose scripted model still made calls in the old format. With

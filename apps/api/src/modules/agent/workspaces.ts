@@ -5,9 +5,11 @@ import {
   asksUrgentFirst,
   capacitiesIn,
   durationsIn,
+  mayChangeCapacity,
   mentionsCapacity,
   mentionsTimeOfDay,
   mentionsUrgency,
+  ruledOutCapacitiesIn,
   soleNumberIn,
   type Capacities,
   type Duration,
@@ -53,7 +55,7 @@ interface Workspace {
   findMisread: (view: ViewSpec, sources: Sources) => Rejection | Doubt | null;
   /** Refuses a revision that drops a condition of the request, beyond what removes a risk. */
   findLost: (requested: ViewSpec, revised: ViewSpec, situation: Situation) => Rejection | null;
-  /** Refuses a question that the person has already answered. */
+  /** Refuses a question that the person or the view in use has already answered. */
   findAnswered: (question: string, sources: Sources) => Rejection | null;
   /** The confirmed settings that can be changed in words here. */
   settings: readonly (keyof Preferences)[];
@@ -180,11 +182,20 @@ Baking times are not recorded, so nobody can tell from these records whether an 
         : null;
     },
     findAnswered: (question, sources) => {
+      if (askedFor(question) !== "capacity") return null;
       const [capacity, ...others] = statedCapacities(sources).certain;
-      return askedFor(question) === "capacity" && capacity !== undefined && others.length === 0
+      if (capacity !== undefined && others.length === 0) {
+        return {
+          error: "already_answered",
+          message: `The person already said that the capacity is ${capacity}. Use it and call propose_view.`,
+        };
+      }
+      const { currentView, request, followUp } = sources;
+      const said = [followUp?.request, request].join("\n");
+      return currentView?.source === "trays" && !mayChangeCapacity(said)
         ? {
-            error: "already_answered",
-            message: `The person already said that the capacity is ${capacity}. Use it and call propose_view.`,
+            error: "already_known",
+            message: `The view in use has a capacity of ${currentView.capacity}, and the person asks for no other. Keep it and call propose_view.`,
           }
         : null;
     },
@@ -211,11 +222,28 @@ function exceptionOf(view: ViewSpec): number | null {
     : null;
 }
 
+const answersCapacity = ({ followUp }: Sources) =>
+  followUp !== undefined && askedFor(followUp.question) === "capacity";
+
 /** The latest words count: an answer or a correction replaces what was said before. */
-function statedCapacities({ request, followUp }: Sources): Capacities {
-  const isAnswer = followUp !== undefined && askedFor(followUp.question) === "capacity";
-  const latest = capacitiesIn(request, { isAnswer });
-  return latest.possible.length > 0 || !followUp ? latest : capacitiesIn(followUp.request);
+function statedCapacities(sources: Sources): Capacities {
+  const { request, followUp } = sources;
+  const latest = capacitiesIn(request, { isAnswer: answersCapacity(sources) });
+  if (latest.possible.length > 0 || !followUp) return latest;
+  const { certain, possible } = capacitiesIn(followUp.request);
+  const isLeft = isNotRuledOut(sources);
+  return { certain: certain.filter(isLeft), possible: possible.filter(isLeft) };
+}
+
+/** What the person rules out cannot be used, wherever it comes from. Only a later capacity takes that back. */
+function isNotRuledOut(sources: Sources): (capacity: number) => boolean {
+  const { request, followUp } = sources;
+  const answer = { isAnswer: answersCapacity(sources) };
+  const { possible } = capacitiesIn(request, answer);
+  const isRuledOut = ruledOutCapacitiesIn(request, answer);
+  const wasRuledOut = ruledOutCapacitiesIn(followUp?.request ?? "");
+  return (capacity) =>
+    !isRuledOut(capacity) && (possible.includes(capacity) || !wasRuledOut(capacity));
 }
 
 /** Every capacity that a view may use. */
@@ -225,7 +253,7 @@ function knownCapacities(sources: Sources): number[] {
     ...(situation.ovenCapacity === null ? [] : [situation.ovenCapacity]),
     ...(currentView?.source === "trays" ? [currentView.capacity] : []),
     ...statedCapacities(sources).possible,
-  ];
+  ].filter(isNotRuledOut(sources));
 }
 
 function statedDurations({ request, followUp }: Sources): Duration[] {

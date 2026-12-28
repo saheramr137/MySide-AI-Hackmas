@@ -26,7 +26,7 @@ const PARTS: Record<string, number> = {
 };
 
 const OVEN = /^ovens?$|^(?:el|al)?f[ou]rn\w*$|فرن/;
-const TRAY = /^trays?$|^(?:el|al)?s[aei]n[ei]y\w*$|^(?:el|al)?sawan\w*$|صيني|صوان/;
+const TRAY = /^trays?$|^(?:el|al)?s[aei]n[ei]y\w*$|^(?:el|al)?sawan\w*$|صيني|صني[ةه]|صوان/;
 /** Says a capacity by itself: "holds 6", "سعته ٦". */
 const HOLDS = /^(?:fits?|holds?|capacity|batch|\w*ysa3)$|^(?:ال|و|ب)?سع(?:[ةه]$|ت)|يتسع|[يت]ساع$/;
 /** Says a capacity only of an oven: "takes 6", "بيشيل ٦". */
@@ -36,6 +36,54 @@ const COUNTED =
   /^(?:orders?|customers?|people|tasks?|\w*talab\w*)$|طلب|اوردر|زبون|زباين|عميل|عملاء/;
 const ORDERED = /^order(?:s|ed)?$|طلب|talab/;
 const DESCRIBES = /^(?:full|late|open|urgent|new|big|small)$/;
+
+/** The pieces that a tray holds. Other nouns, such as "fields", say nothing about its size. */
+const PIECE =
+  /^(?:cookies?|biscuits?|pieces?|pcs|items?|[2q][aei]t[ae]?3[ae]?)$|^قطع[ةه]?$|^كوكيز?$|^بسكوي?ت$|^حت(?:[ةه]|ت)$/;
+const ONLY = /^(?:only|just|bas+|بس|فقط)$/;
+/** Leads from the pieces to their tray: "6 in each tray", "٦ لكل صينية", "6 fel seneya". */
+const IN_TRAY =
+  /^(?:in|on|per|to|for|a|each|every|f|f[ei]l?|l[ei]l?|b[ei]l|(?:l[ei]?|b)?k[ou]l+|ف|ف[يى]|علي|على|[لب]?كل)(?: (?:the|a|an|my|of|each|every|one|single|full|el|k[ou]l+|كل))*$/;
+/** The same in one word with the tray: "للصينية". */
+const JOINED_TO_TRAY = /^(?:[فب]ال|لل)/;
+const PER_TRAY = /(?:^| )(?:per|each|every|\w?[ei]?k[ou]l+|[لب]?كل)(?: |$)/;
+/** Between a tray and its size: "trays of 6", "صينية فيها ٦". */
+const OF_SIZE = /^(?:of|with|has|have|size|f[ei]ha|فيها|بها|من)$/;
+/** Between two numbers that are said of the same tray: "5 or 6", "5 not 6". */
+const BETWEEN = /^(?:or|and|to|not|but not|aw|wala|w|m[eio]?sh|او|ولا|و|ل|الى|الي|مش)?$/;
+/** Denies a statement, also in one word with the verb: "مبياخدش", "mabyakhodsh". */
+const DENIES_VERB =
+  /^(?:not?|t|(?:do|does|did|ca|wo|is)nt|cannot|never|la|m[eio]?sh|ma?[a-z\d]{3,}sh|bala\w*|[وف]?(?:لا|ل[نم]|مش|مو|ليس|بلاش)|[وف]?ما?\p{L}{2,}ش|\p{L}*(?:اخ[دذ]|شيل|حمل|سا?ع)\p{L}*ش)$/u;
+/** Orders that say nothing about a capacity: "don't forget", "متخبيش". */
+const NOT_ABOUT_CAPACITY =
+  /^(?:hide|show|forget|worry|remove|change|touch|ask|m\w*(?:khab|5ab|nsa|2la2)\w*sh)$|خب[يى]|خف[يى]|نس|قلق|عرض|غير/;
+/** "مبياخدش", and not "مش". */
+const VERB_WITH_NO = /^[\p{L}\d]{4,}(?:ش|sh)$/u;
+const NEW_STATEMENT = /^(?:but|and|w|la[ck]i?e?n|و|و?لكن)$/;
+const AUXILIARY = /^(?:do|does|did|don|doesn|didn|can|could|couldn|will|would|won|wouldn|is|are)$/;
+const ENOUGH = /^(?:enough|kefaya|كفاي[ةه])$/;
+/** All that may surround a number that takes the place of a denied one: "only 4", "it's 4", "٤ بس". */
+const JUST_NUMBER = /^(?:its?|s|is|but|or|and|aw|la[ck]i?e?n|او|و?لكن)$/;
+const MORE_THAN =
+  /(?:^| )(?:(?:more|greater|bigger|larger) than|over|above|اك(?:[تث]|ب)ر من|a[kq][tb]ar m[ei]n)$/;
+const LESS_THAN =
+  /(?:^| )(?:(?:less|fewer|smaller) than|under|below|(?:اقل|اصغر) من|a[2q]al+ m[ei]n)$/;
+const AT_MOST = /(?:^| )(?:at most|up to)$/;
+const AT_LEAST = /(?:^| )(?:at least|(?:على|علي) الاقل|3al+a? ?(?:el )?a[2q]al+)$/;
+/** After a number: "6 or more", "٦ على الأقل". */
+const OR_MORE =
+  /^(?:(?:or|aw|او) (?:more|over|above|اك[تث]ر|a[kq]tar)(?! (?:than|من|m[ei]n)(?: |$))|at least|(?:على|علي) الاقل|3al+a? ?(?:el )?a[2q]al+)(?: |$)/;
+/** Before a number these make it a name or a place in a row: "order 6", "the first 6". */
+const LABELS = /^(?:order|number|first|last|next|رقم|اول|اخر|ra[2q]am|awel)$/;
+/** With one of these, pieces are counted that are there, not those that fit. */
+const COUNTS_PIECES =
+  /^(?:ordered|left|remain\w*|missing|طلب(?:ت|وا)?|فاضل|باقي|ناقص|talab(?:et)?|fad[ei]l|ba2[iy])$/;
+/** So do these, unless they speak of every tray: "put 6 on each tray". */
+const PLACES_PIECES =
+  /^(?:there|have|has|put|placed?|baked?|فيه|عندي|حط(?:يت|ينا)?|خبز(?:ت|نا)?|3and[iy]|7at+(?:et|eit)?)$/;
+/** Speaks of trays of another size, perhaps without saying which. */
+const OTHER_SIZE =
+  /^(?:sizes?|big\w*|large\w*|small\w*|more|less|fewer|different|another|other|new|change\w*|\w*7agm\w*|\w*akbar|\w*asghar|\w*[kg]ed[ie]d\w*|\w*gha?y+ar\w*)$|حجم|مقاس|كبر|كبير|صغر|صغير|غير|تاني|جديد|اقل|اكتر|اكثر/;
 
 const HOUR = /^(?:hours?|hrs?|(?:el)?s+a*3(?:a|at|et)?)$|^(?:ال|لل|ل|ب|و)?ساع(?:[ةه]|ات)$/;
 const MINUTE =
@@ -138,9 +186,131 @@ function plainNumbersIn(words: readonly string[]) {
       !isUnitOfTime(next) &&
       !BEFORE_TIME.test(words[start - 1] ?? "") &&
       !COUNTED.test(counted) &&
-      !TRAY.test(counted)
+      (!TRAY.test(counted) || JOINED_TO_TRAY.test(counted)) &&
+      // صينية واحدة
+      !(/^واحد[ةه]$/.test(words[start] ?? "") && TRAY.test(words[start - 1] ?? ""))
     );
   });
+}
+
+type Found = ReturnType<typeof numbersIn>[number];
+
+const isFiller = (word: string) => [PIECE, ONLY, JUST_NUMBER].some((one) => one.test(word));
+const isAbout = (word: string) => [HOLDS, TAKES, OVEN, TRAY].some((one) => one.test(word));
+
+/** Whether these words, which lead to a number, deny that so many fit. */
+function denies(words: readonly string[]): boolean {
+  return words.some((word, index) => {
+    if (!DENIES_VERB.test(word)) return false;
+    const after = words.slice(index + 1);
+    if (after.some((one) => NEW_STATEMENT.test(one) || (one.startsWith("و") && isAbout(one)))) {
+      return false;
+    }
+    const at = after.findIndex(isAbout);
+    const about = after[at] ?? "";
+    if ([word, after[0] ?? ""].some((one) => NOT_ABOUT_CAPACITY.test(one))) {
+      return at < 0 || TRAY.test(about);
+    }
+    // "Not big, it fits 6" speaks of the oven. "Not big enough to fit 6" denies.
+    const between = after.slice(0, Math.max(at, 0));
+    const isRemark =
+      !OVEN.test(about) &&
+      !TRAY.test(about) &&
+      between.some((one) => OTHER_SIZE.test(one)) &&
+      !between.some((one) => ENOUGH.test(one));
+    return !isRemark;
+  });
+}
+
+/** Whether a denial says that so many cannot fit, so that more cannot either. "Not 6" only denies the number. */
+function deniesFit(words: readonly string[]): boolean {
+  const no = words.findLastIndex((word) => DENIES_VERB.test(word));
+  const after = words.slice(no + 1);
+  if (after.every((word) => /^(?:be|an?)$/.test(word))) return VERB_WITH_NO.test(words[no] ?? "");
+  // "I do not want trays of 6"
+  const isOnlyNamed = after.some((word) => OVEN.test(word) || TRAY.test(word));
+  return !isOnlyNamed || after.some((word) => [HOLDS, TAKES, ENOUGH].some((one) => one.test(word)));
+}
+
+/** What is said of a number other than that so many fit, and the capacities that this rules out. */
+const RULED_OUT = {
+  denied: (value: number) => (capacity: number) => capacity === value,
+  more: (value: number) => (capacity: number) => capacity <= value,
+  less: (value: number) => (capacity: number) => capacity >= value,
+  least: (value: number) => (capacity: number) => capacity < value,
+  /** The only one that also gives a capacity. */
+  most: (value: number) => (capacity: number) => capacity > value,
+};
+
+/**
+ * The numbers that are denied or a limit, by where they start. "Not 6 or 8" denies both, "not 6 but 4"
+ * only the first.
+ */
+function inexactIn(words: readonly string[]): Map<number, keyof typeof RULED_OUT> {
+  const inexact = new Map<number, keyof typeof RULED_OUT>();
+  numbersIn(words).forEach(({ start, end }, index, all) => {
+    const previous = all[index - 1];
+    const before = words.slice(previous?.end ?? 0, start);
+    const after = words.slice(end, all[index + 1]?.start).filter((word) => !PIECE.test(word));
+    const link = before.filter((word) => !PIECE.test(word)).join(" ");
+    // "6 cookies do not fit in my oven"
+    const no = after.findIndex((word) => DENIES_VERB.test(word));
+    const isDeniedAfter =
+      !before.some(isAbout) &&
+      no >= 0 &&
+      after.slice(0, no).every((word) => AUXILIARY.test(word)) &&
+      after.slice(no + 1).some(isAbout);
+    const isDenied = denies(before);
+    const isLeast = AT_LEAST.test(link) || OR_MORE.test(after.join(" "));
+    const kindOf = () => {
+      if (MORE_THAN.test(link)) return isDenied ? "most" : "more";
+      if (LESS_THAN.test(link)) return isDenied ? "least" : "less";
+      if (isDeniedAfter || (isDenied && (isLeast || deniesFit(before)))) return "less";
+      if (isDenied) return "denied";
+      if (isLeast) return "least";
+      if (AT_MOST.test(link)) return "most";
+      return previous && BETWEEN.test(link) ? inexact.get(previous.start) : undefined;
+    };
+    const kind = kindOf();
+    if (kind) inexact.set(start, kind);
+  });
+  return inexact;
+}
+
+/**
+ * The numbers said to be the size of a tray that follows them, as in "6 pieces in each tray", each with the
+ * index of its tray. `numbers` are the plain ones of the same words. Whether it is denied is for `inexactIn`.
+ */
+function sizesBeforeTray(words: readonly string[], numbers: readonly Found[]): Map<Found, number> {
+  const startsAt = (index: number) => numbers.some(({ start }) => start === index);
+  const afterPieces = (index: number) => {
+    while (PIECE.test(words[index] ?? "") || ONLY.test(words[index] ?? "")) index++;
+    return index;
+  };
+  const sizes = new Map<Found, number>();
+  // From the last to the first, because "5 or 6 per tray" says of the 5 what it says of the 6.
+  numbers.toReversed().forEach((number, index, reversed) => {
+    const next = reversed[index - 1];
+    const from = afterPieces(number.end);
+    const shared = next && sizes.get(next);
+    const isShared = shared !== undefined && BETWEEN.test(words.slice(from, next?.start).join(" "));
+    const tray = isShared ? shared : words.findIndex((word, at) => at >= from && TRAY.test(word));
+    if (tray < 0) return;
+
+    const link = words.slice(isShared ? afterPieces(next?.end ?? 0) : from, tray).join(" ");
+    if (!(link ? IN_TRAY.test(link) : JOINED_TO_TRAY.test(words[tray] ?? ""))) return;
+    const isEach = PER_TRAY.test(link);
+    // "10 cookies on trays of 6", "in tray 2"
+    const hasOwn = !isEach && OF_SIZE.test(words[tray + 1] ?? "") && startsAt(tray + 2);
+    if (hasOwn || startsAt(tray + 1)) return;
+
+    const before = words.slice(0, number.start);
+    const isCount = before.some(
+      (word) => COUNTS_PIECES.test(word) || (!isEach && PLACES_PIECES.test(word)),
+    );
+    if (!isCount && !LABELS.test(before.at(-1) ?? "")) sizes.set(number, tray);
+  });
+  return sizes;
 }
 
 export interface Capacities {
@@ -150,37 +320,96 @@ export interface Capacities {
   possible: number[];
 }
 
-/**
- * The capacities in a text, after its own corrections. With `isAnswer`, the text answers a question about
- * the capacity, so that a number needs no further words.
- */
-export function capacitiesIn(text: string, { isAnswer = false } = {}): Capacities {
-  let result: Capacities = { certain: [], possible: [] };
+interface Answer {
+  /** The text answers a question about the capacity, so that a number needs no further words. */
+  isAnswer?: boolean;
+}
+
+function readCapacities(text: string, { isAnswer = false }: Answer) {
+  type RulesOut = (capacity: number) => boolean;
+  let result = { certain: [] as number[], possible: [] as number[], ruledOut: [] as RulesOut[] };
+  /** The clause before gave no exact capacity, so this one may give the right one: "it takes 4", "only 4". */
+  let mayCorrect = false;
   for (const { words, corrects } of clausesOf(text)) {
-    const numbers = plainNumbersIn(words);
+    const all = numbersIn(words);
+    const plain = plainNumbersIn(words);
+    const sizes = sizesBeforeTray(words, plain);
+    const trays = [...sizes.values()];
+    const inexact = inexactIn(words);
+    const numbers = plain.filter(({ start }) => (inexact.get(start) ?? "most") === "most");
     const has = (pattern: RegExp) => words.some((word) => pattern.test(word));
     const lastBefore = (pattern: RegExp, index: number) =>
       words.slice(0, index).findLastIndex((word) => pattern.test(word));
     const replaces = corrects && result.possible.length > 0 && numbers.length > 0;
-    if (replaces) result = { certain: [], possible: [] };
+    if (replaces) result = { ...result, certain: [], possible: [] };
 
-    for (const { value, start } of numbers) {
+    // "Trays with less than 6 pieces" limits what is shown and not a capacity.
+    const [only] = plain;
+    // "It fits 6, sorry, less than 6": nothing but the limit, so it is still about the oven.
+    const isAddition =
+      result.possible.length > 0 &&
+      (corrects || (only && only.start <= 3 && words.slice(only.end).every((w) => PIECE.test(w))));
+    const isLimitOfCapacity =
+      isAnswer || mayCorrect || isAddition || has(OVEN) || has(HOLDS) || (has(TRAY) && has(TAKES));
+    const ruledOut = plain.flatMap((number): RulesOut[] => {
+      const kind = inexact.get(number.start);
+      const ofTray = words[lastBefore(TRAY, number.start) + 1] === "of" && has(TRAY);
+      return kind &&
+        (isLimitOfCapacity || sizes.has(number) || ofTray || (kind === "denied" && has(TRAY)))
+        ? [RULED_OUT[kind](number.value)]
+        : [];
+    });
+    const isLeft = (value: number) => !ruledOut.some((rulesOut) => rulesOut(value));
+    result = {
+      certain: result.certain.filter(isLeft),
+      possible: result.possible.filter(isLeft),
+      ruledOut: [...result.ruledOut, ...ruledOut],
+    };
+    const isCorrection =
+      (mayCorrect || ruledOut.length > 0) &&
+      (has(TAKES) || words.every((word) => numberOf(word) !== null || isFiller(word)));
+    mayCorrect = ruledOut.length > 0;
+
+    for (const number of numbers) {
+      const { value, start } = number;
+      // Beyond a limit, only a number that is said to fit or to replace another is one: "it fits 8", "but 8".
+      const before = words.slice(all.findLast(({ end }) => end <= start)?.end ?? 0, start);
+      const isStated =
+        corrects ||
+        before.some((word) => HOLDS.test(word) || TAKES.test(word)) ||
+        before.every(isFiller);
+      if (!isStated && result.ruledOut.some((rulesOut) => rulesOut(value))) continue;
       const oven = lastBefore(OVEN, start);
       const tray = lastBefore(TRAY, start);
       const certain =
         isAnswer ||
         replaces ||
+        isCorrection ||
         has(HOLDS) ||
         (has(OVEN) && has(TAKES)) ||
         (oven >= 0 && start - oven <= 3) ||
-        (tray >= 0 && start - tray <= 2);
+        sizes.has(number) ||
+        (tray >= 0 && start - tray <= 2 && !trays.includes(tray));
       if (certain) result.certain.push(value);
       if (certain || (oven >= 0 && !words.slice(oven, start).some((word) => ORDERED.test(word)))) {
         result.possible.push(value);
+        result.ruledOut = result.ruledOut.filter((rulesOut) => !rulesOut(value));
       }
     }
   }
-  return { certain: [...new Set(result.certain)], possible: [...new Set(result.possible)] };
+  return result;
+}
+
+/** The capacities in a text, after its own corrections. A number that is denied or only a limit is none. */
+export function capacitiesIn(text: string, answer: Answer = {}): Capacities {
+  const { certain, possible } = readCapacities(text, answer);
+  return { certain: [...new Set(certain)], possible: [...new Set(possible)] };
+}
+
+/** Whether a text says that a capacity is wrong, as "it does not fit 6" and "less than 6" do of 6. */
+export function ruledOutCapacitiesIn(text: string, answer: Answer = {}) {
+  const { ruledOut } = readCapacities(text, answer);
+  return (capacity: number): boolean => ruledOut.some((rulesOut) => rulesOut(capacity));
 }
 
 export interface Duration {
@@ -235,6 +464,12 @@ const someWord = (text: string, pattern: RegExp) =>
 
 /** Speaks of an oven or of how much fits, without giving a number that would be a capacity. */
 export const mentionsCapacity = (text: string) => someWord(text, OVEN) || someWord(text, HOLDS);
+
+/** Whether the words leave open that another capacity is meant than the one in use. */
+export const mayChangeCapacity = (text: string) =>
+  mentionsCapacity(text) ||
+  someWord(text, OTHER_SIZE) ||
+  clausesOf(text).some(({ words }) => plainNumbersIn(words).length > 0);
 
 /** Whether these words appear in the text in this order, whatever stands between them but letters. */
 export function quotes(text: string, words: string): boolean {

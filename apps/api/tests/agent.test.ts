@@ -297,6 +297,213 @@ describe("a capacity that nobody has given", () => {
     expect(result.interpretation).toEqual({ kind: "view", view: fullTrays });
   });
 
+  test.each([
+    "اعرض الصواني الممتلئة بس، ست قطع في الصينية",
+    "Only full trays, six pieces in each tray",
+    "el sawany el malyana bas, 6 fel seneya",
+  ])("%s: the size replaces that of the view in use", async (request) => {
+    const safe = { ...fullTrays, visibility: keepWithin(60) };
+    const currentView = { ...safe, capacity: 7 };
+    const { model, seen } = scripted(
+      call("ask_question", question),
+      changing({ capacity: { to: 6, words: request } }),
+    );
+    const result = await runViewAgent(model, orders(request), { ...unknown, currentView });
+    expect(seen[1]?.steps[0]?.observations).toMatchObject([{ error: "already_answered" }]);
+    expect(result.interpretation).toEqual({ kind: "view", view: safe });
+  });
+
+  test("a stated size does not lift the check of the confirmed oven", async () => {
+    const { model } = scripted(propose({ ...fullTrays, capacity: 8 }));
+    const { proposal } = await runViewAgent(model, orders("Full trays, 8 per tray"), context(), {
+      budget: { modelCalls: 1, toolCalls: 1, timeoutMs: 1_000 },
+    });
+    if (proposal?.status !== "warning") throw new Error("a warning is expected");
+    expect(canApply(proposal.requested)).toBe(false);
+    expect(proposal.alternative?.view).toMatchObject({ capacity: 6 });
+  });
+
+  test.each([
+    "My oven does not fit 6, only show full trays",
+    "الفرن مش بياخد ٦، وريني الصواني المليانة",
+    "el forn msh byakhod 6, warini el sawany el malyana",
+  ])("%s: the denied number is refused, whatever else gives it", async (request) => {
+    const earlier = { request: "My oven fits 6", question: question.question };
+    for (const [given, proposal] of [
+      [unknown, propose(fullTrays)],
+      [context(), propose(fullTrays)],
+      [{ ...unknown, followUp: earlier }, propose(fullTrays)],
+      [
+        { ...unknown, currentView: { ...fullTrays, visibility: { rule: "all" } } },
+        changing({ visibility: { to: { rule: "full_trays_only" }, words: request } }),
+      ],
+    ] as [AgentContext, unknown][]) {
+      const { model, seen } = scripted(proposal, call("ask_question", question));
+      const { interpretation } = await runViewAgent(model, orders(request), given);
+      expect(seen[1]?.steps[0]?.observations).toMatchObject([{ error: "capacity_not_stated" }]);
+      expect(interpretation.kind).toBe("question");
+    }
+  });
+
+  test.each([
+    "My oven does not fit 6, it fits 4.",
+    "الفرن مش بياخد ٦، بياخد ٤.",
+    "el forn msh byakhod 6, byakhod 4.",
+  ])("%s: only the corrected capacity can be used", async (request) => {
+    const allOf = (capacity: number) => ({ ...fullTrays, capacity, visibility: { rule: "all" } });
+    const { model, seen } = scripted(propose(allOf(6)), propose(allOf(4)));
+    const { interpretation } = await runViewAgent(model, orders(request), unknown);
+    expect(seen[1]?.steps[0]?.observations).toMatchObject([{ error: "capacity_differs" }]);
+    expect(interpretation).toEqual({ kind: "view", view: allOf(4) });
+  });
+
+  test.each([
+    "My oven fits less than 6, only show full trays",
+    "My oven fits more than 6, only show full trays",
+    "الفرن بياخد أقل من ٦، وريني الصواني المليانة",
+    "el forn byakhod aktar men 6, warini el sawany el malyana",
+  ])("%s: a limit is no capacity, whatever else gives the number", async (request) => {
+    const how = question.question;
+    for (const [given, proposal] of [
+      [unknown, propose(fullTrays)],
+      [context(), propose(fullTrays)],
+      [{ ...unknown, followUp: { request: "My oven fits 6", question: how } }, propose(fullTrays)],
+      [
+        { ...unknown, currentView: { ...fullTrays, visibility: { rule: "all" } } },
+        changing({ visibility: { to: { rule: "full_trays_only" }, words: request } }),
+      ],
+      // Nor may the model make up another one.
+      [unknown, propose({ ...fullTrays, capacity: 5 })],
+      [unknown, propose({ ...fullTrays, capacity: 7 })],
+    ] as [AgentContext, unknown][]) {
+      const { model, seen } = scripted(proposal, call("ask_question", question));
+      const { interpretation } = await runViewAgent(model, orders(request), given);
+      expect(seen[1]?.steps[0]?.observations).toMatchObject([{ error: "capacity_not_stated" }]);
+      expect(interpretation.kind).toBe("question");
+    }
+  });
+
+  test("a saved capacity beyond the limit cannot be used, one within it can", async () => {
+    const request = orders("My oven fits less than 6, show all trays");
+    const allOf = (capacity: number) => ({ ...fullTrays, capacity, visibility: { rule: "all" } });
+    const beyond = scripted(propose(allOf(8)), call("ask_question", question));
+    const refused = await runViewAgent(beyond.model, request, context({ ovenCapacity: 8 }));
+    expect(refused.interpretation.kind).toBe("question");
+    const within = scripted(propose(allOf(4)));
+    const used = await runViewAgent(within.model, request, context({ ovenCapacity: 4 }));
+    expect(used.interpretation).toEqual({ kind: "view", view: allOf(4) });
+  });
+
+  describe("a constraint holds for every source of a capacity", () => {
+    const allOf = (capacity: number): ViewSpec => ({
+      ...fullTrays,
+      capacity,
+      visibility: { rule: "all" },
+    });
+    const how = question.question;
+    /** What each source gives, for a person who says `said`. Only `known` is a capacity from elsewhere. */
+    const sources: Record<string, (said: string, known: number) => [string, AgentContext]> = {
+      "saved preference": (said, known) => [said, context({ ovenCapacity: known })],
+      "view in use": (said, known) => [said, { ...unknown, currentView: allOf(known) }],
+      "earlier answer": (said, known) => [
+        said,
+        { ...unknown, followUp: { request: `My oven fits ${known}`, question: how } },
+      ],
+      "saved, after a question": (said, known) => [
+        "I do not know, show my trays",
+        { ...context({ ovenCapacity: known }), followUp: { request: said, question: how } },
+      ],
+      "in use, after a question": (said, known) => [
+        "Show my trays as before",
+        { ...unknown, currentView: allOf(known), followUp: { request: said, question: "Which?" } },
+      ],
+    };
+    test.each<[string, number[], number[]]>([
+      // What is said, the known capacities it refuses, and those it leaves.
+      ["My oven does not fit 6, show my trays", [6, 8], [5]],
+      ["الفرن مش بياخد ٦, show my trays", [6, 8], [5]],
+      ["el forn mabyakhodsh 6, show my trays", [6, 8], [5]],
+      ["My oven is not big enough for 6, show my trays", [6, 8], [5]],
+      ["My oven fits less than 6, show my trays", [6, 8], [5]],
+      ["My oven fits more than 6, show my trays", [4, 6], [8]],
+      ["My oven fits at least 6, show my trays", [4], [6, 8]],
+      ["My oven fits more than 4 but less than 8, show my trays", [4, 8], [6]],
+      ["My oven is not 6, show my trays", [6], [5, 8]],
+    ])("%s", async (said, refused, left) => {
+      for (const [source, give] of Object.entries(sources)) {
+        for (const known of [...refused, ...left]) {
+          const [request, given] = give(said, known);
+          const input = given.currentView
+            ? { changes: { layout: { to: "table", words: request } } }
+            : { view: allOf(known) };
+          for (const tool of ["propose_view", "test_view"]) {
+            const { model } = scripted(
+              call(tool, input),
+              call("decline", { reason: "not_understood" }),
+            );
+            const { steps } = await runViewAgent(model, orders(request), given);
+            const isRefused = JSON.stringify(steps[0]).includes("capacity_not_stated");
+            expect([source, known, tool, isRefused]).toEqual([
+              source,
+              known,
+              tool,
+              refused.includes(known),
+            ]);
+          }
+        }
+      }
+    });
+
+    test.each<[string, string, number]>([
+      ["My oven does not fit 6", "It fits 4", 4],
+      ["My oven fits less than 6", "4", 4],
+      // The person takes back what was said.
+      ["My oven fits less than 6", "sorry, 8", 8],
+    ])("%s, then %s: the answer is the capacity", async (earlier, answer, capacity) => {
+      const given = {
+        ...unknown,
+        followUp: { request: `${earlier}, show my trays`, question: how },
+      };
+      const { model } = scripted(propose(allOf(capacity)));
+      const { interpretation } = await runViewAgent(model, orders(answer), given);
+      expect(interpretation).toEqual({ kind: "view", view: allOf(capacity) });
+    });
+  });
+
+  describe("with a view of trays in use", () => {
+    const allOfSeven: ViewSpec = { ...fullTrays, capacity: 7, visibility: { rule: "all" } };
+    const inUse = { ...unknown, currentView: allOfSeven };
+
+    test.each(["وريني الصواني المليانة بس", "Only show full trays"])(
+      "%s: its size is known, so asking for it is refused",
+      async (request) => {
+        const { model, seen } = scripted(
+          call("ask_question", question),
+          changing({ visibility: { to: { rule: "full_trays_only" }, words: request } }),
+        );
+        const { interpretation } = await runViewAgent(model, orders(request), inUse);
+        expect(seen[1]?.steps[0]?.observations).toMatchObject([
+          { error: "already_known", message: expect.stringContaining("7") as string },
+        ]);
+        expect(interpretation).toEqual({ kind: "view", view: { ...fullTrays, capacity: 7 } });
+      },
+    );
+
+    test.each([
+      "Use smaller trays",
+      "عايز صواني أكبر",
+      "3ayez sawany akbar",
+      "I have a new oven, show full trays",
+      "غير حجم الصينية",
+      "Full trays, but not 7 per tray",
+      "Full trays, 6 crackers per tray",
+    ])("%s: the size may be another, so asking is allowed", async (request) => {
+      const { model } = scripted(call("ask_question", question));
+      const { interpretation } = await runViewAgent(model, orders(request), inUse);
+      expect(interpretation.kind).toBe("question");
+    });
+  });
+
   test("an answer keeps the conditions of the earlier request", async () => {
     const followUp = {
       request: "Only full trays, but never hide anything due within the hour",
