@@ -95,8 +95,8 @@ What needs an account, a device or a decision is in one list, the [release check
 | 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
 | 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and the first two do not change it. The datasets use 7 on their draft branch. Whichever of datasets, Box and Pinecone is merged first takes 7, and the next ones follow. Whoever merges
-later renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
+**Database versions.** `main` has version 6, and the first two do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
+second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
 merge `main` often. On 2026-12-28 neither connector was set up, and no branch for Box or Pinecone had been pushed.
