@@ -3,14 +3,28 @@
 **Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `afd7fff` runs on the
 private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
-| Task      | Status      | What is left                                                      |
-| --------- | ----------- | ----------------------------------------------------------------- |
-| MS-D03-01 | Verified    |                                                                   |
-| MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service |
-| MS-D03-03 | Verified    |                                                                   |
-| MS-D03-04 | Verified    |                                                                   |
-| MS-D03-05 | In progress | Opening the address, and Box with a real account                  |
-| MS-D03-06 | In progress | The remaining checks on the deployed application                  |
+| Task      | Status      | What is left                                                                                         |
+| --------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| MS-D03-01 | Verified    |                                                                                                      |
+| MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service                                    |
+| MS-D03-03 | Verified    |                                                                                                      |
+| MS-D03-04 | Verified    |                                                                                                      |
+| MS-D03-05 | In progress | Opening the address, and Box with a real account                                                     |
+| MS-D03-06 | In progress | The remaining checks on the deployed application                                                     |
+| MS-D03-07 | In progress | Review, and the engine of MS-D02-07 with a [smoke test](datasets.md#smoke-test-with-the-real-gemini) |
+
+## Datasets
+
+2026-12-28, on `feature/ms-d03-07-dataset-api`. Not merged or deployed. How it works, and what must be agreed: [datasets](datasets.md).
+
+| Part                                                                                     | Evidence                                                                  |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Reading CSV: quotes, Arabic, formulas, limits, names, broken files                       | `dataset-csv.test.ts`                                                     |
+| Import, versions, organizations and persons apart, hidden fields, conversations, choices | `datasets-api.test.ts`, with a scripted stand-in for the engine           |
+| Database version 7, also from a backup of version 6                                      | `database.test.ts`, `deploy/backup.test.ts`                               |
+| The real engine and agent behind these routes                                            | Only in a throwaway copy of both branches. Gemini's replies were scripted |
+
+Not tested: a real model through these routes, and anything on the Sprite.
 
 ## State of each integration
 

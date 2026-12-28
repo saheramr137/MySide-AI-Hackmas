@@ -48,7 +48,7 @@ export function agentRoutes(db: Database, tenantId: string, services: AgentServi
 }
 
 /** Ends when the person stops the request or closes the page, so that paid work stops too. */
-function whileWaiting(res: Response): AbortSignal {
+export function whileWaiting(res: Response): AbortSignal {
   const cancelled = new AbortController();
   res.once("close", () => cancelled.abort());
   return cancelled.signal;

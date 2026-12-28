@@ -21,7 +21,7 @@ test("work saved a moment ago by a running server is in the copy, which returns 
   running.exec("UPDATE orders SET completed = 4 WHERE position = 0");
   expect(existsSync(`${live}-wal`)).toBe(true);
   const { version, rows } = await makeBackup(live, copy);
-  expect(version).toBe(6);
+  expect(version).toBe(7);
   expect(rows).toMatchObject({ users: 2, preferences: 0 });
   expect(existsSync(`${copy}-wal`)).toBe(false);
 

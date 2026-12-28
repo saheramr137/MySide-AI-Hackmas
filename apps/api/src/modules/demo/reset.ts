@@ -46,6 +46,8 @@ function resetRecords(db: Database): void {
     DELETE FROM temporary_views;
     DELETE FROM view_decisions;
     DELETE FROM memory_suggestions;
+    DELETE FROM dataset_imports;
+    DELETE FROM dataset_conversations;
   `);
   seedRecords(db);
   db.exec(`
