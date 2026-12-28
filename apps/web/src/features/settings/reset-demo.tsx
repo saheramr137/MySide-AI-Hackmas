@@ -1,11 +1,13 @@
 import { OrdersResponseSchema } from "@myside/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { isExampleOrder } from "@myside/contracts/fixtures";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert, PackageCheck, RotateCcw } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { useActionId } from "@/hooks/use-action-id";
 import { useI18n } from "@/i18n/i18n";
-import { apiPost } from "@/lib/api-client";
+import { apiPost, hasCode } from "@/lib/api-client";
 import { ordersQuery, tasksQuery } from "@/lib/queries";
 
 /** Returns the made-up records to their start, for everyone. Asked for twice, because others may be at work. */
@@ -16,6 +18,7 @@ export function ResetDemo() {
   const [isAsking, setIsAsking] = useState(false);
   const [resets, setResets] = useState(0);
   const start = useRef<HTMLButtonElement>(null);
+  const orders = useQuery(ordersQuery).data?.orders;
   const reset = useMutation({
     // A retry repeats the same reset. Only the next one gets a new ID.
     mutationFn: () =>
@@ -30,6 +33,22 @@ export function ResetDemo() {
       ]);
     },
   });
+  // Said before anyone tries. The server decides, because an order can arrive at any moment.
+  const isProtected =
+    orders?.some((order) => !isExampleOrder(order)) || hasCode(reset.error, "RECORDS_PROTECTED");
+
+  if (isProtected) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h2 className="font-semibold">{t.settings.reset.title}</h2>
+        <div role="status">
+          <Notice icon={PackageCheck} title={t.settings.reset.protected}>
+            <p>{t.settings.reset.protectedHelp}</p>
+          </Notice>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">

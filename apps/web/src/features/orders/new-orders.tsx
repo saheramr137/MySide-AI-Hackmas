@@ -12,6 +12,9 @@ function arrivedBetween(before: readonly Order[], after: readonly Order[]): Orde
 export const useNewOrders = (orders: readonly Order[] | undefined) =>
   useRecent(orders, arrivedBetween);
 
+/** More than this would be a list that nobody reads or listens to. */
+const MOST_NAMED = 3;
+
 interface NewOrdersProps {
   arrived: readonly Order[];
   /** What the view in use shows of these records. Null for the original view, and until it has been tested on them. */
@@ -31,12 +34,23 @@ export function NewOrders({ arrived, simulation }: NewOrdersProps) {
   const isHidden = arrived.some(({ id }) =>
     simulation?.hidden.some(({ orderId }) => orderId === id),
   );
+  const isMany = arrived.length > MOST_NAMED;
+  const title = isMany
+    ? t.orders.manyArrived(t.exchange.orders(arrived.length, formatNumber))
+    : t.orders.justArrived(formatList(what));
+  const seen = isMany
+    ? isHidden
+      ? t.orders.manyHidden
+      : t.orders.manyVisible
+    : isHidden
+      ? t.orders.arrivedHidden
+      : t.orders.arrivedVisible;
   return (
     // Always present, so that a screen reader hears what appears in it.
     <div role="status" className="*:mt-5">
       {what.length > 0 && (
-        <Notice icon={BellPlus} title={t.orders.justArrived(formatList(what))}>
-          {simulation && <p>{isHidden ? t.orders.arrivedHidden : t.orders.arrivedVisible}</p>}
+        <Notice icon={BellPlus} title={title}>
+          {simulation && <p>{seen}</p>}
         </Notice>
       )}
     </div>

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { MeResponse } from "@myside/contracts";
 import { expect, test as base, type BrowserContext } from "@playwright/test";
 import { apiPort, vitePort } from "./ports";
+import { startFakeBox, type FakeBox } from "../../../api/tests/fake-box";
 import { startProviders, type Providers } from "./providers";
 
 export { expect } from "@playwright/test";
@@ -21,21 +22,36 @@ export interface AppOptions {
   dailyLimit: string;
   /** Whether visitors can have a demonstration of their own. */
   visitorDemos: boolean;
+  /** Whether real accounts can sign in and Box is connected. Both are stand-ins, and demo accounts then do not exist. */
+  hasBox: boolean;
 }
 
 export const signIn = (context: BrowserContext, role: MeResponse["role"]) =>
   context.request.post("/api/session", { data: { userId: `user-${role}` } });
 
 const SERVER = join(import.meta.dirname, "../../../api/dist/server.js");
+/** The same app with a stand-in for WorkOS, which signs an owner in without a page of its own. */
+const SERVER_WITH_ACCOUNTS = join(
+  import.meta.dirname,
+  "../../../api/tests/server-with-accounts.ts",
+);
 
 /** Starts the real API with a new database for each test, and signs a person in. */
-export const test = base.extend<AppOptions & { api: void; providers: Providers }>({
+export const test = base.extend<AppOptions & { api: void; providers: Providers; box: FakeBox }>({
   served: ["production", { option: true }],
   as: ["owner", { option: true }],
   hasModel: [false, { option: true }],
   hasSpeech: [false, { option: true }],
   dailyLimit: ["", { option: true }],
   visitorDemos: [false, { option: true }],
+  hasBox: [false, { option: true }],
+
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
+  box: async ({}, use) => {
+    const box = await startFakeBox();
+    await use(box);
+    box.stop();
+  },
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
   providers: async ({}, use) => {
@@ -51,25 +67,32 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
 
   api: [
     async (
-      { hasModel, hasSpeech, dailyLimit, visitorDemos, providers },
+      { hasModel, hasSpeech, dailyLimit, visitorDemos, hasBox, box, providers },
       use,
       { parallelIndex },
     ) => {
       const port = String(apiPort(parallelIndex));
-      const server = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", SERVER], {
-        env: {
-          ...process.env,
-          ...{ HOST: "127.0.0.1", PORT: port, DATABASE_PATH: ":memory:" },
-          // As on a Sprite: a placeholder instead of a key, and the address of a gateway.
-          GEMINI_API_KEY: hasModel ? "placeholder" : "",
-          GOOGLE_GEMINI_BASE_URL: providers.url,
-          DEEPGRAM_API_KEY: "",
-          DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
-          DAILY_REQUEST_LIMIT: dailyLimit,
-          VISITOR_DEMOS: visitorDemos ? "5" : "",
+      const program = hasBox ? ["--import", "tsx", SERVER_WITH_ACCOUNTS] : [SERVER];
+      const server = spawn(
+        process.execPath,
+        ["--disable-warning=ExperimentalWarning", ...program],
+        {
+          cwd: join(import.meta.dirname, "../../../api"),
+          env: {
+            ...process.env,
+            ...{ HOST: "127.0.0.1", PORT: port, DATABASE_PATH: ":memory:" },
+            // As on a Sprite: a placeholder instead of a key, and the address of a gateway.
+            GEMINI_API_KEY: hasModel ? "placeholder" : "",
+            GOOGLE_GEMINI_BASE_URL: providers.url,
+            DEEPGRAM_API_KEY: "",
+            DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
+            ...(hasBox && { FAKE_BOX_URL: box.baseUrl }),
+            DAILY_REQUEST_LIMIT: dailyLimit,
+            VISITOR_DEMOS: visitorDemos ? "5" : "",
+          },
+          stdio: ["ignore", "pipe", "inherit"],
         },
-        stdio: ["ignore", "pipe", "inherit"],
-      });
+      );
       const exited = once(server, "exit");
       const started = await Promise.race([
         once(server.stdout, "data").then(() => true),

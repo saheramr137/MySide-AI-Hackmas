@@ -6,6 +6,12 @@ import { I18nProvider } from "@/i18n/i18n";
 // These load once the person is known, so that signing in does not wait for the whole workspace.
 const OrdersPage = lazy(async () => ({ default: (await import("./orders-page")).OrdersPage }));
 const TasksPage = lazy(async () => ({ default: (await import("./tasks-page")).TasksPage }));
+const OrderImportPage = lazy(async () => ({
+  default: (await import("./order-import-page")).OrderImportPage,
+}));
+const OrderReportPage = lazy(async () => ({
+  default: (await import("./order-report-page")).OrderReportPage,
+}));
 const SettingsPage = lazy(async () => ({
   default: (await import("./settings-page")).SettingsPage,
 }));
@@ -25,6 +31,8 @@ const router = createBrowserRouter([
         path: "/orders",
         element: <OrdersPage />,
       },
+      { path: "/orders/import", element: <OrderImportPage /> },
+      { path: "/orders/report", element: <OrderReportPage /> },
       {
         path: "/tasks",
         element: <TasksPage />,

@@ -7,6 +7,8 @@ export const PermissionSchema = z.enum([
   "trays.complete",
   "finance.read",
   "demo.reset",
+  /** Bringing in orders from the connected file service, and sending reports. Only an owner with a real account has it. */
+  "orders.exchange",
 ]);
 export type Permission = z.infer<typeof PermissionSchema>;
 

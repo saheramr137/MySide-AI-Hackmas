@@ -13,6 +13,10 @@ export const incomingOrder: Readonly<Order> = {
   ...{ id: "layla-001", customer: "Layla", quantity: 3, completed: 0, pickupTime: "17:05" },
 };
 
+const madeUp = new Set([...bakeryOrders, incomingOrder].map(({ id }) => id));
+/** Whether MySide made this order up. Every other one came from outside, and only its source could bring it back. */
+export const isExampleOrder = ({ id }: Pick<Order, "id">): boolean => madeUp.has(id);
+
 export const genericTasks: readonly Readonly<Task>[] = [
   { id: "task-001", title: "Prepare notes", priority: "normal" },
   { id: "task-002", title: "Review proposal", priority: "urgent" },
