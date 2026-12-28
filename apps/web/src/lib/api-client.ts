@@ -1,5 +1,6 @@
-import { ApiErrorResponseSchema, type ErrorCode } from "@myside/contracts";
+import { ApiErrorResponseSchema, DEMO_ROLE_HEADER, type ErrorCode } from "@myside/contracts";
 import type { z } from "zod";
+import { demoRole } from "./demo";
 
 export class ApiError extends Error {
   constructor(
@@ -21,7 +22,7 @@ export async function apiRequest<T>(
   /** The same request, if the page has already sent it. */
   sent?: Promise<Response>,
 ): Promise<T> {
-  const response = await (sent ?? fetch(path, init));
+  const response = await (sent ?? fetch(path, withDemoRole(init)));
   // Proxies and crashes can answer with non-JSON; treat that as a missing body.
   const body: unknown = await response.json().catch(() => undefined);
 
@@ -44,6 +45,15 @@ export async function apiRequest<T>(
     );
   }
   return parsed.data;
+}
+
+/** Every request of a tab that shows a demonstration says so, unless it names a role itself. See `DEMO_ROLE_HEADER`. */
+function withDemoRole(init?: RequestInit): RequestInit | undefined {
+  const role = demoRole();
+  const headers = new Headers(init?.headers);
+  if (!role || headers.has(DEMO_ROLE_HEADER)) return init;
+  headers.set(DEMO_ROLE_HEADER, role);
+  return { ...init, headers };
 }
 
 export function apiPost<T>(

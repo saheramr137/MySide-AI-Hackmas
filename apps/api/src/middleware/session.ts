@@ -7,7 +7,11 @@ import { HttpError } from "./errors.js";
 /** With the `__Host-` prefix, a browser accepts the cookie only from this exact site, over HTTPS. */
 export const cookieNames = (secure: boolean) => {
   const prefix = secure ? "__Host-" : "";
-  return { session: `${prefix}myside_session`, signIn: `${prefix}myside_sign_in` };
+  return {
+    session: `${prefix}myside_session`,
+    signIn: `${prefix}myside_sign_in`,
+    demo: `${prefix}myside_demo`,
+  };
 };
 
 const people = new WeakMap<Request, MeResponse>();
@@ -31,9 +35,14 @@ export function requireSession(
     const token = readCookie(req, session);
     const person = token && (await findPerson(db, access, token));
     if (!person) throw new HttpError("UNAUTHENTICATED", "Sign in to continue");
-    people.set(req, person);
+    actAs(req, person);
     next();
   };
+}
+
+/** For whoever has just checked who sent the request. */
+export function actAs(req: Request, person: MeResponse): void {
+  people.set(req, person);
 }
 
 /** The signed-in person. The only source of identity: never read a user ID from a request. */

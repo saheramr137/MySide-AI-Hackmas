@@ -1,5 +1,7 @@
 import { transaction, type Database } from "../../infrastructure/database.js";
+import { HttpError } from "../../middleware/errors.js";
 import type { PaidService } from "./request-limits.js";
+import type { Transcriber } from "./transcriber.js";
 import { ModelError, type AgentModel } from "./workflow.js";
 
 /** Whose request it is. Demonstrations have a share of their own, so that they cannot use up everything. */
@@ -74,6 +76,23 @@ export function providerBudget(db: Database, limits: BudgetLimits): ProviderBudg
         return null;
       });
     },
+  };
+}
+
+/** Speech for demonstrations, counted like the model. The person is told to try again later. */
+export function speechWithinBudget(
+  transcribe: Transcriber,
+  budget: ProviderBudget,
+  traffic: Traffic,
+): Transcriber {
+  return (recording, cancelled) => {
+    const refused = budget.take("speech", traffic);
+    if (refused) {
+      throw new HttpError("RATE_LIMITED", "Too many recordings. Try again later", {
+        retryAfterSeconds: Math.ceil(refused.waitMs / 1000),
+      });
+    }
+    return transcribe(recording, cancelled);
   };
 }
 

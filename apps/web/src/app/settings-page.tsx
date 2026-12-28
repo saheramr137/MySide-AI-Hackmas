@@ -14,7 +14,7 @@ import { AppShell } from "./app-shell";
 
 export function SettingsPage() {
   const { t } = useI18n();
-  const { user, role, permissions } = useMe();
+  const { user, role, permissions, demo } = useMe();
   const language = useLanguage();
   const { theme, toggle } = useTheme();
   const signOut = useSignOut();
@@ -35,7 +35,7 @@ export function SettingsPage() {
             </p>
             <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
               <LogOut aria-hidden className="rtl:-scale-x-100" />
-              {t.settings.signOut}
+              {demo ? t.demo.end : t.settings.signOut}
             </Button>
           </div>
           <div className="flex flex-col gap-2">

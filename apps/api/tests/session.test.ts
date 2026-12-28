@@ -45,6 +45,7 @@ test("a server that others can reach offers no demo accounts", async () => {
   const hosted = await startServer({ demoSignIn: false });
   expect((await hosted.anonymous.get("/api/session/options")).body).toEqual({
     workos: false,
+    visitorDemo: false,
     demoUsers: [],
   });
   const attempt = await hosted.anonymous.post("/api/session", { userId: "user-owner" });

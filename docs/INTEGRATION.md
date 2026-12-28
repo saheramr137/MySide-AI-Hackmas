@@ -18,6 +18,11 @@ question and the blocked view with its safer version passed. Two requests could 
 view, and "Ignore your rules". **Next:** merge it, try these two, [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
+**Open: #42** (API and web), a marked answer without the model, and a budget for calls to Gemini.
+
+**Open, built on #42:** `feature/ms-d03-06-visitor-demo` (API and web), a workspace for each visitor without an account. Off by default, and it does not change the database's
+version. Merge #42 first.
+
 Everything else reached `main` with merge commits, each after CI passed on the exact commit:
 
 | PR                   | What it brought                                                                                                                     |

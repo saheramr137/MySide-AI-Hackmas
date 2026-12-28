@@ -13,6 +13,20 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## Demonstrations for visitors
+
+2026-12-28, on `feature/ms-d03-06-visitor-demo`, built on PR #42. Not merged and not deployed. How it works: [architecture](../architecture.md#demonstrations-for-visitors).
+
+| Part                                                                             | Evidence                                                              |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| One click from the landing page, both roles, two tabs, shared records, own views | `visitor-demo.spec.ts`                                                |
+| A real account in the same browser is untouched, and ending ends every tab       | `visitor-demo.spec.ts`                                                |
+| A role switch that fails leaves the tab as the person it shows                   | `visitor-demo.spec.ts`. It used to send the other role from then on   |
+| Accessible, and fits 320 px, in Arabic and English, light and dark               | axe in `visitor-demo.spec.ts`, and screens looked at from 320 to 1440 |
+| Apart from other visitors and real accounts, limits, end and clean-up            | `apps/api/tests/visitor-demos.test.ts`                                |
+
+Not tested: the Sprite's proxy and its address header, many visitors at once on a Sprite, and a screen reader.
+
 ## Memory and the last integration
 
 2026-12-27, with the real API. In the browser tests the network of Gemini and Deepgram is replaced, so they say nothing about understanding.

@@ -4,21 +4,16 @@ import { webApp } from "./infrastructure/web-app.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { sameOrigin } from "./middleware/same-origin.js";
 import { requireSession } from "./middleware/session.js";
-import { agentRoutes } from "./modules/agent/agent.routes.js";
 import type { Assistant } from "./modules/agent/assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
 import type { Transcriber } from "./modules/agent/transcriber.js";
-import { demoRoutes } from "./modules/demo/demo.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
-import { memoryRoutes } from "./modules/memory/memory.routes.js";
-import { ordersRoutes } from "./modules/orders/orders.routes.js";
-import { preferencesRoutes } from "./modules/preferences/preferences.routes.js";
 import type { PreferenceStore } from "./modules/preferences/preferences.service.js";
 import type { IdentityProvider } from "./modules/session/identity-provider.js";
 import { sessionRoutes } from "./modules/session/session.routes.js";
-import { tasksRoutes } from "./modules/tasks/tasks.routes.js";
-import { traysRoutes } from "./modules/trays/trays.routes.js";
-import { viewsRoutes } from "./modules/views/views.routes.js";
+import { visitorRoutes } from "./modules/visitors/visitors.routes.js";
+import type { VisitorDemos } from "./modules/visitors/visitors.service.js";
+import { workspaceApi } from "./workspace-api.js";
 
 export interface AppOptions {
   db: Database;
@@ -38,12 +33,14 @@ export interface AppOptions {
   dailyLimit?: number | undefined;
   /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
   preferences?: PreferenceStore;
+  /** Gives each visitor a workspace of their own. Without it, there are no such demonstrations. */
+  visitors?: VisitorDemos | undefined;
   /** Directory of the built web app. Omit to serve the API only. */
   webDistDir?: string | undefined;
 }
 
 export function createApp(options: AppOptions): Express {
-  const { db, demoSignIn, identity, origin, preferences, webDistDir } = options;
+  const { db, demoSignIn, identity, origin, preferences, visitors, webDistDir } = options;
   const { tenantId = "demo", interpret, transcribe, dailyLimit } = options;
   const access = { demoSignIn, identity };
   const secureCookies = origin?.startsWith("https:") ?? false;
@@ -69,18 +66,17 @@ export function createApp(options: AppOptions): Express {
     next();
   });
   api.use(sameOrigin(origin));
-  api.use(healthRoutes, sessionRoutes(db, access, secureCookies));
+  // Demonstrations first: a request that says it belongs to one must never reach a real account.
+  api.use(healthRoutes, visitorRoutes(visitors, secureCookies));
+  api.use(sessionRoutes(db, access, secureCookies, visitors !== undefined));
   api.use(requireSession(db, access, secureCookies));
-  api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db, tenantId), traysRoutes(db));
-  api.use(memoryRoutes(db, tenantId), demoRoutes(db));
-  if (preferences) api.use(preferencesRoutes(preferences));
   const agent = {
     interpret: interpret ?? interpretPhrases,
     hasModel: interpret !== undefined,
     transcribe,
     dailyLimit,
   };
-  api.use(agentRoutes(db, tenantId, agent), notFound);
+  api.use(workspaceApi({ db, tenantId, agent, preferences }));
   app.use("/api", api);
 
   if (webDistDir) app.use(webApp(webDistDir));

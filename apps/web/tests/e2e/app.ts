@@ -19,6 +19,8 @@ export interface AppOptions {
   hasSpeech: boolean;
   /** How many requests to the model are left for today. Empty: as many as usual. */
   dailyLimit: string;
+  /** Whether visitors can have a demonstration of their own. */
+  visitorDemos: boolean;
 }
 
 export const signIn = (context: BrowserContext, role: MeResponse["role"]) =>
@@ -33,6 +35,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
   hasModel: [false, { option: true }],
   hasSpeech: [false, { option: true }],
   dailyLimit: ["", { option: true }],
+  visitorDemos: [false, { option: true }],
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
   providers: async ({}, use) => {
@@ -47,7 +50,11 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
   },
 
   api: [
-    async ({ hasModel, hasSpeech, dailyLimit, providers }, use, { parallelIndex }) => {
+    async (
+      { hasModel, hasSpeech, dailyLimit, visitorDemos, providers },
+      use,
+      { parallelIndex },
+    ) => {
       const port = String(apiPort(parallelIndex));
       const server = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", SERVER], {
         env: {
@@ -59,6 +66,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers }
           DEEPGRAM_API_KEY: "",
           DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
           DAILY_REQUEST_LIMIT: dailyLimit,
+          VISITOR_DEMOS: visitorDemos ? "5" : "",
         },
         stdio: ["ignore", "pipe", "inherit"],
       });
