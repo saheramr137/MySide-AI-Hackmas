@@ -9,7 +9,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | MS-D03-02 | Implemented | Signing out, and an account without a role, with the real service |
 | MS-D03-03 | Verified    |                                                                   |
 | MS-D03-04 | Verified    |                                                                   |
-| MS-D03-05 | In progress | Opening the address. Box and reports need a decision              |
+| MS-D03-05 | In progress | Opening the address. Box is next. Reports need a decision         |
 | MS-D03-06 | In progress | The remaining checks on the deployed application                  |
 
 ## State of each integration
@@ -21,7 +21,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | WorkOS                 | Working with a staging account, for both roles                                     |
 | Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic |
 | Sprites and connectors | `3974b3c` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
-| Pinecone, Box, reports | Absent. [Proposed split for Pinecone](../team-workflow.md#unresolved-ownership)    |
+| Pinecone, Box, reports | Absent. [Who builds them](../team-workflow.md#pinecone)                            |
 
 ## Final backend review
 
