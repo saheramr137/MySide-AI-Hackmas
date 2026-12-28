@@ -18,6 +18,11 @@ const REQUESTS_PER_MINUTE = 600;
 /** People who share an address, such as an office, can still each have one. */
 const STARTS_PER_ADDRESS = 10;
 const STARTS_PER_HOUR = 120;
+/**
+ * Everyone whose address the proxy did not name, together. A client can have the header taken out on the way by listing it in
+ * "Connection", and must not escape the limit like this.
+ */
+const UNNAMED = "unnamed";
 const SWEEP_MS = 5 * MINUTE_MS;
 const IDLE_MS = 15 * MINUTE_MS;
 /** 16 MB. The records need far less, and nobody can fill the disk. */
@@ -156,7 +161,7 @@ export function visitorDemos(options: Options): VisitorDemos {
     addressHeader,
 
     start(from) {
-      const address = from && networkOf(from);
+      const address = addressHeader ? networkOf(from || UNNAMED) : undefined;
       sweep();
       limitStarts(address);
       const id = randomUUID();
