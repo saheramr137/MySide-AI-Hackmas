@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open, a draft: #44** (web, with a small part in the API), branch `feature/ms-d01-06-urgent-order-warning`. a warning about new orders. When one makes a kept view unsafe, MySide says so on every page and offers
+**Open, a draft: #44** (web, with a small part in the API), branch `feature/ms-d01-06-urgent-order-warning`: a warning about new orders. When one makes a kept view unsafe, MySide says so on every page and offers
 a tested safer version. **Next:** the API area agrees to [`receiveOrders`, `safer` and `POST /api/demo/order`](contracts.md#how-a-view-is-changed), then the project owner decides about merging. It does not change the database.
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
