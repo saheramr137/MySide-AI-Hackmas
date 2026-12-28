@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open: #58** (tests only): a browser test that failed once on `main` by chance. **Open:** the branch `feature/ms-d03-05-box-verification` (API), with the example files, the [steps to connect Box](api/box-setup.md) and the
+**Open: #58** (tests only): a browser test that failed once on `main` by chance. **Open: #59** (API), with the example files, the [steps to connect Box](api/box-setup.md) and the
 command that proves it. Both need the project owner's approval to be merged.
 
 **Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. On 2026-12-28 all four were joined with `main` in a throwaway copy, with the adapter that #48
