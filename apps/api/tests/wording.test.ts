@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { askedFor, capacitiesIn, durationsIn } from "../src/modules/agent/wording.js";
+import {
+  askedFor,
+  asksToRemember,
+  capacitiesIn,
+  durationsIn,
+} from "../src/modules/agent/wording.js";
 
 const certain = (text: string) => capacitiesIn(text).certain;
 const minutes = (text: string) => durationsIn(text).map((duration) => duration.minutes);
@@ -115,4 +120,21 @@ test.each([
   ["Cards or a table?", null],
 ])("%s asks for %s", (question, expected) => {
   expect(askedFor(question)).toBe(expected);
+});
+
+test.each([
+  ["eftker eny bafadal el tables", true],
+  ["iftikr da", true],
+  ["law sama7t e7fazy da", true],
+  ["افتكري إني بحب الكروت", true],
+  ["I want you to remember this", true],
+  ["I always prefer tables. Remember that.", true],
+  ["What do you remember about me?", false],
+  ["I don't want you to remember this", false],
+  ["enta faker eh 3anny?", false],
+  ["تفتكر الجدول أحسن؟", false],
+  ["mesh lazem teftker", false],
+  ["Show my tasks as cards", false],
+])("%s: an order to remember is %s", (text, expected) => {
+  expect(asksToRemember(text)).toBe(expected);
 });

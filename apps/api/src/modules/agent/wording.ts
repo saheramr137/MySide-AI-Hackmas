@@ -233,6 +233,35 @@ export function durationsIn(text: string): Duration[] {
 const someWord = (text: string, pattern: RegExp) =>
   clausesOf(text).some(({ words }) => words.some((word) => pattern.test(word)));
 
+/** Speaks of an oven or of how much fits, without giving a number that would be a capacity. */
+export const mentionsCapacity = (text: string) => someWord(text, OVEN) || someWord(text, HOLDS);
+
+/** Whether these words appear in the text in this order, whatever stands between them but letters. */
+export function quotes(text: string, words: string): boolean {
+  const flat = (from: string) => ` ${(normalize(from).match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
+  const sought = flat(words);
+  return sought.trim() !== "" && flat(text).includes(sought);
+}
+
+/** Too common to say what a text is about. */
+const COMMON =
+  /^(?:when\w*|while|with|that|this|from|have|need|want|show|tasks?|orders?|lamma|3ayez\w*|3ayz\w*|عايز\w*|المهام)$/;
+
+/**
+ * Whether a text shares a telling word with a situation, by its beginning: "planning" and "plan". Without
+ * one it may still be about it, in other words or another language.
+ */
+export function sharesTopic(text: string, situation: string): boolean {
+  const topics = (from: string) =>
+    clausesOf(from).flatMap(({ words }) =>
+      words
+        .filter((word) => word.length >= 4 && !COMMON.test(word))
+        .map((word) => word.slice(0, 4)),
+    );
+  const sought = topics(situation);
+  return topics(text).some((topic) => sought.includes(topic));
+}
+
 export const mentionsTimeOfDay = (text: string) =>
   clausesOf(text).some(({ words }) =>
     words.some(
@@ -264,6 +293,12 @@ export const asksUrgentFirst = (request: string, earlier = "") =>
   (isSimplyUrgentFirst(earlier) &&
     ![URGENT, FIRST, ORDERING].some((pattern) => someWord(request, pattern)));
 
+const LIMITED_TIME =
+  /^(?:now|today|tonight|tomorrow|once|temporar\w*|moment|meanwhile|time|until|till|during|while|session|minutes?|hours?|day|week|month|morning|evening|\w*na?hard[ae]\w*|d[ei]lwa2\w*|(?:el)?mar+a\w*|mo2a[2q]\w*|la7ad|le?gha+yet|7al[iy]+an|(?:el)?(?:yo+m|sa3a|osbo+3|sha[7h]r))$|نهارد|دلوقت|الان$|حاليا|م[ؤو]قت|^(?:ال|ل|ب|ف)*(?:مر[ةه]|يوم|ليل[ةه]|ساع[ةه]|اسبوع|شهر)$|^لحد$|^لغاي[ةه]$/;
+
+/** Anything that could limit a wish to a time or an occasion. Whether it does is for the model to say. */
+export const mentionsLimitedTime = (text: string) => someWord(text, LIMITED_TIME);
+
 const EVERYWHERE = /^(?:everywhere|anywhere|globally)$/;
 const EVERY =
   /^(?:all|every|each|any|both|whole|entire|(?:f[ei]?)?k[ou]l+\w*|gam[ei]+3\w*|ay+)$|^[فبلو]?(?:كل(?:ها|هم)?|جميع|كاف[هة]|اي)$/;
@@ -291,6 +326,49 @@ const ABOUT_ME = /\b(?:about|on) me\b|(?<!\p{L})عن[يى](?!\p{L})|\b3an+[iy]\b
 /** The person speaks of what is known or remembered, to see it or to have it forgotten. */
 export const mentionsMemory = (text: string) =>
   someWord(text, MEMORY) || ABOUT_ME.test(normalize(text));
+
+/** An order to remember. In Arabic only the forms of an order: "تفتكر" can be a question. */
+const REMEMBER =
+  /^(?:remember|memori[sz]e|2?[eia]ft[ei]?k[ei]?r[iyo]?|2?[ei][7h]f[ae]z[iyo]?|[ei]tza?k+[ae]r[iyo]?|sag+[ei]l[iy]?)$|^[وف]?(?:افتكر|اتذكر|تذكر|احفظ|سجل)(?:[يى]|وا|ها|ه|ل[يى])?$/;
+/** "Do not forget", which is such an order only before "that" or "I". */
+const NOT_FORGET = /^m[ae]?t[ei]?ns[aei]+\w*sh$|^[وف]?ما?تنس\p{L}*ش$/u;
+const THAT = /^(?:that|i|en+[iyou]*|ان(?:[يى]|ا|ه|ها)?)$/;
+/** An order can follow these. Elsewhere, as in "what do you remember", it is none. */
+const BEFORE_ORDER =
+  /^(?:and|also|then|please|pls|w|we|wa|و|كمان|kaman|فضلك|سمحت|fadlak|fadlek|sama7t[iy]?)$/;
+const DENIES = /^(?:dont|don|not|never|no)$/;
+
+/**
+ * The person tells the agent to remember something. "Remember to" and "do not forget the urgent ones" only
+ * stress a request, and "do not remember this" is the opposite.
+ */
+export const asksToRemember = (text: string) =>
+  clausesOf(text).some(({ words }) =>
+    words.some((word, index) => {
+      const before = words.slice(0, index);
+      const [next = ""] = words.slice(index + 1);
+      if (NOT_FORGET.test(word)) return THAT.test(next);
+      if (word === "forget") {
+        return /(?:^| )(?:dont|don t|do not|never)$/.test(before.join(" ")) && THAT.test(next);
+      }
+      if (!REMEMBER.test(word) || next === "to") return false;
+      return (
+        index === 0 ||
+        /^[وف]\p{L}{3}/u.test(word) ||
+        BEFORE_ORDER.test(before.at(-1) ?? "") ||
+        (before.slice(-2).join(" ") === "you to" && !before.some((one) => DENIES.test(one)))
+      );
+    }),
+  );
+
+/** Whether words that are said to name a person hold more than an order to remember: "eftker" is no name. */
+export const canBeName = (text: string) =>
+  clausesOf(text).some(({ words }) =>
+    words.some(
+      (word) =>
+        ![REMEMBER, NOT_FORGET, MEMORY, THAT, BEFORE_ORDER].some((pattern) => pattern.test(word)),
+    ),
+  );
 
 const LASTING = [
   "always|forever|permanently|constantly|generally|in general|by default|from now on(?:wards?)?",

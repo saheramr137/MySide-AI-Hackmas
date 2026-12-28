@@ -5,6 +5,7 @@ import {
   asksUrgentFirst,
   capacitiesIn,
   durationsIn,
+  mentionsCapacity,
   mentionsTimeOfDay,
   mentionsUrgency,
   soleNumberIn,
@@ -63,9 +64,10 @@ interface Workspace {
 export const WORKSPACES: Record<WorkspaceId, Workspace> = {
   tasks: {
     guide: `The records are tasks with a priority, urgent or normal.
+The only detail is "priority": "fields" is ["priority"] to show it and [] to show just the names.
 Sorting by priority: "asc" is urgent first, "desc" is urgent last. Without "sort" the tasks keep their own
 order: showing the field "priority" does not put urgent tasks first.
-A view of tasks always shows every task.`,
+A view of tasks always shows every task: hiding the priority is possible, hiding some of the tasks is not.`,
     facts: () => ({}),
     summarize: ({ tasks }) => ({
       tasks: tasks.length,
@@ -140,6 +142,20 @@ Baking times are not recorded, so nobody can tell from these records whether an 
       const { certain } = statedCapacities(sources);
       if (view.source === "trays" && certain.length > 0 && !certain.includes(view.capacity)) {
         return differentCapacity(certain);
+      }
+      const { currentView, request, followUp } = sources;
+      // A preference or another known number is no reason to change the capacity in use.
+      if (
+        view.source === "trays" &&
+        currentView?.source === "trays" &&
+        view.capacity !== currentView.capacity &&
+        !statedCapacities(sources).possible.includes(view.capacity) &&
+        !mentionsCapacity([followUp?.request, request].join("\n"))
+      ) {
+        return {
+          error: "capacity_unasked",
+          message: `The person says nothing about the capacity. It stays at ${currentView.capacity}.`,
+        };
       }
       return findMisreadTime(view, sources);
     },

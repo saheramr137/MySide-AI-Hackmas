@@ -1,12 +1,80 @@
 /* Pacing and scoring for the live check. Nothing in `src` uses this, and it sends nothing itself. */
 import {
   isModelErrorKind,
+  ModelError,
   type AgentModel,
   type RunMetrics,
 } from "../../src/modules/agent/workflow.js";
 
+/**
+ * What the free tier allows, as the owner of the account gave it on 2026-12-27; Google does not publish it. The
+ * identifiers are the stable ones in Google's documentation.
+ */
+const FREE_TIER: Readonly<
+  Record<string, { perMinute: number; perDay: number; perCommand: number }>
+> = {
+  "gemini-3.5-flash-lite": { perMinute: 15, perDay: 500, perCommand: 100 },
+  "gemini-3.8-flash": { perMinute: 5, perDay: 20, perCommand: 18 },
+};
+
+export interface LiveSettings {
+  model: string;
+  perMinute: number;
+  /** The most requests that this command may send, failed ones included. */
+  maxAttempts: number;
+  /** Any other words. They select cases by name. */
+  words: string[];
+}
+
+/**
+ * Reads `model=`, `rpm=`, `max=` and words. `usedToday` is what earlier commands have sent to the model. It
+ * refuses a mistake instead of ignoring it, because a wrong limit costs a day's quota.
+ */
+export function readSettings(
+  args: readonly string[],
+  defaultModel: string,
+  usedToday: (model: string) => number = () => 0,
+): LiveSettings {
+  const given = new Map<string, string>();
+  const words: string[] = [];
+  for (const arg of args.filter((word) => !word.startsWith("--"))) {
+    const [key = "", ...value] = arg.split("=");
+    if (value.length === 0) words.push(arg);
+    else if (["model", "rpm", "max"].includes(key)) given.set(key, value.join("="));
+    else throw new Error(`Unknown setting ${key}: use model=, rpm= or max=`);
+  }
+  const number = (key: string, fallback: number | undefined) => {
+    const value = given.has(key) ? Number(given.get(key)) : fallback;
+    if (value === undefined) throw new Error(`The limits of this model are unknown: give ${key}=`);
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`Use a whole number, such as ${key}=10`);
+    }
+    return value;
+  };
+  const model = given.get("model") ?? defaultModel;
+  const limits = Object.hasOwn(FREE_TIER, model) ? FREE_TIER[model] : undefined;
+  const max = number("max", limits?.perCommand);
+  const left = (limits?.perDay ?? Infinity) - usedToday(model);
+  return {
+    model,
+    perMinute: number("rpm", limits?.perMinute),
+    maxAttempts: Math.max(0, Math.min(max, left)),
+    words,
+  };
+}
+
 /** A provider's minute, with a margin for clocks and for requests that arrive late. */
 const WINDOW_MS = 65_000;
+
+export interface Pacer {
+  model: AgentModel;
+  /** Resolves when a whole run fits into the current minute. */
+  ready: () => Promise<void>;
+  /** The requests that were really sent. */
+  attempts: () => number;
+  /** Whether a request was held back because of `maxAttempts`. */
+  isCut: () => boolean;
+}
 
 /**
  * Keeps a model within a number of requests per minute. It counts the requests that were really sent,
@@ -18,16 +86,26 @@ export function createPacer(
     perMinute: number;
     /** The most requests that one run can send. */
     perRun: number;
+    /** After this many, nothing more is sent, also in the middle of a run. */
+    maxAttempts?: number;
     onWait?: (ms: number) => void;
   },
-): { model: AgentModel; ready: () => Promise<void> } {
-  const { perMinute, perRun, onWait } = options;
+): Pacer {
+  const { perMinute, perRun, maxAttempts = Infinity, onWait } = options;
   // Written so that NaN is refused as well.
   if (!(perMinute >= perRun))
     throw new Error(`One run can send ${perRun} requests: use at least that`);
   const sent: number[] = [];
+  let isCut = false;
   return {
+    attempts: () => sent.length,
+    isCut: () => isCut,
     model: (request) => {
+      if (sent.length >= maxAttempts) {
+        isCut = true;
+        // Permanent, so that the run ends without another try.
+        return Promise.reject(new ModelError("quota_exhausted"));
+      }
       sent.push(performance.now());
       return model(request);
     },

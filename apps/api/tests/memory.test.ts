@@ -57,9 +57,12 @@ describe("which preference holds", () => {
     expect(inUse([everywhere, here], "orders", null)).toEqual([everywhere]);
   });
 
-  test("the view in use comes before both, but only for what it decides", () => {
+  test("the view in use comes before both, also where it has no sorting", () => {
     const sorted = memory({ id: "s", preference: sorting });
-    expect(inUse([everywhere, here, sorted], "tasks", plain)).toEqual([sorted]);
+    expect(inUse([everywhere, here, sorted], "tasks", plain)).toEqual([]);
+    // It says nothing about the order of other records.
+    const ofOrders: ViewSpec = { schemaVersion: 1, source: "orders", layout: "table", fields: [] };
+    expect(inUse([sorted], "tasks", ofOrders)).toEqual([sorted]);
     expect(inUse([everywhere, here, sorted], "tasks", cardsView)).toEqual([]);
   });
 

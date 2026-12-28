@@ -144,11 +144,15 @@ export function inUse(
   );
   return always.filter(
     ({ workspace: scope, preference }) =>
-      (currentView === null || choiceIn(currentView, preference) === undefined) &&
+      (currentView === null || isLeftOpen(currentView, preference)) &&
       (scope !== null ||
         !always.some((other) => other.workspace !== null && isAbout(other.preference, preference))),
   );
 }
+
+/** Whether a view is of other records. One of these records that is not sorted is unsorted by choice. */
+const isLeftOpen = (view: ViewSpec, preference: Preference) =>
+  preference.key === "sort" && view.source !== preference.source;
 
 /** A change that the person has not confirmed yet. It has no effect until `confirmChange`. */
 export type MemoryChange =

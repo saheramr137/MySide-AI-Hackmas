@@ -54,6 +54,9 @@ const tasks = (request: string): PreviewRequest => ({ workspace: "tasks", reques
 const call = (tool: string, input: unknown = {}) => ({ calls: [{ tool, input }] });
 const propose = (view: unknown) => call("propose_view", { view });
 
+/** The same with a view in use. */
+const changing = (changes: object) => call("propose_view", { changes });
+
 /** Replays fixed replies in place of a model. Only the model is fake: every tool is the real one. */
 function scripted(...replies: unknown[]) {
   const seen: ModelRequest[] = [];
@@ -189,12 +192,17 @@ describe("a request that is really unsafe", () => {
     ["changes the layout as well", { visibility: keepWithin(30), layout: "table" }],
     ["changes the capacity as well", { visibility: keepWithin(30), capacity: 5 }],
   ])("a revision that %s is sent back", async (_name, change) => {
+    const words = "full trays";
+    const given = Object.entries(change).map(([part, to]) => [part, { to, words }]);
     const { model } = scripted(
-      propose(fullTrays),
-      call("propose_view", { view: { ...fullTrays, ...change } }),
-      propose(saferTraysView.view),
+      changing({ visibility: { to: fullTrays.visibility, words } }),
+      changing(Object.fromEntries(given) as object),
+      changing({ visibility: { to: keepWithin(30), words } }),
     );
-    const known = { ...context(), currentView: { ...fullTrays, capacity: 5 } };
+    const known = {
+      ...context(),
+      currentView: { ...fullTrays, visibility: { rule: "all" as const } },
+    };
     const { proposal, steps } = await runViewAgent(model, request, known);
     expect(steps[1]?.observations).toMatchObject([{ error: expect.any(String) as string }]);
     expect(proposal).toMatchObject({ alternative: { view: saferTraysView.view } });
@@ -325,7 +333,9 @@ describe("a capacity that nobody has given", () => {
   });
 
   test("the current view's capacity is known", async () => {
-    const { model } = scripted(propose({ ...fullTrays, visibility: { rule: "all" } }));
+    const { model } = scripted(
+      changing({ visibility: { to: { rule: "all" }, words: "all trays" } }),
+    );
     const current = { ...unknown, currentView: saferTraysView.view };
     const { interpretation } = await runViewAgent(model, orders("Show all trays"), current);
     expect(interpretation.kind).toBe("view");

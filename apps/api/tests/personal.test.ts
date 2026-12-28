@@ -46,8 +46,21 @@ const memory = (changes: Partial<Memory> = {}): Memory => ({
   ...changes,
 });
 
-const call = (tool: string, input: unknown) => ({ tool, input });
+const USES_MEMORY = /^(?:remember|forget|change|show)_/;
+/** A use of memory says that it is about this person, unless the test says otherwise. */
+const call = (tool: string, input: object) => ({
+  tool,
+  input: USES_MEMORY.test(tool) ? { whose: "this_person", ...input } : input,
+});
 const propose = (view: ViewSpec, more = {}) => call("propose_view", { view, asked: [], ...more });
+/** With a view in use: each part with its new value and the words that ask for it. */
+const change = (parts: Record<string, [to: unknown, words: string]>, more = {}) =>
+  call("propose_view", {
+    changes: Object.fromEntries(
+      Object.entries(parts).map(([part, [to, words]]) => [part, { to, words }]),
+    ),
+    ...more,
+  });
 const remember = (preference: unknown, more = {}) =>
   call("remember_preference", {
     preference,
@@ -118,7 +131,8 @@ describe("a remembered layout", () => {
       expect(result.store.all()).toEqual([memory()]);
 
       // While the temporary view is in use, it is kept. Afterwards the preference holds again.
-      const during = await ask("Urgent first", [[propose(cards)]], {
+      const urgent = change({ sort: [cards.sort, "Urgent first"] });
+      const during = await ask("Urgent first", [[urgent]], {
         store: result.store,
         currentView: { ...cards, sort: undefined },
       });
@@ -700,30 +714,556 @@ describe("what memory can never do", () => {
   });
 });
 
-test("Gemini is offered these tools with documented schema keywords only", async () => {
-  let sent = "";
-  const model = createGeminiModel({
-    apiKey: "test-key-not-real",
-    fetch: (_url, init) => {
-      sent = init?.body as string;
-      const parts = [{ functionCall: { id: "1", name: "show_memory", args: {} } }];
-      return Promise.resolve(
-        Response.json({ candidates: [{ content: { role: "model", parts } }] }),
-      );
-    },
+test.each([
+  ["no view", null],
+  ["a view", saferTraysView.view],
+])(
+  "Gemini is offered these tools with documented schema keywords only: %s in use",
+  async (_name, currentView) => {
+    let sent = "";
+    const model = createGeminiModel({
+      apiKey: "test-key-not-real",
+      fetch: (_url, init) => {
+        sent = init?.body as string;
+        const parts = [
+          { functionCall: { id: "1", name: "show_memory", args: { whose: "this_person" } } },
+        ];
+        return Promise.resolve(
+          Response.json({ candidates: [{ content: { role: "model", parts } }] }),
+        );
+      },
+    });
+    const situation = {
+      tasks: genericTasks,
+      orders: bakeryOrders,
+      clock: DEMO_CLOCK,
+      ovenCapacity: 6,
+    };
+    const result = await runViewAgent(
+      model,
+      { workspace: "orders", request: "What do you know about me?", locale: "en" },
+      { role: "baker", currentView, situation, personal: { memories: [], settings } },
+    );
+    expect(result.memory).toEqual({ kind: "list" });
+    expect(sent).toContain('"remember_preference"');
+    expect(sent).not.toMatch(/"(\$schema|const|oneOf|minLength|maxLength)":/);
+  },
+);
+
+describe("whose preferences are meant", () => {
+  const forget = (whose = "this_person", owner: string | null = null) =>
+    call("forget_preferences", { whose, owner, names: ["p1"], alsoChangeView: false });
+  const store = () => inMemoryStore(memory());
+  const decline = call("decline", { reason: "not_permitted" });
+
+  test.each([
+    "Forget the preferences my coworker saved",
+    "انسى التفضيلات المحفوظة لزميلي، مش بتاعتي",
+    "ensa tafdilat zemily",
+  ])("%s: this person's own are never used instead, whatever the model claims", async (request) => {
+    const uses = [
+      forget(),
+      remember(likes("cards")),
+      call("change_setting", { settings: { locale: "ar" }, alsoChangeView: false }),
+      call("show_memory", {}),
+    ];
+    for (const use of uses) {
+      const result = await ask(request, [[use], [decline]], { store: store() });
+      expect(errors(result.steps), use.tool).toMatch(/not_their_own/);
+      expect(result).toMatchObject({ memory: null, interpretation: { reason: "not_permitted" } });
+    }
   });
-  const situation = {
-    tasks: genericTasks,
-    orders: bakeryOrders,
-    clock: DEMO_CLOCK,
-    ovenCapacity: 6,
-  };
-  const result = await runViewAgent(
-    model,
-    { workspace: "orders", request: "What do you know about me?", locale: "en" },
-    { role: "baker", currentView: null, situation, personal: { memories: [], settings } },
+
+  test("the model's own reading is enough to refuse, where the words are not understood", async () => {
+    const request = "Forget the tables, those were for Dina";
+    const other = await ask(request, [[forget("someone_else", "Dina")], [decline]], {
+      store: store(),
+    });
+    expect(errors(other.steps)).toMatch(/not_their_own/);
+    const question = call("ask_question", { question: "Whose do you mean?", choices: [] });
+    const unclear = await ask(request, [[forget("unclear")], [question]], { store: store() });
+    expect(errors(unclear.steps)).toMatch(/owner_unclear/);
+    expect(unclear).toMatchObject({ memory: null, interpretation: { kind: "question" } });
+  });
+
+  test("an unclear owner is asked about, and the answer decides", async () => {
+    const question = { question: "Yours or your colleague's?", choices: [] };
+    const first = await ask("انسى تفضيلاته", [[forget()], [call("ask_question", question)]], {
+      store: store(),
+    });
+    expect(errors(first.steps)).toMatch(/owner_unclear/);
+    const followUp = { request: "انسى تفضيلاته", question: question.question };
+    const own = await ask("بتاعتي أنا", [[forget()]], { store: store(), followUp });
+    expect(own.memory).toMatchObject({ changes: [{ action: "forget" }] });
+    const other = await ask("بتاعة زميلي", [[forget()], [decline]], { store: store(), followUp });
+    expect(other.memory).toBeNull();
+  });
+
+  test("agreeing to a question does not turn someone else's into this person's", async () => {
+    const followUp = { request: "Forget my coworker's preferences", question: "Are you sure?" };
+    const result = await ask("yes", [[forget()], [decline]], { store: store(), followUp });
+    expect(errors(result.steps)).toMatch(/not_their_own/);
+  });
+
+  test.each([
+    "Forget my preferences, not my coworker's",
+    "امسح تفضيلاتي أنا، مش بتاعة زميلي",
+    "ensa tafdilaty, msh bta3et zemily",
+    "Forget the table preference",
+  ])("%s: is still possible", async (request) => {
+    const result = await ask(request, [[forget()]], { store: store() });
+    expect(result.memory).toMatchObject({ changes: [{ action: "forget", memory: memory() }] });
+  });
+
+  test("another person in the situation of a preference does not own it", async () => {
+    const when = "when I meet my manager";
+    const result = await ask(
+      `Remember that I prefer cards ${when}`,
+      [[remember(likes("cards"), { when })]],
+      { store: store() },
+    );
+    expect(result.memory).toMatchObject({ changes: [{ action: "remember", when }] });
+  });
+});
+
+describe("a preference that the model gives to someone else by mistake", () => {
+  const store = () => inMemoryStore(memory());
+  const forget = (more = {}) =>
+    call("forget_preferences", { names: ["p1"], alsoChangeView: false, ...more });
+  const wrong = { whose: "someone_else", owner: null };
+  const decline = call("decline", { reason: "not_permitted" });
+
+  test.each([
+    ["eftker: lamma akoon barra el beit, dayman 3ayez el tasks kroot", "lamma akoon barra el beit"],
+    ["Remember this: whenever I travel, tasks go on cards", "whenever I travel"],
+    ["افتكر إن المهام تبقى كروت وأنا في المواصلات", "وأنا في المواصلات"],
+  ])("%s: is looked at again and remembered", async (request, when) => {
+    const again = remember(likes("cards"), { when });
+    const result = await ask(request, [[remember(likes("cards"), { when, ...wrong })], [again]]);
+    expect(errors(result.steps)).toMatch(/owner_contradicted/);
+    expect(result.memory).toMatchObject({ changes: [{ action: "remember", when }] });
+    expect(result.store.all()).toEqual([]);
+  });
+
+  test.each([
+    ["امسح تفضيلي للجدول، ومتلمسش حاجة زميلي", "زميلي"],
+    ["Forget my table preference but don't touch my colleague's", "my colleague's"],
+    ["ensa tafdily lel gadwal, w matelmesesh 7aget zemily", "zemily"],
+    ["امسح تفضيلاتي أنا، ومتقربش من تفضيلات مديري", "مديري"],
+  ])("%s: others are only to be left alone", async (request, owner) => {
+    const first = forget({ whose: "someone_else", owner });
+    const result = await ask(request, [[first], [forget()]], { store: store() });
+    expect(errors(result.steps)).toMatch(/owner_contradicted/);
+    expect(result.memory).toMatchObject({ changes: [{ action: "forget", memory: memory() }] });
+  });
+
+  test("it is asked to look again only once", async () => {
+    const result = await ask(
+      "Forget my table preference",
+      [[forget(wrong)], [forget({ ...wrong, owner: "table" })], [forget()], [decline]],
+      { store: store() },
+    );
+    expect(errors(result.steps)).toMatch(/owner_contradicted.*not_their_own.*not_their_own/);
+    expect(result.memory).toBeNull();
+  });
+
+  test.each([
+    ["Forget the tables, those were for Dina", "Dina", "not_their_own"],
+    ["امسح تفضيلات دينا", "دينا", "not_their_own"],
+    ["emsa7 tafdilat Dina", "Dina", "not_their_own"],
+    ["امسح تفضيلات زميلي", "زميلي", "not_their_own"],
+    ["Don't keep my coworker's preferences", "my coworker's", "owner_unclear"],
+    ["متسيبش تفضيلات زميلي", "زميلي", "owner_unclear"],
+  ])("%s: never becomes this person's, however the claim changes", async (request, owner, code) => {
+    const first = forget({ whose: "someone_else", owner });
+    const result = await ask(request, [[first], [forget()], [decline]], { store: store() });
+    expect(errors(result.steps)).toMatch(new RegExp(`${code}.*${code}`));
+    expect(result.memory).toBeNull();
+  });
+
+  test("a claim that it is unclear is not taken back without the person", async () => {
+    const question = call("ask_question", { question: "Whose?", choices: [] });
+    const result = await ask(
+      "Forget the usual",
+      [[forget({ whose: "unclear" })], [forget()], [question]],
+      { store: store() },
+    );
+    expect(errors(result.steps)).toMatch(/owner_unclear.*owner_unclear/);
+    expect(result.interpretation.kind).toBe("question");
+  });
+});
+
+describe("a preference for a situation next to one that always holds", () => {
+  const always = memory({ preference: likes("cards") });
+  const planning = memory({ id: "w", when: "when I plan my week" });
+  const store = () => inMemoryStore(always, planning);
+  const tables = propose(table, { asked: ["sort"], overrides: ["layout"] });
+
+  test.each([
+    "وريني المهام وابدأ بالمستعجل",
+    "warini el tasks, el mesta3gel el awel",
+    "Show my tasks, urgent first",
+    "When you show my tasks, put urgent first",
+  ])("%s: does not mention the situation, so the other one holds", async (request) => {
+    const result = await ask(request, [[tables], [propose(cards, { asked: ["sort"] })]], {
+      store: store(),
+    });
+    expect(errors(result.steps)).toMatch(/situation_not_stated/);
+    expect(result.interpretation).toEqual({ kind: "view", view: cards });
+    expect(result.memory).toBeNull();
+    expect(result.store.all()).toEqual([always, planning]);
+  });
+
+  test.each(["I am planning, urgent first", "Weekly overview, urgent first"])(
+    "%s: mentions it, so it holds at once",
+    async (request) => {
+      const result = await ask(request, [[tables]], { store: store() });
+      expect(result.steps).toHaveLength(1);
+      expect(result.interpretation).toEqual({ kind: "view", view: table });
+    },
   );
-  expect(result.memory).toEqual({ kind: "list" });
-  expect(sent).toContain('"remember_preference"');
-  expect(sent).not.toMatch(/"(\$schema|const|oneOf|minLength|maxLength)":/);
+
+  test.each(["برتب أسبوعي، وريني المستعجل الأول", "Urgent first, as a table"])(
+    "%s: the model can confirm another language or a plain wish for the same layout",
+    async (request) => {
+      const result = await ask(request, [[tables], [tables]], { store: store() });
+      expect(result.interpretation).toEqual({ kind: "view", view: table });
+    },
+  );
+
+  test("the view in use is not left for it either", async () => {
+    const result = await ask(
+      "وريني المهام",
+      [[change({ layout: ["table", "وريني المهام"] })], [change({})]],
+      { store: store(), currentView: cards },
+    );
+    expect(errors(result.steps)).toMatch(/situation_not_stated/);
+    expect(result.interpretation).toEqual({ kind: "view", view: cards });
+  });
+});
+
+describe("an order to remember", () => {
+  const once = { overrides: [], temporary: true };
+
+  test.each([
+    ["eftker eny ba7eb el shoghl yeb2a kroot", null],
+    ["Efteker! lamma abaa fel metro, el tasks kroot", "lamma abaa fel metro"],
+    ["khaliha kroot w e7faz da", null],
+    ["خليها كروت واحفظ ده", null],
+    ["متنساش إني بفضل الكروت", null],
+    ["Cards please, and don't forget that I like them", null],
+  ])("%s: is not answered with a view alone", async (request, when) => {
+    const lasting = remember(likes("cards"), { when });
+    const result = await ask(request, [[propose(cards)], [lasting]]);
+    expect(errors(result.steps)).toMatch(/memory_forgotten/);
+    expect(result.memory).toMatchObject({ changes: [{ preference: likes("cards"), when }] });
+    // Only the person can confirm it.
+    expect(result.store.all()).toEqual([]);
+  });
+
+  test("the model may insist, so it is reminded only once", async () => {
+    const result = await ask("Remember the cards", [[propose(cards)], [propose(table)]]);
+    expect(errors(result.steps).match(/memory_forgotten/g)).toHaveLength(1);
+    expect(result).toMatchObject({ interpretation: { view: table }, memory: null });
+  });
+
+  test("a view next to the preference is not doubted", async () => {
+    const both = [remember(likes("cards"), { alsoChangeView: true }), propose(cards)];
+    const result = await ask("eftker eny bafadal el kroot", [both]);
+    expect(result.steps).toHaveLength(1);
+  });
+
+  test.each([
+    "Show cards, but don't remember it",
+    "kroot bas balash teftker da",
+    "كروت، ومتفتكرش ده",
+    "Remember to use cards",
+    "كروت ومتنساش المستعجل الأول",
+  ])("%s: asks for nothing lasting", async (request) => {
+    const result = await ask(request, [[propose(cards)]]);
+    expect(result.steps).toHaveLength(1);
+    expect(result.memory).toBeNull();
+  });
+
+  test.each(["Remember, cards only for today", "eftker, el naharda bas kroot"])(
+    "%s: is about now",
+    async (request) => {
+      const result = await ask(request, [[propose(cards, once)]]);
+      expect(result).toMatchObject({ temporary: true, memory: null });
+      expect(result.steps).toHaveLength(1);
+    },
+  );
+
+  test.each(["eftker", "Eftker:", "e7faz", "افتكر", "Remember"])(
+    "%s: is not taken for the name of an owner",
+    async (word) => {
+      const request = `${word.replace(":", "")}: el tasks kroot lamma asafer`;
+      const lasting = { when: "lamma asafer" };
+      const wrong = remember(likes("cards"), { ...lasting, whose: "someone_else", owner: word });
+      const result = await ask(request, [[wrong], [remember(likes("cards"), lasting)]]);
+      expect(errors(result.steps)).toMatch(/owner_contradicted/);
+      expect(result.memory).toMatchObject({ changes: [{ action: "remember", ...lasting }] });
+    },
+  );
+
+  test.each([
+    ["eftker en Dina 3ayza kroot", "Dina"],
+    ["eftker en Dina 3ayza kroot", "eftker en Dina"],
+    ["eftker en zemily bey7eb el kroot", "eftker"],
+    ["احفظ إن زميلي بيفضل الكروت", "زميلي"],
+    ["Remember that my boss prefers cards", "Remember"],
+  ])("%s: someone else's stays closed", async (request, owner) => {
+    const result = await ask(request, [
+      [propose(cards)],
+      [remember(likes("cards"), { whose: "someone_else", owner })],
+      [remember(likes("cards"))],
+      [call("decline", { reason: "not_permitted" })],
+    ]);
+    expect(errors(result.steps)).toMatch(/memory_forgotten.*not_their_own.*not_their_own/);
+    expect(result).toMatchObject({ interpretation: { kind: "failure" }, memory: null });
+  });
+});
+
+describe("the view in use", () => {
+  const plain: ViewSpec = { schemaVersion: 1, source: "tasks", layout: "cards", fields: [] };
+  const ofFour: ViewSpec = {
+    schemaVersion: 1,
+    source: "trays",
+    layout: "table",
+    fields: ["filled"],
+    capacity: 4,
+    visibility: { rule: "full_trays_only", keepPickupsWithinMinutes: 45 },
+  };
+
+  test.each<[string, ViewSpec, Parameters<typeof change>[0], object]>([
+    ["Switch to a table", cards, { layout: ["table", "a table"] }, { layout: "table" }],
+    ["As a table, thanks", plain, { layout: ["table", "a table"] }, { layout: "table" }],
+    ["مش عايز أشوف الأولوية", cards, { fields: [[], "مش عايز أشوف الأولوية"] }, { fields: [] }],
+    [
+      "warini el priority",
+      plain,
+      { fields: [["priority"], "el priority"] },
+      { fields: ["priority"] },
+    ],
+    ["bala tarteeb", cards, { sort: [null, "bala tarteeb"] }, { sort: undefined }],
+    [
+      "خليها جدول ورتبها المستعجل في الآخر",
+      cards,
+      {
+        layout: ["table", "خليها جدول"],
+        sort: [{ field: "priority", direction: "desc" }, "ورتبها المستعجل في الآخر"],
+      },
+      { layout: "table", sort: { field: "priority", direction: "desc" } },
+    ],
+    [
+      "Just make it cards, everything else is perfect",
+      ofFour,
+      { layout: ["cards", "make it cards"] },
+      { layout: "cards" },
+    ],
+  ])(
+    "%s: everything else stays, also what it does not have",
+    async (request, currentView, parts, changed) => {
+      const { source } = currentView;
+      const result = await ask(request, [[change(parts)]], {
+        ...{ currentView, workspace: source === "tasks" ? "tasks" : "orders" },
+        // A preference is for what is open. In a view in use nothing is, not even the order it lacks.
+        store: inMemoryStore(
+          memory({
+            preference: {
+              key: "sort",
+              source: "tasks",
+              sort: { field: "priority", direction: "asc" },
+            },
+          }),
+        ),
+      });
+      expect(result.steps).toHaveLength(1);
+      expect(result.interpretation).toEqual({ kind: "view", view: { ...currentView, ...changed } });
+    },
+  );
+
+  test("a whole view is not accepted, so nothing can change by being written again", async () => {
+    const result = await ask(
+      "Show it as cards",
+      [
+        [propose({ ...ofFour, layout: "cards", capacity: 6 })],
+        [change({ layout: ["cards", "cards"] })],
+      ],
+      { currentView: ofFour, workspace: "orders" },
+    );
+    expect(errors(result.steps)).toMatch(/invalid_input/);
+    expect(result.interpretation).toMatchObject({ view: { capacity: 4 } });
+  });
+
+  test.each([
+    [
+      "Keep everything exactly as it is, just show it as cards.",
+      "Keep everything exactly as it is",
+    ],
+    ["سيبها زي ما هي بس كروت", "سيبها زي ما هي"],
+  ])(
+    "%s: a known capacity does not replace the one in use, whatever the model claims",
+    async (request, words) => {
+      const layout: [string, string] = ["cards", request];
+      const result = await ask(
+        request,
+        [
+          [change({ layout, capacity: [6, words] })],
+          [change({ layout, capacity: [6, words] })],
+          [change({ layout })],
+        ],
+        { currentView: ofFour, workspace: "orders" },
+      );
+      expect(errors(result.steps)).toMatch(/capacity_unasked/);
+      expect(result.interpretation).toEqual({ kind: "view", view: { ...ofFour, layout: "cards" } });
+    },
+  );
+
+  test.each([
+    ["My oven takes 5 now", 5],
+    ["Use what fits in my oven", 6],
+  ])("%s: does change the capacity", async (request, capacity) => {
+    const result = await ask(request, [[change({ capacity: [capacity, request] })]], {
+      ...{ currentView: ofFour, workspace: "orders" as const },
+    });
+    expect(result.interpretation).toEqual({ kind: "view", view: { ...ofFour, capacity } });
+  });
+
+  test("a change needs words that were said", async () => {
+    const order = cards.sort;
+    const result = await ask(
+      "khaliha kroot",
+      [
+        [change({ layout: ["cards", "kroot"], sort: [order, "urgent first"] })],
+        [change({ layout: ["cards", "khaliha kroot"], sort: [order, "khaliha kroot"] })],
+        [change({ layout: ["cards", "kroot"] })],
+      ],
+      { currentView: { ...plain, layout: "table" } },
+    );
+    expect(errors(result.steps)).toMatch(/words_not_found.*words_shared/);
+    expect(result.interpretation).toEqual({ kind: "view", view: plain });
+    expect(result.asked).toEqual(["layout"]);
+  });
+
+  test.each([
+    [
+      "warini el tasks men gher tarteeb el priority",
+      "Te7eb gadwal wala kroot?",
+      "kroot",
+      "men gher tarteeb",
+    ],
+    ["اعرض المهام بدون ترتيب", "جدول ولا كروت؟", "كروت", "بدون ترتيب"],
+    ["List them unsorted", "Table or cards?", "Cards", "unsorted"],
+  ])("%s: an answer does not make it forgotten", async (request, question, answer, words) => {
+    const layout: [string, string] = ["cards", answer];
+    const result = await ask(
+      answer,
+      [[change({ layout })], [change({ layout, sort: [null, words] })]],
+      {
+        currentView: { ...plain, layout: "table", sort: cards.sort },
+        followUp: { request, question },
+      },
+    );
+    expect(errors(result.steps)).toMatch(/earlier_request_unused/);
+    expect(result.interpretation).toEqual({ kind: "view", view: plain });
+  });
+
+  test("an exception for pickups stays until it is changed or taken back", async () => {
+    const visibility = async (request: string, to: object, ...safer: ReturnType<typeof change>[]) =>
+      (
+        await ask(
+          request,
+          [[change({ visibility: [to, request] })], ...safer.map((one) => [one])],
+          {
+            ...{ currentView: { ...ofFour, capacity: 6 }, workspace: "orders" as const },
+          },
+        )
+      ).proposal;
+    const rule = "full_trays_only";
+    expect(await visibility("Only full trays", { rule })).toMatchObject({
+      requested: { view: { visibility: { rule, keepPickupsWithinMinutes: 45 } } },
+    });
+    // Taking it back is possible, and as risky as ever. The safer version changes the risky one.
+    const safer = change({
+      visibility: [{ rule, keepPickupsWithinMinutes: 30 }, "hides urgent orders"],
+    });
+    const without = { rule, keepPickupsWithinMinutes: null };
+    expect(await visibility("Only full trays, no exceptions", without, safer)).toMatchObject({
+      status: "warning",
+      requested: { view: { visibility: { rule } }, risks: [{ kind: "hides_urgent_orders" }] },
+      alternative: { risks: [], view: { layout: "table", capacity: 6 } },
+    });
+  });
+
+  test("other records are a new view, with the same layout", async () => {
+    const orders: ViewSpec = {
+      ...{ schemaVersion: 1, source: "orders", layout: "cards", fields: ["pickup", "baked"] },
+      sort: { field: "baked", direction: "desc" },
+    };
+    const words = "trays";
+    const result = await ask(
+      "Show the trays instead",
+      [
+        [change({ source: ["trays", words] })],
+        [
+          change({
+            source: ["trays", words],
+            fields: [["filled"], words],
+            capacity: [6, words],
+            visibility: [{ rule: "all" }, words],
+          }),
+        ],
+      ],
+      { currentView: orders, workspace: "orders" },
+    );
+    expect(errors(result.steps)).toMatch(/invalid_input/);
+    expect(result.interpretation).toEqual({
+      kind: "view",
+      view: {
+        ...{ schemaVersion: 1, source: "trays", layout: "cards", fields: ["filled"], capacity: 6 },
+        visibility: { rule: "all" },
+      },
+    });
+  });
+
+  test("a preference for this situation may change it, and is not learned again", async () => {
+    const result = await ask(
+      "I am planning my week",
+      [[change({ layout: ["table", "planning my week"] })]],
+      { store: inMemoryStore(memory({ when: "when I plan my week" })), currentView: cards },
+    );
+    expect(result.steps).toHaveLength(1);
+    expect(result.interpretation).toEqual({ kind: "view", view: table });
+    expect(result.asked).toEqual([]);
+  });
+});
+
+describe("a temporary view", () => {
+  test.each([
+    "Keep everything exactly as it is, just show it as cards.",
+    "warini el tasks gadwal... la2 estanna, khaliha kroot",
+    "لا استنى، خليها كروت",
+  ])("%s: is not one, so the model has to look again", async (request) => {
+    const asked = ["layout"];
+    const result = await ask(request, [
+      [propose(cards, { asked, temporary: true })],
+      [propose(cards, { asked })],
+    ]);
+    expect(errors(result.steps)).toMatch(/temporary_not_stated/);
+    expect(result.temporary).toBe(false);
+  });
+
+  test.each([
+    "Cards for today please",
+    "Use cards until the meeting is over",
+    "النهاردة بس خليها كروت",
+    "كروت مؤقتاً",
+    "kroot delwa2ty bas",
+    "el marra di kroot",
+  ])("%s: is one", async (request) => {
+    const result = await ask(request, [[propose(cards, { temporary: true })]]);
+    expect(result.temporary).toBe(true);
+    expect(result.steps).toHaveLength(1);
+  });
 });

@@ -4,25 +4,28 @@ import {
   createGeminiModel,
   DEFAULT_GEMINI_MODEL,
 } from "../../src/integrations/gemini/gemini-model.js";
-import { DEFAULT_BUDGET } from "../../src/modules/agent/view-agent.js";
+import { DEFAULT_BUDGET, type AgentOptions } from "../../src/modules/agent/view-agent.js";
 import type { FailureTrace, StepTrace } from "../../src/modules/agent/workflow.js";
-import { createPacer } from "./evaluation.js";
+import { createPacer, readSettings, type LiveSettings } from "./evaluation.js";
 
-/** Requests per minute on the free tier for the default model, which also allows 500 a day. */
-const FREE_TIER_RPM = 15;
-
-/** Reads the key and the arguments: `rpm=10`, `--trace`, and words that select cases by name. */
-export function startLive() {
+/**
+ * Reads the key and the arguments: `model=`, `rpm=`, `max=`, `--trace`, and words that select cases by name.
+ * `modelCallsFor` can give one conversation fewer requests than the product does.
+ */
+export function startLive({
+  usedToday,
+  modelCallsFor = () => DEFAULT_BUDGET.modelCalls,
+}: {
+  usedToday?: (model: string) => number;
+  modelCallsFor?: (settings: LiveSettings) => number;
+} = {}) {
   if (process.env.CI) throw new Error("Live checks do not run in CI");
-  const { GEMINI_API_KEY: apiKey, GEMINI_MODEL: name = DEFAULT_GEMINI_MODEL } = loadEnv();
+  const { GEMINI_API_KEY: apiKey, GEMINI_MODEL: defaultModel = DEFAULT_GEMINI_MODEL } = loadEnv();
   if (!apiKey) throw new Error("Set GEMINI_API_KEY in the root .env file");
-  const args = process.argv.slice(2).filter((word) => !word.startsWith("--"));
-  const words = args.filter((word) => !word.startsWith("rpm="));
+  const settings = readSettings(process.argv.slice(2), defaultModel, usedToday);
+  const { model: name, perMinute, maxAttempts, words } = settings;
+  const budget = { ...DEFAULT_BUDGET, modelCalls: modelCallsFor(settings) };
   const isTracing = process.argv.includes("--trace");
-  const perMinute = Number(
-    args.find((word) => word.startsWith("rpm="))?.slice("rpm=".length) ?? FREE_TIER_RPM,
-  );
-  if (!Number.isInteger(perMinute)) throw new Error("Use a whole number, such as rpm=10");
   /** Nothing here should hold the key. This makes sure of it. */
   const print = (text: string) => console.log(text.replaceAll(apiKey, "[key]"));
 
@@ -55,10 +58,13 @@ export function startLive() {
 
   const pacer = createPacer(createGeminiModel({ apiKey, model: name }), {
     perMinute,
-    perRun: DEFAULT_BUDGET.modelCalls,
+    perRun: budget.modelCalls,
+    maxAttempts,
     onWait: (ms) => print(`\nWaiting ${Math.ceil(ms / 1_000)} s to stay within ${perMinute} rpm`),
   });
   /** For `AgentOptions`. */
-  const traces = isTracing ? { trace: showStep, traceFailure: showFailure } : {};
-  return { name, perMinute, words, print, pacer, traces };
+  const traces: Pick<AgentOptions, "trace" | "traceFailure"> = isTracing
+    ? { trace: showStep, traceFailure: showFailure }
+    : {};
+  return { name, perMinute, maxAttempts, words, budget, print, pacer, traces };
 }
