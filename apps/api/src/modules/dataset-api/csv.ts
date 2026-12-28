@@ -1,4 +1,4 @@
-import { IMPORT_LIMITS, type ImportRefusal } from "@myside/contracts";
+import { columnNameKey, IMPORT_LIMITS, type ImportRefusal } from "@myside/contracts";
 
 /*
  * Reads a CSV file as RFC 4180 describes it, and refuses what it cannot read for certain instead of repairing it. Every
@@ -121,8 +121,6 @@ function split(text: string, delimiter: string): Line[] | ImportRefusal {
   return lines;
 }
 
-export const sameName = (name: string) => name.normalize("NFKC").trim().toLowerCase();
-
 /** Invisible letters could make two names look the same, or turn a line of text around. */
 // eslint-disable-next-line no-control-regex -- removing them is the point
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
@@ -131,19 +129,19 @@ export const cleanName = (name: string) => name.replace(INVISIBLE, " ").replace(
 function nameColumns(names: readonly string[]): CsvTable["columns"] {
   const taken = new Set<string>();
   // Names from the file come first, so that a made-up one never takes the place of a real one.
-  const own = new Set(names.map((name) => sameName(cleanName(name))));
+  const own = new Set(names.map((name) => columnNameKey(name)));
   return names.map((original, index) => {
     const name = cleanName(original);
     const short = name.slice(0, IMPORT_LIMITS.nameLength).trim();
-    if (short && !taken.has(sameName(short))) {
-      taken.add(sameName(short));
+    if (short && !taken.has(columnNameKey(short))) {
+      taken.add(columnNameKey(short));
       return { name: short, renamed: short === name ? null : "shortened" };
     }
     const base = short ? short.slice(0, IMPORT_LIMITS.nameLength - 6) : "Column";
     let number = short ? 2 : index + 1;
     const next = () => (short ? `${base} (${number})` : `${base} ${number}`);
-    while (taken.has(sameName(next())) || own.has(sameName(next()))) number += 1;
-    taken.add(sameName(next()));
+    while (taken.has(columnNameKey(next())) || own.has(columnNameKey(next()))) number += 1;
+    taken.add(columnNameKey(next()));
     return { name: next(), renamed: short ? "duplicate" : "empty" };
   });
 }
