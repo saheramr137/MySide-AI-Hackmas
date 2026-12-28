@@ -44,7 +44,7 @@ export interface FieldProfile {
   missing?: number;
   /** Values that do not fit the type. They are listed, but never calculated with. */
   conflicts?: number;
-  /** "$" stands for itself, because several currencies use it. Null is an amount without a currency. */
+  /** "$" stands for itself until somebody confirms which currency it is. Null is an amount without a currency. */
   currencies?: readonly (string | null)[];
   range?: { from: string; to: string };
   /** The different values of a category. */
@@ -165,10 +165,13 @@ export function capabilitiesOf({ type, access, ambiguities }: ReadField): Capabi
   };
   if (access !== "read") {
     // The lowest and the highest value belong to one record.
-    const measure = can.measure.filter((op) => op !== "min" && op !== "max");
+    const measure = can.measure.filter(
+      (op) => op === "count" || (op !== "min" && op !== "max" && !isOpen("currency_symbol")),
+    );
     return { list: false, filter: [], group: false, buckets: [], measure };
   }
-  if (isOpen("date_order")) {
+  // An amount without a known currency cannot be compared or added, like a day that could be two.
+  if (isOpen("date_order") || isOpen("currency_symbol")) {
     return { list: true, filter: PRESENCE, group: false, buckets: [], measure: ["count"] };
   }
   return { ...can, list: true };

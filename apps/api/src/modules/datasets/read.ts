@@ -124,7 +124,10 @@ export function readColumn(
         ? "money"
         : "number");
   const given = confirmed?.type === "money" ? confirmed.currency : undefined;
-  const common = given ?? (unit && unit !== "%" && CURRENCIES.has(unit) ? unit : null);
+  // What is no code cannot be a unit, also if it was stored as one.
+  const common =
+    (given && isCurrencyCode(given) ? given : null) ??
+    (unit && unit !== "%" && CURRENCIES.has(unit) ? unit : null);
   const allowsPlainPercent = unit === "%" || confirmed?.type === "percent";
 
   const open: Ambiguity[] = [];
@@ -143,8 +146,10 @@ export function readColumn(
       amounts.flatMap(({ currency }) => (currency && !CURRENCIES.has(currency) ? [currency] : [])),
     ),
   ];
-  if (type === "money" && !given && symbols.length > 0) {
-    open.push({ kind: "currency_symbol", options: symbols, assumed: symbols[0] ?? null });
+  // The confirmed currency, or the one in the name, settles only a symbol that can mean it.
+  if (type === "money" && symbols.some((symbol) => !common || !canMean(symbol, common))) {
+    const options = [...CURRENCIES].filter((code) => symbols.every((one) => canMean(one, code)));
+    open.push({ kind: "currency_symbol", options, assumed: null });
   }
   if (!confirmed && type === "number" && mayIdentify(amounts.map(({ amount }) => amount))) {
     open.push({
@@ -164,12 +169,12 @@ export function readColumn(
           ? !currency && (isPercent || allowsPlainPercent)
           : !isPercent && (type === "money" || !currency);
       if (!fits) return null;
-      // A symbol that several currencies share means the confirmed one. Another code stays what it is.
-      const isCode = currency !== null && CURRENCIES.has(currency);
+      // A symbol that several currencies share means the confirmed one, if it can. Another code stays what it is.
+      const isSettled = currency !== null && !(common && canMean(currency, common));
       return {
         state: "amount",
         amount,
-        currency: type === "money" ? (isCode ? currency : (common ?? currency)) : null,
+        currency: type === "money" ? (isSettled ? currency : common) : null,
       };
     },
     open,
@@ -243,6 +248,7 @@ const timeOfDay = (cells: readonly Cell[]): Ambiguity[] =>
     : [];
 
 const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
+export const isCurrencyCode = (text: string) => CURRENCIES.has(text);
 /** Symbols of one currency only. "$" and "£" belong to several, so they stay symbols. */
 const SYMBOLS: readonly (readonly [string, string])[] = [
   ["US$", "USD"],
@@ -256,6 +262,19 @@ const SYMBOLS: readonly (readonly [string, string])[] = [
   ["$", "$"],
   ["£", "£"],
 ];
+
+/** The currencies that are written with a symbol, such as USD and CAD with "$", and GBP and EGP with "£". */
+const MEANINGS = new Map(
+  SYMBOLS.filter(([symbol, currency]) => symbol === currency).map(([symbol]) => [
+    symbol,
+    [...CURRENCIES].filter((currency) =>
+      new Intl.NumberFormat("en", { style: "currency", currency, currencyDisplay: "narrowSymbol" })
+        .formatToParts(0)
+        .some(({ type, value }) => type === "currency" && value.includes(symbol)),
+    ),
+  ]),
+);
+const canMean = (symbol: string, code: string) => MEANINGS.get(symbol)?.includes(code) ?? false;
 
 interface Amount {
   amount: Decimal;

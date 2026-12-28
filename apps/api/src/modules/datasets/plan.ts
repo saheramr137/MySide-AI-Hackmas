@@ -180,6 +180,12 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
       );
     }
     const open = ambiguities.find(({ assumed }) => assumed === null);
+    if (open?.kind === "currency_symbol") {
+      throw refuse(
+        "interpretation_needed",
+        `The amounts of ${quoted} have a symbol that several currencies use. Someone has to confirm which one is meant, by its code of three letters, before it can be used for ${what}.`,
+      );
+    }
     if (open) {
       throw refuse(
         "interpretation_needed",
@@ -195,7 +201,7 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
     for (const name of plan.select) demand(find(name).can.list, find(name), "a list");
     for (const { field: name } of plan.sort) {
       const field = find(name);
-      demand(field.can.list && !isDateUnclear(field), field, "sorting");
+      demand(field.can.list && !isValueUnclear(field), field, "sorting");
       demandOneCurrency(field, "sorting");
     }
     return plan;
@@ -226,6 +232,7 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
     }
   }
   checkTotalsOnly(plan, find);
+  plan.measures.forEach((measure) => checkUnit(measure, find));
   for (const sort of plan.sort) {
     if ("field" in sort) {
       if (!plan.groupBy.some(({ field }) => field === sort.field)) {
@@ -241,6 +248,20 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
     }
   }
   return plan;
+}
+
+/** "Leads for each EGP" has no unit that an answer can name. It is refused for all groups, whichever have amounts. */
+function checkUnit(measure: Measure, find: (name: string) => FieldProfile): void {
+  if (measure.op !== "ratio") return;
+  const isMoney = (part: { op: string; field?: string | undefined }) =>
+    part.op === "sum" && part.field !== undefined && find(part.field).type === "money";
+  const { of, per } = measure;
+  if (isMoney(per) && !isMoney(of) && find(per.field ?? "").currencies?.some(Boolean)) {
+    throw refuse(
+      "not_supported",
+      `"${measure.as}" divides by money, and a number of things for each unit of a currency is not supported. If the person asks what each thing costs, divide the money by the things. Otherwise decline with "not_supported", and do not answer the opposite question.`,
+    );
+  }
 }
 
 /** Whether a filter on a date refuses the first or last day of a period. Then a period would look empty or smaller. */
@@ -269,7 +290,12 @@ function cutsOff(filter: Filter, days: readonly string[]): boolean {
   });
 }
 
-const isDateUnclear = ({ type, can }: FieldProfile) => type === "date" && can.buckets.length === 0;
+/** A day or an amount that could be several cannot be put in order. */
+const isValueUnclear = ({ ambiguities }: FieldProfile) =>
+  ambiguities.some(
+    ({ kind, assumed }) =>
+      assumed === null && (kind === "date_order" || kind === "currency_symbol"),
+  );
 
 function demandOneCurrency({ name, currencies = [] }: FieldProfile, what: string): void {
   if (currencies.length > 1) {

@@ -394,7 +394,8 @@ domain and share nothing with `ViewSpec` or the bakery. Step 1 is the engine, wh
   too few values are withheld, and so is another group if the first could be calculated from the rest.
 - **Reading.** A value that does not fit is kept, left out of calculations and counted. If "03/04/2026" could be April or March, or
   numbers could be names such as those of invoices, calculations wait until `interpretations` says which.
-- **Money.** Currencies are never added or compared with each other. "$" is no currency until it is confirmed.
+- **Money.** Currencies are never added or compared with each other. "$" and "£" each belong to several currencies, so calculations and filters
+  wait until the currency is confirmed. A ratio "per money", such as leads for each EGP, is refused, because the contract has no such unit.
 - **Nothing is not zero.** A sum without values, and a division by zero, have no value but a reason.
 
 ### Limits of the engine
@@ -457,9 +458,8 @@ Egyptian Arabic and Arabizi. Expected answers were calculated by hand before the
 1. **AI:** questions by people who did not build this, and a second run of all 34 scenarios when there is quota.
 2. **Contract, routes and pages** exist as drafts: PRs #47, #48 and #49. Nothing connects them to this code yet. The API area describes the adapter and a test with the
    real model in `docs/api/datasets.md` of #48.
-3. **Before the connection:** two units of this engine do not fit the contract in #47, as it was at `b9f67ca`. Such an answer would end as an internal error.
-   - A symbol of several currencies, such as "$" or "£", stays a symbol until somebody confirms it. The contract wants a code such as "USD".
-   - An amount that is divided **by** money has the unit "1/EGP". The contract has no such unit.
+3. **Confirming a currency at import:** `Interpretation` in #48 and `ColumnReadingSchema` in #47 have no choice for money yet. The engine takes
+   `{ type: "money", currency: "USD" }`. Until then the agent asks, and the person's reply counts for that one answer.
 4. **After the connection:** the same questions through the API and the browser.
 
 ## Verification evidence
@@ -496,8 +496,12 @@ Egyptian Arabic and Arabizi. Expected answers were calculated by hand before the
 | 2026-12-28 | The same, merged with `main` at `d112e3f`               | Passed in a copy: 147 contract, 947 API and 76 web tests                                    |
 | 2026-12-28 | Results of the engine tests against the contract of #47 | 973 of 974 fit. The other has the unit "1/EGP". "$" was tried apart and does not fit either |
 | 2026-12-28 | Answers of the live runs against the same contract      | All 43 fit                                                                                  |
+| 2026-12-28 | The two units above corrected, engine and agent tests   | 260 passed. 12 of the new ones failed before the corrections                                |
+| 2026-12-28 | Results of these tests against #47 at `5a986e0`         | All 1,001 fit, and so do 49,188 results of a sweep over columns of money                    |
+| 2026-12-28 | With `main` at `e00c55a`, #47, #48 and #49, connected   | Passed in a copy: 251 contract, 1,165 API and 102 web tests, 1 skipped                      |
 
-`npm run test:e2e` was not run: nothing in the app calls this code.
+`npm run test:e2e` was not run on this branch, because nothing in the app calls this code. In the last copy above, all 194 browser tests passed
+in two runs with Chromium build 1223, because the build that Playwright expects was not installed.
 
 ## Decisions
 

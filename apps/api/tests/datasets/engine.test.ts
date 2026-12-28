@@ -168,16 +168,142 @@ describe("what the values say about their type", () => {
     expect(lines(summary(column("size", ["1.234,50", "0,5"]), plan), "total")).toEqual(["1235"]);
   });
 
-  test("a symbol of several currencies stays a symbol until it is confirmed", () => {
-    const plan = { measures: [{ as: "total", op: "sum", field: "fee" }] };
-    expect(field(column("fee", ["$5", "$7"]), "fee")).toMatchObject({
-      currencies: ["$"],
-      ambiguities: [{ kind: "currency_symbol", assumed: "$" }],
+  describe("a symbol that several currencies use", () => {
+    const total = { measures: [{ as: "total", op: "sum", field: "fee" }] };
+    const confirmedAs = (cells: Cell[], currency: string) =>
+      column("fee", cells, { interpretations: { fee: { type: "money", currency } } });
+
+    test.each<[string, Cell[], string[], string]>([
+      ["$", ["$5", "$7"], ["CAD", "USD"], "GBP"],
+      ["£", ["£5", "7 £"], ["EGP", "GBP"], "USD"],
+      ["$ next to a code", ["$5", "EGP 7"], ["CAD", "USD"], "EGP"],
+      ["$ next to a bare number", ["$5", 7], ["CAD", "USD"], "GBP"],
+    ])("%s names no currency, so calculations wait", (_about, cells, some, never) => {
+      const access = column("fee", cells);
+      const { type, can, ambiguities } = field(access, "fee");
+      expect(type).toBe("money");
+      expect(can).toMatchObject({ list: true, measure: ["count"] });
+      expect(ambiguities).toMatchObject([{ kind: "currency_symbol", assumed: null }]);
+      expect(ambiguities[0]?.options).toEqual(expect.arrayContaining(some));
+      expect(ambiguities[0]?.options).not.toContain(never);
+
+      const refused = (plan: object) => codeOf(() => summary(access, plan));
+      for (const op of ["sum", "avg", "min", "max"]) {
+        expect(refused({ measures: [{ as: "x", op, field: "fee" }] })).toBe(
+          "interpretation_needed",
+        );
+      }
+      for (const filter of [
+        { op: "more_than", value: 5 },
+        { op: "more_than", value: 5, currency: cells[0] === "£5" ? "£" : "$" },
+      ]) {
+        const where = [{ field: "fee", ...filter }];
+        expect(refused({ where, measures: [{ as: "n", op: "count" }] })).toBe(
+          "interpretation_needed",
+        );
+      }
+      expect(
+        codeOf(() =>
+          records(access, { select: ["fee"], sort: [{ field: "fee", direction: "desc" }] }),
+        ),
+      ).toBe("interpretation_needed");
+      // What needs no currency still works, with the cells as they are.
+      expect(records(access, { select: ["fee"] }).rows).toEqual(cells.map((cell) => [cell]));
+      expect(
+        lines(summary(access, { measures: [{ as: "n", op: "count", field: "fee" }] }), "n"),
+      ).toEqual(["2"]);
     });
-    const confirmed = column("fee", ["$5", "$7"], {
-      interpretations: { fee: { type: "money", currency: "CAD" } },
+
+    test.each<[Cell[], string, string]>([
+      [["$5", "$7"], "CAD", "12 CAD"],
+      [["$5", "$7"], "USD", "12 USD"],
+      [["£5", "£7"], "EGP", "12 EGP"],
+      [["£5", "£7"], "GBP", "12 GBP"],
+      [["$5", 7], "USD", "12 USD"],
+    ])("%j that is confirmed as %s: %s", (cells, currency, expected) => {
+      const access = confirmedAs(cells, currency);
+      expect(field(access, "fee").ambiguities).toEqual([]);
+      expect(lines(summary(access, total), "total")).toEqual([expected]);
     });
-    expect(lines(summary(confirmed, plan), "total")).toEqual(["12 CAD"]);
+
+    test("the currency in the name of the column settles it, if the symbol can mean it", () => {
+      const inDollars = column("fee (USD)", ["$5", "$7"]);
+      expect(field(inDollars, "fee (USD)").ambiguities).toEqual([]);
+      expect(
+        lines(
+          summary(inDollars, { measures: [{ as: "total", op: "sum", field: "fee (USD)" }] }),
+          "total",
+        ),
+      ).toEqual(["12 USD"]);
+      expect(field(column("fee (EGP)", ["$5", "$7"]), "fee (EGP)").ambiguities).toMatchObject([
+        { kind: "currency_symbol", assumed: null },
+      ]);
+    });
+
+    test("one confirmed currency is not used for a symbol of another", () => {
+      for (const access of [
+        confirmedAs(["$5", "£7"], "USD"),
+        confirmedAs(["$5", "$7"], "EGP"),
+        column("fee", ["$5", "£7"]),
+      ]) {
+        expect(field(access, "fee").ambiguities).toMatchObject([
+          { kind: "currency_symbol", assumed: null },
+        ]);
+        expect(codeOf(() => summary(access, total))).toBe("interpretation_needed");
+      }
+    });
+
+    test("a confirmed one is never added to another code", () => {
+      const result = summary(confirmedAs(["$5", "EGP 7", "$1"], "USD"), total);
+      expect(result.groups[0]?.figures.total).toMatchObject({
+        value: null,
+        reason: "mixed_currency",
+        byCurrency: [
+          { currency: "USD", value: "6", used: 2 },
+          { currency: "EGP", value: "7", used: 1 },
+        ],
+      });
+    });
+
+    test("a confirmed currency that is no code confirms nothing", () => {
+      for (const currency of ["usd", "$", "Dollars"]) {
+        expect(codeOf(() => summary(confirmedAs(["$5", "$7"], currency), total))).toBe(
+          "interpretation_needed",
+        );
+        expect(lines(summary(confirmedAs([5, 7], currency), total), "total")).toEqual(["12"]);
+      }
+    });
+
+    test("totals that are allowed without the values wait as well", () => {
+      const totals = (interpretations?: Dataset["interpretations"]) => {
+        const { dataset, person } = small(["fee"], [["$5"], ["$6"], ["$7"], ["$8"], ["$9"]], {
+          ...(interpretations && { interpretations }),
+        });
+        const policy = policyFor(dataset, { fee: { totalsBy: null } }, "all", { minGroupSize: 3 });
+        return { dataset, person, policy };
+      };
+      expect(field(totals(), "fee").can.measure).toEqual(["count"]);
+      expect(codeOf(() => summary(totals(), total))).toBe("totals_only");
+      const confirmed = totals({ fee: { type: "money", currency: "USD" } });
+      expect(lines(summary(confirmed, total), "total")).toEqual(["35 USD"]);
+    });
+
+    test("other fields can still be used", () => {
+      const access = small(
+        ["team", "fee"],
+        [
+          ["A", "$5"],
+          ["A", "$6"],
+          ["B", "$7"],
+        ],
+      );
+      expect(
+        lines(
+          summary(access, { groupBy: [{ field: "team" }], measures: [{ as: "n", op: "count" }] }),
+          "n",
+        ),
+      ).toEqual(["A 2", "B 1"]);
+    });
   });
 });
 
@@ -447,8 +573,59 @@ describe("answers, calculated by hand", () => {
       )[0];
     expect(ratio("cost", "income")).toBe("mixed_currency");
     expect(ratio("cost", "hours")).toBe("10 EGP");
-    expect(ratio("hours", "cost")).toBe("0.1 1/EGP");
     expect(ratio("cost", "cost")).toBe("1");
+  });
+
+  describe("a ratio has a unit that there is, or it is refused", () => {
+    const access = small(
+      ["team", "cost", "fee", "paid", "leads", "rate"],
+      [
+        ["A", "EGP 50", "EGP 10", "EGP 5", 4, "5%"],
+        ["A", "EGP 30", "EGP 10", "USD 5", 4, "7%"],
+        ["B", "EGP 20", "EGP 10", "USD 5", 0, "9%"],
+      ],
+    );
+    const sum = (name: string) => ({ op: "sum", field: name });
+    const count = { op: "count" };
+    const plan = (of: object, per: object, more: object = {}) => ({
+      measures: [{ as: "r", op: "ratio", of, per }],
+      ...more,
+    });
+
+    test.each<[string, object, object, string[]]>([
+      ["money for each thing", sum("cost"), sum("leads"), ["12.5 EGP"]],
+      ["money for each record", sum("cost"), count, ["33.333333 EGP"]],
+      ["money for money", sum("cost"), sum("fee"), ["3.333333"]],
+      ["things for each record", sum("leads"), count, ["2.666667"]],
+      ["different currencies", sum("cost"), sum("paid"), ["mixed_currency"]],
+    ])("%s", (_about, of, per, expected) => {
+      expect(lines(summary(access, plan(of, per)), "r")).toEqual(expected);
+    });
+
+    test.each<[string, object, object]>([
+      ["things for each pound", sum("leads"), sum("cost")],
+      ["records for each pound", count, sum("cost")],
+      ["values for each pound", { op: "count", field: "rate" }, sum("cost")],
+      ["things for each of several currencies", sum("leads"), sum("paid")],
+    ])("%s", (_about, of, per) => {
+      const groupBy = [{ field: "team" }];
+      const where = [{ field: "team", op: "equals", value: "B" }];
+      for (const more of [{}, { groupBy }, { where }]) {
+        expect(codeOf(() => summary(access, plan(of, per, more)))).toBe("not_supported");
+      }
+    });
+
+    test("money without any currency divides like a number", () => {
+      const bare = small(
+        ["cost", "leads"],
+        [
+          [50, 4],
+          [30, 4],
+        ],
+        { interpretations: { cost: { type: "money" }, leads: { type: "number" } } },
+      );
+      expect(lines(summary(bare, plan(sum("leads"), sum("cost"))), "r")).toEqual(["0.1"]);
+    });
   });
 });
 

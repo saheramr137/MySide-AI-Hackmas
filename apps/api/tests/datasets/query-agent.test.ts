@@ -657,3 +657,105 @@ describe("days", () => {
     expect(() => periodsAround("15/03/2026")).toThrow();
   });
 });
+
+describe("what the answer cannot say in a unit", () => {
+  const fees = open({
+    id: "fees",
+    tenantId: "t1",
+    version: 1,
+    columns: ["Team", "Fee", "Leads"],
+    rows: [
+      ["A", "$5", 4],
+      ["A", "$7", 2],
+      ["B", "$1", 0],
+    ],
+  });
+  const total = (option?: string, words = "") =>
+    plan({
+      kind: "summary",
+      measures: [{ as: "total", op: "sum", field: "Fee" }],
+      ...(option && { readAs: [{ field: "Fee", option, words }] }),
+    });
+  const question = {
+    tool: "ask_question",
+    input: { question: "Which currency is $?", choices: ["USD", "CAD"] },
+  };
+  const asked = [
+    { from: "person" as const, text: "What are the total fees?" },
+    { from: "you" as const, text: "Which currency is $: USD or CAD?" },
+  ];
+
+  it("asks which currency a symbol means, and uses what the person answers", async () => {
+    const { model, seen } = scripted(total(), question);
+    const first = await runQueryAgent(model, "What are the total fees?", contextOf(fees));
+    expect(errorsOf(first.steps)).toEqual(["interpretation_needed", "finished"]);
+    expect(first.answer).toMatchObject({ kind: "question", choices: ["USD", "CAD"] });
+    const [table] = [(seen[0]?.task as { table: { fields: { unclear?: string[] }[] } }).table];
+    expect(table.fields[1]?.unclear).toEqual(expect.arrayContaining(["USD", "CAD"]));
+
+    for (const [text, currency] of [
+      ["CAD", "CAD"],
+      ["usd", "USD"],
+      ["It is USD, for all of them", "USD"],
+    ] as const) {
+      const { answer } = await runQueryAgent(
+        scripted(total(currency, text)).model,
+        text,
+        contextOf(fees, { earlier: asked }),
+      );
+      expect(answer).toMatchObject({
+        kind: "answer",
+        result: { groups: [{ figures: { total: { value: "13", unit: currency } } }] },
+        limitations: ["only_records_you_may_see", "read_as_you_said"],
+      });
+    }
+  });
+
+  it.each<[string, string, string, string, QueryContext["earlier"]]>([
+    ["a word that names no currency", "Total fees in dollars", "USD", "dollars", []],
+    ["a currency that was named before anybody asked", "Total in USD", "USD", "USD", []],
+    ["another currency than the person named", "CAD", "USD", "CAD", asked],
+    ["an answer that names two", "USD or CAD, I am not sure", "USD", "USD", asked],
+    [
+      "an answer that was taken back",
+      "no, CAD",
+      "USD",
+      "USD",
+      [...asked, { from: "person", text: "USD" }],
+    ],
+    ["a currency that has another symbol", "EGP", "EGP", "EGP", asked],
+  ])("does not take %s for the answer", async (_about, text, option, words, earlier) => {
+    const { model } = scripted(total(option, words), decline);
+    const { answer, steps } = await runQueryAgent(
+      model,
+      text,
+      contextOf(fees, { earlier: earlier ?? [] }),
+    );
+    expect(errorsOf(steps)[0]).toMatch(/interpretation_needed|invalid_plan/);
+    expect(answer.kind).toBe("declined");
+  });
+
+  it("declines a number of things for each unit of money", async () => {
+    const access = open({
+      ...fees.dataset,
+      interpretations: { Fee: { type: "money", currency: "USD" } },
+    });
+    const { model } = scripted(
+      plan({
+        kind: "summary",
+        measures: [
+          {
+            as: "leads_per_dollar",
+            op: "ratio",
+            of: { op: "sum", field: "Leads" },
+            per: { op: "sum", field: "Fee" },
+          },
+        ],
+      }),
+      { tool: "decline", input: { reason: "not_supported" } },
+    );
+    const { answer, steps } = await runQueryAgent(model, "Leads per dollar?", contextOf(access));
+    expect(errorsOf(steps)).toEqual(["not_supported", "finished"]);
+    expect(answer).toEqual({ kind: "declined", reason: "not_supported" });
+  });
+});

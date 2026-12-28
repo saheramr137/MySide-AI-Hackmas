@@ -25,7 +25,7 @@ import { profileFor, runPlan, type Access } from "./engine.js";
 import { explain, operationOf, type Operation } from "./explain.js";
 import { checkPlan, PLAN_LIMITS, type Plan } from "./plan.js";
 import type { DatasetProfile } from "./profile.js";
-import { keyOf, type Interpretation } from "./read.js";
+import { isCurrencyCode, keyOf, type Interpretation } from "./read.js";
 import type { Result } from "./result.js";
 import { findRival, numbersIn, plainNumber } from "./said.js";
 
@@ -264,7 +264,7 @@ export async function runQueryAgent(
       run: (proposed) => {
         const { readAs = [], ...input } = revealIn(proposed, veil.reveal) as Input;
         try {
-          const reading = applyReadings(access, profile, readAs, said);
+          const reading = applyReadings(access, profile, readAs, conversation);
           const wanted = checkPlan(
             toPlan(input, profile, today),
             readAs.length > 0 ? profileFor(reading) : profile,
@@ -442,14 +442,20 @@ function applyReadings(
   access: Access,
   profile: DatasetProfile,
   readAs: NonNullable<Input["readAs"]>,
-  said: readonly string[],
+  conversation: NonNullable<QueryContext["earlier"]>,
 ): Access {
   if (readAs.length === 0) return access;
+  const said = conversation.filter(({ from }) => from === "person").map(({ text }) => text);
   const interpretations: Record<string, Interpretation> = { ...access.dataset.interpretations };
   for (const { field: name, option, words } of readAs) {
     const field = profile.fields.find((one) => one.name === name);
     const open = field?.ambiguities.find(({ assumed }) => assumed === null);
-    const reading = open?.options.includes(option) ? READINGS[option] : undefined;
+    const isCurrency = open?.kind === "currency_symbol";
+    const reading = !open?.options.includes(option)
+      ? undefined
+      : isCurrency
+        ? { type: "money" as const, currency: option }
+        : READINGS[option];
     if (!reading) {
       throw new DatasetError(
         "invalid_plan",
@@ -463,9 +469,33 @@ function applyReadings(
         `The person has not said how to read ${JSON.stringify(name)}. Ask them.`,
       );
     }
+    if (isCurrency && currencyAnswered(conversation) !== option) {
+      throw new DatasetError(
+        "interpretation_needed",
+        `The person has not answered which currency ${JSON.stringify(name)} is in. Ask them, and offer codes such as those in "unclear" as choices.`,
+      );
+    }
     interpretations[name] = reading;
   }
   return { ...access, dataset: { ...access.dataset, interpretations } };
+}
+
+/**
+ * The one currency that the person named last, after a question. Not before one: "dollars" can be of many countries, and
+ * "the total in USD" may ask to convert. Small letters count only alone, because "top" and "all" are codes too.
+ */
+function currencyAnswered(conversation: NonNullable<QueryContext["earlier"]>): string | null {
+  const asked = conversation.findIndex(({ from }) => from === "you");
+  if (asked < 0) return null;
+  const named = conversation.slice(asked).flatMap(({ from, text }) => {
+    if (from !== "person") return [];
+    const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+    const codes = words.length === 1 ? words.map((word) => word.toUpperCase()) : words;
+    const known = [...new Set(codes.filter(isCurrencyCode))];
+    return known.length > 0 ? [known] : [];
+  });
+  const [code, ...others] = named.at(-1) ?? [];
+  return code !== undefined && others.length === 0 ? code : null;
 }
 
 const READINGS: Readonly<Record<string, Interpretation>> = {

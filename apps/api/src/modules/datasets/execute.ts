@@ -363,7 +363,11 @@ export function execute(plan: Plan, data: AuthorizedData, fields: readonly ReadF
       warn({ code: "mixed_currency", measure: as });
       return { value: null, reason: "mixed_currency", unit: null, used };
     }
-    const unit = over === under ? null : (over ?? `1/${under}`);
+    // `checkPlan` has refused "leads for each EGP" already.
+    if (over === null && under !== null) {
+      throw new DatasetError("not_supported", "A ratio cannot be divided by money.");
+    }
+    const unit = over === under ? null : over;
     const divided = divide(top.total, bottom.total);
     if (!divided) {
       warn({ code: "zero_denominator", measure: as });
