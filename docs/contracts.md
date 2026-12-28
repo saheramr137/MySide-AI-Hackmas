@@ -173,30 +173,33 @@ for a day, never what was asked.
 
 ## Importing orders
 
-Approved by the project owner on 2026-12-28, for Box and any later source. **Only `receiveOrders` exists.** The import, its endpoint and its schemas do not, and come to this page as a proposal before they are built.
+Approved by the project owner on 2026-12-28, for Box and any later source. **Only `receiveOrders` exists.** The import, its endpoints and its schemas do not. They are proposed in the
+[plan for Box](api/box.md), and come to this page before they are built.
 
-**Approved rules**
+**Rules**
 
 - **All or nothing.** Everything is validated first, and then stored in one transaction together with the check for known orders. After any failure, nothing of the import is there and `recordsVersion` is as before.
-- **One order, one ID,** from the source and the source's own identifier. It never comes from a name, a time or a place in the file, which change.
+- **`receiveOrders` works only in a transaction.** It refuses a call without one, and it never decides about known orders: it refuses the whole batch if an ID exists.
+- **One order, one ID,** from three parts: the organization, the source, and the identifier that the source gives. The same number from another source or organization is another order. The ID never comes from a name, a time or a place in the file, which change.
 - **Repeating is safe.** The same request happens once (`actionId`), and importing the same file again adds nothing.
-- **Nothing that exists is silently overwritten.**
-- **The person is told** what was new, what was known already and what conflicts. `receiveOrders` itself never decides: it refuses the whole batch if an ID exists.
+- **Nothing that exists is overwritten.** Conflicts are shown and never settled silently.
+- **Work that has been done stays.** What is baked belongs to MySide: an import never changes it, and never compares it.
+- **The person is told** what was new, what was known already and what conflicts.
+- **Only an owner with a real account may import.** The server checks this for every request, also for reading a list of files. A visitor of the demonstration has an owner too, who could be anybody, and can neither upload a file nor reach data outside of the demonstration.
 
-**How each record is judged.** This is the API area's reading of these rules, to be confirmed with the first proposal:
+**How each record is judged**
 
 | The record                                                      | Is        | Then                                                                                     |
 | --------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
-| Has an unknown ID                                               | New       | Handed to `receiveOrders`, all new ones in one call                                      |
+| Has an unknown ID                                               | New       | Handed to `receiveOrders`, all new ones in one call, with nothing baked                  |
 | Has a known ID, and the same customer, quantity and pickup time | Duplicate | Left out and counted. If there is nothing else, `recordsVersion` does not change         |
 | Has a known ID, and another customer, quantity or pickup time   | Conflict  | **The whole import is refused.** The answer names each order and field, with both values |
 | Is there twice in one file                                      | As above  | Compared with the other: the same counts once, a different one is a conflict             |
 | Has no identifier, or does not fit `OrderSchema`                | Invalid   | The whole import is refused, with the place in the file                                  |
 
-An order that is missing from a file stays. `completed` is not compared. It is the work done here, so an order that has been baked in part would otherwise conflict with its own source. Names of customers are shown to the person who imports, and never logged.
+An order that is missing from a later file stays as it is. Names of customers are shown to the person who imports, and never logged.
 
-**To decide before Box is built:** who may import, the format of the file, whether the person sees the result before it is stored, and how a conflict is settled, since no order can be changed in the app today.
-`receiveOrders` depends on its caller for the transaction. The first import makes it refuse a call without one, with a test.
+**Still open:** a conflict can only be settled at the source today, because no order can be changed in the app. The other questions are in the [plan](api/box.md#decisions-that-are-still-needed).
 
 ## Personal memory
 

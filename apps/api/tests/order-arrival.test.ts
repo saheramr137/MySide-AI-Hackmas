@@ -72,6 +72,14 @@ describe("new orders", () => {
     expect(readRecordsVersion(server.db)).toBe(before + 1);
   });
 
+  test("are refused outside of a transaction, also when there are none", () => {
+    const before = [readOrders(server.db), readRecordsVersion(server.db)];
+    for (const orders of [[incomingOrder], [incomingOrder, incomingOrder], []]) {
+      expect(() => receiveOrders(server.db, orders)).toThrow("in a transaction");
+    }
+    expect([readOrders(server.db), readRecordsVersion(server.db)]).toEqual(before);
+  });
+
   test("with an ID that exists are refused, and nothing of them is kept", () => {
     const before = readRecordsVersion(server.db);
     expect(() => arrive([incomingOrder, { ...incomingOrder, id: "sarah-001" }])).toThrow();
