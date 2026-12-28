@@ -1,3 +1,5 @@
+import { datasetsEn } from "./datasets";
+
 type Format = (value: number) => string;
 
 const count = (one: string, many: string) => (value: number, format: Format) =>
@@ -6,6 +8,7 @@ const minutes = count("minute", "minutes");
 
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
+  data: datasetsEn,
   nav: { label: "Workspaces" },
   session: {
     title: "Choose an account",

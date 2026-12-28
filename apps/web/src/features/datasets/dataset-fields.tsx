@@ -1,0 +1,75 @@
+import { CircleHelp, Lock, Send } from "lucide-react";
+import { useI18n } from "@/i18n/i18n";
+import type { DatasetDetail } from "@myside/contracts";
+
+interface DatasetFieldsProps {
+  title: string;
+  fields: DatasetDetail["fields"];
+}
+
+/** What this person can ask about. Fields that they cannot use are not mentioned. */
+export function DatasetFields({ title, fields }: DatasetFieldsProps) {
+  const { t } = useI18n();
+  const cell = "px-3 text-start align-top first:ps-4 last:pe-4";
+  return (
+    <div className="@container overflow-hidden rounded-lg border">
+      <table className="w-full">
+        <caption className="sr-only">
+          {t.data.about}: <bdi>{title}</bdi>
+        </caption>
+        <thead>
+          <tr className="bg-subtle text-sm text-muted-foreground">
+            <th scope="col" className={`${cell} py-2.5 font-medium`}>
+              {t.data.column}
+            </th>
+            <th scope="col" className={`${cell} hidden py-2.5 font-medium @md:table-cell`}>
+              {t.data.kind}
+            </th>
+            <th scope="col" className={`${cell} py-2.5 font-medium`}>
+              {t.data.privacy}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map(({ name, type, unclear, totalsOnly, sharedWithAi }) => {
+            const Icon = sharedWithAi ? Send : Lock;
+            const holds = (
+              <>
+                {type ? t.data.types[type] : t.data.typeUnknown}
+                {totalsOnly && (
+                  <span className="block text-muted-foreground">
+                    {totalsOnly.by === null
+                      ? t.data.totalsOnly
+                      : t.data.totalsBy(`\u2068${totalsOnly.by}\u2069`)}
+                  </span>
+                )}
+                {unclear && (
+                  <span className="flex gap-1.5 text-urgent">
+                    <CircleHelp aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    {t.data.unclear}
+                  </span>
+                )}
+              </>
+            );
+            return (
+              <tr key={name} className="border-t text-sm">
+                <th scope="row" className={`${cell} py-3 font-semibold wrap-anywhere`}>
+                  <bdi>{name}</bdi>
+                  {/* A column of its own does not fit on a phone. */}
+                  <span className="block font-normal @md:hidden">{holds}</span>
+                </th>
+                <td className={`${cell} hidden py-3 @md:table-cell`}>{holds}</td>
+                <td className={`${cell} py-3 text-muted-foreground`}>
+                  <span className="flex gap-1.5">
+                    <Icon aria-hidden className="mt-0.5 size-4 shrink-0 rtl:-scale-x-100" />
+                    {sharedWithAi ? t.data.shared : t.data.kept}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

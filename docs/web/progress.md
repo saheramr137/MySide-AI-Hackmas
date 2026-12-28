@@ -27,6 +27,19 @@ Everything of this area is on `main`. The sections below were written while the 
 
 Not tested: the Sprite's proxy and its address header, many visitors at once on a Sprite, and a screen reader.
 
+## Datasets
+
+2026-12-28, on `feature/ms-d03-07-dataset-web`. Not merged or deployed. How it works: [datasets](../api/datasets.md).
+
+| Part                                                                                    | Evidence                                                                                       |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Importing a file, refusals, a new version, what others see, a server without the engine | `data-import.spec.ts`                                                                          |
+| The choice of a chart, every digit, currencies, missing values, follow-ups, failures    | `datasets.test.tsx`, with typed fixtures                                                       |
+| Asking, going on, choices, voice, hidden fields, a failing model                        | `data-questions.spec.ts`. Skipped here, passed in a copy of both branches with the real engine |
+| Accessible, and fits 320 px, in Arabic and English, light and dark                      | axe in both files, and screens looked at from 320 to 1440                                      |
+
+Not tested: a screen reader, a real phone, and how well the model understands questions.
+
 ## Memory and the last integration
 
 2026-12-27, with the real API. In the browser tests the network of Gemini and Deepgram is replaced, so they say nothing about understanding.

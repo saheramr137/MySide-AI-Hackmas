@@ -1,3 +1,4 @@
+import { datasetsAr } from "./datasets";
 import type { Messages } from "./en";
 
 /** Arabic nouns take a different form after 1, 2, 3 to 10, and 11 or more. */
@@ -12,6 +13,7 @@ const count =
 const minutes = count("دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة");
 
 export const ar: Messages = {
+  data: datasetsAr,
   nav: { label: "مساحات العمل" },
   session: {
     title: "اختر حسابًا",
