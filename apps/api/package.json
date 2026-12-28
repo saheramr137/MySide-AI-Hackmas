@@ -13,7 +13,8 @@
     "agent:live": "tsx --env-file-if-exists=../../.env tests/live/agent-live.ts",
     "agent:trace": "npm run agent:live -- --trace",
     "agent:memory": "tsx --env-file-if-exists=../../.env tests/live/memory-live.ts",
-    "agent:memory:trace": "npm run agent:memory -- --trace"
+    "agent:memory:trace": "npm run agent:memory -- --trace",
+    "agent:datasets": "tsx --env-file-if-exists=../../.env tests/live/dataset-live.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

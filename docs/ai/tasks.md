@@ -61,3 +61,12 @@ Depends on: MS-D02-05.
 
 - A small set of English, Arabic, ambiguous and hostile requests is recorded with expected results.
 - Results, known limits and costs are documented for the demonstration.
+
+## MS-D02-07 — Questions about any table
+
+Depends on: nothing for the engine. The model, route and page need the steps named in [progress](progress.md).
+
+- A table that nobody has prepared is described from its values, and a question about it is answered by plain code.
+- Nobody, including the model, gets a field or record that a policy does not allow, also not through totals or errors.
+- Every answer comes with its evidence, and what cannot be calculated reliably is said instead of guessed.
+- A model is judged on tables that were not used while building: `apps/api/tests/datasets/reserved.ts`.
