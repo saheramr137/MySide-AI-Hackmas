@@ -407,3 +407,20 @@ check itself: a scripted model that is right passes, and wrong ones fail exactly
 - 2026-12-27: preferences are read from the authoritative records, and search only ranks those with a situation. An
   index alone could return old or foreign entries, and most people will have too few for it to matter.
 - Open: the team has not yet recorded its decision on the provider, or who holds the account and pays.
+
+## MS-D02-08 step 3A — Voice intelligence
+
+On `feature/ms-d02-08-voice-intelligence`, from `main` at `2b3ab74`. Spoken previews in English and Egyptian Arabic, the voices, the rule for what may leave the
+server, and the interface for providers: [voice intelligence](voice-intelligence.md). Nothing calls it, no provider was asked, and there is no sound in the app.
+Spoken answers about datasets stay in PR #60.
+
+| Check, 2026-12-28                            | Result                                                                                                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`                              | Passed: 159 contract, 918 API and 87 web tests, 1 skipped outside Linux                                                                                                              |
+| The tests of this module                     | 71 passed, all offline with fake providers                                                                                                                                           |
+| 22 rules of the module broken on purpose     | Each made a test fail. Two did only after a test was added or corrected                                                                                                              |
+| With #39, #57, #60 and #47 to #49, in a copy | Types of the API, 251 contract and 1,654 API tests passed, before the last change of the Arabic wording. 20 of the 22 summaries of #60 can be spoken, 2 in English have Arabic names |
+
+`npm run test:e2e` was not run: nothing in the app calls this code.
+
+**Next:** who owns the adapters for Deepgram and Gemini, the contracts for the route and the preferences, and hearing the sentences in each voice. The Arabic was polished after a review in writing.
