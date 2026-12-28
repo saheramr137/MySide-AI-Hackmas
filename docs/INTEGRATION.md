@@ -96,7 +96,6 @@ What needs an account, a device or a decision is in one list, the [release check
   them and stops at 450, but it does not see what evaluations use.
   **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
-- **A tray size before the word for tray,** as in "ست قطع في الصينية", is not understood unless that size is in use already. The agent then asks for it (AI).
 - **An unclear request** can lead to a question that was not needed: "big orders before the small ones" was answered with "table or cards?" (AI).
 - **The theme** is kept on the device, not with the person.
 - **The clock of the bakery** is fixed at 4:40 PM. It is demonstration data.
@@ -122,14 +121,13 @@ Nobody starts these before they are decided. Details: [unresolved ownership](tea
 | When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
 | Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
 | Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
-| Whether the datasets (#47 to #49) are part of the entry, by December 30                                                        | What judges see                        | Project owner     |
 | Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
 
 **Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
 Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite
 limit of $4 are agreed in principle, but **no change to billing has been approved.**
 
-**The datasets stay drafts outside the entry,** decided on 2026-12-28. Their work goes on. By December 30 they can still be included, if all of this is shown:
+**The datasets and Pinecone stay outside the contest release,** decided by the project owner on 2026-12-28. Before the datasets are included in anything later, all of this has to be shown:
 
 - The engine of the AI area is complete and passes its tests with the real Gemini.
 - They do something for the person, or carry personal views to other kinds of work, and do not only answer questions about a CSV file.
