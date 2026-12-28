@@ -1,7 +1,7 @@
 # Box
 
-**Built, and tested only against a stand-in for Box.** No Box account is connected, so nobody has seen a real download or upload, and nothing may say that MySide works with Box.
-What decides that is the [trial on the Sprite](box-setup.md#2-prove-it). It follows the approved [rules for importing orders](../contracts.md#importing-orders).
+**Built, and proved with the real Box on 2026-12-28,** in a [trial on the Sprite](box-setup.md#2-prove-it) with a copy of the records: [results](progress.md#box). **It is not deployed,** so nothing may say yet that the
+running app works with Box. It follows the approved [rules for importing orders](../contracts.md#importing-orders).
 
 **What it does for a person:** an owner picks a file with orders from a folder in Box, sees what would change, and confirms. Every kept view is tested against the new orders, and whoever has a view
 that would now hide urgent work is warned, as in the demonstration. The owner can also see a report of all orders, download it, and send it to Box.
@@ -11,22 +11,22 @@ do not have it, and the app that serves visitors has none of these endpoints.
 
 ## Connecting the account
 
-`sprite-env connectors find box` on `myside-api` on 2026-12-28: `match` is `available`, so it can be set up, and nobody has.
+Connected on 2026-12-28 with an account only for MySide, and only for the Sprite `myside-api`.
 
 | Property | Value                                                                                                                                |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Sign-in  | OAuth. The project owner approves it in Box, and Fly.io keeps the token. The app never sees it                                       |
 | Scope    | `root_readwrite`: **every file that the connected Box account can open,** to read and to write. No smaller one is offered by default |
-| Address  | `api.box.com`, through the gateway                                                                                                   |
+| Address  | Through the gateway: `/2.0` for `api.box.com`, and `/upload` for sending files                                                       |
 
 **So the account decides what is at risk:** one only for MySide, with two folders and made-up files. **[The steps](box-setup.md)** say how the project owner connects it, how the API area proves it on the Sprite without touching the
 running app or its data, and how it is switched on.
 
-| Open question                                   | Why                                                                                            | What the code does                                                                                                              |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Does a **download** arrive through the gateway? | Box answers with a [redirect][download] to `dl.boxcloud.com`. The gateway may follow it or not | Both work with the stand-in. The server follows it once, only over HTTPS, only to `boxcloud.com`, and sends no credential there |
-| Can it **upload**?                              | Box takes files at [`upload.box.com`][upload], and the connector is for `api.box.com`          | `BOX_UPLOAD_CONNECTOR_URL` is an address of its own. Without it, reports can only be downloaded, and the page says so           |
-| Does the path begin with `/2.0`?                | It is part of Box's address                                                                    | Both addresses are settings, so no code depends on it                                                                           |
+| Question                                        | Seen on 2026-12-28                                                                  | What the code does                                                                                                                                          |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does a **download** arrive through the gateway? | Yes. The gateway follows Box's [redirect][download] itself and answers 200          | It would also follow a redirect that is passed on: once, only over HTTPS, only to `boxcloud.com`, and without a credential                                  |
+| Can it **upload**?                              | Yes, at `<gateway_base_url>/upload/files/content`, up to 50 MiB according to Fly.io | `BOX_UPLOAD_CONNECTOR_URL` is `<gateway_base_url>/upload`, without `/2.0`. Without it, reports can only be downloaded, and the page says so ([Box][upload]) |
+| Does the path begin with `/2.0`?                | Yes, for everything but the upload                                                  | Both addresses are settings, so no code depends on it                                                                                                       |
 
 ## The file
 

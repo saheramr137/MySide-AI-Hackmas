@@ -176,7 +176,7 @@ for a day, never what was asked.
 
 ## Importing orders
 
-Approved by the project owner on 2026-12-28, for Box and any later source. Built for [Box](api/box.md), and tested only against a stand-in for it.
+Approved by the project owner on 2026-12-28, for Box and any later source. Built for [Box](api/box.md), and proved with the real one in a trial, but not deployed.
 
 **Rules**
 
