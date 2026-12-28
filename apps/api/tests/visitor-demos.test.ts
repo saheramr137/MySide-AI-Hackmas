@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { MeResponse, OrdersResponse } from "@myside/contracts";
+import type { DatasetListResponse, MeResponse, OrdersResponse } from "@myside/contracts";
 import { DEMO_ROLE_HEADER } from "@myside/contracts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openDatabase } from "../src/infrastructure/database.js";
@@ -156,6 +156,35 @@ describe("one visitor", () => {
 });
 
 describe("apart from everything else", () => {
+  test("a visitor can look at the example datasets, and upload nothing in either role", async () => {
+    const response = await fetch(`${server.url}/api/demo/start`, { method: "POST" });
+    const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
+    for (const role of ["owner", "baker"]) {
+      const { body } = await browser(cookie, role).get("/api/datasets");
+      const { datasets, canImport } = body as DatasetListResponse;
+      expect(datasets.length).toBeGreaterThan(0);
+      expect(canImport).toBe(false);
+      const upload = await fetch(`${server.url}/api/datasets/imports`, {
+        method: "POST",
+        headers: { cookie, [DEMO_ROLE_HEADER]: role, "content-type": "text/csv" },
+        body: "Name,Amount\nA,1\n",
+      });
+      expect(upload.status).toBe(403);
+      const confirm = {
+        actionId: randomUUID(),
+        title: "Mine",
+        replaces: null,
+        shared: false,
+        columns: [{ index: 0, name: "Name", reading: "auto", fieldClass: "personal" }],
+      };
+      const confirmed = await browser(cookie, role).post(
+        "/api/datasets/imports/any/confirm",
+        confirm,
+      );
+      expect(confirmed.status).toBe(403);
+    }
+  });
+
   test("two visitors never see each other's records", async () => {
     const [first, second] = [await begin(), await begin()];
     await browser(first.cookie, "baker").post("/api/trays/complete", bakeFirstTray());
