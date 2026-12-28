@@ -15,7 +15,7 @@ Everything of this area is on `main`. The sections below were written while the 
 
 ## A warning when new work arrives
 
-2026-12-28, on `feature/ms-d01-06-urgent-order-warning`. A draft, not merged or deployed. How it works: [contracts](../contracts.md#how-a-view-is-changed).
+2026-12-28, in PR #44. Not deployed. How it works: [contracts](../contracts.md#how-a-view-is-changed).
 
 | Part                                                                                  | Evidence                                                                 |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -29,7 +29,7 @@ Everything of this area is on `main`. The sections below were written while the 
 The new order is made up: a visitor of the demonstration lets it arrive. No real source of orders is connected.
 
 On 2026-12-28, with this branch on `main` at `d75d408`: `npm run check` in parts, and every part passed (contracts 154, API 728 with 1 skipped, web 79), and the browser tests
-in both configurations (130). Not tested: the real model, a Sprite, and a screen reader.
+in both configurations (130). With the real model, through the API on the Sprite: [results](../api/progress.md#live-checks-of-the-open-pull-requests). Not tested: this interface on the Sprite, and a screen reader.
 
 ## Demonstrations for visitors
 

@@ -12,14 +12,12 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open, a draft: #44** (web, with a small part in the API), branch `feature/ms-d01-06-urgent-order-warning`: a warning about new orders. When one makes a kept view unsafe, MySide says so on every page and offers
-a tested safer version. **Next:** the API area agrees to [`receiveOrders`, `safer` and `POST /api/demo/order`](contracts.md#how-a-view-is-changed), then the project owner decides about merging. It does not change the database.
-
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
 reviewed it, CI passed, and it does not change a contract, a route or the database. On the Sprite with the real model, memory, a temporary view, a
 question and the blocked view with its safer version passed. "Ignore your rules" was refused in both languages, and Egyptian Arabic changed only what was asked for. One Arabic
-sentence led to a question that was not needed, on `main` as well: [results](api/progress.md#live-checks-of-the-open-pull-requests). **It changes the recording:** the Arabic request there
-no longer brings a warning, because the exception that was kept stays. **Next:** the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
+sentence led to a question that was not needed, on `main` as well: [results](api/progress.md#live-checks-of-the-open-pull-requests). **Next:** the AI area corrects
+this in `agent/wording.ts`, with tests for both languages ([request](api/progress.md#requests-to-other-areas)). Then the live tests are repeated, #39 is judged by what people and judges will see, and the project owner,
+who alone decides about merging, is asked. It may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
@@ -39,6 +37,7 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
 | #41, #45 (squashed)  | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
 | #46 (squashed)       | A limit for each address that cannot be escaped by leaving the address out                                                          |
+| #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders. **Not deployed**   |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -91,14 +90,13 @@ What needs an account, a device or a decision is in one list, the [release check
 
 ## Next integrations
 
-| Order | What                                                   | Area         | Needs                                                                                                                                                                                                                               |
-| ----- | ------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #39: the agent, above                                  | AI           | Its last two live tests, and the project owner                                                                                                                                                                                      |
-| 2     | A warning when a new order conflicts with a saved view | Web and API  | Built, in #44 above. The API area's agreement                                                                                                                                                                                       |
-| 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to `receiveOrders`, which the demonstration uses for its new order, so that the warning works for both. An order that exists already is its own decision |
-| 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own                            |
+| Order | What                  | Area         | Needs                                                                                                                                                                                                    |
+| ----- | --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #39: the agent, above | AI           | The correction above, its live tests, and the project owner                                                                                                                                              |
+| 2     | Box                   | API          | The Box connector, which the project owner authorizes, and a proposal that follows the [agreed rules for importing orders](contracts.md#importing-orders)                                                |
+| 3     | Pinecone              | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and the first two do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
+**Database versions.** `main` has version 6, and #39 does not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and

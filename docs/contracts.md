@@ -27,8 +27,8 @@ Every endpoint below exists and is used by the web app. "Approved" marks those t
 | `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Approved |
 | `POST /api/demo/reset`       | `ResetDemoRequest`, `OrdersResponse`              | API   | Approved |
 | `POST /api/demo/start`       | `MeResponse`, `DEMO_ROLE_HEADER`, `DemoRole`      | API   | Proposed |
-| `POST /api/demo/order`       | `ArriveDemoOrderRequest`, `OrdersResponse`        | API   | Proposed |
-| `safer` in `ViewResponse`    | `ViewResponse`, `UseSaferViewRequest`             | Web   | Proposed |
+| `POST /api/demo/order`       | `ArriveDemoOrderRequest`, `OrdersResponse`        | API   | Approved |
+| `safer` in `ViewResponse`    | `ViewResponse`, `UseSaferViewRequest`             | Web   | Approved |
 | `GET /api/me`                | `MeResponse`, `Permission`                        | API   | Approved |
 | `GET /api/view?workspace=`   | `ViewResponse`                                    | Web   | Approved |
 | `/api/preferences`           | `PreferencesResponse`, `UpdatePreferencesRequest` | Web   | Approved |
@@ -58,7 +58,7 @@ request --> preview --> question | failure
 
 `target: "original"` returns to the original view and needs no preview.
 
-**When the records change under a kept view** (proposed): a new order can make a view unsafe that hid nothing when it was approved. `GET /api/view` then has `safer`, the nearest
+**When the records change under a kept view:** a new order can make a view unsafe that hid nothing when it was approved. `GET /api/view` then has `safer`, the nearest
 version that may be used, tested on the same records. It is absent if there is none. `target: "safer"` uses it. The request carries no view: the server works it out again, and answers `STALE_VERSION` if
 `expectedViewVersion` or `expectedRecordsVersion` is old. A view for now stays for now, and nothing is learned from the choice. The view never changes by itself.
 
@@ -91,8 +91,8 @@ version that may be used, tested on the same records. It is absent if there is n
 - The client names a tray, not quantities. The server repeats the allocation at that capacity and records
   version, then updates every portion in one transaction.
 
-- New orders have one way in, `receiveOrders` in `modules/orders/intake.ts` (proposed). It is called in a transaction, raises `recordsVersion` once, and refuses an ID that exists.
-  Every import uses it. Nobody has to be told about a new order, because every saved view is tested again when it is read.
+- New orders have one way in, `receiveOrders` in `modules/orders/intake.ts`. It is called in a transaction, raises `recordsVersion` once, and refuses an ID that exists.
+  Every import uses it, as [agreed for Box](#importing-orders). Nobody has to be told about a new order, because every saved view is tested again when it is read.
 - `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. It raises every version instead of returning it to
   the first, and keeps preferences, memories and sign-ins.
 
@@ -168,6 +168,33 @@ The limit of calls in a minute is shared with real accounts.
 
 Set phrases, and everything else in the app, are not limited. Who asked and when is kept
 for a day, never what was asked.
+
+## Importing orders
+
+Approved by the project owner on 2026-12-28, for Box and any later source. **Only `receiveOrders` exists.** The import, its endpoint and its schemas do not, and come to this page as a proposal before they are built.
+
+**Approved rules**
+
+- **All or nothing.** Everything is validated first, and then stored in one transaction together with the check for known orders. After any failure, nothing of the import is there and `recordsVersion` is as before.
+- **One order, one ID,** from the source and the source's own identifier. It never comes from a name, a time or a place in the file, which change.
+- **Repeating is safe.** The same request happens once (`actionId`), and importing the same file again adds nothing.
+- **Nothing that exists is silently overwritten.**
+- **The person is told** what was new, what was known already and what conflicts. `receiveOrders` itself never decides: it refuses the whole batch if an ID exists.
+
+**How each record is judged.** This is the API area's reading of these rules, to be confirmed with the first proposal:
+
+| The record                                                      | Is        | Then                                                                                     |
+| --------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| Has an unknown ID                                               | New       | Handed to `receiveOrders`, all new ones in one call                                      |
+| Has a known ID, and the same customer, quantity and pickup time | Duplicate | Left out and counted. If there is nothing else, `recordsVersion` does not change         |
+| Has a known ID, and another customer, quantity or pickup time   | Conflict  | **The whole import is refused.** The answer names each order and field, with both values |
+| Is there twice in one file                                      | As above  | Compared with the other: the same counts once, a different one is a conflict             |
+| Has no identifier, or does not fit `OrderSchema`                                      | Invalid   | The whole import is refused, with the place in the file                                  |
+
+An order that is missing from a file stays. `completed` is not compared. It is the work done here, so an order that has been baked in part would otherwise conflict with its own source. Names of customers are shown to the person who imports, and never logged.
+
+**To decide before Box is built:** who may import, the format of the file, whether the person sees the result before it is stored, and how a conflict is settled, since no order can be changed in the app today.
+`receiveOrders` depends on its caller for the transaction. The first import makes it refuse a call without one, with a test.
 
 ## Personal memory
 
