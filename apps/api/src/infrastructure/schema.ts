@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
 
 /** Kept in the file's `user_version`. Increase it, and extend `prepareSchema`, with every change below. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 // What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
 const WHITESPACE = `char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198,
@@ -163,6 +163,53 @@ const PROVIDER_REQUESTS_TABLE = `
   CREATE INDEX provider_requests_by_time ON provider_requests (service, requested_at);
 `;
 
+/*
+ * Tables of any kind, with who may use them. Every key begins with the organization. Cells are kept as JSON and never
+ * become SQL. The latest version is the one that people ask about.
+ */
+const DATASET_TABLES = `
+  CREATE TABLE datasets (
+    tenant_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    title TEXT NOT NULL ${notBlank("title")},
+    source TEXT NOT NULL CHECK (source IN ('example', 'import')),
+    latest_version INTEGER NOT NULL CHECK (latest_version > 0),
+    policy TEXT NOT NULL,
+    policy_version INTEGER NOT NULL CHECK (policy_version > 0),
+    PRIMARY KEY (tenant_id, id)
+  ) STRICT;
+  CREATE TABLE dataset_versions (
+    tenant_id TEXT NOT NULL,
+    dataset_id TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    columns TEXT NOT NULL,
+    rows TEXT NOT NULL,
+    interpretations TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (tenant_id, dataset_id, version),
+    FOREIGN KEY (tenant_id, dataset_id) REFERENCES datasets (tenant_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE TRIGGER dataset_versions_never_change BEFORE UPDATE ON dataset_versions
+    BEGIN SELECT raise(ABORT, 'a version of a dataset never changes'); END;
+  -- Files that were read and not confirmed yet. Deleted after half an hour, or when they are confirmed.
+  CREATE TABLE dataset_imports (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE dataset_conversations (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    dataset_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+`;
+
 export function schemaVersion(db: DatabaseSync): number {
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
   return row.user_version;
@@ -189,6 +236,7 @@ export function prepareSchema(db: DatabaseSync): void {
   if (version < 4) db.exec(QUESTIONS_TABLE);
   if (version < 5) db.exec(MEMORY_TABLES);
   if (version < 6) db.exec(PROVIDER_REQUESTS_TABLE);
+  if (version < 7) db.exec(DATASET_TABLES);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 

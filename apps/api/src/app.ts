@@ -8,6 +8,7 @@ import type { Assistant } from "./modules/agent/assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
 import type { Transcriber } from "./modules/agent/transcriber.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
+import type { DatasetAnalysis } from "./modules/dataset-api/analysis.js";
 import type { PreferenceStore } from "./modules/preferences/preferences.service.js";
 import type { IdentityProvider } from "./modules/session/identity-provider.js";
 import { sessionRoutes } from "./modules/session/session.routes.js";
@@ -33,6 +34,8 @@ export interface AppOptions {
   dailyLimit?: number | undefined;
   /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
   preferences?: PreferenceStore;
+  /** Answers questions about datasets. Without it they can only be listed and imported. */
+  analysis?: DatasetAnalysis | undefined;
   /** Gives each visitor a workspace of their own. Without it, there are no such demonstrations. */
   visitors?: VisitorDemos | undefined;
   /** Directory of the built web app. Omit to serve the API only. */
@@ -41,7 +44,7 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): Express {
   const { db, demoSignIn, identity, origin, preferences, visitors, webDistDir } = options;
-  const { tenantId = "demo", interpret, transcribe, dailyLimit } = options;
+  const { tenantId = "demo", interpret, transcribe, dailyLimit, analysis } = options;
   const access = { demoSignIn, identity };
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
@@ -76,7 +79,7 @@ export function createApp(options: AppOptions): Express {
     transcribe,
     dailyLimit,
   };
-  api.use(workspaceApi({ db, tenantId, agent, preferences }));
+  api.use(workspaceApi({ db, tenantId, agent, preferences, analysis }));
   app.use("/api", api);
 
   if (webDistDir) app.use(webApp(webDistDir));

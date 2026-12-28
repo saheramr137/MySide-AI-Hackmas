@@ -1,0 +1,156 @@
+import { randomUUID } from "node:crypto";
+import type { MeResponse } from "@myside/contracts";
+import type { Database } from "../../infrastructure/database.js";
+import { HttpError } from "../../middleware/errors.js";
+import type { DatasetAccess, DatasetPerson, DatasetPolicy, StoredDataset } from "./analysis.js";
+import type { DatasetSummary } from "@myside/contracts";
+
+/*
+ * Datasets, their versions and who may use them. A version never changes, and every query names the tenant.
+ */
+
+/** Of the records of one organization together, as they are stored. A demonstration has 16 MB for everything. */
+const MAX_STORED = 8_000_000;
+const MAX_DATASETS = 30;
+
+export const personFor = (tenantId: string, { user, role }: MeResponse): DatasetPerson => ({
+  tenantId,
+  userId: user.id,
+  roles: [role],
+});
+
+interface DatasetRow {
+  id: string;
+  title: string;
+  source: DatasetSummary["source"];
+  version: number;
+  policy: string;
+  policyVersion: number;
+  columns: string;
+}
+
+const SELECT = `
+  SELECT id, title, source, latest_version AS version, policy, policy_version AS policyVersion, columns
+  FROM datasets JOIN dataset_versions AS versions
+    ON versions.tenant_id = datasets.tenant_id AND dataset_id = id AND versions.version = latest_version
+  WHERE datasets.tenant_id = ?`;
+
+const toSummary = ({ id, title, version, source }: DatasetRow): DatasetSummary => ({
+  id,
+  title,
+  version,
+  source,
+});
+
+/** The one grant for this person, if it gives them any field. With two, nobody has decided what holds. */
+function grantOf(row: DatasetRow, { userId, roles }: DatasetPerson) {
+  const { grants } = JSON.parse(row.policy) as DatasetPolicy;
+  const own = grants.filter(({ to }) =>
+    "userId" in to ? to.userId === userId : roles.includes(to.role),
+  );
+  const [grant] = own;
+  const columns = JSON.parse(row.columns) as string[];
+  if (!grant || own.length > 1) return null;
+  return columns.some((name) => Object.hasOwn(grant.fields, name)) ? grant : null;
+}
+
+export function listDatasets(db: Database, person: DatasetPerson): DatasetSummary[] {
+  const rows = db
+    .prepare(`${SELECT} ORDER BY source DESC, title, id`)
+    .all(person.tenantId) as unknown as DatasetRow[];
+  return rows.filter((row) => grantOf(row, person) !== null).map(toSummary);
+}
+
+const notFound = () => new HttpError("NOT_FOUND", "There is no such dataset");
+
+/** The latest version, if this person may use it. A missing one and a forbidden one are reported alike. */
+export function openDataset(db: Database, person: DatasetPerson, datasetId: string) {
+  const row = db.prepare(`${SELECT} AND id = ?`).get(person.tenantId, datasetId) as
+    DatasetRow | undefined;
+  const grant = row && grantOf(row, person);
+  if (!row || !grant) throw notFound();
+  const { rows, interpretations } = db
+    .prepare(
+      `SELECT rows, interpretations FROM dataset_versions
+       WHERE tenant_id = ? AND dataset_id = ? AND version = ?`,
+    )
+    .get(person.tenantId, datasetId, row.version) as { rows: string; interpretations: string };
+  const dataset: StoredDataset = {
+    id: row.id,
+    tenantId: person.tenantId,
+    version: row.version,
+    columns: JSON.parse(row.columns) as string[],
+    rows: JSON.parse(rows) as StoredDataset["rows"],
+    interpretations: JSON.parse(interpretations) as NonNullable<StoredDataset["interpretations"]>,
+  };
+  const access: DatasetAccess = {
+    dataset,
+    policy: JSON.parse(row.policy) as DatasetPolicy,
+    person,
+  };
+  return { summary: toSummary(row), policyVersion: row.policyVersion, access, grant };
+}
+
+export interface NewVersion {
+  tenantId: string;
+  title: string;
+  source: DatasetSummary["source"];
+  columns: readonly string[];
+  rows: StoredDataset["rows"];
+  interpretations: NonNullable<StoredDataset["interpretations"]>;
+  policy: Pick<DatasetPolicy, "grants" | "fieldClasses" | "minGroupSize">;
+  /** Set for a new version of an existing dataset, with the version that the writer has seen. */
+  replaces?: { datasetId: string; version: number } | null;
+  /** Only for examples, which have fixed IDs. */
+  id?: string;
+}
+
+/** Stores a version that never changes. Call it in a transaction. */
+export function addVersion(db: Database, input: NewVersion): DatasetSummary {
+  const { tenantId, title, source, replaces } = input;
+  const id = replaces?.datasetId ?? input.id ?? randomUUID();
+  const version = (replaces?.version ?? 0) + 1;
+  const policy = JSON.stringify({ ...input.policy, tenantId, datasetId: id });
+  const rows = JSON.stringify(input.rows);
+
+  const { size } = db
+    .prepare(
+      "SELECT ifnull(sum(length(rows)), 0) AS size FROM dataset_versions WHERE tenant_id = ?",
+    )
+    .get(tenantId) as { size: number };
+  if (size + rows.length > MAX_STORED) {
+    throw new HttpError("BAD_REQUEST", "There is no room for more records");
+  }
+  if (replaces) {
+    const { changes } = db
+      .prepare(
+        `UPDATE datasets SET title = ?, latest_version = ?, policy = ?, policy_version = policy_version + 1
+         WHERE tenant_id = ? AND id = ? AND latest_version = ? AND source = 'import'`,
+      )
+      .run(title, version, policy, tenantId, id, replaces.version);
+    if (changes === 0) throw new HttpError("STALE_VERSION", "The dataset has changed since");
+  } else {
+    const { count } = db
+      .prepare("SELECT count(*) AS count FROM datasets WHERE tenant_id = ?")
+      .get(tenantId) as { count: number };
+    if (count >= MAX_DATASETS) throw new HttpError("BAD_REQUEST", "There are too many datasets");
+    db.prepare("INSERT INTO datasets VALUES (?, ?, ?, ?, ?, ?, 1)").run(
+      tenantId,
+      id,
+      title,
+      source,
+      version,
+      policy,
+    );
+  }
+  db.prepare("INSERT INTO dataset_versions VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+    tenantId,
+    id,
+    version,
+    JSON.stringify(input.columns),
+    rows,
+    JSON.stringify(input.interpretations),
+    Date.now(),
+  );
+  return { id, title, version, source };
+}

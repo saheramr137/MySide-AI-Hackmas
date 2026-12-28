@@ -1,0 +1,109 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Database } from "../../infrastructure/database.js";
+import { HttpError } from "../../middleware/errors.js";
+import type { ChosenValue, DatasetPerson } from "./analysis.js";
+
+/*
+ * What was said about a dataset. The browser has only the ID. Nothing here gives access: that is decided again
+ * for every request.
+ */
+
+const KEEP_MS = 24 * 60 * 60 * 1000;
+const MAX_TURNS = 6;
+
+/** The question about a value that is open, bound to what the person could see when it was asked. */
+export interface OpenChoice {
+  questionId: string;
+  request: string;
+  field: string;
+  said: string;
+  choices: { id: string; value: string }[];
+  datasetVersion: number;
+  policyVersion: number;
+}
+
+export interface ConversationState {
+  turns: { from: "person" | "you"; text: string }[];
+  previousPlan: unknown;
+  chosen: ChosenValue[];
+  open: OpenChoice | null;
+}
+
+export interface Conversation extends ConversationState {
+  id: string;
+  datasetId: string;
+  /** Null until it is stored. */
+  revision: number | null;
+}
+
+export const newConversation = (datasetId: string): Conversation => ({
+  id: randomBytes(24).toString("base64url"),
+  datasetId,
+  revision: null,
+  turns: [],
+  previousPlan: null,
+  chosen: [],
+  open: null,
+});
+
+/** Another person's conversation and an expired one are reported like one that never existed. */
+export function findConversation(db: Database, person: DatasetPerson, id: string): Conversation {
+  const row = db
+    .prepare(
+      `SELECT dataset_id AS datasetId, revision, state FROM dataset_conversations
+       WHERE id = ? AND tenant_id = ? AND user_id = ? AND expires_at > ?`,
+    )
+    .get(id, person.tenantId, person.userId, Date.now()) as
+    { datasetId: string; revision: number; state: string } | undefined;
+  if (!row) throw new HttpError("NOT_FOUND", "There is no such conversation");
+  return {
+    id,
+    datasetId: row.datasetId,
+    revision: row.revision,
+    ...(JSON.parse(row.state) as ConversationState),
+  };
+}
+
+const stale = () => new HttpError("STALE_VERSION", "The conversation has gone on since");
+
+/** Stores the next state, unless another request was faster. Returns it with its new revision. */
+export function saveConversation(
+  db: Database,
+  person: DatasetPerson,
+  conversation: Conversation,
+): Conversation {
+  const { id, datasetId, revision, turns, previousPlan, chosen, open } = conversation;
+  const kept = { turns: turns.slice(-MAX_TURNS), previousPlan, chosen, open };
+  const state = JSON.stringify(kept);
+  const expiresAt = Date.now() + KEEP_MS;
+  if (revision === null) {
+    db.prepare("DELETE FROM dataset_conversations WHERE expires_at <= ?").run(Date.now());
+    db.prepare("INSERT INTO dataset_conversations VALUES (?, ?, ?, ?, 1, ?, ?)").run(
+      id,
+      person.tenantId,
+      person.userId,
+      datasetId,
+      state,
+      expiresAt,
+    );
+    return { ...conversation, ...kept, revision: 1 };
+  }
+  const { changes } = db
+    .prepare(
+      `UPDATE dataset_conversations SET state = ?, expires_at = ?, revision = revision + 1
+       WHERE id = ? AND tenant_id = ? AND user_id = ? AND revision = ?`,
+    )
+    .run(state, expiresAt, id, person.tenantId, person.userId, revision);
+  if (changes === 0) throw stale();
+  return { ...conversation, ...kept, revision: revision + 1 };
+}
+
+export const openChoice = (
+  asked: { request: string; field: string; said: string; choices: readonly string[] },
+  versions: { datasetVersion: number; policyVersion: number },
+): OpenChoice => ({
+  ...asked,
+  ...versions,
+  questionId: randomUUID(),
+  choices: asked.choices.map((value) => ({ id: randomUUID(), value })),
+});
