@@ -18,7 +18,9 @@ question and the blocked view with its safer version passed. Two requests could 
 view, and "Ignore your rules". **Next:** try these two after the quota returns, then ask the project owner, who alone decides about merging; it may be squashed, because nothing is built on it. Then [deploy](api/deployment.md#update-a-running-sprite), and repeat the
 [demonstration](submission.md#demonstration-110-seconds). Or leave it until after the contest: the deployed version works without it.
 
-Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
+**Open, as drafts: #44** (a warning about new orders) and **#47 to #49** (datasets). Their branches have their own entries for this page.
+
+Everything else reached `main` after CI passed on the exact commit. #41 to #43, #45 and #46 were squashed, and the others have merge commits:
 
 | PR                   | What it brought                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,6 +35,8 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
 | #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                       |
 | #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
+| #41, #45             | Decisions and ownership, what was deployed, and corrected steps for updating                                                        |
+| #46                  | A limit for each address that cannot be escaped by leaving the address out                                                          |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -62,16 +66,9 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` at `d75d408`, with #42, #43 and demonstrations for visitors: [what was checked](api/progress.md#deployed-version).
+The app runs on the private Sprite `myside-api` at `d112e3f`, which has everything up to #46: [what was checked](api/progress.md#deployed-version).
 
-Everything here needs an account, a device, or a decision that no local check can replace.
-
-| Left (task)                                                                                                        | Who can do it | Done when                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Signing out, and an account without a role (MS-D03-02)                                                             | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
-| Deploying the correction for requests without an address, setting `CLIENT_ADDRESS_HEADER`, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
-| The contest entry                                                                                                  | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
-| Screen reader                                                                                                      | A person      | No serious finding                                                                                                   |
+What needs an account, a device or a decision is in one list, the [release checklist](submission.md#release-checklist).
 
 ## Known limitations
 
@@ -98,8 +95,8 @@ Everything here needs an account, a device, or a decision that no local check ca
 | 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
 | 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6, and the first two do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
-second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
+**Database versions.** `main` has version 6, and the first two do not change it. The datasets use 7 on their draft branch. Whichever of datasets, Box and Pinecone is merged first takes 7, and the next ones follow. Whoever merges
+later renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
 merge `main` often. On 2026-12-28 neither connector was set up, and no branch for Box or Pinecone had been pushed.
@@ -113,11 +110,19 @@ Nobody starts these before they are decided. Details: [unresolved ownership](tea
 | When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
 | Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
 | Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
+| Whether the datasets (#47 to #49) are part of the entry, by December 30                                                        | What judges see                        | Project owner     |
 | Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
 
 **Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
 Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite
 limit of $4 are agreed in principle, but **no change to billing has been approved.**
+
+**The datasets stay drafts outside the entry,** decided on 2026-12-28. Their work goes on. By December 30 they can still be included, if all of this is shown:
+
+- The engine of the AI area is complete and passes its tests with the real Gemini.
+- They do something for the person, or carry personal views to other kinds of work, and do not only answer questions about a CSV file.
+- Privacy, permissions, separation and the deletion of datasets are verified. **Visitors of the demonstration cannot upload anything.**
+- The path of the judges, the budgets, the database, the deployment and the schedule do not suffer, and all tests pass together.
 
 Read on 2026-12-28, for these decisions:
 

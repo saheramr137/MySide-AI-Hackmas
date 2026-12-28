@@ -1,6 +1,6 @@
 # API and integrations progress
 
-**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `3974b3c` runs on the
+**Next:** the checks that need a person, in the [live verification](live-verification.md). All code of this area is on `main`, and `d112e3f` runs on the
 private Sprite. What is left for the whole product: [integration plan](../INTEGRATION.md#what-is-left).
 
 | Task      | Status      | What is left                                                      |
@@ -20,7 +20,7 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | AI model               | Working through the Sprites connector, with memory                                 |
 | WorkOS                 | Working with a staging account, for both roles                                     |
 | Deepgram               | Working through the Sprites connector, with a person's English and Egyptian Arabic |
-| Sprites and connectors | `3974b3c` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
+| Sprites and connectors | `d112e3f` runs on a private Sprite, with the connectors for Gemini and Deepgram    |
 | Pinecone, Box, reports | Absent. [Who builds them](../team-workflow.md#pinecone)                            |
 
 ## Final backend review
@@ -39,7 +39,20 @@ access token expires; `node:sqlite` instead of Drizzle ([decision](../architectu
 
 ## Deployed version
 
-2026-12-28, `d75d408` on the private Sprite `myside-api`, from `4b8fc72`. CI had passed on this commit.
+2026-12-28, `d112e3f` on the private Sprite `myside-api`, from `d75d408`. CI had passed on this commit. Only the limit for each address is new, and `CLIENT_ADDRESS_HEADER` is set.
+
+| Part                                                                                                            | Result                                                        |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Data, before, after, and after the tests                                                                        | Identical, and the integrity check passed                     |
+| Away                                                                                                            | About a second                                                |
+| Ten new demonstrations from one network, each claiming another address. Then 429, with the time to wait         | Rehearsed and live                                            |
+| The ten at the same time, both roles, 60 requests. Coming back is no new start. Another network gets in at once | Rehearsed and live                                            |
+| Without the address: ten together, then 429. One IPv6 network counts as one                                     | Rehearsed and live                                            |
+| Way back                                                                                                        | `d75d408` started on the Sprite with a copy of the new backup |
+
+The requests went to the app itself, with the headers that the proxy had been [seen to send](deployment.md#demonstrations-for-visitors). They were not sent through the proxy again.
+
+Before that, `d75d408`, from `4b8fc72`. CI had passed on this commit.
 
 **Rehearsed** on the Sprite with a copy of the live data and a stand-in for Gemini, 21 checks. **Live** on the deployed app, in it or through a private tunnel:
 
@@ -50,14 +63,14 @@ access token expires; `node:sqlite` instead of Drizzle ([decision](../architectu
 | The cookie of a demonstration opens no real account                                                                    | Yes                      | Yes. The other way, with a real account signed in to the same browser: automated tests only                                    |
 | Demonstrations kept over a restart                                                                                     | Yes, after a crash       | Yes, after a restart of the service                                                                                            |
 | Ending deletes the records at once                                                                                     | Yes                      | Yes                                                                                                                            |
-| Expiry refuses at once, and the files are deleted                                                                      | Yes, with the time moved | Not yet: two were left open to expire at 08:15 AM in Cairo                                                                     |
+| Expiry refuses at once, and the files are deleted                                                                      | Yes, with the time moved | Not yet: three were left open to expire by 08:40 AM in Cairo                                                                   |
 | Gemini cannot answer                                                                                                   | Yes                      | Yes: Google refused with a used-up quota. One call was sent, the set phrase was answered and marked, the other request got 503 |
 | A budget of 0 sends nothing, and a share of 1 for demonstrations sends one                                             | Yes                      |                                                                                                                                |
 | From the landing page to a kept view: English on a desktop, Arabic on a phone, with the real Gemini, axe on every page |                          | Yes, no finding. In Arabic, one question that was not needed                                                                   |
 | From outside                                                                                                           |                          | 302 to Fly.io, or 401                                                                                                          |
 
 The header with the visitor's address was checked too: [results](deployment.md#demonstrations-for-visitors). It cannot be forged, but it can be left out, and then the limit for one
-address did not count. Corrected, with a test in `visitor-demos.test.ts`, but not deployed. The variable stays empty until then.
+address did not count. Corrected in `d112e3f`, with a test in `visitor-demos.test.ts`.
 
 Speech was tried once through the interface, with a synthetic English voice: "Only show full trays of seven" became "Only show fold trays of seven". The text was shown and not sent. The start of a
 sign-in leads to the page of WorkOS, with the right address to return to.
