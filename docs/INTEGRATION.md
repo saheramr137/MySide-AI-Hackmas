@@ -12,7 +12,7 @@ Last checked against GitHub: 2026-12-28.
 
 ## Pull requests
 
-**Open, a draft: the warning about new orders** (web, with a small part in the API), branch `feature/ms-d01-06-urgent-order-warning`. When a new order makes a kept view unsafe, MySide says so on every page and offers
+**Open, a draft: #44** (web, with a small part in the API), branch `feature/ms-d01-06-urgent-order-warning`. a warning about new orders. When one makes a kept view unsafe, MySide says so on every page and offers
 a tested safer version. **Next:** the API area agrees to [`receiveOrders`, `safer` and `POST /api/demo/order`](contracts.md#how-a-view-is-changed), then the project owner decides about merging. It does not change the database.
 
 **Open: #39** (AI), a more reliable agent: it changes only what was asked for, and refuses to touch another person's memory. The API and web side
@@ -98,7 +98,7 @@ Everything here needs an account, a device, or a decision that no local check ca
 | Order | What                                                   | Area         | Needs                                                                                                                                                                                                                               |
 | ----- | ------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | #39: the agent, above                                  | AI           | Its last two live tests, and the project owner                                                                                                                                                                                      |
-| 2     | A warning when a new order conflicts with a saved view | Web and API  | Built, in the draft above. The API area's agreement                                                                                                                                                                                 |
+| 2     | A warning when a new order conflicts with a saved view | Web and API  | Built, in #44 above. The API area's agreement                                                                                                                                                                                       |
 | 3     | Box                                                    | API          | The Box connector, which the project owner authorizes. It hands new orders to `receiveOrders`, which the demonstration uses for its new order, so that the warning works for both. An order that exists already is its own decision |
 | 4     | Pinecone                                               | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own                            |
 
