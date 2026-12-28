@@ -56,16 +56,16 @@ Decided on 2026-12-28. Pinecone holds a search copy of confirmed preferences. Wh
 
 ### Box
 
-Decided on 2026-12-28: the API area owns the Box integration and the backend it needs. It comes before Pinecone.
+Decided on 2026-12-28: the API area owns the Box integration and the backend it needs. It comes before Pinecone. This includes exporting reports to Box. What a
+person sees and approves in the app is agreed with the web area first.
 
 ### Unresolved ownership
 
 The team must decide these. Nobody, including an agent, should start them before then.
 
-| Question                                                              | Why it is open                                                                                                                         | Decide before       |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Who builds report export: content, approval interface and Box upload? | No role names it, and it spans all three areas                                                                                         | MS-D03-05           |
-| Who holds the Gemini account?                                         | Its quota is known since 2026-12-28: the free tier, with 500 requests a day and 15 a minute for each model. The holder is not recorded | Opening the address |
+| Question                      | Why it is open                                                                                                                         | Decide before       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Who holds the Gemini account? | Its quota is known since 2026-12-28: the free tier, with 500 requests a day and 15 a minute for each model. The holder is not recorded | Opening the address |
 
 ## Status terms
 

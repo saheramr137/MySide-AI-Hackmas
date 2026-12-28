@@ -110,7 +110,6 @@ Nobody starts these before they are decided. Details: [unresolved ownership](tea
 | When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
 | Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
 | Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
-| Who builds the report export: content, approval and upload                                                                     | That feature only                      | Team              |
 | Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
 
 **Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
