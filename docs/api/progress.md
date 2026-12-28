@@ -162,12 +162,18 @@ made-up data, and were removed afterwards. Set phrases answered nothing. The liv
 
 Nothing unsafe could be kept in any of them.
 
+**The new demonstration,** at 13:25 UTC, on #44 with `main` merged into it (`32a5a10`), twice from a new demonstration: full trays of seven kept, the owner lets the order arrive, the warning with 17 of 17 in the
+safer version, using it, baking tray 1, "I always prefer cards", and tasks in Egyptian Arabic. All of it passed. "وريني الصواني المليانة بس" after the baked tray failed twice: the agent asked for the size, although the view in use has one.
+
 ## Requests to other areas
 
 **AI**
 
 - **A size that is said before the word for tray is not understood,** in either language: "ست قطع في الصينية", "six pieces in the tray". `capacitiesIn` in `agent/wording.ts`
   finds nothing there, so the right view is refused as `capacity_not_stated` and the agent asks for what it was told. "الصينية ست قطع" and "full trays of six" work. It is older than #39.
+  **Requested on 2026-12-28, for #39:** a correction with tests for natural phrases in both languages, with the size before and after the tray, digits and words: "ست قطع في الصينية", "٦ في كل صينية", "كل صينية فيها ستة",
+  "six cookies per tray", "trays with 6 each". And tests that other numbers stay out: "ست صواني" and "6 trays" are a number of trays, "٦ طلبات" are orders, and "خلال ٦ دقايق" is a time.
+- **The size in use is asked for again.** With a kept view of trays of seven, "وريني الصواني المليانة بس" led to a question twice after a tray was baked. `findAnswered` only looks at what the person said, not at the view in use.
 - `followUp` holds one earlier question. The server keeps everything the person said, as agreed, but a bare number that answered
   an older question ("6") has lost its meaning: the agent refuses it as `capacity_not_stated` unless the oven size is saved.
   A list of earlier questions and answers would solve it.

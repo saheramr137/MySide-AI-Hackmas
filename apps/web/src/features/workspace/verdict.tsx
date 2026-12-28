@@ -1,5 +1,6 @@
 import type { AssessedView } from "@myside/contracts";
 import { Eye, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import type { StageOption } from "./use-review";
@@ -34,16 +35,22 @@ interface RiskNoticeProps {
   assessed: AssessedView;
   blocked: boolean;
   title: string;
+  /** The view is in use, so what it hides is out of sight already. */
+  isInUse?: boolean;
+  /** What can be done about it. */
+  children?: ReactNode;
 }
 
-export function RiskNotice({ assessed: { simulation, risks }, blocked, title }: RiskNoticeProps) {
+export function RiskNotice(props: RiskNoticeProps) {
+  const { blocked, title, isInUse = false, children } = props;
+  const { simulation, risks } = props.assessed;
   const { t, formatNumber, formatClockTime } = useI18n();
   const oven = risks.find((risk) => risk.kind === "exceeds_oven_capacity");
   return (
     <Notice tone="urgent" icon={blocked ? ShieldAlert : TriangleAlert} title={title}>
       {simulation.hidden.map((portion) => (
         <p key={portion.orderId}>
-          {t.proposal.outOfSight(
+          {(isInUse ? t.savedRisk.outOfSight : t.proposal.outOfSight)(
             t.units[simulation.unit](portion.quantity, formatNumber),
             portion.customer,
             formatClockTime(portion.pickupTime),
@@ -51,6 +58,7 @@ export function RiskNotice({ assessed: { simulation, risks }, blocked, title }: 
         </p>
       ))}
       {oven && <p>{t.proposal.ovenTooSmall(formatNumber(oven.confirmedCapacity))}</p>}
+      {children}
     </Notice>
   );
 }

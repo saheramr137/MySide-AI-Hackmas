@@ -1,6 +1,8 @@
 import { sumQuantity } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ordersToDataset } from "@/adapters/orders";
+import { SimulateOrder } from "@/features/demo/simulate-order";
+import { NewOrders, useNewOrders } from "@/features/orders/new-orders";
 import { NewlyBaked, useNewlyBaked } from "@/features/orders/newly-baked";
 import { PickupBrief } from "@/features/orders/pickup-brief";
 import { useMe } from "@/features/session/session";
@@ -16,6 +18,7 @@ export function OrdersPage() {
   const orders = useQuery(ordersQuery);
   const view = useQuery(viewQuery("orders"));
   const baked = useNewlyBaked(orders.data?.orders);
+  const arrived = useNewOrders(orders.data?.orders);
 
   if (!orders.data || !view.data) {
     return <PendingPage text={i18n.t.orders} queries={[orders, view]} />;
@@ -49,7 +52,14 @@ export function OrdersPage() {
       brief={
         <>
           <PickupBrief orders={orders.data.orders} clock={orders.data.demoClock} />
+          <NewOrders
+            arrived={arrived}
+            simulation={
+              recordsVersion >= orders.data.recordsVersion ? (current?.simulation ?? null) : null
+            }
+          />
           <NewlyBaked baked={baked} />
+          <SimulateOrder orders={orders.data.orders} />
         </>
       }
       offline={orders.isError || view.isError}

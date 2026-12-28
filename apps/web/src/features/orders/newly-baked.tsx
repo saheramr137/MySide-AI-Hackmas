@@ -1,11 +1,8 @@
 import type { Order } from "@myside/contracts";
 import { CookingPot } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
-
-/** The records keep the result, so the message only needs to last long enough to be noticed. */
-const SHOWN_FOR_MS = 20_000;
+import { useRecent } from "./use-recent";
 
 interface Baked {
   customer: string;
@@ -21,23 +18,8 @@ export function bakedBetween(before: readonly Order[], after: readonly Order[]):
 }
 
 /** What was recorded as baked since the orders were last read, by this person or anyone else. */
-export function useNewlyBaked(orders: readonly Order[] | undefined): Baked[] {
-  const [last, setLast] = useState<{ orders: typeof orders; baked: Baked[] }>({
-    orders,
-    baked: [],
-  });
-  if (orders !== last.orders) {
-    setLast({ orders, baked: last.orders && orders ? bakedBetween(last.orders, orders) : [] });
-  }
-
-  const { baked } = last;
-  useEffect(() => {
-    if (baked.length === 0) return;
-    const timer = setTimeout(() => setLast((current) => ({ ...current, baked: [] })), SHOWN_FOR_MS);
-    return () => clearTimeout(timer);
-  }, [baked]);
-  return baked;
-}
+export const useNewlyBaked = (orders: readonly Order[] | undefined): Baked[] =>
+  useRecent(orders, bakedBetween);
 
 export function NewlyBaked({ baked }: { baked: readonly Baked[] }) {
   const { t, formatNumber, formatList } = useI18n();

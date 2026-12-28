@@ -54,6 +54,11 @@ export const en = {
     over: "The demo has ended.",
     overHelp: "Its records were deleted. You can start a new one.",
     end: "End demo",
+    order: {
+      action: "Let an urgent order arrive",
+      hint: "See whether your view still shows everything that matters.",
+      failed: "The order didn't arrive. Try again.",
+    },
   },
   settings: {
     title: "Settings",
@@ -340,8 +345,6 @@ export const en = {
       `${amount} for ${customer} would be out of sight, with pickup at ${time}.`,
     ovenTooSmall: (capacity: string) =>
       `These trays are larger than the ${capacity} you confirmed for your oven.`,
-    savedRiskTitle:
-      "Your view now hides urgent work. Restore the original, or ask for another view.",
     outdatedTitle: "Something changed since this preview.",
     outdatedHelp: "Preview it again to see the effect on the records as they are now.",
     repeat: "Preview again",
@@ -355,6 +358,18 @@ export const en = {
     cancel: "Cancel",
     note: "Your view hasn't changed yet.",
     restore: "Restore original view",
+  },
+  savedRisk: {
+    hidesUrgent: "Your view now hides urgent work.",
+    ovenTooSmall: "Your view no longer fits your oven.",
+    outOfSight: (amount: string, customer: string, time: string) =>
+      `Out of sight: ${amount} for ${customer}, pickup at ${time}.`,
+    elsewhere: "Your view of the orders can't be used safely any more.",
+    open: "Open the orders",
+    saferTitle: "MySide has tested a safer version of it",
+    useSafer: "Use the safer version",
+    note: "Your view stays as it is until you choose.",
+    noSafer: "Restore the original, or ask for another view.",
   },
   failure: {
     stale: "MySide can't reach the server. You're seeing the last records it loaded.",
@@ -389,8 +404,14 @@ export const en = {
     cookiesFor: (cookies: string, customer: string) => `${cookies} for ${customer}`,
     justBaked: (what: string) => `Just baked: ${what}.`,
     justBakedHelp: "The shared orders are updated for everyone. Each person keeps their own view.",
+    arrivedFor: (cookies: string, customer: string, time: string) =>
+      `${cookies} for ${customer}, pickup at ${time}`,
+    justArrived: (what: string) => `New order: ${what}.`,
+    arrivedVisible: "Your view keeps it in sight.",
+    arrivedHidden: "Your view leaves it out.",
     schedule: "Upcoming pickups",
     now: "Now",
+    alsoDue: (what: string) => `Also due: ${what}.`,
     record: "Customer",
     empty: "There are no open orders.",
     loading: "Loading your orders…",
