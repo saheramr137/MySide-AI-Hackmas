@@ -51,7 +51,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > Everything shown is synthetic, and the bakery's clock always says 4:40 PM. If somebody was here before you, the owner can choose Settings,
 > "Reset the example records". WorkOS signs people in through its SDK, not through a connector.
 
-**For judges, once demonstrations for visitors are deployed** (`VISITOR_DEMOS`). This replaces the text above, and no password is needed:
+**For judges, with demonstrations for visitors,** which are deployed. **Use this text** instead of the one above. No password is needed:
 
 > Open the link and choose "Try the live demo". You get a bakery of your own, with made-up orders. No account is needed.
 > Choose "Baker" at the top and ask: "Only show full trays of six". Then choose "Show the safer version" and keep it. Open the owner's screen in a new tab,

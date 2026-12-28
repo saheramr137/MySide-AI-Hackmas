@@ -32,7 +32,7 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #37                  | Optional words to listen for in speech, off by default                                                                              |
 | #36                  | Limits on requests to the providers, a faster sign-in page, a verified backup, and the steps for deploying, checking and submitting |
 | #42                  | A marked answer to set phrases when the model cannot answer, and a budget for calls to Gemini                                       |
-| #43                  | A demonstration for every visitor, without an account. Off by default, and not deployed                                             |
+| #43                  | A demonstration for every visitor, without an account. Off by default                                                               |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.
 
@@ -62,17 +62,16 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 
 ## What is left
 
-The app runs on the private Sprite `myside-api` at `4b8fc72`, whose code is that of `3974b3c`: [what was checked](api/live-verification.md). #42 and #43 are
-**not deployed**.
+The app runs on the private Sprite `myside-api` at `d75d408`, with #42, #43 and demonstrations for visitors: [what was checked](api/progress.md#deployed-version).
 
 Everything here needs an account, a device, or a decision that no local check can replace.
 
-| Left (task)                                                                                    | Who can do it | Done when                                                                                                            |
-| ---------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Signing out, and an account without a role (MS-D03-02)                                         | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
-| Deploying #42 and #43, checking the header with the visitor's address, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
-| The contest entry                                                                              | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
-| Screen reader                                                                                  | A person      | No serious finding                                                                                                   |
+| Left (task)                                                             | Who can do it | Done when                                                                                                            |
+| ----------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Signing out, and an account without a role (MS-D03-02)                  | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
+| Checking the header with the visitor's address, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
+| The contest entry                                                       | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
+| Screen reader                                                           | A person      | No serious finding                                                                                                   |
 
 ## Known limitations
 
@@ -81,8 +80,8 @@ Everything here needs an account, a device, or a decision that no local check ca
 - **`followUp` holds one earlier question** (AI). A bare number that answers an older question is refused unless the oven size is saved.
 - **Speech** sometimes hears a word wrong, so the text is shown before it is sent. `DEEPGRAM_KEYTERMS` would help, costs extra, and stays off by decision.
 - **Gemini's free quota is 500 requests a day** and 15 a minute, for the app and the AI area's evaluations together. It was used up on 2026-12-28, by an
-  evaluation and the checks here. It returns at midnight in California (10:00 AM in Cairo). Until then only set phrases are
-  answered, clearly marked, and the records still work. One request of a person takes one to six of these. Since #42 the app counts
+  evaluation and the checks here. Google says that it returns at midnight in California (10:00 AM in Cairo). Near the limit it can refuse one request and answer another half a
+  minute later, as it did on the Sprite that day. While it refuses, only set phrases are answered, clearly marked, and the records still work. One request of a person takes one to six of these. Since #42 the app counts
   them and stops at 450, but it does not see what evaluations use.
   **No live evaluation on a day with a demonstration, or while the judges may try the app.**
 - **Sign-in page on a phone:** LCP is still above the target of 2.5 s, by 0.1 to 0.5 s: [measurements](web/progress.md#memory-and-the-last-integration).
