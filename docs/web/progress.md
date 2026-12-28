@@ -13,6 +13,12 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## Orders from a file, and a report
+
+2026-12-28, on `feature/ms-d03-05-box-import`. Not merged. How it works: [Box](../api/box.md). The pages were looked at in English and Arabic, light and dark, at 390 and 1280 px, and are tested with axe at 320 and 1280 px.
+
+An import can bring 200 orders at once, so three texts that named every order now name a few and count the rest: new orders, pickups without room on the line, and hidden orders (`many-orders.test.tsx`).
+
 ## A warning when new work arrives
 
 2026-12-28, in PR #44. Not deployed. How it works: [contracts](../contracts.md#how-a-view-is-changed).

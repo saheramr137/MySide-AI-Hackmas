@@ -31,6 +31,9 @@ export function Verdict({ option }: { option: StageOption }) {
   );
 }
 
+/** How many hidden orders are named, those due first. */
+const MOST_NAMED = 6;
+
 interface RiskNoticeProps {
   assessed: AssessedView;
   blocked: boolean;
@@ -46,9 +49,11 @@ export function RiskNotice(props: RiskNoticeProps) {
   const { simulation, risks } = props.assessed;
   const { t, formatNumber, formatClockTime } = useI18n();
   const oven = risks.find((risk) => risk.kind === "exceeds_oven_capacity");
+  const hidden = simulation.hidden.toSorted((a, b) => a.pickupTime.localeCompare(b.pickupTime));
+  const unnamed = hidden.length - MOST_NAMED;
   return (
     <Notice tone="urgent" icon={blocked ? ShieldAlert : TriangleAlert} title={title}>
-      {simulation.hidden.map((portion) => (
+      {hidden.slice(0, MOST_NAMED).map((portion) => (
         <p key={portion.orderId}>
           {(isInUse ? t.savedRisk.outOfSight : t.proposal.outOfSight)(
             t.units[simulation.unit](portion.quantity, formatNumber),
@@ -57,6 +62,7 @@ export function RiskNotice(props: RiskNoticeProps) {
           )}
         </p>
       ))}
+      {unnamed > 0 && <p>{t.orders.besides(t.exchange.orders(unnamed, formatNumber))}</p>}
       {oven && <p>{t.proposal.ovenTooSmall(formatNumber(oven.confirmedCapacity))}</p>}
       {children}
     </Notice>

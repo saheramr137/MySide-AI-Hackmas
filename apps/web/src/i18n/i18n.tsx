@@ -19,6 +19,8 @@ export interface I18n {
   formatDecimal: (value: string, isMoney?: boolean) => string;
   /** "2026-01-31" becomes "Jan 31, 2026", and "2026-01" "Jan 2026". Anything else stays as it is. */
   formatDay: (value: string) => string;
+  /** A moment such as "2026-01-31T14:05:00.000Z", on the clock of the person's device. */
+  formatMoment: (value: string) => string;
   /** 65 becomes "1:05" or "١:٠٥". */
   formatDuration: (seconds: number) => string;
   /** "a, b, and c" in the words of the language. */
@@ -61,6 +63,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     timeZone: "UTC",
   });
   const day = new Intl.DateTimeFormat(formatting, { dateStyle: "medium", timeZone: "UTC" });
+  const moment = new Intl.DateTimeFormat(formatting, { dateStyle: "medium", timeStyle: "short" });
   const list = new Intl.ListFormat(formatting, { type: "conjunction" });
   const twoDigits = new Intl.NumberFormat(formatting, { minimumIntegerDigits: 2 });
 
@@ -90,6 +93,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
           if (Number.isNaN(time)) return value;
           return (value.length === 7 ? month : day).format(time);
         },
+        formatMoment: (value) => moment.format(new Date(value)),
         formatDuration: (seconds) =>
           `${number.format(Math.floor(seconds / 60))}:${twoDigits.format(seconds % 60)}`,
         formatList: (items) => list.format(items),
