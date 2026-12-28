@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { createApp } from "./app.js";
 import { allowsDemoSignIn, loadEnv } from "./config/env.js";
 import { openDatabase } from "./infrastructure/database.js";
+import { openOperations } from "./infrastructure/operations.js";
 import { stopServer } from "./infrastructure/stop.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { modelAssistant } from "./modules/agent/model-assistant.js";
+import { DEFAULT_BUDGET, providerBudget, withinBudget } from "./modules/agent/provider-budget.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
 
@@ -42,8 +44,20 @@ const transcribe =
     : undefined;
 
 const { GEMINI_API_KEY, GEMINI_MODEL } = env;
+const operations = openOperations(DATABASE_PATH);
+const budget = providerBudget(operations, {
+  ...DEFAULT_BUDGET,
+  callsPerDay: env.MODEL_CALLS_PER_DAY ?? DEFAULT_BUDGET.callsPerDay,
+  callsPerMinute: env.MODEL_CALLS_PER_MINUTE ?? DEFAULT_BUDGET.callsPerMinute,
+});
 const interpret = GEMINI_API_KEY
-  ? modelAssistant(createGeminiModel({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL }))
+  ? modelAssistant(
+      withinBudget(
+        createGeminiModel({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL }),
+        budget,
+        "accounts",
+      ),
+    )
   : undefined;
 if (!interpret) console.warn("Only set phrases are understood: GEMINI_API_KEY is not set");
 
@@ -70,7 +84,10 @@ let stopping = false;
 function shutdown(): void {
   if (stopping) return;
   stopping = true;
-  void stopServer(server, db).then(() => process.exit(0));
+  void stopServer(server, db).then(() => {
+    operations.close();
+    process.exit(0);
+  });
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

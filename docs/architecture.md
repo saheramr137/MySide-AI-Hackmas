@@ -69,7 +69,8 @@ AssessedView (view, data, simulation, risks) --> adapters/assessed-view --> Data
 The web app talks to an agent only through `AgentPort` (`apps/web/src/features/agent/agent-port.ts`):
 `preview` answers with the shared `PreviewResponse`, and `transcribe` turns a recording into text.
 `api-agent.ts` implements both with the API. `GET /api/agent/status` says whether the server has a model and speech, so the panel never
-offers what is not there. A failed model is reported as a failure and never replaced by a set phrase.
+offers what is not there. A failed model is always reported as one. Only a request that is a set phrase is still answered, marked as not
+answered by AI ([limits](contracts.md#limits)).
 
 A proposal is held apart from the kept view, so cancelling never has to undo anything.
 

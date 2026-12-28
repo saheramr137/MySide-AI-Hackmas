@@ -1,10 +1,11 @@
 import { canApply, sumQuantity, type Proposal } from "@myside/contracts";
-import { Check, Hourglass, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
+import { Check, CloudOff, Hourglass, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Coverage } from "@/components/coverage";
 import { Mark } from "@/components/mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { MemorySuggestionCard } from "@/features/memory/memory-suggestion";
 import { RememberedInConversation } from "@/features/memory/remembered";
 import { useI18n } from "@/i18n/i18n";
@@ -65,6 +66,19 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
   if (reply.phase === "thinking") {
     return <p className="text-muted-foreground">{t.agent.thinking}</p>;
   }
+  if (reply.phase === "noModel") {
+    return (
+      <>
+        <WithoutModel text={t.agent.noModel.unanswered} disabled={disabled} onRetry={onRetry} />
+        <Suggestions
+          label={t.agent.noModel.examples}
+          items={examples}
+          disabled={disabled}
+          onChoose={(example) => onSend(example)}
+        />
+      </>
+    );
+  }
   if (reply.phase === "unreachable" || reply.phase === "limited") {
     const isLimited = reply.phase === "limited";
     const Icon = isLimited ? Hourglass : WifiOff;
@@ -85,10 +99,15 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
   if (reply.phase === "expired") return <p>{t.agent.questionExpired}</p>;
 
   const { response, outcome } = reply;
+  // Said before the answer, so that nobody takes a matched phrase for the work of an AI.
+  const notice = "withoutModel" in response && response.withoutModel && (
+    <WithoutModel text={t.agent.noModel.matched} disabled={disabled} onRetry={onRetry} />
+  );
   switch (response.status) {
     case "question":
       return (
         <>
+          {notice}
           <p>
             <bdi>{response.question}</bdi>
           </p>
@@ -119,8 +138,37 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
         <RememberedInConversation />
       );
     default:
-      return <ProposalReply proposal={response} outcome={outcome} />;
+      return (
+        <>
+          {notice}
+          <ProposalReply proposal={response} outcome={outcome} />
+        </>
+      );
   }
+}
+
+/** No AI answered. Asking again is offered, because the model may be back. */
+function WithoutModel({
+  text,
+  disabled,
+  onRetry,
+}: {
+  text: string;
+  disabled: boolean;
+  onRetry: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <Notice icon={CloudOff} title={t.agent.noModel.title}>
+        <p>{text}</p>
+      </Notice>
+      <Button variant="outline" className="w-fit" disabled={disabled} onClick={onRetry}>
+        <RotateCcw aria-hidden />
+        {t.agent.noModel.retry}
+      </Button>
+    </div>
+  );
 }
 
 /** What the agent found, in short. The decision itself is made in the workspace. */

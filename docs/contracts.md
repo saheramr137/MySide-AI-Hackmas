@@ -130,7 +130,14 @@ the provider is asked, so a failed or cancelled request counts too:
 | One person             | 10 in a minute, and 150 in 24 hours                     |
 | Everyone on the server | 500 in 24 hours, or `DAILY_REQUEST_LIMIT`. 0 stops both |
 
-One request makes at most six calls to the model. Set phrases, and everything else in the app, are not limited. Who asked and when is kept
+One request makes one to six calls to the model, and a provider counts calls. So calls are counted too, with every retry, and kept below Gemini's
+free tier: 14 in a minute (`MODEL_CALLS_PER_MINUTE`) and 450 in 24 hours (`MODEL_CALLS_PER_DAY`). When Google itself says that the quota is used up or
+refuses the key, nothing is sent for at least ten minutes.
+
+**When the model cannot answer,** a request that is one of the set phrases is still understood. The response then has `withoutModel: true`, and the
+interface must say that no AI answered. Any other request gets `PROVIDER_UNAVAILABLE`. An answer to a question is never guessed at this way.
+
+Set phrases, and everything else in the app, are not limited. Who asked and when is kept
 for a day, never what was asked.
 
 ## Personal memory

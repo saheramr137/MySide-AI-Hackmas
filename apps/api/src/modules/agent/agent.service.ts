@@ -10,6 +10,7 @@ import {
   type ViewSpec,
 } from "@myside/contracts";
 import { transaction, type Database } from "../../infrastructure/database.js";
+import { HttpError } from "../../middleware/errors.js";
 import type { Owner } from "../memory/memory.js";
 import { sqliteMemories } from "../memory/memory.store.js";
 import { recall } from "../memory/recall.js";
@@ -22,9 +23,13 @@ import { findQuestion, savePreview, saveQuestion } from "../views/previews.store
 import { proposeView } from "../views/propose.js";
 import { assertWorkspaceAccess, readCurrentView, readSituation } from "../views/views.service.js";
 import { anonymousSituation, type Assistant } from "./assistant.js";
+import type { Interpreter } from "./interpreter.js";
 import { interpretSafely, type UntrustedInterpretation } from "./interpret-safely.js";
 
-/** Interprets a request and tests the result on live records. Changes no view and no record. */
+/**
+ * Interprets a request and tests the result on live records. Changes no view and no record. With `setPhrases`, a request
+ * that the model could not answer is still understood if it is one of them, and the response says that no AI did it.
+ */
 export async function preview(
   db: Database,
   interpret: Assistant,
@@ -32,6 +37,7 @@ export async function preview(
   request: PreviewRequest,
   tenantId: string,
   cancelled: AbortSignal,
+  setPhrases?: Interpreter,
 ): Promise<PersonalPreviewResponse> {
   const { workspace, answersPreviewId } = request;
   const userId = person.user.id;
@@ -47,7 +53,16 @@ export async function preview(
   const { memories } = await recall(sqliteMemories(db), owner, request);
   const personal = { memories, settings: readPreferences(sqlitePreferences(db), userId) };
   const context = { role: person.role, currentView: view, situation, followUp, personal };
-  const interpretation = await interpretSafely(interpret, request, context, cancelled);
+  let withoutModel = false;
+  const interpretation = await interpretSafely(interpret, request, context, cancelled).catch(
+    async (error: unknown) => {
+      const matched = cancelled.aborted || followUp ? null : await setPhrases?.(request, context);
+      // Anything else that the phrases do not know stays an outage, not a refusal.
+      if (!isOutage(error) || !matched || matched.kind === "failure") throw error;
+      withoutModel = true;
+      return matched as UntrustedInterpretation;
+    },
+  );
 
   return transaction(db, () => {
     const response = PersonalPreviewResponseSchema.parse(answer(interpretation));
@@ -73,9 +88,10 @@ export async function preview(
       };
     }
     const previewId = randomUUID();
+    const without = withoutModel && { withoutModel: true as const };
     if (result.kind === "question") {
       const { question, choices } = result;
-      return { status: "question", previewId, question, choices };
+      return { status: "question", previewId, question, choices, ...without };
     }
     const view = usableView(result.view);
     if (!view) return { status: "failure", reason: "not_understood" };
@@ -92,6 +108,7 @@ export async function preview(
       // Decided apart from the view: neither approval includes the other.
       ...(result.memory?.kind === "changes" && { memory: suggest(db, owner, result.memory) }),
       ...(result.temporary && { temporary: true as const }),
+      ...without,
     };
     const suggested = usableView(result.alternative);
     if (findings.status === "warning" && suggested) {
@@ -109,3 +126,6 @@ export async function preview(
     return data && WORKSPACE_SOURCES[workspace].includes(data.source) ? data : null;
   }
 }
+
+const isOutage = (error: unknown) =>
+  error instanceof HttpError && error.code === "PROVIDER_UNAVAILABLE";
