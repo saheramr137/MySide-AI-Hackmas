@@ -56,7 +56,13 @@ access token expires; `node:sqlite` instead of Drizzle ([decision](../architectu
 | From the landing page to a kept view: English on a desktop, Arabic on a phone, with the real Gemini, axe on every page |                          | Yes, no finding. In Arabic, one question that was not needed                                                                   |
 | From outside                                                                                                           |                          | 302 to Fly.io, or 401                                                                                                          |
 
-Not checked: which header has the visitor's address, a real account signing in on this version, and speech on it.
+The header with the visitor's address was checked too: [results](deployment.md#demonstrations-for-visitors). It cannot be forged, but it can be left out, and then the limit for one
+address did not count. Corrected, with a test in `visitor-demos.test.ts`, but not deployed. The variable stays empty until then.
+
+Speech was tried once through the interface, with a synthetic English voice: "Only show full trays of seven" became "Only show fold trays of seven". The text was shown and not sent. The start of a
+sign-in leads to the page of WorkOS, with the right address to return to.
+
+Not checked: a real account completing the sign-in on this version, Arabic speech on it, and a phone with a real microphone.
 
 Before that, on the same day:
 

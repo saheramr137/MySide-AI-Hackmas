@@ -66,12 +66,12 @@ The app runs on the private Sprite `myside-api` at `d75d408`, with #42, #43 and 
 
 Everything here needs an account, a device, or a decision that no local check can replace.
 
-| Left (task)                                                             | Who can do it | Done when                                                                                                            |
-| ----------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Signing out, and an account without a role (MS-D03-02)                  | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
-| Checking the header with the visitor's address, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
-| The contest entry                                                       | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
-| Screen reader                                                           | A person      | No serious finding                                                                                                   |
+| Left (task)                                                                                                        | Who can do it | Done when                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Signing out, and an account without a role (MS-D03-02)                                                             | Project owner | Each ends as described in [part 2](api/live-verification.md#2-workos). Both roles have signed in                     |
+| Deploying the correction for requests without an address, setting `CLIENT_ADDRESS_HEADER`, and opening the address | Project owner | A judge on another device can try the app without an account: [steps](api/deployment.md#demonstrations-for-visitors) |
+| The contest entry                                                                                                  | Team          | The [checklist](submission.md) is complete before 11:59 PM Pacific on January 1, 2027                                |
+| Screen reader                                                                                                      | A person      | No serious finding                                                                                                   |
 
 ## Known limitations
 

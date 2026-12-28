@@ -151,18 +151,27 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 
 ## Demonstrations for visitors
 
-Off unless `VISITOR_DEMOS` is set. On the private Sprite `myside-api` it has been on, with `200`, since 2026-12-28. The address header is not set there, because it has not been checked.
+Off unless `VISITOR_DEMOS` is set. On the private Sprite `myside-api` it has been on, with `200`, since 2026-12-28. The address header is not set there, as explained below.
 
-| Variable                   | Value                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `VISITOR_DEMOS`            | How many can be open at once. `200` is proposed: one address can then not take them all, and they need at most 3.2 GB          |
-| `DEMO_MODEL_CALLS_PER_DAY` | Their share of the calls to Gemini. Defaults to 300 of the 450                                                                 |
-| `CLIENT_ADDRESS_HEADER`    | The header in which the Sprite's proxy names the visitor's address. **Leave it empty until this has been checked**, as follows |
+| Variable                   | Value                                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `VISITOR_DEMOS`            | How many can be open at once. `200` is proposed: one address can then not take them all, and they need at most 3.2 GB |
+| `DEMO_MODEL_CALLS_PER_DAY` | Their share of the calls to Gemini. Defaults to 300 of the 450                                                        |
+| `CLIENT_ADDRESS_HEADER`    | The header in which the Sprite's proxy names the visitor's address. `fly-client-ip` on a Sprite, as follows           |
 
-**Which header.** A wrong one is worse than none, because a visitor could then write any address. On the Sprite, stop the service, run a small server that prints
-its request headers on port 8080, and send it requests from two networks through the Sprite's own address, also with made-up `Fly-Client-IP` and `X-Forwarded-For`. Use a header only if its last
-address is always the real one. While the address is private, a script needs
-[an organization token that allows `proxy`](https://docs.fly.io/sprites/sprites-2/troubleshooting.md). The documentation of Sprites names no header with the visitor's address (read on 2026-12-28). Without it, one person can use up the 120 new demonstrations of an hour, and nothing worse.
+**Which header: `fly-client-ip`,** once the version that runs has the limit for requests without it (below). Checked on 2026-12-28 on `myside-api`, through its private address, over HTTP/1.1 and
+HTTP/2, from two IPv4 networks. Not checked: IPv6, and the address while it is public. Repeat it if Fly.io changes its proxy.
+
+| Sent by the client                                                       | What the app receives                                                      |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Nothing                                                                  | `Fly-Client-IP` and `X-Forwarded-For` with the real address                |
+| A made-up `Fly-Client-IP`, once or twice                                 | The real address only                                                      |
+| A made-up `X-Forwarded-For`, one address or a list                       | The made-up ones first, and the real address always last                   |
+| Made-up `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP`, `X-Client-IP` | **The made-up ones.** Never use these                                      |
+| `Connection: close, fly-client-ip, x-forwarded-for, x-real-ip`           | **Neither header.** A client cannot write an address, but can leave it out |
+
+So everyone without an address shares one, with its limit of 10. **`d75d408` does not do this yet,** and there the limit could be escaped: leave the variable empty until the correction runs.
+Until then one person can use up the 120 new demonstrations of an hour, and nothing worse.
 
 **To stop them,** remove `VISITOR_DEMOS` and restart. Pages that are open say that the demo has ended. The files stay in `~/myside-data/demos`, and that directory
 can be deleted.
