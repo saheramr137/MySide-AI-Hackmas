@@ -231,6 +231,14 @@ export const en = {
     thinking: "Trying it on your records…",
     questionExpired: "That question is too old to answer. Send your whole request again.",
     unreachable: "MySide couldn't reach the agent. Your request is saved here.",
+    noModel: {
+      title: "The AI is unavailable right now",
+      matched:
+        "No AI answered this. MySide matched a set phrase, and calculated the result from your live records.",
+      unanswered: "Your request is saved here. Orders, views and trays still work.",
+      examples: "These set phrases work without AI",
+      retry: "Ask the AI again",
+    },
     limited: (isLong: boolean): string =>
       isLong
         ? "MySide has answered as many requests as it can for today. Everything else still works, and your request is saved here."

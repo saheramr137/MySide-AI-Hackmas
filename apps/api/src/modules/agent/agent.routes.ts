@@ -11,6 +11,7 @@ import { personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { preview } from "./agent.service.js";
 import type { Assistant } from "./assistant.js";
+import { interpretPhrases } from "./phrases.js";
 import { countRequest, DEFAULT_DAILY_LIMIT, type PaidService } from "./request-limits.js";
 import { looksLike, recordingType, type Transcriber } from "./transcriber.js";
 
@@ -38,7 +39,9 @@ export function agentRoutes(db: Database, tenantId: string, services: AgentServi
     const request = parseInput(PreviewRequestSchema, req.body);
     // Set phrases cost nothing.
     if (hasModel) count(personOf(req), "model");
-    res.json(await preview(db, interpret, personOf(req), request, tenantId, whileWaiting(res)));
+    const cancelled = whileWaiting(res);
+    const setPhrases = hasModel ? interpretPhrases : undefined;
+    res.json(await preview(db, interpret, personOf(req), request, tenantId, cancelled, setPhrases));
   });
   if (transcribe) router.use(transcriptionRoute(transcribe, (person) => count(person, "speech")));
   return router;

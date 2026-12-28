@@ -14,6 +14,8 @@ export interface Turn {
     | { phase: "thinking" }
     /** The agent could not be reached. The request can be sent again. */
     | { phase: "unreachable" }
+    /** The app works, but the AI model behind it cannot answer now. */
+    | { phase: "noModel" }
     /** Too many requests. A long wait is one that trying again in a minute does not end. */
     | { phase: "limited"; isLong: boolean }
     /** The question that it answers is gone, so the whole request is needed again. */
@@ -56,7 +58,13 @@ export function useConversation(
         return;
       }
       const isExpired = answersPreviewId && hasCode(error, "PREVIEW_EXPIRED", "NOT_FOUND");
-      update(id, { phase: isExpired ? "expired" : "unreachable" });
+      update(id, {
+        phase: isExpired
+          ? "expired"
+          : hasCode(error, "PROVIDER_UNAVAILABLE")
+            ? "noModel"
+            : "unreachable",
+      });
     }
   }
 
