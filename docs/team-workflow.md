@@ -56,8 +56,8 @@ Decided on 2026-12-28. Pinecone holds a search copy of confirmed preferences. Wh
 
 ### Box
 
-Decided on 2026-12-28: the API area owns the Box integration and the backend it needs. It comes before Pinecone. This includes exporting reports to Box. What a
-person sees and approves in the app is agreed with the web area first.
+Decided on 2026-12-28: the API area owns the Box integration and the backend it needs. It comes before Pinecone. This includes exporting reports to Box. The project owner approved
+building its pages as well on 2026-12-28.
 
 ### Unresolved ownership
 
