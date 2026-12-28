@@ -161,7 +161,7 @@ interface must say that no AI answered. Any other request gets `PROVIDER_UNAVAIL
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One demonstration | 4 hours, 40 requests to the model and 40 recordings for both roles together, 600 requests of any kind in a minute                                        |
 | Its records       | 16 MB                                                                                                                                                    |
-| One address       | 10 new ones in an hour, if `CLIENT_ADDRESS_HEADER` is set. An IPv6 network (/64) counts as one address                                                   |
+| One address       | 10 new ones in an hour, if `CLIENT_ADDRESS_HEADER` is set. An IPv6 network (/64) counts as one address, and so do all requests without one               |
 | All together      | As many at once as `VISITOR_DEMOS` says, 120 new ones in an hour, and 300 calls to the model and 300 recordings in 24 hours (`DEMO_MODEL_CALLS_PER_DAY`) |
 
 The limit of calls in a minute is shared with real accounts.

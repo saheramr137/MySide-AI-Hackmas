@@ -264,6 +264,17 @@ describe("limits", () => {
     expect((await begin("198.51.100.7")).status).toBe(200);
   });
 
+  test("leaving the address out does not escape the limit", async () => {
+    visitors.close();
+    await server.stop();
+    visitors = createVisitors(50);
+    await start();
+    for (let index = 0; index < 10; index += 1) expect((await begin()).status).toBe(200);
+    expect((await begin()).status).toBe(429);
+    expect((await begin(" ")).status).toBe(429);
+    expect((await begin("198.51.100.8")).status).toBe(200);
+  });
+
   test("all addresses of one IPv6 network count as one", async () => {
     visitors.close();
     await server.stop();

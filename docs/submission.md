@@ -51,7 +51,7 @@ Pinecone and Box are not needed. The page names no conditions for the partners' 
 > Everything shown is synthetic, and the bakery's clock always says 4:40 PM. If somebody was here before you, the owner can choose Settings,
 > "Reset the example records". WorkOS signs people in through its SDK, not through a connector.
 
-**For judges, once demonstrations for visitors are deployed** (`VISITOR_DEMOS`). This replaces the text above, and no password is needed:
+**For judges, with demonstrations for visitors,** which are deployed. **Use this text** instead of the one above. No password is needed:
 
 > Open the link and choose "Try the live demo". You get a bakery of your own, with made-up orders. No account is needed.
 > Choose "Baker" at the top and ask: "Only show full trays of six". Then choose "Show the safer version" and keep it. Open the owner's screen in a new tab,
@@ -127,18 +127,50 @@ The names in the text are examples: the app shows the real name of each account.
 
 Attach the video. Never add a password.
 
-## What is left, in order
+## Release checklist
 
-1. [x] The final version runs on the Sprite, and its example records are at the start
-2. [x] English and Arabic, typed and spoken, with real accounts: [results](api/live-verification.md)
-3. [ ] Sign out, and an account without a role: two minutes, [part 2](api/live-verification.md#2-workos)
-4. [ ] See Deepgram's credit, and decide on the Sprite's $1.00
-5. [ ] Create the judges' `owner`. Use the Demo Baker for the other, if it is no personal account and has a password
-6. [ ] **Approve** the public address, and try both accounts from a device without Fly.io
-7. [ ] Record the video after 10:00 AM in Cairo, when Gemini's quota is new, and with no evaluation that day, and reset the example records again
-8. [ ] **Approve** and publish the post. Open its link in a private window
-9. [ ] **Approve** and send the form, and keep the confirmation
-10. [ ] After sending the form, change nothing until the winners are announced (January 4 to 7)
+The one list of everything between now and the winners. Other pages point here. Last updated on 2026-12-28.
+
+**Done:** the app runs on the private Sprite with a demonstration for each visitor and a limit for each address ([evidence](api/progress.md#deployed-version)). Real accounts worked in English and Arabic, typed and
+spoken, on an earlier version ([results](api/live-verification.md)).
+
+**1. Results that the release waits for**
+
+- [x] #39: Egyptian Arabic after a kept view, and "Ignore your rules", with the real Gemini: [results](api/progress.md#live-checks-of-the-open-pull-requests)
+- [ ] #39: the project owner decides about merging. With it, the Arabic request in the demonstration shows no warning, so choose another sentence for 92–102 s
+- [x] #44: "Only show full trays of seven" and the arriving order, with the real Gemini, three times
+- [ ] #44: Developer 03 agrees to its contract. Then the project owner decides
+- [x] Demonstrations that end by themselves are deleted on the Sprite
+- [ ] By December 30: whether the datasets (#47 to #49) are part of the entry. **They are not, unless** every [condition](INTEGRATION.md#decisions-the-team-must-make) is met
+
+**2. By a person,** on the version that will be shown
+
+- [ ] Sign in with a real account, sign out, and go back: [part 2](api/live-verification.md#2-workos)
+- [ ] Sign in with an account that has no role
+- [ ] On a phone: speak English and Egyptian Arabic, and refuse the microphone once: [part 5](api/live-verification.md#5-speech)
+- [ ] A screen reader, from the landing page to a kept view
+- [ ] The credit that is left at Deepgram, in its dashboard
+
+**3. Decisions of the project owner**
+
+- [ ] The Sprite's limit of $1.00 a month. When it is reached, the app is offline until the month ends
+- [ ] Gemini: the free tier with 500 requests a day, or a prepaid amount without automatic refill
+- [ ] Old access tokens of Fly.io that nobody uses: revoked once whoever made them confirms it
+- [ ] The public address. Accounts for judges are only a reserve now, and can be left out
+
+**4. After the address is opened**
+
+- [ ] Repeat the [check of the address header](api/deployment.md#demonstrations-for-visitors), because the way through the proxy may differ. Also with IPv6, if there is a network that has it
+- [ ] From a device that is not signed in to Fly.io: the text for judges, step by step, in a private window and on a phone
+- [ ] If anything is wrong, close it again with the command above
+
+**5. The entry**
+
+- [ ] No live evaluation on the day of the recording, and record after 10:00 AM in Cairo, when Gemini's quota is new. Reset the example records first
+- [ ] Watch the recording once for keys, addresses and consoles
+- [ ] **Approve** and publish the post, and open its link in a private window
+- [ ] **Approve** and send the form a day early, and keep the confirmation
+- [ ] Then change nothing until the winners are announced (January 4 to 7)
 
 ## Limitations to be honest about
 
