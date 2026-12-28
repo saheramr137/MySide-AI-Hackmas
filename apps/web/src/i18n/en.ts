@@ -93,6 +93,9 @@ export const en = {
       cancel: "Cancel",
       done: "Done. The example records are back at their start.",
       failed: "That didn't work. Try again.",
+      protected: "Imported orders are protected",
+      protectedHelp:
+        "The reset is off while there are orders from outside MySide. It would delete them and what is already baked.",
     },
   },
   landing: {

@@ -94,7 +94,8 @@ version that may be used, tested on the same records. It is absent if there is n
 - New orders have one way in, `receiveOrders` in `modules/orders/intake.ts`. It is called in a transaction, raises `recordsVersion` once, and refuses an ID that exists.
   Every import uses it, as [agreed for Box](#importing-orders). Nobody has to be told about a new order, because every saved view is tested again when it is read.
 - `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. It raises every version instead of returning it to
-  the first, and keeps preferences, memories and sign-ins.
+  the first, and keeps preferences, memories and sign-ins. **It never deletes an order that came from outside:** while there is one, it answers `RECORDS_PROTECTED` and changes nothing.
+  Orders that MySide made up are known by their IDs (`isExampleOrder`), so a new source is protected without doing anything. The command follows the same rule.
 
 **Versions and retries**
 
@@ -133,6 +134,7 @@ version that may be used, tested on the same records. It is absent if there is n
 | `PREVIEW_EXPIRED`      | The stored preview is gone, or its records have changed                    | Offers to run the request again          |
 | `UNSAFE_VIEW`          | The view now has a blocking risk                                           | Shows the risk                           |
 | `ACTION_ID_REUSED`     | An action ID was sent with different content                               | Client defect                            |
+| `RECORDS_PROTECTED`    | The reset would delete orders that came from outside                       | Explains; offers no retry                |
 | `RATE_LIMITED`         | Too many requests to a paid service. `Retry-After` has the seconds to wait | Keeps the request, says how long to wait |
 | `PROVIDER_UNAVAILABLE` | A model or speech provider failed or timed out                             | Keeps the request, offers a retry        |
 
