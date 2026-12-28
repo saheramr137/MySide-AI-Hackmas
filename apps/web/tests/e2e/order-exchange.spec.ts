@@ -129,8 +129,11 @@ test.describe("an owner with a real account", () => {
 
     box.put("today.csv", TODAY);
     await page.getByRole("button", { name: "Look again" }).click();
+    // The click returns before the list has been asked for, and only the next request is meant to fail.
+    const file = page.getByRole("button", { name: /today\.csv/ });
+    await expect(file).toBeVisible();
     box.state.failure = { status: 500 };
-    await page.getByRole("button", { name: /today\.csv/ }).click();
+    await file.click();
     await expect(page.getByText("Box can't be reached right now")).toBeVisible();
     box.state.failure = null;
     await page.getByRole("button", { name: "Try again" }).click();
