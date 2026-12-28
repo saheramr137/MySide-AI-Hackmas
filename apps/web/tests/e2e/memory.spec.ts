@@ -118,11 +118,12 @@ test("an outage is not answered with something else, and the request can be repe
   providers,
 }) => {
   await page.goto("/tasks");
-  await ask(page, "Show cards");
-  await expect(page.getByText(/couldn't reach the agent/)).toBeVisible();
+  // Not one of the set phrases, which are answered without the model: see without-model.spec.ts.
+  await ask(page, "Lay my jobs out as cards");
+  await expect(log(page)).toContainText("The AI is unavailable right now");
   await expect(page.getByRole("group", { name: "Proposed view" })).toHaveCount(0);
   providers.will("propose_view", { view: cards, asked: ["layout"] });
-  await page.getByRole("button", { name: "Try again" }).click();
+  await log(page).getByRole("button", { name: "Ask the AI again" }).click();
   await expect(page.getByRole("group", { name: "Proposed view" })).toBeVisible();
 });
 
