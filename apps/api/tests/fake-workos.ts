@@ -32,6 +32,8 @@ export async function startFakeWorkOS() {
   const sessions = new Map<string, Member>();
   /** The refresh token that each session accepts now. WorkOS replaces it whenever it is used. */
   const refreshTokens = new Map<string, string>();
+  /** Everything secret that has been handed out, so that a test can look for the exact values. */
+  const issued: string[] = [];
   const state = {
     /** Seconds until new access tokens expire. */
     tokenLife: 300,
@@ -66,26 +68,28 @@ export async function startFakeWorkOS() {
       sessionId = token.split("/")[0] ?? "";
       if (refreshTokens.get(sessionId) !== token) return refused;
     } else {
-      const issued = codes.get(body.code ?? "");
+      const approved = codes.get(body.code ?? "");
       codes.delete(body.code ?? "");
       const challenge = createHash("sha256")
         .update(body.code_verifier ?? "")
         .digest("base64url");
-      if (issued?.challenge !== challenge) return refused;
+      if (approved?.challenge !== challenge) return refused;
       sessionId = `session_${randomUUID()}`;
-      sessions.set(sessionId, issued.member);
+      sessions.set(sessionId, approved.member);
     }
     const member = sessions.get(sessionId);
     if (!member) return refused;
     const refreshToken = `${sessionId}/${randomUUID()}`;
     refreshTokens.set(sessionId, refreshToken);
+    const token = accessToken(sessionId, member);
+    issued.push(sessionId, token, refreshToken);
     const user = {
       ...{ object: "user", id: member.id, email: `${member.id}@example.com`, email_verified: true },
       ...{ first_name: member.firstName, last_name: null, metadata: {} },
     };
     const answer = {
       ...{ user, organization_id: member.organizationId ?? ORGANIZATION_ID },
-      ...{ access_token: accessToken(sessionId, member), refresh_token: refreshToken },
+      ...{ access_token: token, refresh_token: refreshToken },
     };
     return { status: 200, body: JSON.stringify(answer) };
   }
@@ -112,6 +116,7 @@ export async function startFakeWorkOS() {
   return {
     state,
     sessions,
+    issued,
     api: { apiHostname: "127.0.0.1", port: (server.address() as AddressInfo).port, https: false },
     /** What the WorkOS page does once the person has proved who they are. */
     approve(authorizationUrl: string, member: Member): { code: string; state: string } {
