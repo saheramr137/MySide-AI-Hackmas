@@ -8,6 +8,7 @@ import { z } from "zod";
 const Id = z.string().min(1).max(100);
 const Name = z.string().min(1).max(100);
 const Count = z.int().nonnegative();
+const isUnique = (values: readonly unknown[]) => new Set(values).size === values.length;
 
 export const DatasetFieldTypeSchema = z.enum([
   "number",
@@ -73,19 +74,58 @@ export const DatasetQueryRequestSchema = z.union([
 ]);
 export type DatasetQueryRequest = z.infer<typeof DatasetQueryRequestSchema>;
 
+/**
+ * An exact number as text, such as "-1250.10". Every digit is kept, also a last zero. Other ways of writing a number are
+ * refused ("1,250", "1e3", ".5", "007", "+1", Arabic digits), because two readers could understand them differently.
+ */
+const DecimalSchema = z.string().regex(/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/, "Expected a decimal");
+/** A day that exists, "YYYY-MM-DD". */
+const DaySchema = z.iso.date();
+/** The form of an ISO 4217 code, such as "EGP". Whether a code is in use is not checked. */
+const CurrencySchema = z.string().regex(/^[A-Z]{3}$/, "Expected a currency code");
+
 export const DatasetFigureSchema = z
   .strictObject({
     /** An exact decimal number or a day. Text, so that no digit is lost. */
-    value: z.string().nullable(),
+    value: z.union([DecimalSchema, DaySchema]).nullable(),
     reason: z.enum(["no_values", "zero_denominator", "mixed_currency", "withheld"]).optional(),
-    unit: z.string().nullable(),
+    unit: z.union([z.literal("%"), CurrencySchema]).nullable(),
     used: Count.optional(),
     rounded: z.literal(true).optional(),
+    /** The parts of a mixed figure. They are never added. Null is for amounts that name no currency. */
     byCurrency: z
-      .array(z.strictObject({ currency: z.string().nullable(), value: z.string(), used: Count }))
+      .array(
+        z.strictObject({ currency: CurrencySchema.nullable(), value: DecimalSchema, used: Count }),
+      )
+      .min(2)
+      .refine((parts) => isUnique(parts.map(({ currency }) => currency)), "a currency is repeated")
       .optional(),
   })
-  .refine(({ value, reason }) => value !== null || reason !== undefined, "null needs a reason");
+  .refine(({ value, reason }) => (value === null) === (reason !== undefined), {
+    message: "a reason is given if, and only if, there is no value",
+    path: ["reason"],
+  })
+  .refine(({ value, unit }) => unit === null || !DaySchema.safeParse(value).success, {
+    message: "a day has no unit",
+    path: ["unit"],
+  })
+  .refine(({ value, rounded }) => !rounded || DecimalSchema.safeParse(value).success, {
+    message: "only a number can be rounded",
+    path: ["rounded"],
+  })
+  .refine(({ reason, byCurrency }) => !byCurrency || reason === "mixed_currency", {
+    message: "only a figure in several currencies has parts",
+    path: ["byCurrency"],
+  })
+  // A change in percent between two currencies keeps its "%".
+  .refine(({ reason, unit }) => reason !== "mixed_currency" || unit === null || unit === "%", {
+    message: "several currencies are not one unit",
+    path: ["unit"],
+  })
+  .refine(({ reason, used }) => reason !== "no_values" || !used, {
+    message: "values were used",
+    path: ["used"],
+  });
 export type DatasetFigure = z.infer<typeof DatasetFigureSchema>;
 
 export const DatasetComparisonSchema = z.strictObject({
@@ -118,7 +158,7 @@ const DatasetFilterSchema = z.strictObject({
   values: z.array(DatasetCellSchema).optional(),
   from: DatasetCellSchema.optional(),
   to: DatasetCellSchema.optional(),
-  currency: z.string().optional(),
+  currency: CurrencySchema.optional(),
   kept: Count,
   removed: Count,
   /** Removed because the value is missing or cannot be read. */
@@ -184,13 +224,19 @@ export const DatasetEvidenceSchema = z.strictObject({
 export type DatasetEvidence = z.infer<typeof DatasetEvidenceSchema>;
 
 export const DatasetResultSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("records"),
-    columns: z.array(Name),
-    rows: z.array(z.array(DatasetCellSchema)),
-    total: Count,
-    evidence: DatasetEvidenceSchema,
-  }),
+  z
+    .strictObject({
+      kind: z.literal("records"),
+      columns: z.array(Name),
+      /** One cell for each column, in the same order. A missing value is null, and never left out. */
+      rows: z.array(z.array(DatasetCellSchema)),
+      total: Count,
+      evidence: DatasetEvidenceSchema,
+    })
+    .refine(({ columns, rows }) => rows.every((row) => row.length === columns.length), {
+      message: "each row needs one cell for each column",
+      path: ["rows"],
+    }),
   z.strictObject({
     kind: z.literal("summary"),
     groups: z.array(
@@ -206,29 +252,48 @@ export const DatasetResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type DatasetResult = z.infer<typeof DatasetResultSchema>;
 
-const PeriodSchema = z.strictObject({ from: z.iso.date(), to: z.iso.date() });
+/** Both days belong to it, so one day is a period too. */
+const PeriodSchema = z
+  .strictObject({ from: DaySchema, to: DaySchema })
+  // Written like this, days sort as text.
+  .refine(({ from, to }) => from <= to, { message: "ends before it begins", path: ["to"] });
+
+const hasComparison = (result: DatasetResult) =>
+  result.kind === "summary" &&
+  result.groups.some(({ figures }) => Object.values(figures).some((one) => "current" in one));
 
 /** What was calculated. Never a model's words, and nothing in it is markup. */
-export const DatasetAnswerSchema = z.strictObject({
-  kind: z.literal("answer"),
-  operation: z.enum(["list", "total", "breakdown", "comparison"]),
-  groupedBy: z.array(
-    z.strictObject({
-      field: Name,
-      bucket: z.enum(["day", "month", "quarter", "year"]).nullable(),
-    }),
-  ),
-  periods: z.strictObject({ current: PeriodSchema, previous: PeriodSchema }).nullable(),
-  result: DatasetResultSchema,
-  limitations: z.array(
-    z.enum([
-      "only_records_you_may_see",
-      "current_period_unfinished",
-      "read_as_you_said",
-      "value_matched_by_sound",
-    ]),
-  ),
-});
+export const DatasetAnswerSchema = z
+  .strictObject({
+    kind: z.literal("answer"),
+    operation: z.enum(["list", "total", "breakdown", "comparison"]),
+    groupedBy: z.array(
+      z.strictObject({
+        field: Name,
+        bucket: z.enum(["day", "month", "quarter", "year"]).nullable(),
+      }),
+    ),
+    /** The days that were compared. Which of the two is earlier is up to the question. */
+    periods: z.strictObject({ current: PeriodSchema, previous: PeriodSchema }).nullable(),
+    result: DatasetResultSchema,
+    limitations: z.array(
+      z.enum([
+        "only_records_you_may_see",
+        "current_period_unfinished",
+        "read_as_you_said",
+        "value_matched_by_sound",
+      ]),
+    ),
+  })
+  .refine(
+    ({ operation, periods, result }) =>
+      periods !== null || (operation !== "comparison" && !hasComparison(result)),
+    { message: "a comparison needs its periods", path: ["periods"] },
+  )
+  .refine(({ periods, result }) => periods === null || result.kind === "summary", {
+    message: "a list of records compares nothing",
+    path: ["periods"],
+  });
 export type DatasetAnswer = z.infer<typeof DatasetAnswerSchema>;
 
 export const DatasetDeclineReasonSchema = z.enum([
@@ -239,7 +304,7 @@ export const DatasetDeclineReasonSchema = z.enum([
 
 const conversationId = { conversationId: Id };
 export const DatasetQueryResponseSchema = z.discriminatedUnion("kind", [
-  DatasetAnswerSchema.extend(conversationId),
+  DatasetAnswerSchema.safeExtend(conversationId),
   /** Written by a model: plain text, and never a link or markup. */
   z.strictObject({
     ...conversationId,
@@ -319,7 +384,17 @@ export const ImportPreviewSchema = z.discriminatedUnion("status", [
 ]);
 export type ImportPreview = z.infer<typeof ImportPreviewSchema>;
 
-/** POST /api/datasets/imports/:id/confirm. Answers with a `DatasetSummary`. */
+// Invisible letters could make two names look the same, or turn a line of text around.
+// eslint-disable-next-line no-control-regex -- removing them is the point
+const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/** Two columns with the same key have the same name for people. Empty if nothing of the name can be seen. */
+export const columnNameKey = (name: string): string =>
+  name.replace(INVISIBLE, " ").replace(/\s+/g, " ").normalize("NFKC").trim().toLowerCase();
+
+/**
+ * POST /api/datasets/imports/:id/confirm. Answers with a `DatasetSummary`. Only the server knows how many columns the file
+ * has, so it also checks every index against the import that it stored, before anything is saved.
+ */
 export const ConfirmImportRequestSchema = z.strictObject({
   actionId: z.uuid(),
   title: z.string().trim().min(1).max(80),
@@ -331,13 +406,24 @@ export const ConfirmImportRequestSchema = z.strictObject({
   columns: z
     .array(
       z.strictObject({
-        index: Count,
-        name: z.string().trim().min(1).max(100),
+        index: Count.max(IMPORT_LIMITS.columns - 1),
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .max(IMPORT_LIMITS.nameLength)
+          .refine((name) => columnNameKey(name) !== "", "nothing of this name can be seen"),
         reading: ColumnReadingSchema,
         fieldClass: DatasetFieldClassSchema,
       }),
     )
     .min(1)
-    .max(IMPORT_LIMITS.columns),
+    .max(IMPORT_LIMITS.columns)
+    // The messages name no column, because a name can be personal.
+    .refine((columns) => isUnique(columns.map(({ index }) => index)), "a column is used twice")
+    .refine(
+      (columns) => isUnique(columns.map(({ name }) => columnNameKey(name))),
+      "two columns have the same name",
+    ),
 });
 export type ConfirmImportRequest = z.infer<typeof ConfirmImportRequestSchema>;
