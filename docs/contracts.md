@@ -190,7 +190,8 @@ answers with `{ id, version }`. The AI area implements it.
 - An answer is a hint. `recall` reads the content from SQLite, and drops an ID that is unknown there or has another version. So a late deletion
   can never bring a forgotten preference back, and an answer can never grant access.
 - Without Pinecone, or after a second without an answer, the newest preferences are used. Confirming and forgetting never wait for it.
-- It knows workspaces and scopes, and nothing about bakeries. A visitor of the demonstration has nothing copied.
+- It knows workspaces and scopes, and nothing about bakeries. A visitor of the demonstration has nothing copied. In the code of #43
+  each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.
 - The key is held by the Sprites connector and never reaches the browser, a log or the repository.
 
 ## Left open

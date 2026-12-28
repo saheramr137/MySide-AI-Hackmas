@@ -87,13 +87,13 @@ Everything here needs an account, a device, or a decision that no local check ca
 
 ## Next integrations
 
-| Order | What                                                                                                 | Area         | Needs                                                                                                                                                                                                    |
-| ----- | ---------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | #42: a marked answer without the model, and a budget for calls                                       | API and web  | Nothing. It shares no file with #39                                                                                                                                                                      |
-| 2     | #39: the agent, below                                                                                | AI           | Its last two live tests, and the project owner                                                                                                                                                           |
-| 3     | A private demonstration for each visitor, and a warning when a new order conflicts with a saved view | Web and API  | #42                                                                                                                                                                                                      |
-| 4     | Box                                                                                                  | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
-| 5     | Pinecone                                                                                             | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| Order | What                                                                                                                                               | Area         | Needs                                                                                                                                                                                                    |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | #42: a marked answer without the model, and a budget for calls                                                                                     | API and web  | The project owner. CI passes. It and #39 both change `memory.spec.ts`, in different places, and merge without a conflict                                                                                 |
+| 2     | #39: the agent, below                                                                                                                              | AI           | Its last two live tests, and the project owner                                                                                                                                                           |
+| 3     | #43: a private demonstration for each visitor, off by default. Then a warning when a new order conflicts with a saved view, on a branch of its own | Web and API  | #42                                                                                                                                                                                                      |
+| 4     | Box                                                                                                                                                | API          | The Box connector, which the project owner authorizes. It hands new orders to the same function that the demonstration uses for its new order, so that the warning works for both                        |
+| 5     | Pinecone                                                                                                                                           | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
 **Database versions.** `main` has version 6, and orders 1 to 3 do not change it. The first of Box and Pinecone to be merged takes 7, and the other 8. Whoever merges
 second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
@@ -105,15 +105,17 @@ merge `main` often. On 2026-12-28 neither connector was set up, and no branch fo
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                                                                                                        | Blocks                                          | Who               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------- |
-| When, and whether, the address is opened                                                                                                        | The contest entry                               | Project owner     |
-| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                                       | Being reachable for the judges                  | Project owner     |
-| Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                                 | The adapter and the queue for Pinecone          | AI and API        |
-| Who builds the report export: content, approval and upload                                                                                      | That feature only                               | Team              |
-| How judges get in: a private copy of the example records for each visitor without a password (proposed), or several accounts that share records | Opening the address, and several judges at once | Project owner     |
-| Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own                  | Being available on a busy day                   | Project owner, AI |
-| Whether set phrases answer, clearly marked, when Gemini cannot                                                                                  | The demonstration surviving a used-up quota     | API, AI and web   |
+| Decision                                                                                                                       | Blocks                                 | Who               |
+| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ----------------- |
+| When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
+| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
+| Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
+| Who builds the report export: content, approval and upload                                                                     | That feature only                      | Team              |
+| Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
+
+**Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
+Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite
+limit of $4 are agreed in principle, but **no change to billing has been approved.**
 
 Read on 2026-12-28, for these decisions:
 
