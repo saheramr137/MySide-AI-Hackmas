@@ -12,18 +12,22 @@ export interface Access {
   person: Person;
 }
 
-/** What this person can ask about a dataset. The only description that a model may get. */
-export function profileFor({ dataset, policy, person }: Access): DatasetProfile {
+/** For several plans at once: access is decided and the columns are read one time, for this moment only. Never keep it. */
+export function examine({ dataset, policy, person }: Access): {
+  profile: DatasetProfile;
+  run: (plan: unknown) => Result;
+} {
   const data = authorize(dataset, policy, person);
-  return describe(data, readFields(data));
+  const fields = readFields(data);
+  const profile = describe(data, fields);
+  return { profile, run: (plan) => execute(checkPlan(plan, profile), data, fields) };
 }
+
+/** What this person can ask about a dataset. The only description that a model may get. */
+export const profileFor = (access: Access): DatasetProfile => examine(access).profile;
 
 /**
  * Answers an untrusted plan, or throws a `DatasetError`. Access, types and the plan are decided again each
  * time, so an earlier profile or a stored plan gives nobody more than they have now.
  */
-export function runPlan({ dataset, policy, person }: Access, plan: unknown): Result {
-  const data = authorize(dataset, policy, person);
-  const fields = readFields(data);
-  return execute(checkPlan(plan, describe(data, fields)), data, fields);
-}
+export const runPlan = (access: Access, plan: unknown): Result => examine(access).run(plan);
