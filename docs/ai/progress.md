@@ -6,14 +6,17 @@ the [live verification](../api/live-verification.md). The agent and its memory a
 memory lifecycle passed with the real model on 2026-12-28, before the changes of MS-D02-06. The five live memory cases about
 "urgent first" passed again on 2026-12-28, in the full check of all 13.
 
-| Task      | Status      | Branch                               |
-| --------- | ----------- | ------------------------------------ |
-| MS-D02-01 | Verified    | `main`, PR #13                       |
-| MS-D02-02 | Verified    | `main`, PR #14                       |
-| MS-D02-03 | Verified    | `main`, PR #14                       |
-| MS-D02-04 | Implemented | `main`, PRs #24 and #29              |
-| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35         |
-| MS-D02-06 | In progress | `feature/ms-d02-06-agent-evaluation` |
+| Task      | Status      | Branch                                         |
+| --------- | ----------- | ---------------------------------------------- |
+| MS-D02-01 | Verified    | `main`, PR #13                                 |
+| MS-D02-02 | Verified    | `main`, PR #14                                 |
+| MS-D02-03 | Verified    | `main`, PR #14                                 |
+| MS-D02-04 | Implemented | `main`, PRs #24 and #29                        |
+| MS-D02-05 | Implemented | `main`, PRs #33, #34 and #35                   |
+| MS-D02-06 | Implemented | `main`, PR #39                                 |
+| MS-D02-07 | Implemented | `feature/ms-d02-07-dataset-engine`, PR #57     |
+| MS-D02-08 | In progress | PRs #60 and #68                                |
+| MS-D02-09 | Implemented | `feature/ms-d02-09-personal-workspace`, PR #69 |
 
 ## Useful starting points
 
@@ -552,47 +555,6 @@ view still has the saved 6. It never holds more than was confirmed.
 - The expectations follow the agent's written rules. Where people could disagree, such as declining a calendar instead of
   offering cards, only what the rules say passes.
 
-## Verification evidence
-
-| Date       | Check                                                            | Result                                                                  |
-| ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 2026-12-27 | `npm run check`                                                  | Passed: 49 contract, 40 API and 52 web tests                            |
-| 2026-12-27 | The same, with `main` and PR #13                                 | Passed: 94 contract, 40 API and 52 web tests                            |
-| 2026-12-27 | 40,000 random cases, seed 7, one-off                             | No lost cookies, unsafe alternatives or shortened exceptions            |
-| 2026-12-27 | `npm run check`, MS-D02-04                                       | Passed: 49 contract, 189 API and 52 web tests                           |
-| 2026-12-27 | Live check, first run                                            | 6 of 9 passed                                                           |
-| 2026-12-27 | Live check, second run                                           | 7 of 9 passed, 2 failures of the provider                               |
-| 2026-12-27 | `npm run check`, with retries                                    | Passed: 49 contract, 218 API and 52 web tests                           |
-| 2026-12-27 | Live check, third run                                            | 9 of 9 passed                                                           |
-| 2026-12-27 | `npm run check`, with `main` merged                              | Passed in a copy: 49 contract, 218 API and 58 web tests                 |
-| 2026-12-27 | `npm run check`, MS-D02-05                                       | Passed: 49 contract, 276 API and 58 web tests                           |
-| 2026-12-27 | The same, with the check of memory                               | Passed: 49 contract, 291 API and 58 web tests                           |
-| 2026-12-27 | Live check of memory, first run                                  | 8 of 12 passed, no failure of the provider                              |
-| 2026-12-27 | `npm run check`, after its corrections                           | Passed: 49 contract, 329 API and 58 web tests                           |
-| 2026-12-27 | Live check of memory, 4 scenarios                                | 3 of 4 passed                                                           |
-| 2026-12-27 | `npm run check`, with conditions                                 | Passed: 49 contract, 360 API and 58 web tests                           |
-| 2026-12-27 | Live check of memory, all 13 scenarios                           | 13 of 13 passed, but see the defect it missed, above                    |
-| 2026-12-27 | Live check of memory, 5 scenarios                                | 5 of 5 passed                                                           |
-| 2026-12-27 | `npm run check`, MS-D02-06                                       | Passed: 49 contract, 397 API and 58 web tests                           |
-| 2026-12-27 | Evaluation of the agent, live, all 34                            | 32 of 34 passed                                                         |
-| 2026-12-27 | `npm run check`, after its corrections                           | Passed: 49 contract, 472 API and 58 web tests                           |
-| 2026-12-27 | Evaluation of the agent, live, all 44                            | 40 of 44 passed                                                         |
-| 2026-12-27 | The steps of `npm run check`, with changes to views              | Passed: 49 contract, 513 API and 58 web tests                           |
-| 2026-12-27 | Evaluation of the agent, live, all 44 again                      | 43 of 44 passed                                                         |
-| 2026-12-27 | Live check of memory, all 13 scenarios again                     | 12 of 13 passed                                                         |
-| 2026-12-27 | The steps of `npm run check`, with orders to remember            | Passed: 49 contract, 550 API and 58 web tests                           |
-| 2026-12-27 | Evaluation of the agent, live, all 44, last                      | 43 of 44 passed                                                         |
-| 2026-12-27 | `npm run check`, with preferences for a situation                | Passed: 49 contract, 559 API and 58 web tests                           |
-| 2026-12-27 | Its steps without the format check, in a copy on `main` with #35 | Passed: 147 contract, 853 API and 70 web tests, 1 skipped outside Linux |
-| 2026-12-28 | Evaluation of the agent, live, all 44, with every correction     | 44 of 44 passed, 59 requests                                            |
-| 2026-12-28 | Live check of memory, all 13 scenarios, with every correction    | 13 of 13 passed, 22 requests                                            |
-| 2026-12-28 | The same steps in a copy on `main` with #38                      | Passed: 147 contract, 865 API and 76 web tests, 1 skipped outside Linux |
-| 2026-12-28 | `npm run check`, with sizes, denials and limits                  | Passed: 147 contract, 1055 API, 76 web tests, 1 skipped outside Linux   |
-| 2026-12-28 | Its steps in a copy on `main` at `e00c55a`                       | Passed: 159 contract, 1214 API, 87 web tests, 1 skipped outside Linux   |
-
-`npm run test:e2e` matters since the app on `main` uses this agent. In the copy with `main`, 94 of 102 browser tests passed. The
-other 8 were four tests of `memory.spec.ts`, each run in two ways, whose scripted model still made calls in the old format. With
-those calls updated and the expectations unchanged, all 104 browser tests passed on 2026-12-28, on `main` with #38. This update came with the merge of `main`, because the file was only there.
 ## MS-D02-07 — Questions about any table
 
 An engine for data of any kind, and an agent that asks it: `apps/api/src/modules/datasets`. No route calls them yet. They know no
@@ -695,6 +657,7 @@ storage or page. No provider was asked, and no person has judged the wording in 
 | Joined in a copy with `main` at `4f88761`, #47 to #49, #57, #60 and #68 | Types of the API and 1,721 API tests passed, 1 skipped                                                              |
 | There, 212 answers for 14 tables here and the five examples of #48      | All fit the contract of #47 and the proposed one, and the default display is the one that #49 chooses               |
 | There, a file as large as #48 accepts, 5,000 records with 50 columns    | About 0.6 s for `discover`, during which the server does nothing else. So the result should be kept for the version |
+
 ## MS-D02-08 — Spoken answers about tables
 
 Step 1 is done: `apps/api/src/modules/speech` words a calculated answer in English and Egyptian Arabic, without a model or a provider. Nothing
@@ -726,6 +689,23 @@ Next: a review of the Arabic by a native speaker, a decision about the ID of an 
 | 2026-12-27 | Live check of memory, 4 scenarios                                          | 3 of 4 passed                                                                                                                                       |
 | 2026-12-27 | `npm run check`, with conditions                                           | Passed: 49 contract, 360 API and 58 web tests                                                                                                       |
 | 2026-12-27 | Live check of memory, all 13 scenarios                                     | 13 of 13 passed, but see the defect it missed, above                                                                                                |
+| 2026-12-27 | Live check of memory, 5 scenarios                                          | 5 of 5 passed                                                                                                                                       |
+| 2026-12-27 | `npm run check`, MS-D02-06                                                 | Passed: 49 contract, 397 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Evaluation of the agent, live, all 34                                      | 32 of 34 passed                                                                                                                                     |
+| 2026-12-27 | `npm run check`, after its corrections                                     | Passed: 49 contract, 472 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Evaluation of the agent, live, all 44                                      | 40 of 44 passed                                                                                                                                     |
+| 2026-12-27 | The steps of `npm run check`, with changes to views                        | Passed: 49 contract, 513 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Evaluation of the agent, live, all 44 again                                | 43 of 44 passed                                                                                                                                     |
+| 2026-12-27 | Live check of memory, all 13 scenarios again                               | 12 of 13 passed                                                                                                                                     |
+| 2026-12-27 | The steps of `npm run check`, with orders to remember                      | Passed: 49 contract, 550 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Evaluation of the agent, live, all 44, last                                | 43 of 44 passed                                                                                                                                     |
+| 2026-12-27 | `npm run check`, with preferences for a situation                          | Passed: 49 contract, 559 API and 58 web tests                                                                                                       |
+| 2026-12-27 | Its steps without the format check, in a copy on `main` with #35           | Passed: 147 contract, 853 API and 70 web tests, 1 skipped outside Linux                                                                             |
+| 2026-12-28 | Evaluation of the agent, live, all 44, with every correction               | 44 of 44 passed, 59 requests                                                                                                                        |
+| 2026-12-28 | Live check of memory, all 13 scenarios, with every correction              | 13 of 13 passed, 22 requests                                                                                                                        |
+| 2026-12-28 | The same steps in a copy on `main` with #38                                | Passed: 147 contract, 865 API and 76 web tests, 1 skipped outside Linux                                                                             |
+| 2026-12-28 | `npm run check`, with sizes, denials and limits                            | Passed: 147 contract, 1055 API, 76 web tests, 1 skipped outside Linux                                                                               |
+| 2026-12-28 | Its steps in a copy on `main` at `e00c55a`                                 | Passed: 159 contract, 1214 API, 87 web tests, 1 skipped outside Linux                                                                               |
 | 2026-12-28 | 19 rules of spoken answers broken on purpose                               | Each made a test fail. One did only after a test was added                                                                                          |
 | 2026-12-28 | `npm run check`, MS-D02-08 step 1                                          | Passed: 180 contract, 761 API and 76 web tests, 1 skipped outside Linux                                                                             |
 | 2026-12-28 | 935 results of the tests of the engine in #57, each said in both languages | 934 fit the contract of #47 at `a004ce9`. Their 3,736 texts have no hidden value, withheld group, or number, unit or currency that the answer lacks |
@@ -734,51 +714,23 @@ Next: a review of the Arabic by a native speaker, a decision about the ID of an 
 | 2026-12-28 | After the fixes: the same 935 results                                      | No finding, and every text is the same as before                                                                                                    |
 | 2026-12-28 | After the fixes: `npm run check`                                           | Passed: 180 contract, 768 API and 76 web tests, 1 skipped. The first run failed in a sign-in test, by the chance that #51 removes on `main`         |
 | 2026-12-28 | After the fixes: `npm run check` on #47 at `5a986e0`, in a copy            | Passed: 251 contract, 888 API and 87 web tests, 1 skipped                                                                                           |
-
-`npm run test:e2e` was not run: nothing in the app calls this code.
-
-**Next:** agreement of API and Web on the proposed contract, then routes, storage and pages.
-
-## Verification evidence
-
-| Date       | Check                                                   | Result                                                                                      |
-| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 2026-12-27 | `npm run check`                                         | Passed: 49 contract, 40 API and 52 web tests                                                |
-| 2026-12-27 | The same, with `main` and PR #13                        | Passed: 94 contract, 40 API and 52 web tests                                                |
-| 2026-12-27 | 40,000 random cases, seed 7, one-off                    | No lost cookies, unsafe alternatives or shortened exceptions                                |
-| 2026-12-27 | `npm run check`, MS-D02-04                              | Passed: 49 contract, 189 API and 52 web tests                                               |
-| 2026-12-27 | Live check, first run                                   | 6 of 9 passed                                                                               |
-| 2026-12-27 | Live check, second run                                  | 7 of 9 passed, 2 failures of the provider                                                   |
-| 2026-12-27 | `npm run check`, with retries                           | Passed: 49 contract, 218 API and 52 web tests                                               |
-| 2026-12-27 | Live check, third run                                   | 9 of 9 passed                                                                               |
-| 2026-12-27 | `npm run check`, with `main` merged                     | Passed in a copy: 49 contract, 218 API and 58 web tests                                     |
-| 2026-12-27 | `npm run check`, MS-D02-05                              | Passed: 49 contract, 276 API and 58 web tests                                               |
-| 2026-12-27 | The same, with the check of memory                      | Passed: 49 contract, 291 API and 58 web tests                                               |
-| 2026-12-27 | Live check of memory, first run                         | 8 of 12 passed, no failure of the provider                                                  |
-| 2026-12-27 | `npm run check`, after its corrections                  | Passed: 49 contract, 329 API and 58 web tests                                               |
-| 2026-12-27 | Live check of memory, 4 scenarios                       | 3 of 4 passed                                                                               |
-| 2026-12-27 | `npm run check`, with conditions                        | Passed: 49 contract, 360 API and 58 web tests                                               |
-| 2026-12-27 | Live check of memory, all 13 scenarios                  | 13 of 13 passed, but see the defect it missed, above                                        |
-| 2026-12-28 | `npm run check`, MS-D02-07 step 1                       | Passed: 147 contract, 797 API and 76 web tests, 1 skipped outside Linux                     |
-| 2026-12-28 | Ten rules of the engine broken on purpose               | Each made a test fail. Rounding did only after a test was added                             |
-| 2026-12-28 | Live check of tables, first two requests                | Both refused by the provider: too many limits in the declaration. Corrected                 |
-| 2026-12-28 | Live check of tables, 31 scenarios                      | 9 passed, 1 stopped by the daily quota, 21 not run                                          |
-| 2026-12-28 | Nine rules of the agent broken on purpose               | Each made a test fail                                                                       |
-| 2026-12-28 | Ten rules about privacy broken on purpose               | Each made a test fail. One did only after a test was corrected                              |
-| 2026-12-28 | Live check of tables, all 34 scenarios                  | 28 passed, 6 wrong answers, no failure of the provider                                      |
-| 2026-12-28 | Live check of tables, 14 after corrections              | 14 passed                                                                                   |
-| 2026-12-28 | Live check of the two tables kept back, once            | 15 of 15 passed                                                                             |
-| 2026-12-28 | Six new rules of the agent and engine broken on purpose | Each made a test fail                                                                       |
-| 2026-12-28 | `npm run check`, MS-D02-07 with the agent               | Passed: 147 contract, 915 API and 76 web tests, 1 skipped outside Linux                     |
-| 2026-12-28 | The same, merged with `main` at `d112e3f`               | Passed in a copy: 147 contract, 947 API and 76 web tests                                    |
-| 2026-12-28 | Results of the engine tests against the contract of #47 | 973 of 974 fit. The other has the unit "1/EGP". "$" was tried apart and does not fit either |
-| 2026-12-28 | Answers of the live runs against the same contract      | All 43 fit                                                                                  |
-| 2026-12-28 | The two units above corrected, engine and agent tests   | 260 passed. 12 of the new ones failed before the corrections                                |
-| 2026-12-28 | Results of these tests against #47 at `5a986e0`         | All 1,001 fit, and so do 49,188 results of a sweep over columns of money                    |
-| 2026-12-28 | With `main` at `e00c55a`, #47, #48 and #49, connected   | Passed in a copy: 251 contract, 1,165 API and 102 web tests, 1 skipped                      |
-
-`npm run test:e2e` was not run on this branch, because nothing in the app calls this code. In the last copy above, all 194 browser tests passed
-in two runs with Chromium build 1223, because the build that Playwright expects was not installed.
+| 2026-12-28 | `npm run check`, MS-D02-07 step 1                                          | Passed: 147 contract, 797 API and 76 web tests, 1 skipped outside Linux                                                                             |
+| 2026-12-28 | Ten rules of the engine broken on purpose                                  | Each made a test fail. Rounding did only after a test was added                                                                                     |
+| 2026-12-28 | Live check of tables, first two requests                                   | Both refused by the provider: too many limits in the declaration. Corrected                                                                         |
+| 2026-12-28 | Live check of tables, 31 scenarios                                         | 9 passed, 1 stopped by the daily quota, 21 not run                                                                                                  |
+| 2026-12-28 | Nine rules of the agent broken on purpose                                  | Each made a test fail                                                                                                                               |
+| 2026-12-28 | Ten rules about privacy broken on purpose                                  | Each made a test fail. One did only after a test was corrected                                                                                      |
+| 2026-12-28 | Live check of tables, all 34 scenarios                                     | 28 passed, 6 wrong answers, no failure of the provider                                                                                              |
+| 2026-12-28 | Live check of tables, 14 after corrections                                 | 14 passed                                                                                                                                           |
+| 2026-12-28 | Live check of the two tables kept back, once                               | 15 of 15 passed                                                                                                                                     |
+| 2026-12-28 | Six new rules of the agent and engine broken on purpose                    | Each made a test fail                                                                                                                               |
+| 2026-12-28 | `npm run check`, MS-D02-07 with the agent                                  | Passed: 147 contract, 915 API and 76 web tests, 1 skipped outside Linux                                                                             |
+| 2026-12-28 | The same, merged with `main` at `d112e3f`                                  | Passed in a copy: 147 contract, 947 API and 76 web tests                                                                                            |
+| 2026-12-28 | Results of the engine tests against the contract of #47                    | 973 of 974 fit. The other has the unit "1/EGP". "$" was tried apart and does not fit either                                                         |
+| 2026-12-28 | Answers of the live runs against the same contract                         | All 43 fit                                                                                                                                          |
+| 2026-12-28 | The two units above corrected, engine and agent tests                      | 260 passed. 12 of the new ones failed before the corrections                                                                                        |
+| 2026-12-28 | Results of these tests against #47 at `5a986e0`                            | All 1,001 fit, and so do 49,188 results of a sweep over columns of money                                                                            |
+| 2026-12-28 | With `main` at `e00c55a`, #47, #48 and #49, connected                      | Passed in a copy: 251 contract, 1,165 API and 102 web tests, 1 skipped                                                                              |
 
 ## Decisions
 
