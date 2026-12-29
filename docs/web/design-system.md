@@ -96,7 +96,8 @@ A change to shared records is also named for everyone who has them open (`NewlyB
 
 ## Public pages
 
-The landing page (`app/landing-page.tsx`, `features/landing`) uses the same tokens and components and is louder.
+The first page (`/`, `app/welcome-page.tsx`) is about a person's own data. The story of the bakery (`/bakery`, `app/bakery-page.tsx`) is one example.
+Both use `features/landing`, and the same tokens and components, and are louder.
 
 - **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
   look: the shared records and the view in use. It is never a background texture.

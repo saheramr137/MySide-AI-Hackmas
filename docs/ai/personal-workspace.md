@@ -3,8 +3,8 @@
 For the API and Web areas. MySide is for one person first: somebody brings a table from any kind of work, sees what is in it, asks about it, and keeps the views
 that help. A team is an option, not a condition. The bakery is one example of many.
 
-The rules exist in `apps/api/src/modules/datasets`, on top of the engine of PR #57. **Nothing calls them yet:** there is no route, storage or page, and
-nothing here changes a contract. Everything under [Needed from others](#needed-from-others) is a proposal.
+The rules exist in `apps/api/src/modules/datasets`, on top of the engine of PR #57. The routes and pages that use
+them are in [datasets](../api/datasets.md). [Needed from others](#needed-from-others) is what was proposed before they existed.
 
 | File            | What it does                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
