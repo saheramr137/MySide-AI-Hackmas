@@ -17,7 +17,7 @@ const CONTACTS =
   /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+|(?<![\p{N}.,])(?:\+|00|٠٠|[0٠])\p{Nd}(?:[ ()-]{0,2}\p{Nd}){7,14}(?![\p{N}])|(?<![\p{N}.,])\p{Nd}{10,}(?![\p{N}.,]\p{N}|\p{N})/gu;
 
 /** A second look at public values, in case the classification is wrong. */
-const isContact = (value: string) => value.search(CONTACTS) !== -1;
+export const isContact = (value: string) => value.search(CONTACTS) !== -1;
 
 /** A field in few words. How many records or missing values there are is not needed to choose a plan. */
 export function fieldForModel(field: FieldProfile, fieldClass: FieldClass) {

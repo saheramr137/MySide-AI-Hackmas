@@ -70,3 +70,12 @@ Depends on: nothing for the engine. The model, route and page need the steps nam
 - Nobody, including the model, gets a field or record that a policy does not allow, also not through totals or errors.
 - Every answer comes with its evidence, and what cannot be calculated reliably is said instead of guessed.
 - A model is judged on tables that were not used while building: `apps/api/tests/datasets/reserved.ts`.
+
+## MS-D02-09 — A personal workspace for any table
+
+Depends on: MS-D02-07. Routes, storage and pages need the agreement named in [personal workspace](personal-workspace.md).
+
+- A table that nobody has prepared gets suggested questions and a first overview, without a model and without a guess about what its names mean.
+- Nothing is offered that the person may not have, that the engine refuses, or that would mislead.
+- An answer can be kept as a view of one person. Opening it decides access again, uses the data of today, and never calculates with a column that means something else now.
+- A new kind of work needs no new code.

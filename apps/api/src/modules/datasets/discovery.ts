@@ -1,0 +1,243 @@
+import { createHash } from "node:crypto";
+import { DatasetError } from "./dataset.js";
+import { displaysFor, type Display } from "./display.js";
+import { examine, type Access } from "./engine.js";
+import { isNameable, phrase, type Phrase, type Subject } from "./phrasing.js";
+import { PlanSchema, type Plan } from "./plan.js";
+import type { DatasetProfile, DateBucket, FieldProfile } from "./profile.js";
+import type { Ambiguity } from "./read.js";
+import type { Comparison, Figure, Result } from "./result.js";
+
+/*
+ * What is worth asking about a table that nobody has prepared, and a first look at it. No model takes part. It follows
+ * from what the columns can do for this person, never from what their names seem to mean, and the engine has
+ * answered everything before it is offered.
+ */
+
+/** Everything in it is for this person only. `result` holds real values, so it never goes to a model. */
+export interface Insight {
+  /** The same for the same plan on the same version. A browser needs to send nothing else. */
+  id: string;
+  question: Phrase;
+  title: Phrase;
+  plan: Plan;
+  result: Result;
+  displays: readonly [Display, ...Display[]];
+}
+
+export interface Discovery {
+  questions: readonly Insight[];
+  /** Null if nothing can be said safely. The same insight has the same ID in both lists. */
+  overview: readonly Insight[] | null;
+  /** Columns that are left out until somebody confirms how they are read. Only those that this person can read. */
+  toConfirm: readonly { field: string; kind: Ambiguity["kind"]; options: readonly string[] }[];
+}
+
+const LIMITS = { questions: 6, cards: 6, records: 3, categories: 12, columns: 5, top: 10 } as const;
+
+type Candidate = { subject: Subject; plan: object; isForOverview?: boolean };
+
+export function discover(access: Access): Discovery {
+  const { profile, run } = examine(access);
+  if (profile.rowCount < LIMITS.records) {
+    return { questions: [], overview: null, toConfirm: [] };
+  }
+  const confirmed = access.dataset.interpretations ?? {};
+  const insights = candidates(profile, (name) => Object.hasOwn(confirmed, name)).flatMap(
+    ({ subject, plan: draft, isForOverview = false }) => {
+      const plan = PlanSchema.parse({ dataset: profile.dataset, ...draft });
+      const result = answerOf(run, plan);
+      if (!result) return [];
+      const insight: Insight = {
+        id: createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 16),
+        ...phrase(subject),
+        plan,
+        result,
+        displays: displaysFor(plan, result),
+      };
+      return [{ insight, subject, isForOverview }];
+    },
+  );
+  const isCount = ({ about, by, every }: Subject) => about === "records" && !by && !every;
+  const cards = insights.filter(
+    ({ isForOverview, subject, insight }) =>
+      isForOverview &&
+      // Days with gaps, or without a date, are no picture of how something went.
+      (!subject.every || insight.displays[0] === "line"),
+  );
+  return {
+    questions: insights
+      .filter(({ subject }) => !isCount(subject))
+      .slice(0, LIMITS.questions)
+      .map(({ insight }) => insight),
+    // The number of records alone is no overview.
+    overview: cards.some(({ subject }) => !isCount(subject))
+      ? [
+          ...cards.filter(({ insight }) => insight.displays[0] === "kpi"),
+          ...cards.filter(({ insight }) => insight.displays[0] !== "kpi"),
+        ]
+          .slice(0, LIMITS.cards)
+          .map(({ insight }) => insight)
+      : null,
+    toConfirm: profile.fields.flatMap(({ name, ambiguities }) =>
+      ambiguities.filter(isOpen).map(({ kind, options }) => ({ field: name, kind, options })),
+    ),
+  };
+}
+
+/** Also what the engine assumes with a warning: a wrong decimal mark makes a total a thousand times too high. */
+const isOpen = ({ kind }: Ambiguity) => kind !== "time_of_day";
+
+/** Null if the answer would say nothing, for example because every total is withheld. */
+function answerOf(run: (plan: unknown) => Result, plan: Plan): Result | null {
+  let result;
+  try {
+    result = run(plan);
+  } catch (error) {
+    if (error instanceof DatasetError) return null;
+    throw error;
+  }
+  if (result.kind === "records") return result.total > 0 ? result : null;
+  const isKnown = (figure: Figure | Comparison) =>
+    "value" in figure && (figure.value !== null || figure.byCurrency !== undefined);
+  const known = result.groups.filter(({ figures }) => Object.values(figures).some(isKnown));
+  const isDivided = plan.kind === "summary" && plan.groupBy.length > 0;
+  return known.length >= (isDivided ? 2 : 1) ? result : null;
+}
+
+/** The most telling first. Each is something that `checkPlan` allows, and what it refuses anyway is dropped. */
+function candidates(
+  { rowCount, fields }: DatasetProfile,
+  isConfirmed: (name: string) => boolean,
+): Candidate[] {
+  const named = fields.filter(({ name }) => isNameable(name));
+  const readable = named.filter(
+    ({ totalsOnly, ambiguities, present = 0 }) =>
+      !totalsOnly && present * 2 >= rowCount && !ambiguities.some(isOpen),
+  );
+  const measures = (field: FieldProfile, op: "sum" | "avg" | "min") =>
+    field.can.measure.includes(op);
+
+  // Only money says by its unit that it can be added. Whether 3 rooms and 2 rooms are 5 is for the person to say.
+  const money = readable.filter((field) => field.type === "money" && measures(field, "sum"));
+  const oneCurrency = money.find(({ currencies = [] }) => currencies.length === 1);
+  // Other numbers can be ratings, codes or places on a map, so that an average waits for somebody to confirm them.
+  const numbers = readable.filter(
+    ({ name, type, can }) => type === "number" && can.measure.includes("avg") && isConfirmed(name),
+  );
+  const ordered = readable.filter(
+    (field) => (field.type === "number" || field.type === "percent") && measures(field, "min"),
+  );
+  // Nothing is said about how a column with totals only was read, so it has to be confirmed too.
+  const totals = named.filter(
+    (field) => field.totalsOnly && isConfirmed(field.name) && measures(field, "avg"),
+  );
+  const categories = readable.filter(
+    ({ type, can, values = [] }) =>
+      can.group &&
+      (type === "boolean" ||
+        (type === "category" && values.length >= 2 && values.length <= LIMITS.categories)),
+  );
+  const date = readable.find(({ type, can, range }) => type === "date" && can.group && range);
+  const every = date?.range && { field: date.name, bucket: bucketFor(date.range) };
+  const incomplete = named
+    .filter(({ present = 0, missing = 0 }) => present > 0 && missing > 0)
+    .sort((one, other) => (other.missing ?? 0) - (one.missing ?? 0))[0];
+
+  const sum = (field: string) => ({ as: "total", op: "sum", field });
+  const average = (field: string) => ({ as: "average", op: "avg", field });
+  const count = { as: "records", op: "count" };
+  const summary = (measure: object | object[], groupBy: object[] = [], more: object = {}) => ({
+    kind: "summary",
+    measures: [measure].flat(),
+    groupBy,
+    ...more,
+  });
+  const highestFirst = (measure: string) => ({ sort: [{ measure, direction: "desc" }] });
+  /** Every period, so that a line has no hidden end. */
+  const whole = { limit: 200 };
+
+  const found: Candidate[] = [];
+  const add = (subject: Subject, plan: object, isForOverview = false) =>
+    found.push({ subject, plan, isForOverview });
+
+  const [category, second] = categories;
+  if (category && oneCurrency) {
+    const { name } = oneCurrency;
+    add(
+      { about: "total", field: name, by: category.name },
+      summary(sum(name), [{ field: category.name }], highestFirst("total")),
+      true,
+    );
+  }
+  if (every) {
+    const [subject, measure] = oneCurrency
+      ? [{ about: "total" as const, field: oneCurrency.name }, sum(oneCurrency.name)]
+      : [{ about: "records" as const }, count];
+    add({ ...subject, every }, summary(measure, [every], whole), true);
+  }
+  for (const { name } of money.slice(0, 2))
+    add({ about: "total", field: name }, summary(sum(name)), true);
+  for (const { name, totalsOnly } of totals.slice(0, 1)) {
+    const by = totalsOnly?.by;
+    if (by && isNameable(by)) {
+      add({ about: "average", field: name, by }, summary(average(name), [{ field: by }]), true);
+    } else {
+      add({ about: "average", field: name }, summary(average(name)), true);
+    }
+  }
+  for (const { name } of numbers.slice(0, 1)) {
+    if (category) {
+      add(
+        { about: "average", field: name, by: category.name },
+        summary(average(name), [{ field: category.name }], highestFirst("average")),
+        !oneCurrency,
+      );
+    }
+    add({ about: "average", field: name }, summary(average(name)), true);
+  }
+  for (const { name } of [category, second].filter((one) => one !== undefined)) {
+    add(
+      { about: "records", by: name },
+      summary(count, [{ field: name }], highestFirst("records")),
+      !oneCurrency || name !== category?.name,
+    );
+  }
+  for (const { name } of ordered.slice(0, 1)) {
+    const ends = (["min", "max"] as const).map((op) => ({
+      as: op === "min" ? "lowest" : "highest",
+      op,
+      field: name,
+    }));
+    add({ about: "range", field: name }, summary(ends));
+  }
+  if (oneCurrency) {
+    const { name } = oneCurrency;
+    const others = fields.filter((field) => field.can.list && field.name !== name);
+    add(
+      { about: "top", field: name },
+      {
+        kind: "records",
+        select: [name, ...others.map((field) => field.name)].slice(0, LIMITS.columns),
+        sort: [{ field: name, direction: "desc" }],
+        limit: LIMITS.top,
+      },
+    );
+  }
+  if (incomplete) {
+    const { name } = incomplete;
+    add(
+      { about: "missing", field: name },
+      summary(count, [], { where: [{ field: name, op: "is_missing" }] }),
+    );
+  }
+  // Somebody who may use nothing but totals is not told of how many records they are.
+  if (fields.some(({ totalsOnly }) => !totalsOnly)) add({ about: "records" }, summary(count), true);
+  return found;
+}
+
+/** So that there are some points, but not hundreds. */
+function bucketFor({ from, to }: { from: string; to: string }): DateBucket {
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  return days <= 62 ? "day" : days <= 3 * 366 ? "month" : days <= 10 * 366 ? "quarter" : "year";
+}

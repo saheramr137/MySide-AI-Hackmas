@@ -682,6 +682,24 @@ Egyptian Arabic and Arabizi. Expected answers were calculated by hand before the
    `{ type: "money", currency: "USD" }`. Until then the agent asks, and the person's reply counts for that one answer.
 4. **After the connection:** the same questions through the API and the browser.
 
+## MS-D02-09 — Personal workspace
+
+On `feature/ms-d02-09-personal-workspace`, on top of PR #57 at `de0aada`: suggested questions, a first overview and views that a person keeps, for any table and
+without a model. The rules, the proposed contract and what API and Web need are in [personal workspace](personal-workspace.md). **Nothing calls it:** there is no route,
+storage or page. No provider was asked, and no person has judged the wording in either language.
+
+| Check, 2026-12-29                                                       | Result                                                                                                              |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                                         | Passed: 147 contract, 1,013 API and 76 web tests, 1 skipped outside Linux                                           |
+| 34 rules broken on purpose                                              | Each made a test fail. Eight did only after tests were added                                                        |
+| Joined in a copy with `main` at `4f88761`, #47 to #49, #57, #60 and #68 | Types of the API and 1,721 API tests passed, 1 skipped                                                              |
+| There, 212 answers for 14 tables here and the five examples of #48      | All fit the contract of #47 and the proposed one, and the default display is the one that #49 chooses               |
+| There, a file as large as #48 accepts, 5,000 records with 50 columns    | About 0.6 s for `discover`, during which the server does nothing else. So the result should be kept for the version |
+
+`npm run test:e2e` was not run: nothing in the app calls this code.
+
+**Next:** agreement of API and Web on the proposed contract, then routes, storage and pages.
+
 ## Verification evidence
 
 | Date       | Check                                                   | Result                                                                                      |

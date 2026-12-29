@@ -37,6 +37,10 @@ export const policyFor = (
   ...more,
 });
 
+/** Every column except one. */
+export const allBut = ({ columns }: Dataset, hidden: string): Record<string, FieldAccess> =>
+  Object.fromEntries(columns.filter((name) => name !== hidden).map((name) => [name, "read"]));
+
 /** Ana may read everything. `fieldClasses` says what the model may be told about it. */
 export const open = (dataset: Dataset, fieldClasses?: Policy["fieldClasses"]): Access => ({
   dataset,
