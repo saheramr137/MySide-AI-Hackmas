@@ -48,6 +48,22 @@ once. Times in ms on one PC, before and after, in two rounds with a median of 5 
 Not measured: anything on the Sprite. **For the web area:** if the limit ends while the page waits, the overview appears, but the kinds of the columns stay "Not analyzed yet" until
 somebody opens the page again or comes back to it. The page could read the dataset again once the overview is there. It also does not say how long to wait, although `Retry-After` is sent.
 
+**What the log says about an error,** on the same branch, 2026-12-29. The shared error handler, a failed sign-in, a rollback that fails and a demonstration that cannot be deleted
+logged the whole error, and Express did when an answer had already begun. Such an error can quote a record, a column or a path. Now each logs a fixed sentence with the kind of
+error from a list (`errorKind`), and the handler also the route as it is in the code: `Unexpected error: SyntaxError in GET /datasets/:id/discovery`. Answers, redirects and limits
+are the same. An error that fails when it is looked at gets the same safe answer and line, and nothing in it is converted.
+
+| Check                                    | Result                                                                                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `error-logging.test.ts`, 22 tests        | 20 failed before: made-up private values or a stack were in the log. The other two are about expected errors, which stay the same |
+| 54 more, with 18 such errors in 3 places | 44 failed before: a second error was logged whole, the answer was a page instead of JSON, or a number was converted               |
+| 32 of these safeguards broken on purpose | All made a test fail                                                                                                              |
+| `npm run check`                          | Passed: 255 contract, 1,853 API and 104 web tests, 1 skipped outside Linux                                                        |
+| `npm run test:e2e`                       | 236 passed, in both ways of serving, before the 54 cases and their fix                                                            |
+
+`authkit.test.ts` asked for the raw message in the log, so that line now asks for the safe one. **Not covered:** an error that ends the server is printed whole by Node.js, and the
+scripts in `deploy` print messages.
+
 ## State of each integration
 
 | Integration            | State                                                                                |

@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { errorKind } from "./error-kind.js";
 import { prepareSchema, SCHEMA_VERSION, schemaVersion } from "./schema.js";
 
 export type Database = DatabaseSync;
@@ -82,6 +83,6 @@ function rollBack(db: Database): void {
     // After some errors, such as a full disk, SQLite has already done it.
     if (db.isTransaction) db.exec("ROLLBACK");
   } catch (error) {
-    console.error("Rolling back failed as well:", error);
+    console.error(`Rolling back failed as well: ${errorKind(error)}`);
   }
 }

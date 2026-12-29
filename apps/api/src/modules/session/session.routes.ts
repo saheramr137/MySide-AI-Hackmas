@@ -2,7 +2,8 @@ import { DemoSignInRequestSchema, MeResponseSchema, SignInOptionsSchema } from "
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import type { Database } from "../../infrastructure/database.js";
-import { HttpError } from "../../middleware/errors.js";
+import { errorKind } from "../../infrastructure/error-kind.js";
+import { HttpError, isHttpError } from "../../middleware/errors.js";
 import { cookieNames, personOf, readCookie, requireSession } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import type { IdentityProvider } from "./identity-provider.js";
@@ -26,9 +27,9 @@ const AFTER_SIGN_IN = "/data";
 
 /** The browser is on a page of its own here, so a failure also leads back to the app, which explains it. */
 function afterFailure(error: unknown): string {
-  if (!(error instanceof HttpError)) console.error(error);
+  if (!isHttpError(error)) console.error(`Signing in failed: ${errorKind(error)}`);
   // Trying again helps with everything except an account that has no access.
-  const isDenied = error instanceof HttpError && error.code === "FORBIDDEN";
+  const isDenied = isHttpError(error) && error.code === "FORBIDDEN";
   return `${AFTER_SIGN_IN}?signin=${isDenied ? "denied" : "failed"}`;
 }
 

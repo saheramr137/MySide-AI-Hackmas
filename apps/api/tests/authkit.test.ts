@@ -420,7 +420,7 @@ test("a failure of our own while signing in is logged and leads back to the app 
   expect(res).toMatchObject(FAILED);
   expect(person.cookies.size).toBe(0);
   expect(JSON.stringify(res)).not.toContain("broken");
-  expect(inspect(log.mock.calls)).toContain("broken storage");
+  expect(log.mock.calls).toEqual([["Signing in failed: SQLite constraint"]]);
 });
 
 describe("requests from other sites", () => {

@@ -125,7 +125,8 @@ in the web app.
   it, so a missing translation fails type checking. Use `useI18n` for text, numbers and times, logical
   classes (`ps-`, `end-`) for layout, and `<bdi>` around text that comes from data.
 - **Errors:** throw `new HttpError(code, message)` in the API. The status follows from the code, which
-  comes from `ERROR_STATUS` in contracts. Anything else becomes a generic 500 and is logged.
+  comes from `ERROR_STATUS` in contracts. Anything else becomes a generic 500, and its kind and route are logged.
+  Never log an error itself, or its message: it can quote records or hold tokens. Use `errorKind`.
 - **Configuration:** the API validates environment variables at startup in `config/env.ts`. Add each
   new variable there and to `.env.example`. The browser receives no configuration or secrets.
 - **Providers:** each sits behind one small adapter in `apps/api/src/integrations`. Install an SDK
