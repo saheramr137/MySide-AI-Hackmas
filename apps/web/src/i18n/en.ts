@@ -15,13 +15,13 @@ export const en = {
   session: {
     title: "Choose an account",
     intro:
-      "Everyone works on the same orders. Each account has its own view and permissions. These demo accounts need no password.",
+      "Each account has data and views of its own. The orders and tasks of the example bakery are shared. These demo accounts need no password.",
     loading: "Loading accounts…",
     accounts: "Demo accounts",
     roles: { owner: "Owner", baker: "Baker" },
     duties: {
-      owner: "Follows customer orders and pickup times",
-      baker: "Plans trays and records what is baked",
+      owner: "Can import data, and follows the example bakery's orders",
+      baker: "Sees examples and what is shared, and plans the example bakery's trays",
     },
     failed: "Signing in didn't work. Try again.",
     unavailable: "Sign-in isn't connected on this server.",
@@ -31,8 +31,7 @@ export const en = {
     home: "MySide home",
     signIn: {
       title: "Sign in to MySide",
-      intro:
-        "Everyone works on the same records. Your account decides what you can do, and your view is yours alone.",
+      intro: "Your data and your views are yours alone, unless you share them.",
       action: "Continue to sign in",
       failed: "Signing in didn't work.",
       failedHelp: "Nothing was changed. You can try again.",
@@ -44,7 +43,7 @@ export const en = {
     label: "About this demo",
     badge: "Demo",
     about: (time: string) =>
-      `These orders are made up and only yours. No account is involved, and everything here is deleted at ${time}.`,
+      `Everything here is made up and only yours. No account is involved, and everything here is deleted at ${time}.`,
     seeAs: "See the workspace as",
     beside: {
       owner: "Open the owner's screen in a new tab",
@@ -53,7 +52,7 @@ export const en = {
     start: "Try the live demo",
     starting: "Preparing your workspace…",
     startHint:
-      "No account needed. You get a bakery of your own with made-up orders, and can be its owner and its baker.",
+      "No account needed. You get a workspace of your own with made-up data, which you can also see as a second person.",
     busy: "Many people are trying MySide right now. Try again in a while.",
     failed: "The demo didn't start. Try again.",
     over: "The demo has ended.",
@@ -102,6 +101,69 @@ export const en = {
       protectedHelp:
         "The reset is off while there are orders from outside MySide. It would delete them and what is already baked.",
     },
+  },
+  welcome: {
+    title: "Your data. Your answers.",
+    yours: "Your data.",
+    answers: "Your answers.",
+    intro:
+      "Bring a table from anything you do: expenses, clients, projects, listings. MySide shows what is in it, answers your questions, and keeps the views that help.",
+    examples: {
+      label: "Choose an example",
+      caption:
+        "Made-up data, shown in the product's own charts. You can open the same examples in the workspace.",
+      kinds: {
+        expenses: {
+          name: "Expenses",
+          question: "Where does my money go?",
+          measure: "Amount by category",
+        },
+        projects: {
+          name: "Clients",
+          question: "Which clients bring in the most?",
+          measure: "Fee by client",
+        },
+        campaigns: {
+          name: "Campaigns",
+          question: "What did we spend each month?",
+          measure: "Spend by month",
+        },
+      },
+    },
+    steps: {
+      title: "From a file to an answer you can use again.",
+      bring: {
+        title: "Bring a file",
+        text: "Import a CSV. You decide which columns to keep and how to read them, before anything is saved.",
+      },
+      look: {
+        title: "See what matters",
+        text: "MySide finds totals, trends and groups worth a look, from the columns alone.",
+      },
+      ask: {
+        title: "Ask in your words",
+        text: "Type or speak, in English or Arabic. Every answer shows how it was calculated.",
+      },
+      keep: {
+        title: "Keep your views",
+        text: "Save an answer the way you like to see it. It is calculated again each time you open it.",
+      },
+    },
+    trust: {
+      title: "It's yours, and it's exact.",
+      points: [
+        "What you import is only for you, unless you choose to share it.",
+        "The numbers are calculated by MySide. The AI only works out what you are asking.",
+        "If a currency or a date can mean two things, MySide asks you instead of guessing.",
+      ],
+    },
+    team: {
+      title: "On your own, or with others.",
+      text: "You need no team to use MySide. If you have one, everybody can share the same records and still see them in their own way.",
+      example: "See how a bakery works like this",
+    },
+    status:
+      "MySide is an early prototype. Use made-up data only. On a server without an AI model, you can't type or speak questions, and everything else still works.",
   },
   landing: {
     title: "Same data. Different worlds.",

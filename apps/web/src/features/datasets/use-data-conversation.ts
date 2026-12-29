@@ -3,6 +3,7 @@ import { ApiError, apiPost, hasCode } from "@/lib/api-client";
 import {
   DatasetQueryResponseSchema,
   type DatasetAnswer,
+  type DatasetDisplay,
   type DatasetQueryRequest,
   type DatasetQueryResponse,
 } from "@myside/contracts";
@@ -17,7 +18,9 @@ export type Problem =
   | { kind: "ended" }
   | { kind: "unexpected" };
 
-type Ask = { text: string } | { questionId: string; choiceId: string };
+type Ask = { text: string } | { suggestionId: string } | { questionId: string; choiceId: string };
+/** Everything but a choice, which belongs to an earlier question. */
+export const isWholeQuestion = (ask: Ask) => !("choiceId" in ask);
 
 export interface DataTurn {
   id: number;
@@ -62,9 +65,9 @@ export function useDataConversation(datasetId: string) {
     active.current = controller;
     const known = conversationId.current;
     const request: DatasetQueryRequest =
-      "text" in ask
-        ? { datasetId, text: ask.text, ...(known && { conversationId: known }) }
-        : { conversationId: known ?? "", ...ask };
+      "choiceId" in ask
+        ? { conversationId: known ?? "", ...ask }
+        : { datasetId, ...ask, ...(known && { conversationId: known }) };
     try {
       const response = await apiPost(
         "/api/datasets/query",
@@ -104,6 +107,10 @@ export function useDataConversation(datasetId: string) {
       setDraft("");
       add(text, { text });
     },
+    /** Runs a question that the server has suggested. Only its ID is sent. */
+    suggest: ({ id, text }: { id: string; text: string }) => {
+      if (!isThinking) add(text, { suggestionId: id });
+    },
     pick: (questionId: string, choice: { id: string; label: string }) => {
       if (!isThinking) add(choice.label, { questionId, choiceId: choice.id });
     },
@@ -125,9 +132,14 @@ export function useDataConversation(datasetId: string) {
       setSelected(null);
     },
     show: setSelected,
+    /** Back to the overview. The conversation stays. */
+    hide: () => setSelected(NONE),
     shown: shownAnswer(turns, selected),
   };
 }
+
+/** No turn has this number. */
+const NONE = 0;
 
 export type DataConversation = ReturnType<typeof useDataConversation>;
 
@@ -136,6 +148,10 @@ export interface ShownAnswer {
   /** The words that it answers. After a choice, those before it. */
   question: string;
   answer: DatasetAnswer;
+  displays: DatasetDisplay[];
+  /** For keeping it. The server knows what these stand for. */
+  conversationId: string;
+  answerId: string;
 }
 
 function shownAnswer(turns: readonly DataTurn[], selected: number | null): ShownAnswer | null {
@@ -147,6 +163,8 @@ function shownAnswer(turns: readonly DataTurn[], selected: number | null): Shown
   );
   const turn = turns[index];
   if (turn?.reply.phase !== "answered" || turn.reply.response.kind !== "answer") return null;
-  const asked = turns.slice(0, index + 1).findLast(({ ask }) => "text" in ask);
-  return { turnId: turn.id, question: asked?.text ?? turn.text, answer: turn.reply.response };
+  const asked = turns.slice(0, index + 1).findLast(({ ask }) => isWholeQuestion(ask));
+  const { conversationId, answerId, displays, ...answer } = turn.reply.response;
+  const question = asked?.text ?? turn.text;
+  return { turnId: turn.id, question, answer, displays, conversationId, answerId };
 }

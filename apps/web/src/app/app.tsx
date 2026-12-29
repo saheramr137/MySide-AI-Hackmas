@@ -7,6 +7,12 @@ import { I18nProvider } from "@/i18n/i18n";
 const OrdersPage = lazy(async () => ({ default: (await import("./orders-page")).OrdersPage }));
 const TasksPage = lazy(async () => ({ default: (await import("./tasks-page")).TasksPage }));
 const DataPage = lazy(async () => ({ default: (await import("./data-page")).DataPage }));
+const DataHomePage = lazy(async () => ({
+  default: (await import("./data-home-page")).DataHomePage,
+}));
+const SavedViewPage = lazy(async () => ({
+  default: (await import("./saved-view-page")).SavedViewPage,
+}));
 const DataImportPage = lazy(async () => ({
   default: (await import("./data-import-page")).DataImportPage,
 }));
@@ -24,7 +30,12 @@ const SettingsPage = lazy(async () => ({
 const router = createBrowserRouter([
   {
     path: "/",
-    lazy: async () => ({ Component: (await import("./landing-page")).LandingPage }),
+    lazy: async () => ({ Component: (await import("./welcome-page")).WelcomePage }),
+    hydrateFallbackElement: <></>,
+  },
+  {
+    path: "/bakery",
+    lazy: async () => ({ Component: (await import("./bakery-page")).BakeryPage }),
     hydrateFallbackElement: <></>,
   },
   {
@@ -43,12 +54,14 @@ const router = createBrowserRouter([
       },
       // "import" is never the ID of a dataset: those are UUIDs, or begin with "example-".
       { path: "/data/import", element: <DataImportPage /> },
-      { path: "/data/:datasetId?", element: <DataPage /> },
+      { path: "/data/views/:viewId", element: <SavedViewPage /> },
+      { path: "/data", element: <DataHomePage /> },
+      { path: "/data/:datasetId", element: <DataPage /> },
       {
         path: "/settings",
         element: <SettingsPage />,
       },
-      { path: "*", element: <Navigate to="/orders" replace /> },
+      { path: "*", element: <Navigate to="/data" replace /> },
     ],
   },
 ]);

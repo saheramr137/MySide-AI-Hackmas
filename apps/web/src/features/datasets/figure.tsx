@@ -2,8 +2,16 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DatasetCell, DatasetFigure } from "@myside/contracts";
 
-/** The name that the model gave a result, such as "total_cost". It is only text. */
-export const measureName = (name: string) => name.replaceAll("_", " ");
+/**
+ * The name of a result. Those that suggestions use are words of the page. Any other one is by the model, such as "total_cost", and
+ * is only text.
+ */
+export function useMeasureName(): (name: string) => string {
+  const { t } = useI18n();
+  const known: Record<string, string> = t.data.measures;
+  return (name) =>
+    (Object.hasOwn(known, name) ? known[name] : undefined) ?? name.replaceAll("_", " ");
+}
 
 /** An exact value with its unit. A missing one says why, and is never shown as zero. */
 export function FigureText({ figure }: { figure: DatasetFigure }) {
@@ -65,8 +73,9 @@ export function CellText({ value }: { value: DatasetCell }) {
   );
 }
 
-/** The name of a group: a value, a day or a period. */
+/** The name of a group: a value, a day or a period. The engine writes a yes or no column as "true" and "false". */
 export function GroupText({ value }: { value: string | boolean | null }) {
   const { formatDay } = useI18n();
+  if (value === "true" || value === "false") return <CellText value={value === "true"} />;
   return <CellText value={typeof value === "string" ? formatDay(value) : value} />;
 }

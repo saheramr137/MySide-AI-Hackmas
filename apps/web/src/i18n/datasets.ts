@@ -1,5 +1,6 @@
 import type {
   DatasetAnswer,
+  DatasetDisplay,
   DatasetEvidence,
   DatasetFilter,
   DatasetFieldClass,
@@ -10,6 +11,8 @@ import type {
   DatasetWarning,
 } from "@myside/contracts";
 
+type DeleteWords = Record<"action" | "ask" | "confirm" | "deleting" | "keep" | "failed", string>;
+
 /** All arguments are already formatted, and wrapped for their direction where it matters. */
 export interface DatasetMessages {
   label: string;
@@ -19,12 +22,9 @@ export interface DatasetMessages {
   import: string;
   newVersion: string;
   example: string;
-  imported: string;
   version: (version: string) => string;
   records: (count: string) => string;
   about: string;
-  empty: string;
-  emptyHelp: string;
   column: string;
   kind: string;
   privacy: string;
@@ -42,6 +42,7 @@ export interface DatasetMessages {
     title: string;
     welcome: string;
     promise: string;
+    onlySuggestions: string;
     privacy: string;
     examples: string;
     label: string;
@@ -61,7 +62,90 @@ export interface DatasetMessages {
     unreachable: string;
     unexpected: string;
   };
-  questions: Record<string, string[]>;
+  home: Record<
+    | "title"
+    | "intro"
+    | "back"
+    | "mine"
+    | "nothing"
+    | "nothingHelp"
+    | "cannotImport"
+    | "kept"
+    | "shared"
+    | "examples"
+    | "examplesHelp"
+    | "more"
+    | "moreHelp"
+    | "orders"
+    | "tasks",
+    string
+  >;
+  overview: {
+    title: string;
+    help: string;
+    none: string;
+    closer: string;
+    back: string;
+    loading: string;
+    failed: string;
+    groups: (count: string) => string;
+  };
+  measures: Record<"total" | "average" | "records" | "lowest" | "highest", string>;
+  displays: Record<DatasetDisplay | "label", string>;
+  keep: Record<
+    | "action"
+    | "name"
+    | "help"
+    | "save"
+    | "saving"
+    | "saved"
+    | "open"
+    | "cancel"
+    | "failed"
+    | "cannot",
+    string
+  >;
+  views: {
+    pending: Record<"label" | "loading" | "failed", string>;
+    gone: string;
+    noDataset: string;
+    from: string;
+    calculated: string;
+    notChanged: string;
+    notices: Record<"fixed_days" | "other_display", string>;
+    notAvailable: string;
+    notAvailableHelp: string;
+    olderData: string;
+    olderDataHelp: string;
+    fieldsGone: string;
+    changed: string;
+    changes: Record<"type" | "reading" | "currency", (field: string) => string>;
+    askAgain: string;
+    remove: DeleteWords;
+  };
+  owner: {
+    title: string;
+    onlyYou: string;
+    sharedWithTeam: string;
+    sharedWithYou: string;
+    remove: DeleteWords;
+  };
+  settle: Record<
+    | "title"
+    | "help"
+    | "order"
+    | "quantity"
+    | "currency"
+    | "decimal"
+    | "point"
+    | "comma"
+    | "choose"
+    | "save"
+    | "saving"
+    | "needOne"
+    | "failed",
+    string
+  >;
   answer: {
     title: string;
     total: string;
@@ -155,12 +239,9 @@ export const datasetsEn: DatasetMessages = {
   import: "Import a CSV file",
   newVersion: "This dataset has changed. New answers use version",
   example: "Made-up example",
-  imported: "Imported",
   version: (version) => `Version ${version}`,
   records: (count) => `Records: ${count}`,
   about: "What you can ask about",
-  empty: "There is no data here for you yet.",
-  emptyHelp: "Data appears here when someone shares it with you, or when you import a file.",
   column: "Column",
   kind: "Holds",
   privacy: "Values",
@@ -179,14 +260,16 @@ export const datasetsEn: DatasetMessages = {
   totalsBy: (field) => `Only totals, for everything or by ${field}`,
   shared: "May be sent to the AI",
   kept: "Stay in MySide",
-  cannotAsk: "Questions aren't connected on this server yet.",
-  cannotAskHelp: "You can look at what each dataset holds, and import your own.",
+  cannotAsk: "This server has no AI model, so you can't type questions here.",
+  cannotAskHelp:
+    "Everything else works: the overview, the suggested questions and the views you keep are calculated without AI.",
   ask: {
     open: "Ask about this data",
     title: "Ask about this data",
     welcome: "What do you want to know?",
     promise:
       "Ask in your own words, in English or Arabic. MySide calculates the answer and shows how.",
+    onlySuggestions: "Choose one of these questions. MySide calculates the answer and shows how.",
     privacy:
       "Google Gemini reads your question, the names of columns, and values marked as such. Your records are never sent.",
     examples: "Try asking",
@@ -218,21 +301,129 @@ export const datasetsEn: DatasetMessages = {
     unreachable: "MySide couldn't be reached. Your question is saved here.",
     unexpected: "MySide got an answer that it can't show. Nothing was changed.",
   },
-  questions: {
-    "example-campaigns": [
-      "What does a lead cost on each channel?",
-      "Compare spend in December with November",
-    ],
-    "example-listings": ["How many three-room homes are in Maadi?", "Total price for each area"],
-    "example-candidates": [
-      "How many candidates are at each stage?",
-      "Average expected salary per team",
-    ],
-    "example-invoices": [
-      "How much overdue money does each client owe?",
-      "Total invoiced per month",
-    ],
-    "example-issues": ["How many issues are open in each component?", "Issues opened each month"],
+  home: {
+    title: "Your workspace",
+    intro:
+      "Bring a table from anything you do. See what is in it, ask about it, and keep what helps.",
+    back: "Your workspace",
+    mine: "Your data",
+    nothing: "Nothing of your own here yet.",
+    nothingHelp:
+      "Import a CSV file, or start with a made-up example below. What you import is only for you.",
+    cannotImport:
+      "This account can't import files. The made-up examples below are ready to explore.",
+    kept: "Views you kept",
+    shared: "Shared with you",
+    examples: "Made-up examples",
+    examplesHelp: "To try MySide without a file. No person or company in them is real.",
+    more: "Working with others",
+    moreHelp:
+      "Optional. Shared lists from an example bakery, where each person has a view of their own.",
+    orders: "Orders, pickups and trays",
+    tasks: "A shared list of tasks",
+  },
+  overview: {
+    title: "At a glance",
+    help: "MySide calculated this from your columns. No AI chose or saw it.",
+    none: "There is nothing here that MySide can sum up safely. You can still see what each column holds.",
+    closer: "Look closer",
+    back: "Back to the overview",
+    loading: "Looking at your data…",
+    failed: "The overview could not be loaded. Reload the page to try again.",
+    groups: (count) => `Groups: ${count}. Look closer to see them.`,
+  },
+  measures: {
+    total: "Total",
+    average: "Average",
+    records: "Records",
+    lowest: "Lowest",
+    highest: "Highest",
+  },
+  displays: {
+    label: "Show as",
+    table: "Table",
+    kpi: "Figures",
+    bar: "Bars",
+    line: "Line",
+  },
+  keep: {
+    action: "Keep this view",
+    name: "Name of the view",
+    help: "MySide keeps the question, not the numbers. Each time you open it, it is calculated again.",
+    save: "Keep",
+    saving: "Keeping…",
+    saved: "Kept in your workspace.",
+    open: "Open it",
+    cancel: "Cancel",
+    failed:
+      "This view couldn't be kept. The data may have changed: ask again, then keep the new answer.",
+    cannot:
+      "To keep this view, first confirm how its columns are read. MySide used what you said for this answer only.",
+  },
+  views: {
+    pending: {
+      label: "Kept view",
+      loading: "Calculating your view…",
+      failed: "Your view could not be loaded.",
+    },
+    gone: "There is no such view.",
+    noDataset: "Its data isn't available",
+    from: "From",
+    calculated: "Calculated just now from the current data.",
+    notChanged: "That couldn't be saved. The view is as it was.",
+    notices: {
+      fixed_days: "This view is about fixed days. It doesn't move on with today.",
+      other_display: "Today's answer can't be shown the way you chose, so it is shown in another.",
+    },
+    notAvailable: "The data behind this view isn't available to you.",
+    notAvailableHelp: "The view is kept, and works again if the data comes back.",
+    olderData: "The data is older than this view.",
+    olderDataHelp: "Nothing was calculated. The view works again with newer data.",
+    fieldsGone: "Columns that this view needs aren't available any more:",
+    changed: "Columns of this view mean something else now, so nothing was calculated.",
+    changes: {
+      type: (field) => `${field} holds another kind of values.`,
+      reading: (field) => `${field} is read in another way.`,
+      currency: (field) => `${field} has a new currency.`,
+    },
+    askAgain: "Ask the question again, and keep the new answer.",
+    remove: {
+      action: "Remove this view",
+      ask: "Remove this view? The data stays.",
+      confirm: "Remove it",
+      deleting: "Removing…",
+      keep: "Keep it",
+      failed: "It couldn't be removed. Try again.",
+    },
+  },
+  owner: {
+    title: "Manage this data",
+    onlyYou: "Only you",
+    sharedWithTeam: "Shared by you",
+    sharedWithYou: "Shared with you",
+    remove: {
+      action: "Delete this data",
+      ask: "Delete this data for good? All its versions, the views kept from it and the conversations about it go with it, also for people you shared it with.",
+      confirm: "Delete for good",
+      deleting: "Deleting…",
+      keep: "Keep it",
+      failed: "It couldn't be deleted. Try again.",
+    },
+  },
+  settle: {
+    title: "How should MySide read these columns?",
+    help: "Their values can mean more than one thing. MySide doesn't guess, so it leaves them out until you say.",
+    order: "Dates",
+    quantity: "Numbers",
+    currency: "Currency",
+    decimal: "Decimals are written",
+    point: "With a point: 1,234.50",
+    comma: "With a comma: 1.234,50",
+    choose: "Choose…",
+    save: "Use these answers",
+    saving: "Saving…",
+    needOne: "Answer everything about at least one column.",
+    failed: "That couldn't be saved. The data may have changed in another tab. Try again.",
   },
   answer: {
     title: "Answer",
@@ -373,6 +564,8 @@ export const datasetsEn: DatasetMessages = {
       auto: "Decide from the values",
       text: "Text or an ID",
       number: "A number to calculate with",
+      money: "An amount of money",
+      percent: "A percentage",
       day_first: "Dates, day before month",
       month_first: "Dates, month before day",
     },
@@ -384,9 +577,9 @@ export const datasetsEn: DatasetMessages = {
       public: "Not sensitive",
     },
     classHelp:
-      "Private columns are only for you, and internal ones can be shared with others in MySide. The AI may only see values of columns that are not sensitive, but it sees the names of all of them.",
-    share: "Let other people in MySide ask about this data",
-    shareHelp: "They never see the columns that are private.",
+      "What you import is only for you, until you share it below. Private columns are never shared. The AI may only see values of columns that are not sensitive, but it sees the names of all of them.",
+    share: "Share this data with your team in MySide",
+    shareHelp: "Optional. They never see the columns that are private.",
     confirm: "Import this data",
     confirming: "Importing…",
     cancel: "Cancel",
@@ -409,12 +602,9 @@ export const datasetsAr: DatasetMessages = {
   import: "استيراد ملف CSV",
   newVersion: "تغيّرت هذه البيانات. الإجابات الجديدة تستخدم الإصدار",
   example: "مثال غير حقيقي",
-  imported: "مستوردة",
   version: (version) => `الإصدار ${version}`,
   records: (count) => `عدد السجلات: ${count}`,
   about: "ما يمكنك السؤال عنه",
-  empty: "لا توجد بيانات لك هنا بعد.",
-  emptyHelp: "تظهر البيانات هنا عندما يشاركها أحد معك أو عندما تستورد ملفًا.",
   column: "العمود",
   kind: "يحتوي على",
   privacy: "القيم",
@@ -433,13 +623,15 @@ export const datasetsAr: DatasetMessages = {
   totalsBy: (field) => `إجماليات فقط، للكل أو حسب ${field}`,
   shared: "قد تُرسل إلى الذكاء الاصطناعي",
   kept: "تبقى داخل MySide",
-  cannotAsk: "الأسئلة غير متصلة على هذا الخادم بعد.",
-  cannotAskHelp: "يمكنك رؤية ما تحتويه كل مجموعة بيانات واستيراد بياناتك.",
+  cannotAsk: "لا يوجد نموذج ذكاء اصطناعي على هذا الخادم، لذلك لا يمكنك كتابة أسئلة هنا.",
+  cannotAskHelp:
+    "كل ما عدا ذلك يعمل: النظرة السريعة والأسئلة المقترحة والعروض التي تحتفظ بها تُحسب دون ذكاء اصطناعي.",
   ask: {
     open: "اسأل عن هذه البيانات",
     title: "اسأل عن هذه البيانات",
     welcome: "ماذا تريد أن تعرف؟",
     promise: "اسأل بكلماتك، بالعربية أو الإنجليزية. يحسب MySide الإجابة ويوضح كيف وصل إليها.",
+    onlySuggestions: "اختر أحد هذه الأسئلة. يحسب MySide الإجابة ويوضح كيف وصل إليها.",
     privacy:
       "يقرأ Google Gemini سؤالك وأسماء الأعمدة والقيم التي سُمح بإرسالها. لا تُرسل سجلاتك أبدًا.",
     examples: "جرّب أن تسأل",
@@ -468,12 +660,125 @@ export const datasetsAr: DatasetMessages = {
     unreachable: "تعذّر الوصول إلى MySide. سؤالك محفوظ هنا.",
     unexpected: "وصلت إجابة لا يستطيع MySide عرضها. لم يتغير شيء.",
   },
-  questions: {
-    "example-campaigns": ["كم تكلفة العميل المحتمل في كل قناة؟", "قارن الإنفاق في ديسمبر بنوفمبر"],
-    "example-listings": ["كم شقة من ثلاث غرف في المعادي؟", "إجمالي الأسعار لكل منطقة"],
-    "example-candidates": ["كم مرشحًا في كل مرحلة؟", "متوسط الراتب المتوقع لكل فريق"],
-    "example-invoices": ["كم المبلغ المتأخر على كل عميل؟", "إجمالي الفواتير في كل شهر"],
-    "example-issues": ["كم مشكلة مفتوحة في كل مكوّن؟", "المشكلات التي فُتحت كل شهر"],
+  home: {
+    title: "مساحة عملك",
+    intro: "أحضر جدولًا من أي شيء تعمل عليه. اعرف ما فيه، واسأل عنه، واحتفظ بما يفيدك.",
+    back: "مساحة عملك",
+    mine: "بياناتك",
+    nothing: "لا توجد بيانات خاصة بك هنا بعد.",
+    nothingHelp: "استورد ملف CSV، أو ابدأ بمثال غير حقيقي من الأمثلة أدناه. ما تستورده لك وحدك.",
+    cannotImport: "لا يمكن لهذا الحساب استيراد ملفات. الأمثلة غير الحقيقية أدناه جاهزة للاستكشاف.",
+    kept: "عروض احتفظت بها",
+    shared: "بيانات شاركها آخرون معك",
+    examples: "أمثلة غير حقيقية",
+    examplesHelp: "لتجربة MySide دون ملف. لا يوجد فيها شخص حقيقي ولا شركة حقيقية.",
+    more: "العمل مع آخرين",
+    moreHelp: "اختياري. قوائم مشتركة من مخبز نموذجي، ولكل شخص فيها عرضه الخاص.",
+    orders: "الطلبات ومواعيد الاستلام والصواني",
+    tasks: "قائمة مهام مشتركة",
+  },
+  overview: {
+    title: "نظرة سريعة",
+    help: "حسبها MySide من أعمدتك. لم يخترها الذكاء الاصطناعي ولم يرها.",
+    none: "لا يوجد هنا ما يستطيع MySide تلخيصه بأمان. ما زال بإمكانك رؤية ما يحتويه كل عمود.",
+    closer: "اعرض التفاصيل",
+    back: "العودة إلى النظرة السريعة",
+    loading: "جارٍ قراءة بياناتك…",
+    failed: "تعذّر تحميل النظرة السريعة. أعد تحميل الصفحة للمحاولة مجددًا.",
+    groups: (count) => `عدد المجموعات: ${count}. اعرض التفاصيل لرؤيتها.`,
+  },
+  measures: {
+    total: "الإجمالي",
+    average: "المتوسط",
+    records: "السجلات",
+    lowest: "الأقل",
+    highest: "الأعلى",
+  },
+  displays: {
+    label: "طريقة العرض",
+    table: "جدول",
+    kpi: "أرقام",
+    bar: "أعمدة",
+    line: "خط",
+  },
+  keep: {
+    action: "احتفظ بهذا العرض",
+    name: "اسم العرض",
+    help: "يحتفظ MySide بالسؤال وليس بالأرقام، ويعيد الحساب في كل مرة تفتحه.",
+    save: "احتفظ به",
+    saving: "جارٍ الحفظ…",
+    saved: "محفوظ في مساحة عملك.",
+    open: "افتحه",
+    cancel: "إلغاء",
+    failed:
+      "تعذّر الاحتفاظ بهذا العرض. ربما تغيّرت البيانات: اسأل مرة أخرى ثم احتفظ بالإجابة الجديدة.",
+    cannot:
+      "للاحتفاظ بهذا العرض، أكّد أولًا كيف تُقرأ أعمدته. استخدم MySide ما قلته لهذه الإجابة فقط.",
+  },
+  views: {
+    pending: {
+      label: "عرض محفوظ",
+      loading: "جارٍ حساب عرضك…",
+      failed: "تعذّر تحميل عرضك.",
+    },
+    gone: "لا يوجد عرض كهذا.",
+    noDataset: "بياناته غير متاحة",
+    from: "من",
+    calculated: "حُسب الآن من البيانات الحالية.",
+    notChanged: "تعذّر الحفظ. بقي العرض كما كان.",
+    notices: {
+      fixed_days: "هذا العرض عن أيام محددة، ولا يتحرك مع تاريخ اليوم.",
+      other_display: "لا يمكن عرض إجابة اليوم بالطريقة التي اخترتها، لذلك تظهر بطريقة أخرى.",
+    },
+    notAvailable: "البيانات التي يعتمد عليها هذا العرض غير متاحة لك.",
+    notAvailableHelp: "ما زال العرض محفوظًا، ويعمل من جديد إذا عادت البيانات.",
+    olderData: "البيانات أقدم من هذا العرض.",
+    olderDataHelp: "لم يُحسب شيء. يعمل العرض من جديد مع بيانات أحدث.",
+    fieldsGone: "أعمدة يحتاجها هذا العرض لم تعد متاحة:",
+    changed: "تغيّر معنى أعمدة في هذا العرض، لذلك لم يُحسب شيء.",
+    changes: {
+      type: (field) => `يحتوي ${field} الآن على نوع آخر من القيم.`,
+      reading: (field) => `يُقرأ ${field} الآن بطريقة أخرى.`,
+      currency: (field) => `في ${field} عملة جديدة.`,
+    },
+    askAgain: "اطرح السؤال من جديد واحتفظ بالإجابة الجديدة.",
+    remove: {
+      action: "احذف هذا العرض",
+      ask: "هل تريد حذف هذا العرض؟ ستبقى البيانات.",
+      confirm: "احذفه",
+      deleting: "جارٍ الحذف…",
+      keep: "أبقِه",
+      failed: "تعذّر الحذف. حاول مجددًا.",
+    },
+  },
+  owner: {
+    title: "إدارة هذه البيانات",
+    onlyYou: "لك وحدك",
+    sharedWithTeam: "شاركتها مع آخرين",
+    sharedWithYou: "شاركها أحد معك",
+    remove: {
+      action: "احذف هذه البيانات",
+      ask: "هل تريد حذف هذه البيانات نهائيًا؟ ستُحذف معها كل إصداراتها والعروض المحفوظة منها والمحادثات عنها، أيضًا لمن شاركتها معهم.",
+      confirm: "احذف نهائيًا",
+      deleting: "جارٍ الحذف…",
+      keep: "أبقِها",
+      failed: "تعذّر الحذف. حاول مجددًا.",
+    },
+  },
+  settle: {
+    title: "كيف يقرأ MySide هذه الأعمدة؟",
+    help: "يمكن أن تعني قيمها أكثر من شيء. لا يخمّن MySide، لذلك يتركها جانبًا حتى توضّح المقصود.",
+    order: "التواريخ",
+    quantity: "الأرقام",
+    currency: "العملة",
+    decimal: "طريقة كتابة الكسور",
+    point: "بنقطة: 1,234.50",
+    comma: "بفاصلة: 1.234,50",
+    choose: "اختر…",
+    save: "استخدم هذه الإجابات",
+    saving: "جارٍ الحفظ…",
+    needOne: "أجب عن كل ما يخص عمودًا واحدًا على الأقل.",
+    failed: "تعذّر الحفظ. ربما تغيّرت البيانات في تبويب آخر. حاول مجددًا.",
   },
   answer: {
     title: "الإجابة",
@@ -608,6 +913,8 @@ export const datasetsAr: DatasetMessages = {
       auto: "حسب القيم",
       text: "نص أو رقم تعريفي",
       number: "رقم يدخل في الحسابات",
+      money: "مبلغ مالي",
+      percent: "نسبة مئوية",
       day_first: "تاريخ، اليوم قبل الشهر",
       month_first: "تاريخ، الشهر قبل اليوم",
     },
@@ -619,9 +926,9 @@ export const datasetsAr: DatasetMessages = {
       public: "غير حساس",
     },
     classHelp:
-      "الأعمدة الخاصة لك وحدك، ويمكن مشاركة الأعمدة الداخلية مع الآخرين في MySide. لا يرى الذكاء الاصطناعي إلا قيم الأعمدة غير الحساسة، لكنه يرى أسماء الأعمدة كلها.",
-    share: "اسمح للآخرين في MySide بالسؤال عن هذه البيانات",
-    shareHelp: "لن يروا الأعمدة الخاصة أبدًا.",
+      "ما تستورده لك وحدك حتى تشاركه أدناه، ولا تُشارك الأعمدة الخاصة أبدًا. لا يرى الذكاء الاصطناعي إلا قيم الأعمدة غير الحساسة، لكنه يرى أسماء الأعمدة كلها.",
+    share: "شارك هذه البيانات مع فريقك في MySide",
+    shareHelp: "اختياري. لن يروا الأعمدة الخاصة أبدًا.",
     confirm: "استورد هذه البيانات",
     confirming: "جارٍ الاستيراد…",
     cancel: "إلغاء",

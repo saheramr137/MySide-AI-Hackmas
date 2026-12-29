@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A personal AI workspace over shared business data." />
+    <meta
+      name="description"
+      content="A personal AI workspace for any table: bring your data, ask, and keep the views that help."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       // Apply the theme and language before first paint.
@@ -21,7 +24,7 @@
       }
       // Everything but the public page needs these. A build fills in the names: vite-preload.ts.
       var workspaceFiles = [];
-      if (location.pathname !== "/") {
+      if (location.pathname !== "/" && location.pathname !== "/bakery") {
         workspaceFiles.forEach(function (href) {
           var link = document.createElement("link");
           var isStyle = href.endsWith(".css");

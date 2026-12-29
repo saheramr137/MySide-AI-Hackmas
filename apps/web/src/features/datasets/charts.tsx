@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DatasetFigure } from "@myside/contracts";
-import { FigureText, GroupText, measureName } from "./figure";
+import { FigureText, GroupText, useMeasureName } from "./figure";
 import type { Visual } from "./visual";
 
 /** For a length on the screen only. What people read is always the exact text. */
@@ -10,6 +10,7 @@ const lengthOf = ({ value }: DatasetFigure) => Number(value ?? 0);
 /** One bar for each group, with its value beside it. */
 export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
   const { t } = useI18n();
+  const measureName = useMeasureName();
   const { current: now, previous: before, chart } = t.data.answer;
   const figures = bars.flatMap(({ current, previous }) =>
     previous ? [current, previous] : [current],
@@ -70,6 +71,7 @@ const HEIGHT = 100;
 /** Values over time, from zero. A period without a value leaves a gap. */
 export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>) {
   const { t, locale } = useI18n();
+  const measureName = useMeasureName();
   const [pointed, setPointed] = useState<number | null>(null);
   const first = points[0]?.at ?? 0;
   const span = (points.at(-1)?.at ?? 0) - first || 1;

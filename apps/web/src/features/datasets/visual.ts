@@ -1,4 +1,9 @@
-import type { DatasetComparison, DatasetAnswer, DatasetFigure } from "@myside/contracts";
+import type {
+  DatasetComparison,
+  DatasetAnswer,
+  DatasetDisplay,
+  DatasetFigure,
+} from "@myside/contracts";
 
 /*
  * Chooses how an answer is shown, from the answer alone and always in the same way. A chart is only added when it
@@ -53,8 +58,12 @@ function isDrawable(figures: readonly DatasetFigure[]): boolean {
   );
 }
 
-export function chooseVisual({ groupedBy, result }: DatasetAnswer): Visual {
-  if (result.kind === "records") return { kind: "table" };
+/** `wanted` is one of the displays that the server allows for this answer. Without it, the best one is chosen. */
+export function chooseVisual(
+  { groupedBy, result }: DatasetAnswer,
+  wanted?: DatasetDisplay,
+): Visual {
+  if (result.kind === "records" || wanted === "table") return { kind: "table" };
   const { groups } = result;
   if (groupedBy.length === 0) return { kind: "cards" };
   const [grouping] = groupedBy;
@@ -68,7 +77,7 @@ export function chooseVisual({ groupedBy, result }: DatasetAnswer): Visual {
     );
     if (!isDrawable(simple)) continue;
 
-    if (grouping.bucket) {
+    if (grouping.bucket && wanted !== "bar") {
       const { bucket } = grouping;
       const points = groups.flatMap(({ by }, index) => {
         const key = by[0];

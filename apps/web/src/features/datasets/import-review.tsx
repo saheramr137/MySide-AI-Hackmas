@@ -11,6 +11,14 @@ import {
   type ImportPreview,
   type ColumnReading,
 } from "@myside/contracts";
+import {
+  amountReading,
+  CurrencyChoice,
+  DecimalChoice,
+  Labelled,
+  openKind,
+  type ReadingDetails,
+} from "./reading-fields";
 import { select, textField } from "./select";
 
 type Ready = Extract<ImportPreview, { status: "ready" }>;
@@ -29,16 +37,50 @@ interface ImportReviewProps {
   onCancel: () => void;
 }
 
-interface ColumnChoice {
+interface ColumnChoice extends ReadingDetails {
   index: number;
   name: string;
   isKept: boolean;
   reading: ColumnReading;
+  /** The reading was filled in, so that the question about the currency is in sight. The person has not chosen it. */
+  isFilledIn: boolean;
   fieldClass: DatasetFieldClass;
 }
 
-const READINGS: ColumnReading[] = ["auto", "text", "number", "day_first", "month_first"];
+const READINGS: ColumnReading[] = [
+  "auto",
+  "text",
+  "number",
+  "money",
+  "percent",
+  "day_first",
+  "month_first",
+];
+const AMOUNTS: readonly ColumnReading[] = ["number", "money", "percent"];
 const CLASSES: DatasetFieldClass[] = ["personal", "internal", "public"];
+
+/** What is sent. A reading that was only filled in is left to the values. */
+function readingOf({ reading, currency, decimal, isFilledIn }: ColumnChoice) {
+  if (isFilledIn && !currency && !decimal) return { reading: "auto" as const };
+  return {
+    reading,
+    ...(reading === "money" && currency && { currency }),
+    ...(AMOUNTS.includes(reading) && decimal && { decimal }),
+  };
+}
+
+/** Whether MySide would still have to ask before it calculates with the column. */
+function isOpen({ toConfirm }: Ready["columns"][number], choice: ColumnChoice): boolean {
+  const { reading, currency, decimal } = readingOf(choice);
+  if (reading === "text") return false;
+  return toConfirm.some(({ kind }) =>
+    kind === "currency_symbol"
+      ? !currency
+      : kind === "decimal_mark"
+        ? !decimal
+        : reading === "auto",
+  );
+}
 
 /** Everything about a file that a person has to agree to. Until then nothing is saved. */
 export function ImportReview(props: ImportReviewProps) {
@@ -50,14 +92,22 @@ export function ImportReview(props: ImportReviewProps) {
   const [replacedId, setReplacedId] = useState("");
   const [isShared, setIsShared] = useState(false);
   const [columns, setColumns] = useState<ColumnChoice[]>(() =>
-    preview.columns.map(({ index, name }) => ({
-      index,
-      name,
-      isKept: true,
-      reading: "auto",
-      // Nobody has said yet that it can be seen by others.
-      fieldClass: "personal",
-    })),
+    preview.columns.map(({ index, name, type, toConfirm }) => {
+      const isFilledIn = toConfirm.some(
+        ({ kind }) => kind === "currency_symbol" || kind === "decimal_mark",
+      );
+      return {
+        index,
+        name,
+        isKept: true,
+        reading: isFilledIn ? amountReading(type) : "auto",
+        isFilledIn,
+        currency: "",
+        decimal: "",
+        // Nobody has said yet that it can be seen by others.
+        fieldClass: "personal",
+      };
+    }),
   );
   const [isChecked, setIsChecked] = useState(false);
 
@@ -86,11 +136,11 @@ export function ImportReview(props: ImportReviewProps) {
       title: title.trim(),
       replaces: replaced ? { datasetId: replaced.id, version: replaced.version } : null,
       shared: isShared,
-      columns: kept.map(({ index, name, reading, fieldClass }) => ({
-        index,
-        name: name.trim(),
-        reading,
-        fieldClass,
+      columns: kept.map((column) => ({
+        index: column.index,
+        name: column.name.trim(),
+        ...readingOf(column),
+        fieldClass: column.fieldClass,
       })),
     });
   }
@@ -189,7 +239,10 @@ export function ImportReview(props: ImportReviewProps) {
                       disabled={!own.isKept}
                       className={select}
                       onChange={(event) =>
-                        change(column.index, { reading: event.target.value as ColumnReading })
+                        change(column.index, {
+                          reading: event.target.value as ColumnReading,
+                          isFilledIn: false,
+                        })
                       }
                     >
                       {READINGS.map((reading) => (
@@ -219,7 +272,28 @@ export function ImportReview(props: ImportReviewProps) {
                     </select>
                   </Labelled>
                 </div>
-                {column.unclear && own.isKept && own.reading === "auto" && (
+                {own.isKept && AMOUNTS.includes(own.reading) && (
+                  <div className="grid gap-3 empty:hidden @2xl:grid-cols-3">
+                    {own.reading === "money" && (
+                      <CurrencyChoice
+                        id={`${key}-currency`}
+                        value={own.currency}
+                        options={openKind(column.toConfirm, "currency_symbol")?.options}
+                        onChange={(currency) => change(column.index, { currency })}
+                      />
+                    )}
+                    {openKind(column.toConfirm, "decimal_mark") && (
+                      <DecimalChoice
+                        id={`${key}-decimal`}
+                        value={own.decimal}
+                        onChange={(decimal) =>
+                          change(column.index, { decimal: decimal as ColumnChoice["decimal"] })
+                        }
+                      />
+                    )}
+                  </div>
+                )}
+                {own.isKept && isOpen(column, own) && (
                   <p className="flex gap-2 text-sm text-urgent">
                     <CircleHelp aria-hidden className="mt-0.5 size-4 shrink-0" />
                     {words.unclear}
@@ -277,24 +351,5 @@ export function ImportReview(props: ImportReviewProps) {
         </Button>
       </div>
     </form>
-  );
-}
-
-function Labelled({
-  id,
-  label,
-  children,
-}: {
-  id: string;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }

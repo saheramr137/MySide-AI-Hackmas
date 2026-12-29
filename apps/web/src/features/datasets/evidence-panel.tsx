@@ -2,11 +2,12 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DatasetCell, DatasetAnswer, DatasetFilter } from "@myside/contracts";
-import { measureName } from "./figure";
+import { useMeasureName } from "./figure";
 
 /** How the server calculated an answer. Every word comes from the evidence, and none from a model. */
 export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
   const { t, formatNumber } = useI18n();
+  const measureName = useMeasureName();
   const words = t.data.evidence;
   const { evidence } = answer.result;
   const { rows, filters, calculations } = evidence;

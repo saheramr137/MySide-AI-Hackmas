@@ -6,18 +6,25 @@ import { BarChart, LineChart } from "./charts";
 import type {
   DatasetComparison,
   DatasetAnswer,
+  DatasetDisplay,
   DatasetResult,
   DatasetFigure,
 } from "@myside/contracts";
 import { EvidencePanel } from "./evidence-panel";
-import { CellText, FigureText, GroupText, measureName } from "./figure";
+import { CellText, FigureText, GroupText, useMeasureName } from "./figure";
 import { chooseVisual, isComparison } from "./visual";
 
+interface AnswerViewProps {
+  answer: DatasetAnswer;
+  /** How the person wants to see it. Without it, the best way is chosen. */
+  display?: DatasetDisplay | undefined;
+}
+
 /** An answer: what was calculated, what to know about it, and how it came about. */
-export function AnswerView({ answer }: { answer: DatasetAnswer }) {
+export function AnswerView({ answer, display }: AnswerViewProps) {
   const { t, formatNumber } = useI18n();
   const { result } = answer;
-  const visual = chooseVisual(answer);
+  const visual = chooseVisual(answer, display);
   const lines = result.kind === "records" ? result.rows.length : result.groups.length;
   return (
     <div className="@container flex flex-col gap-6">
@@ -47,7 +54,7 @@ export function AnswerView({ answer }: { answer: DatasetAnswer }) {
           )}
         </>
       )}
-      <Warnings answer={answer} />
+      <AnswerWarnings answer={answer} />
       <EvidencePanel answer={answer} />
     </div>
   );
@@ -55,6 +62,7 @@ export function AnswerView({ answer }: { answer: DatasetAnswer }) {
 
 function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }> }) {
   const { t } = useI18n();
+  const measureName = useMeasureName();
   const words = t.data.answer;
   const figures = Object.entries(result.groups[0]?.figures ?? {});
   return (
@@ -90,6 +98,7 @@ const cell = "px-3 text-start align-top first:ps-4 last:pe-4";
 
 function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer }) {
   const { t } = useI18n();
+  const measureName = useMeasureName();
   const words = t.data.answer;
   let head: ReactNode[];
   let rows: ReactNode[][];
@@ -173,8 +182,9 @@ function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer 
 }
 
 /** What could mislead somebody who reads only the numbers. It is never folded away. */
-function Warnings({ answer: { result, limitations } }: { answer: DatasetAnswer }) {
+export function AnswerWarnings({ answer: { result, limitations } }: { answer: DatasetAnswer }) {
   const { t, formatNumber } = useI18n();
+  const measureName = useMeasureName();
   const texts = [
     ...limitations
       .filter((limit) => limit !== "only_records_you_may_see")

@@ -1,12 +1,19 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
-import { apiPost, apiRequest } from "@/lib/api-client";
+import { apiPost, apiRequest, hasCode } from "@/lib/api-client";
 import {
   DatasetDetailSchema,
   DatasetListResponseSchema,
   DatasetSummarySchema,
+  DiscoveryResponseSchema,
   ImportPreviewSchema,
+  OpenedViewSchema,
+  SavedViewListSchema,
+  SavedViewSummarySchema,
+  type ChangeViewRequest,
   type ConfirmImportRequest,
+  type ConfirmReadingsRequest,
+  type KeepViewRequest,
 } from "@myside/contracts";
 
 export const datasetsQuery = queryOptions({
@@ -22,6 +29,54 @@ export const datasetQuery = (id: string) =>
     queryFn: ({ signal }) =>
       apiRequest(`/api/datasets/${encodeURIComponent(id)}`, DatasetDetailSchema, { signal }),
   });
+
+/** Suggested questions and a first overview. They change only with the data, and then `datasets` is read again as a whole. */
+export const discoveryQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["datasets", id, "discovery"],
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      apiRequest(`/api/datasets/${encodeURIComponent(id)}/discovery`, DiscoveryResponseSchema, {
+        signal,
+      }),
+  });
+
+export const savedViewsQuery = queryOptions({
+  queryKey: ["saved-views"],
+  queryFn: ({ signal }) => apiRequest("/api/saved-views", SavedViewListSchema, { signal }),
+});
+
+/** Calculated by the server each time it is opened. */
+export const savedViewQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["saved-views", id],
+    queryFn: ({ signal }) =>
+      apiRequest(`/api/saved-views/${encodeURIComponent(id)}`, OpenedViewSchema, { signal }),
+  });
+
+export const keepView = (request: KeepViewRequest) =>
+  apiPost("/api/saved-views", request, SavedViewSummarySchema);
+
+export const changeView = (id: string, request: ChangeViewRequest) =>
+  apiRequest(`/api/saved-views/${encodeURIComponent(id)}`, SavedViewSummarySchema, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(request),
+  });
+
+/** A second press finds nothing, which is what was wanted. */
+const remove = async (path: `/api/${string}`) => {
+  try {
+    await apiRequest(path, z.undefined(), { method: "DELETE" });
+  } catch (error) {
+    if (!hasCode(error, "NOT_FOUND")) throw error;
+  }
+};
+export const removeView = (id: string) => remove(`/api/saved-views/${encodeURIComponent(id)}`);
+export const deleteDataset = (id: string) => remove(`/api/datasets/${encodeURIComponent(id)}`);
+
+export const confirmReadings = (id: string, request: ConfirmReadingsRequest) =>
+  apiPost(`/api/datasets/${encodeURIComponent(id)}/readings`, request, DatasetSummarySchema);
 
 /** Sends the file as it is. The server reads it, and stores nothing before it is confirmed. */
 export const sendFile = (file: Blob) =>

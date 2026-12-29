@@ -1,8 +1,7 @@
-import { ArrowRight } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Mark } from "@/components/mark";
-import { Button } from "@/components/ui/button";
+import { OpenWorkspace, useVisitorDemo } from "@/features/landing/open-workspace";
 import { OneSource } from "@/features/landing/one-source";
 import { useWorlds, WorldsControls, WorldsScene } from "@/features/landing/worlds";
 import { useI18n } from "@/i18n/i18n";
@@ -18,10 +17,11 @@ const TasksExample = lazy(async () => ({
   default: (await import("@/features/landing/story")).TasksExample,
 }));
 
-export function LandingPage() {
+/** The story of one team, a bakery, as an example of working on shared records. The first page is `WelcomePage`. */
+export function BakeryPage() {
   const { t } = useI18n();
   const worlds = useWorlds();
-  const demo = useVisitorDemo();
+  const demo = useVisitorDemo("/orders");
 
   return (
     <div className="overflow-x-clip">
@@ -34,10 +34,14 @@ export function LandingPage() {
           </Suspense>
         </div>
         <header className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-x-4 ps-5 pe-3 sm:px-8">
-          <p className="flex items-center gap-2.5 text-lg font-semibold">
+          <Link
+            to="/"
+            aria-label={t.session.home}
+            className="focus-ring flex min-h-11 items-center gap-2.5 rounded-md text-lg font-semibold"
+          >
             <Mark className="size-7" />
             MySide
-          </p>
+          </Link>
           <div className="flex items-center gap-1">
             {demo && (
               <Link
@@ -70,7 +74,7 @@ export function LandingPage() {
                 {t.landing.intro}
               </p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <OpenWorkspace demo={demo} />
+                <OpenWorkspace demo={demo} to="/orders" />
                 <a
                   href="#safety"
                   className="focus-ring flex min-h-11 items-center rounded-sm font-medium underline decoration-input underline-offset-8 transition-colors hover:decoration-primary"
@@ -141,7 +145,7 @@ export function LandingPage() {
             <p className="max-w-md text-lg text-pretty text-muted-foreground">
               {t.landing.start.text}
             </p>
-            <OpenWorkspace demo={demo} />
+            <OpenWorkspace demo={demo} to="/orders" />
           </div>
           <div className="flex flex-col gap-3 border-t pt-6">
             <h3 className="font-semibold">{t.landing.pilot.title}</h3>
@@ -159,62 +163,6 @@ export function LandingPage() {
         </footer>
       </div>
     </div>
-  );
-}
-
-interface VisitorDemo {
-  isStarting: boolean;
-  start: () => void;
-}
-
-/** Null until the server has said that anyone can try the app, which is asked after the page has appeared. */
-function useVisitorDemo(): VisitorDemo | null {
-  const navigate = useNavigate();
-  const [isOffered, setIsOffered] = useState(false);
-  const [isStarting, setIsStarting] = useState(false);
-  useEffect(() => {
-    let isShown = true;
-    void import("@/features/demo/start")
-      .then(({ demoIsOffered }) => demoIsOffered())
-      .then((offered) => {
-        if (isShown) setIsOffered(offered);
-      });
-    return () => {
-      isShown = false;
-    };
-  }, []);
-  if (!isOffered) return null;
-  return {
-    isStarting,
-    start: () => {
-      setIsStarting(true);
-      void import("@/features/demo/start")
-        .then(({ startDemo }) => startDemo())
-        // The next page offers it again, and explains why it did not work.
-        .catch(() => undefined)
-        .then(() => navigate("/orders", { viewTransition: true }));
-    },
-  };
-}
-
-function OpenWorkspace({ demo }: { demo: VisitorDemo | null }) {
-  const { t } = useI18n();
-  const arrow = <ArrowRight aria-hidden className="rtl:-scale-x-100" />;
-  if (demo) {
-    return (
-      <Button size="large" disabled={demo.isStarting} onClick={demo.start}>
-        {demo.isStarting ? t.demo.starting : t.demo.start}
-        {arrow}
-      </Button>
-    );
-  }
-  return (
-    <Button asChild size="large">
-      <Link to="/orders" viewTransition>
-        {t.landing.open}
-        {arrow}
-      </Link>
-    </Button>
   );
 }
 

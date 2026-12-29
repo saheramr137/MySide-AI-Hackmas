@@ -7,25 +7,41 @@ import { transcribe } from "@/features/agent/api-agent";
 import { Composer } from "@/features/agent/composer";
 import { Suggestions } from "@/features/agent/suggestions";
 import { useI18n } from "@/i18n/i18n";
+import type { DiscoveryResponse } from "@myside/contracts";
 import { agentStatusQuery } from "@/lib/queries";
-import type { DataConversation, DataTurn } from "./use-data-conversation";
+import { isWholeQuestion, type DataConversation, type DataTurn } from "./use-data-conversation";
 
 interface DataPanelProps {
-  datasetId: string;
+  /** Made by the server from the columns that this person can use. */
+  suggestions: DiscoveryResponse["questions"];
+  /** Whether questions in the person's own words can be answered. Suggestions always can. */
+  canAsk: boolean;
   conversation: DataConversation;
 }
 
 /** Questions about the dataset on the page. The answers themselves are shown there. */
-export function DataPanel({ datasetId, conversation }: DataPanelProps) {
-  const { t } = useI18n();
+export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps) {
+  const { t, locale } = useI18n();
   const words = t.data.ask;
-  const { turns, isThinking, send, restart } = conversation;
+  const { turns, isThinking, suggest, restart } = conversation;
   const canHear = useQuery(agentStatusQuery).data?.speech;
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (turns.length > 0) scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight });
   }, [turns]);
-  const privacy = (
+  const items = suggestions.map(({ id, text }) => ({ id, text: text[locale] }));
+  const offered = (
+    <Suggestions
+      label={words.examples}
+      items={items.map(({ text }) => text)}
+      disabled={isThinking}
+      onChoose={(text) => {
+        const item = items.find((one) => one.text === text);
+        if (item) suggest(item);
+      }}
+    />
+  );
+  const privacy = canAsk && (
     <p className="flex gap-2 text-sm text-muted-foreground">
       <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
       {words.privacy}
@@ -45,14 +61,11 @@ export function DataPanel({ datasetId, conversation }: DataPanelProps) {
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
               <p className="text-xl font-semibold text-balance">{words.welcome}</p>
-              <p className="text-muted-foreground">{words.promise}</p>
+              <p className="text-muted-foreground">
+                {canAsk ? words.promise : words.onlySuggestions}
+              </p>
             </div>
-            <Suggestions
-              label={words.examples}
-              items={t.data.questions[datasetId] ?? []}
-              disabled={isThinking}
-              onChoose={send}
-            />
+            {offered}
             {privacy}
           </div>
         ) : (
@@ -84,13 +97,16 @@ export function DataPanel({ datasetId, conversation }: DataPanelProps) {
                 </article>
               ))}
             </div>
+            {!isThinking && offered}
             {privacy}
           </div>
         )}
       </div>
-      <div className="px-4 pb-4">
-        <Composer agent={{ canHear, transcribe }} conversation={conversation} text={words} />
-      </div>
+      {canAsk && (
+        <div className="px-4 pb-4">
+          <Composer agent={{ canHear, transcribe }} conversation={conversation} text={words} />
+        </div>
+      )}
     </div>
   );
 }
@@ -113,7 +129,7 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
     const { problem } = reply;
     const Icon = problem.kind === "limited" ? Hourglass : CloudOff;
     // An old choice stays old, so the whole question is needed again.
-    const canRetry = problem.kind !== "stale" || "text" in turn.ask;
+    const canRetry = problem.kind !== "stale" || isWholeQuestion(turn.ask);
     return (
       <>
         <p className="flex items-start gap-2">
