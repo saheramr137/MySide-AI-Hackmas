@@ -444,6 +444,8 @@ export const en = {
   failure: {
     stale: "MySide can't reach the server. You're seeing the last records it loaded.",
     help: "MySide can't reach the server. Check your connection, then try again.",
+    page: "This page stopped working.",
+    pageHelp: "What you saved is still there. Try again, or go to your workspace.",
     retry: "Try again",
     retrying: "Trying again…",
   },

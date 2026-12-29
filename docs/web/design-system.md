@@ -66,7 +66,8 @@ to these tokens and delete variants nobody uses.
 
 ## Layout
 
-- **From 1024 px:** rail, workspace page, agent. Each scrolls alone.
+- **From 1024 px:** rail, workspace page, agent. Each scrolls alone, and the window never does. What is in a
+  panel sits in a `relative` box, so that hidden texts (`sr-only`, which are absolute) scroll with it.
 - **Below:** top bar, one page, and the agent behind a bar at the bottom.
 - The workspace is a container (`@container`). Its content responds to its own width (`@2xl:`), not the
   screen's.
@@ -91,6 +92,7 @@ Never clear what a person typed.
 what was saved, in place of the hint.
 
 **Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step.
+A page that fails as a whole becomes `ErrorPage`: what happened, two ways on, and no technical details.
 Confirm by showing the changed thing, not with a toast.
 A change to shared records is also named for everyone who has them open (`NewlyBaked`), for 20 seconds.
 

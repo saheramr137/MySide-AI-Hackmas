@@ -8,7 +8,8 @@ import { SessionProvider } from "@/features/session/session";
 import { PersonalLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { meQuery } from "@/lib/queries";
-import { EntryFrame, SignInPage } from "./sign-in-page";
+import { EntryFrame } from "./entry-frame";
+import { SignInPage } from "./sign-in-page";
 
 /** Shows the app to a signed-in person, and sign-in to anyone else. */
 export function SessionGate({ children }: { children: ReactNode }) {

@@ -83,8 +83,9 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
         )}
       >
         <DemoBar />
-        {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
-        <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
+        {/* Padding sits inside, so that sticky actions reach the edge of the page. It is `relative` to hold the texts for
+            screen readers, which are absolute: placed in the window instead, they would make it scroll as well. */}
+        <div className="relative mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
           {hasSharedRecords && <OrdersAlert />}
           {children}
         </div>

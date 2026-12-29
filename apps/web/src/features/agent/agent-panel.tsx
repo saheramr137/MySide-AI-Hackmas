@@ -30,7 +30,7 @@ export function AgentPanel({ agent, conversation }: AgentPanelProps) {
         role="region"
         aria-label={t.agent.conversation}
         tabIndex={0}
-        className="focus-ring min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-6 -outline-offset-2!"
+        className="focus-ring relative min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-6 -outline-offset-2!"
       >
         {turns.length === 0 ? (
           <div className="flex flex-col gap-6">

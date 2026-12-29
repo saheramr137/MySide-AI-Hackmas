@@ -13,6 +13,26 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## Stability of the workspace
+
+2026-12-29, on `local/ms-d02-11-integration-hardening`. Not merged or deployed. Nothing that worked looks different.
+
+| Part                                                                               | Evidence                                                                                              |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| An answer about a dataset can be left. It ended the app in Chrome 159 and later    | `stability.spec.ts`. An effect returned what `scrollIntoView` returns, which is a promise there       |
+| From 1024 px the window never scrolls, only the panels, each on its own            | `stability.spec.ts`, at 1440, 1280 and 1024 px. Hidden texts were placed in the window, not the panel |
+| A long conversation stays in its panel, for views and for data                     | `stability.spec.ts`. The first one had the same fault before datasets existed                         |
+| A page that fails, or whose files do not arrive, says so and offers two ways on    | `error-page.tsx`, `stability.spec.ts`, with axe, focus, and no technical details                      |
+| English and Arabic, desktop, laptop, tablet and phone, compared with the old pages | 88 pairs of pictures. The pages without these faults are the same                                     |
+
+`npm run check` passed (contracts 264, API 2,221 with 1 skipped, web 104), and the browser tests in both configurations (280), once with the browser that
+Playwright asks for (Chromium 161) and once with Chrome 159. Earlier runs on this computer used Chromium 148, which hides the first fault.
+
+Left as it is: since it has three links, the rail needs about 505 px of height. In a lower window, or in one of 720 px with text at 150%, the
+window still scrolls by the few pixels that the rail lacks.
+
+Not tested: a screen reader, a real phone, Safari and Firefox.
+
 ## Orders from a file, and a report
 
 2026-12-28, on `main` since #56, deployed as `e00c55a`, and checked there by a person. How it works: [Box](../api/box.md). The pages were looked at in English and Arabic, light and dark, at 390 and 1280 px, and are tested with axe at 320 and 1280 px.

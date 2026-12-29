@@ -2,6 +2,7 @@ import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { I18nProvider } from "@/i18n/i18n";
+import { ErrorPage } from "./error-page";
 
 // These load once the person is known, so that signing in does not wait for the whole workspace.
 const OrdersPage = lazy(async () => ({ default: (await import("./orders-page")).OrdersPage }));
@@ -27,20 +28,24 @@ const SettingsPage = lazy(async () => ({
 }));
 
 // Each page loads with its own code, so the public page does not wait for the workspace.
+// The page for errors is part of the first file, because it must also work when another one does not arrive.
 const router = createBrowserRouter([
   {
     path: "/",
     lazy: async () => ({ Component: (await import("./welcome-page")).WelcomePage }),
     hydrateFallbackElement: <></>,
+    errorElement: <ErrorPage />,
   },
   {
     path: "/bakery",
     lazy: async () => ({ Component: (await import("./bakery-page")).BakeryPage }),
     hydrateFallbackElement: <></>,
+    errorElement: <ErrorPage />,
   },
   {
     lazy: async () => ({ Component: (await import("./workspace")).Workspace }),
     hydrateFallbackElement: <></>,
+    errorElement: <ErrorPage />,
     children: [
       {
         lazy: async () => ({ Component: (await import("./workspace")).SharedRecords }),

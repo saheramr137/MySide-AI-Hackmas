@@ -192,8 +192,11 @@ function Answer({ shown, version, conversation }: AnswerProps) {
   const id = useId();
   const [display, setDisplay] = useState<DatasetDisplay | null>(null);
   const top = useRef<HTMLHeadingElement>(null);
-  // A new answer is at the top of the page, wherever it was scrolled to.
-  useEffect(() => top.current?.scrollIntoView?.({ block: "nearest" }), []);
+  // A new answer is at the top of the page, wherever it was scrolled to. Nothing is returned, because newer browsers
+  // answer with a promise, which React would call as if it were the clean-up.
+  useEffect(() => {
+    top.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   const { answer, displays } = shown;
   const usedVersion = answer.result.evidence.dataset.version;
   return (
