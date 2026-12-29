@@ -64,6 +64,42 @@ are the same. An error that fails when it is looked at gets the same safe answer
 `authkit.test.ts` asked for the raw message in the log, so that line now asks for the safe one. **Not covered:** an error that ends the server is printed whole by Node.js, and the
 scripts in `deploy` print messages.
 
+**Personal accounts, and a reset that stays with whoever asks,** on the same branch, 2026-12-29. Bringing in data was a part of being an owner. Now it is the permission `datasets.import`, which the
+new role `personal` has and nothing else: [who may do what](../contracts.md#rules). No migration was needed. The column `users.role` knows two values, so a personal account is stored as `baker`, and the role of a
+real person is never read from there. **The project owner still has to create the role `personal` in WorkOS.** Three things were wrong and are corrected:
+
+- A reset by one owner deleted the views, proposals, unconfirmed files, dataset conversations and suggestions of everybody in the organization. Now it returns the example records, and only the
+  asker's own view of them. Data, files, conversations and suggestions have nothing to do with these examples, so they stay for everyone, also for whoever resets.
+- A repeated request to change a view got its first answer, with orders in it, before the permission was checked. This did no harm while both roles could read the orders.
+- The shared tasks and the views of them needed no permission at all.
+
+| Check                                                      | Result                                                                                                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `reset-isolation.test.ts`, 10 tests                        | All about other people failed before, and so did those about the asker's own files, conversations and suggestions                                                                                                  |
+| `personal-accounts.test.ts`, 47 tests                      | 20 requests straight to the API with three roles each, two people and two owners apart, two organizations with the same IDs, changed roles, deletion, visitors, and files from a clinic, a tutor and a rental shop |
+| 57 safeguards of this part and the next, broken on purpose | All made a test fail. One older check, of the version while a model works, had no test until then                                                                                                                  |
+| 627 answers about datasets to the two demo accounts        | Equal to those from before MS-D02-11, byte for byte                                                                                                                                                                |
+| `npm run check`                                            | Passed: 264 contract, 1,968 API and 104 web tests, 1 skipped outside Linux                                                                                                                                         |
+| `npm run test:e2e`                                         | 246 passed, in both ways of serving                                                                                                                                                                                |
+
+**Not covered:** the role with the real WorkOS. Two things to know: a tab that is open while a role changes keeps its old menu until it is loaded again, although the server refuses at once. And a local
+database that has the examples already does not give them to personal accounts.
+
+`datasets-api.test.ts` expected that a reset ends the asker's own conversations. That was the mistake, so this one test now expects that they go on.
+
+**Access that ends while something is awaited,** on the same branch, 2026-12-29. Who sent a request was looked up once, at its start. A model, Box or a slow upload can take a minute, and whoever had signed out or
+lost the role by then still got the answer, and it was stored. Now the same lookup runs again after such a wait, before anything is shown or stored: [the rule](../contracts.md#rules). No
+transaction is open while a model works, and no request to a model is added.
+
+| Check                                        | Result                                                                                                                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access-while-waiting.test.ts`, 48 tests     | 30 failed before: typed questions, picked values, previews, suggestions, the three ways to Box, uploads, transcripts, and signing out while the provider is asked. The others say what must go on working |
+| `authkit.test.ts`, 8 more, with the real SDK | 6 failed before. The other two say what MySide cannot know yet                                                                                                                                            |
+
+**What MySide knows, and when:** signing out here, the end of a session after 12 hours, data that is deleted or not shared any more, and a new version of it count at once. A role or membership that is changed at
+WorkOS, and a session that is ended there, are known when the access token of that session expires and any request renews it, also in the middle of another request. Until then the token holds, and nobody
+is asked. If WorkOS cannot be reached at that moment, nothing is shown or stored. **Not checked again:** a report that Box has taken already. A model that asks several times for one answer goes on with the access from its start.
+
 ## State of each integration
 
 | Integration            | State                                                                                |

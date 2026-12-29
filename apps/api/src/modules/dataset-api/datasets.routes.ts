@@ -2,7 +2,7 @@ import type { MeResponse } from "@myside/contracts";
 import express, { Router } from "express";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import { personOf } from "../../middleware/session.js";
+import { personNow, personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { whileWaiting } from "../agent/agent.routes.js";
 import type { DatasetAnalysis, Description } from "./analysis.js";
@@ -89,6 +89,7 @@ export function datasetsRoutes(
       db,
       analysis.ask,
       personFor(tenantId, person),
+      async () => personFor(tenantId, await personNow(req)),
       request,
       whileWaiting(res),
       () => count(person),
@@ -98,10 +99,11 @@ export function datasetsRoutes(
 
   // The body is the file itself. It is never written to disk under its own name, and never opened by another program.
   const readFile = express.raw({ type: "text/csv", limit: IMPORT_LIMITS.bytes, inflate: false });
-  router.post("/datasets/imports", readFile, (req, res) => {
+  router.post("/datasets/imports", readFile, async (req, res) => {
     const file: unknown = req.body;
     if (!Buffer.isBuffer(file)) throw new HttpError("BAD_REQUEST", "Send a CSV file");
-    res.json(ImportPreviewSchema.parse(startImport(db, tenantId, personOf(req), file, analysis)));
+    const person = await personNow(req);
+    res.json(ImportPreviewSchema.parse(startImport(db, tenantId, person, file, analysis)));
   });
   router.post("/datasets/imports/:id/confirm", (req, res) => {
     const request = parseInput(ConfirmImportRequestSchema, req.body);

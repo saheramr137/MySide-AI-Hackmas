@@ -69,9 +69,11 @@ export function SettingsPage() {
               }}
             />
           </div>
-          <div>
-            <OvenCapacity />
-          </div>
+          {permissions.includes("orders.read") && (
+            <div>
+              <OvenCapacity />
+            </div>
+          )}
           <div className="flex flex-col gap-3">
             <div>
               <h2 id="remembered" tabIndex={-1} className="font-semibold outline-none">

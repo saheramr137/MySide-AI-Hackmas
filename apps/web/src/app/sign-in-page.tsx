@@ -1,4 +1,4 @@
-import type { MeResponse } from "@myside/contracts";
+import type { DemoRole } from "@myside/contracts";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { Mark } from "@/components/mark";
@@ -15,7 +15,7 @@ const LivingThreads = lazy(() => import("@/features/landing/living-threads"));
 const WORLD_OF = { owner: "pickup", baker: "trays" } as const;
 
 /** The scene answers the account being considered, and otherwise stays still beside the choice. */
-function BakeryAside({ role }: { role: MeResponse["role"] }) {
+function BakeryAside({ role }: { role: DemoRole }) {
   const { t } = useI18n();
   const world = WORLD_OF[role];
 
@@ -64,7 +64,7 @@ function DataAside() {
 
 /** Beside the choice of an account is what the person is about to open: the example bakery, or their own data. */
 export function SignInPage() {
-  const [role, setRole] = useState<MeResponse["role"]>("owner");
+  const [role, setRole] = useState<DemoRole>("owner");
   const isBakery = /^\/(orders|tasks)/.test(useLocation().pathname);
   return (
     <EntryFrame aside={isBakery ? <BakeryAside role={role} /> : <DataAside />}>

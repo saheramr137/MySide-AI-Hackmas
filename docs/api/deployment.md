@@ -77,7 +77,7 @@ In the WorkOS dashboard, where `<APP_URL>` is the Sprite's address, such as `htt
 
 1. **Redirects:** redirect address `<APP_URL>/api/session/callback`, sign-in address `<APP_URL>/api/session/sign-in`,
    default sign-out address `<APP_URL>`.
-2. **Roles:** `owner` and `baker`, created for the environment and not inside an organization, where WorkOS adds a prefix to the name.
+2. **Roles:** `owner` and `baker`, and `personal` for people who only work with data of their own, created for the environment and not inside an organization, where WorkOS adds a prefix to the name.
    Nobody with another role gets in, including the default `member`.
 3. **Organization:** create one, and add each person to it with one of those roles.
 4. **Sessions:** a short access token duration. A session ended in the dashboard, or a changed role, takes effect
@@ -142,8 +142,8 @@ did not come from a Sprite ([common errors](https://docs.fly.io/sprites/concepts
 
 ## Operate
 
-- **Reset the demonstration,** also while the server runs: an owner does it in the settings, or `npm run reset -w @myside/api`. Orders, tasks and everyone's views
-  return to the start. Sign-ins and confirmed preferences stay. **It is refused while there are imported orders,** because it would delete them.
+- **Reset the demonstration,** also while the server runs: an owner does it in the settings, or `npm run reset -w @myside/api`. Orders and tasks return to the start for
+  everyone. The app also returns the owner's own view of them, and the command only those of the demo accounts. Everybody else with a real account keeps theirs. Sign-ins, preferences, imported data and everything about it stay. **It is refused while there are imported orders,** because it would delete them.
 - **Update, or go back:** [the next section](#update-a-running-sprite).
 - **Stop all paid requests:** `DAILY_REQUEST_LIMIT=0` in the file, and restart. Everything but the agent and speech goes on.
 - **One Sprite only.** Two cannot share the file, and a fork gets its own copy.

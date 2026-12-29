@@ -1,4 +1,4 @@
-import type { MeResponse } from "@myside/contracts";
+import type { DemoRole } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CircleAlert, Info, TimerOff } from "lucide-react";
 import { useSearchParams } from "react-router";
@@ -12,7 +12,7 @@ import { useSignIn, useStartDemo } from "./session";
 
 interface SignInProps {
   /** An account is pointed at or focused, before it is chosen. */
-  onConsider: (role: MeResponse["role"]) => void;
+  onConsider: (role: DemoRole) => void;
 }
 
 export function SignIn({ onConsider }: SignInProps) {

@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/i18n";
 import { apiPost, hasCode } from "@/lib/api-client";
 import { ordersQuery, tasksQuery } from "@/lib/queries";
 
-/** Returns the made-up records to their start, for everyone. Asked for twice, because others may be at work. */
+/** Returns the made-up records, which everyone shares, to their start. Asked for twice, because others may be at work. */
 export function ResetDemo() {
   const { t } = useI18n();
   const queryClient = useQueryClient();

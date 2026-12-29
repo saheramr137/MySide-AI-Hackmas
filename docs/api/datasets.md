@@ -18,7 +18,7 @@ except answering typed questions. No server has a stand-in that answers in the p
 | `GET /api/datasets`                           | Only what this person can open, with `canImport` and `canAsk`                                               |
 | `GET /api/datasets/:id`                       | Fields that this person can use. Nothing says that there are others                                         |
 | `POST /api/datasets/query`                    | A text, or the ID of a choice. Anything else in the body is refused                                         |
-| `POST /api/datasets/imports`                  | A CSV file as the body. Answers with a preview or the reason and line. Owners only                          |
+| `POST /api/datasets/imports`                  | A CSV file as the body. Answers with a preview or the reason and line                                       |
 | `POST /api/datasets/imports/:id/confirm`      | Saves it, once for each action ID, as a new dataset or as the next version of an imported one               |
 | `DELETE /api/datasets/imports/:id`            | Forgets a file that was not confirmed. This also happens by itself after 30 minutes                         |
 | `GET /api/datasets/:id/discovery`             | The first overview, suggested questions, and what somebody has to confirm. No model takes part              |
@@ -29,11 +29,17 @@ except answering typed questions. No server has a stand-in that answers in the p
 
 The server looks up the person, organization, policy, version, conversation, last plan, choices and day, each time. A conversation belongs to one person and
 one dataset, and ends after 24 hours. A choice works once, and only while the version and the policy are those it was made with.
+When a model has answered, the session, role and policy are looked up again, before anything is shown or stored. If the person can no longer open the dataset, it is `NOT_FOUND`.
+If they can, but see other fields or records of it than when they asked, it is `STALE_VERSION`, and they can ask again.
 
 ## Rules for imported files
 
 - A dataset belongs to the person who imported it. Another person finds it only if it was shared, and then only the columns that are not personal. Another owner is no exception.
-- Only an owner with a real account can import. Nobody in a visitor's demonstration can, in either role.
+- Importing needs the permission `datasets.import`, which owners and personal accounts have. Nobody in a visitor's demonstration can, in either role.
+- Sharing needs `datasets.share`, which only owners have. It reaches bakers, and no personal account. A confirmation that asks for more is refused, and the file stays until it is confirmed.
+- Opening, asking about and deleting one's own data needs no permission. Whoever gets another role keeps what is theirs. **One exception:** an owner who
+  shared data and then becomes a baker has two grants for it, and with two nobody gets in. Only another change of the role helps. This was so before.
+- Data of somebody who left the organization stays, and nobody can open or delete it. There is no rule yet for how long.
 - UTF-8 only, up to 1 MB, 5,000 rows and 50 columns. A line with more or fewer cells is refused, and never repaired.
 - Every column is `personal` until its owner says otherwise. Personal columns are never shared with others, also if the dataset is.
 - Cells are text. A formula is kept as it is written, and is marked. Nothing here writes a file that a spreadsheet would open.
@@ -46,8 +52,8 @@ Agreed by the AI area on 2026-12-28:
 | Question        | Decision                                                                                                                                                        |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Schemas         | Only in `packages/contracts/src/datasets.ts`. `groupedBy` has the `bucket` of a date, and `periods` has the days that were compared                             |
-| Who may import  | Owners only, for the hackathon. The page is told by `canImport`, and the shared list of permissions is unchanged                                                |
-| Roles           | As they are. A product for any office needs roles of its own                                                                                                    |
+| Who may import  | Since 2026-12-29 whoever has `datasets.import`: owners and personal accounts. The page is still told by `canImport`                                             |
+| Roles           | `owner`, `baker` and `personal`: [what each may do](../contracts.md#rules). A product for any office still needs roles of its own                               |
 | Time zone       | `Africa/Cairo` for everyone, for now                                                                                                                            |
 | Data            | Made-up data only, and the import page says so. The free tier of Gemini may use what it is sent: questions, names of columns, and values that are not sensitive |
 | Without a model | `/data` is always there. Only typed questions are gone                                                                                                          |

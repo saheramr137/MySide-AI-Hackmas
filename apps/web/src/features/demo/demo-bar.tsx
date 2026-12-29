@@ -6,7 +6,6 @@ import { useMe, useSwitchRole } from "@/features/session/session";
 import { useI18n } from "@/i18n/i18n";
 
 const ROLES: DemoRole[] = ["owner", "baker"];
-const OTHER = { owner: "baker", baker: "owner" } as const;
 
 /** Always in sight in a demonstration: that it is one, how long it lasts, and the way to the other person's side. */
 export function DemoBar() {
@@ -14,6 +13,7 @@ export function DemoBar() {
   const { demo, role } = useMe();
   const switchRole = useSwitchRole();
   if (!demo) return null;
+  const other = role === "owner" ? "baker" : "owner";
   const end = new Date(demo.expiresAt);
   const endTime = [end.getHours(), end.getMinutes()]
     .map((part) => String(part).padStart(2, "0"))
@@ -50,8 +50,8 @@ export function DemoBar() {
         </div>
         {/* On a phone two screens cannot be side by side, and the records should come first. */}
         <Button asChild variant="link" size="inline" className="whitespace-normal max-sm:hidden">
-          <a href={`/orders?demo=${OTHER[role]}`} target="_blank">
-            {t.demo.beside[OTHER[role]]}
+          <a href={`/orders?demo=${other}`} target="_blank">
+            {t.demo.beside[other]}
             <ExternalLink aria-hidden className="rtl:-scale-x-100" />
           </a>
         </Button>

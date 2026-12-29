@@ -9,13 +9,20 @@ import { bakeryOrders, DEMO_CLOCK } from "./records.js";
 export const owner: MeResponse = {
   user: { id: "user-owner", name: "Mona" },
   role: "owner",
-  permissions: ["orders.read", "finance.read", "demo.reset"],
+  permissions: ["orders.read", "finance.read", "demo.reset", "datasets.import", "datasets.share"],
 };
 
 export const baker: MeResponse = {
   user: { id: "user-baker", name: "Omar" },
   role: "baker",
   permissions: ["orders.read", "trays.complete"],
+};
+
+/** A real account only. There is no demo account with this role. */
+export const personal: MeResponse = {
+  user: { id: "user-personal", name: "Salma" },
+  role: "personal",
+  permissions: ["datasets.import"],
 };
 
 export const previewRequest: PreviewRequest = {

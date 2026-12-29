@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } 
 import { authKit } from "../src/integrations/workos/authkit.js";
 import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
 import { startServer, type TestServer } from "./server.js";
+import { slowService } from "./slow-service.js";
 import {
   API_KEY,
   CLIENT_ID,
@@ -253,6 +254,20 @@ describe("who may sign in", () => {
     expect(workos.state.revoked).toHaveLength(1);
   });
 
+  test("a personal account gets in with its own role, and is never stored as more than a baker", async () => {
+    const person = browser();
+    expect(await person.signIn({ ...layla, role: "personal" })).toMatchObject({
+      ...{ status: 302, location: "/data" },
+    });
+    expect((await person.get("/api/me")).body).toMatchObject({
+      ...{ user: { id: layla.id }, role: "personal", permissions: ["datasets.import"] },
+    });
+    expect((await person.get("/api/orders")).status).toBe(403);
+    expect(server.db.prepare("SELECT role FROM users WHERE id = ?").get(layla.id)).toEqual({
+      role: "baker",
+    });
+  });
+
   test("permissions come from the verified role, never from the request", async () => {
     const [baker, owner] = [browser(), browser()];
     await baker.signIn(layla);
@@ -315,6 +330,17 @@ describe("a session", () => {
     const { tokenRequests } = workos.state;
     expect((await person.get("/api/me")).status).toBe(200);
     expect(workos.state.tokenRequests).toBe(tokenRequests);
+  });
+
+  test("ends when it is renewed with a role that MySide does not have", async () => {
+    const person = browser();
+    await signInAndExpire(person, { ...ziad, role: "personal" });
+    const [sessionId] = [...workos.sessions.keys()];
+    if (!sessionId) throw new Error("There is no session");
+    workos.sessions.set(sessionId, { ...ziad, role: "member" });
+    expect((await person.get("/api/me")).status).toBe(401);
+    expect((await person.get("/api/datasets")).status).toBe(401);
+    expect(count("sessions").n).toBe(0);
   });
 
   test("survives a page that sends several requests just after the access token expired", async () => {
@@ -385,6 +411,137 @@ describe("a session", () => {
     await person.signIn(layla);
     server.db.prepare("UPDATE sessions SET expires_at = ?").run(Date.now() - 1);
     expect((await person.get("/api/orders")).status).toBe(401);
+  });
+});
+
+/*
+ * WorkOS states the role in an access token, which is valid for minutes. Until it expires, MySide reads it without asking, so
+ * these tests also say what the server cannot know yet. The clock is moved instead of waiting for that.
+ */
+describe("a change at WorkOS while a model is working", () => {
+  const view = {
+    ...{ kind: "view" as const },
+    view: { schemaVersion: 1, source: "tasks", layout: "cards", fields: ["priority"] },
+  };
+  let model: ReturnType<typeof slowService>;
+  let person: ReturnType<typeof browser>;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    model = slowService();
+    await server.stop();
+    const { db } = server;
+    server = await startServer({
+      ...{ db, demoSignIn: false, identity: provider(), origin: ORIGIN },
+      interpret: () => model.ask(),
+    });
+    person = browser();
+    await person.signIn(ziad);
+    workos.state.tokenRequests = 0;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
+  /** Asks for a preview, and changes something before the model answers. */
+  const askDuring = (meanwhile: () => unknown) =>
+    model.during(
+      () =>
+        person.send("POST", "/api/agent/preview", {
+          ...{ workspace: "tasks", request: "Show cards", locale: "en" },
+        }),
+      meanwhile,
+      view,
+    );
+  const change = (role: string) => {
+    for (const [id, member] of workos.sessions) workos.sessions.set(id, { ...member, role });
+  };
+
+  test("is noticed if the access token has expired by the end, with one renewal", async () => {
+    const res = await askDuring(() => {
+      change("personal");
+      later(301);
+    });
+    expect([res.status, code(res)]).toEqual([403, "FORBIDDEN"]);
+    expect(count("previews").n).toBe(0);
+    expect([workos.state.tokenRequests, model.calls.count]).toEqual([1, 1]);
+    // The session goes on with the new role, and without another renewal.
+    expect((await person.get("/api/me")).body).toMatchObject({ role: "personal" });
+    expect(workos.state.tokenRequests).toBe(1);
+  });
+
+  test("a membership that ended is noticed in the same way, and ends the session", async () => {
+    const res = await askDuring(() => {
+      workos.sessions.clear();
+      later(301);
+    });
+    expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
+    expect([count("previews").n, count("sessions").n]).toEqual([0, 0]);
+  });
+
+  test("is noticed as soon as another request of this session has renewed it", async () => {
+    const res = await askDuring(async () => {
+      change("personal");
+      later(301);
+      expect((await person.get("/api/orders")).status).toBe(403);
+    });
+    expect(res.status).toBe(403);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([1, 0]);
+  });
+
+  test("if WorkOS cannot be reached then, nothing is shown or stored, and the session stays", async () => {
+    const res = await askDuring(() => {
+      later(301);
+      workos.state.failure = { status: 500, body: "{}" };
+    });
+    expect([res.status, code(res)]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
+    expect([count("previews").n, count("sessions").n]).toEqual([0, 1]);
+    workos.state.failure = null;
+    expect((await askDuring(() => undefined)).status).toBe(200);
+  }, 15_000);
+
+  test("an expired token of somebody whose role is the same is renewed, and they get their answer", async () => {
+    expect((await askDuring(() => later(301))).status).toBe(200);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([1, 1]);
+  });
+
+  test("cannot be known before that: the token still holds, and nobody is asked", async () => {
+    const res = await askDuring(() => {
+      change("personal");
+      later(200);
+    });
+    expect(res.status).toBe(200);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([0, 1]);
+    // From then on it is the same as for every other request.
+    later(101);
+    expect((await person.get("/api/orders")).status).toBe(403);
+  });
+
+  test("each session has a token of its own, so one can know before the other", async () => {
+    const other = browser();
+    await other.signIn(ziad);
+    later(200);
+    await person.signIn(ziad);
+    workos.state.tokenRequests = 0;
+    const res = await askDuring(async () => {
+      change("personal");
+      later(101);
+      expect((await other.get("/api/me")).body).toMatchObject({ role: "personal" });
+    });
+    // Signed in later, so that this token holds for longer.
+    expect(res.status).toBe(200);
+    later(200);
+    expect((await person.get("/api/me")).body).toMatchObject({ role: "personal" });
+  });
+
+  test("signing out counts at once, whatever the token says", async () => {
+    const token = person.cookies.get(SESSION) ?? "";
+    const res = await askDuring(() =>
+      fetch(`${server.url}/api/session`, {
+        ...{ method: "DELETE", headers: { cookie: `${SESSION}=${token}`, origin: ORIGIN } },
+      }),
+    );
+    expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([0, 0]);
   });
 });
 

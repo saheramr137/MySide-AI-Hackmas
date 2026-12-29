@@ -3,6 +3,7 @@ import type { MeResponse } from "@myside/contracts";
 import { performOnce } from "../../infrastructure/actions.js";
 import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
+import { assertPermission } from "../../middleware/session.js";
 import type { DatasetAnalysis, Interpretation, StoredDataset } from "./analysis.js";
 import {
   columnNameKey,
@@ -24,11 +25,8 @@ const KEEP_MS = 30 * 60 * 1000;
 const SAMPLES = 3;
 const SAMPLE_LENGTH = 80;
 
-/**
- * Only an owner with a real account manages data. A visitor's demonstration has an owner too, who could be anybody.
- * There is no route that writes a dataset in any other way.
- */
-export const canImport = ({ role, demo }: MeResponse) => role === "owner" && !demo;
+/** There is no route that writes a dataset in any other way. Whose dataset it is, is asked separately. */
+export const canImport = ({ permissions }: MeResponse) => permissions.includes("datasets.import");
 export function assertCanImport(person: MeResponse): void {
   if (!canImport(person)) throw new HttpError("FORBIDDEN", "Your account cannot import data");
 }
@@ -133,6 +131,7 @@ export function confirmImport(
   analysis: DatasetAnalysis | undefined,
 ): DatasetSummary {
   assertCanImport(person);
+  if (request.shared) assertPermission(person, "datasets.share");
   const action = { ...request, importId };
   return performOnce(db, person.user.id, action, DatasetSummarySchema, () => {
     const row = db

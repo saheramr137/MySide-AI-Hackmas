@@ -215,6 +215,8 @@ export interface DatasetMessages {
     fieldClass: string;
     classes: Record<DatasetFieldClass, string>;
     classHelp: string;
+    /** For an account that cannot share. */
+    classHelpAlone: string;
     share: string;
     shareHelp: string;
     confirm: string;
@@ -578,6 +580,8 @@ export const datasetsEn: DatasetMessages = {
     },
     classHelp:
       "What you import is only for you, until you share it below. Private columns are never shared. The AI may only see values of columns that are not sensitive, but it sees the names of all of them.",
+    classHelpAlone:
+      "What you import is only for you. The AI may only see values of columns that are not sensitive, but it sees the names of all of them.",
     share: "Share this data with your team in MySide",
     shareHelp: "Optional. They never see the columns that are private.",
     confirm: "Import this data",
@@ -927,6 +931,8 @@ export const datasetsAr: DatasetMessages = {
     },
     classHelp:
       "ما تستورده لك وحدك حتى تشاركه أدناه، ولا تُشارك الأعمدة الخاصة أبدًا. لا يرى الذكاء الاصطناعي إلا قيم الأعمدة غير الحساسة، لكنه يرى أسماء الأعمدة كلها.",
+    classHelpAlone:
+      "ما تستورده لك وحدك. لا يرى الذكاء الاصطناعي إلا قيم الأعمدة غير الحساسة، لكنه يرى أسماء الأعمدة كلها.",
     share: "شارك هذه البيانات مع فريقك في MySide",
     shareHelp: "اختياري. لن يروا الأعمدة الخاصة أبدًا.",
     confirm: "استورد هذه البيانات",

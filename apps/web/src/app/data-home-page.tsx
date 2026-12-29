@@ -13,6 +13,7 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { datasetsQuery, savedViewsQuery } from "@/features/datasets/queries";
+import { useMe } from "@/features/session/session";
 import { WorkspaceTitle } from "@/features/workspace/workspace-title";
 import { useI18n } from "@/i18n/i18n";
 import { AppShell } from "./app-shell";
@@ -22,6 +23,7 @@ import { PendingPage } from "./pending-page";
 export function DataHomePage() {
   const { t } = useI18n();
   const words = t.data.home;
+  const { permissions } = useMe();
   const list = useQuery(datasetsQuery);
   const kept = useQuery(savedViewsQuery);
   if (!list.data || !kept.data) return <PendingPage text={t.data} queries={[list, kept]} />;
@@ -89,12 +91,14 @@ export function DataHomePage() {
             ))}
           </Rows>
         </Group>
-        <Group title={words.more} help={words.moreHelp}>
-          <Rows>
-            <Row to="/orders" icon={ShoppingBag} title={t.orders.label} note={words.orders} />
-            <Row to="/tasks" icon={ListChecks} title={t.tasks.label} note={words.tasks} />
-          </Rows>
-        </Group>
+        {permissions.includes("orders.read") && (
+          <Group title={words.more} help={words.moreHelp}>
+            <Rows>
+              <Row to="/orders" icon={ShoppingBag} title={t.orders.label} note={words.orders} />
+              <Row to="/tasks" icon={ListChecks} title={t.tasks.label} note={words.tasks} />
+            </Rows>
+          </Group>
+        )}
       </div>
     </AppShell>
   );

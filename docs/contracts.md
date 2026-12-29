@@ -95,8 +95,11 @@ version that may be used, tested on the same records. It is absent if there is n
 
 - New orders have one way in, `receiveOrders` in `modules/orders/intake.ts`. It is called in a transaction, raises `recordsVersion` once, and refuses an ID that exists.
   Every import uses it, as [agreed for Box](#importing-orders). Nobody has to be told about a new order, because every saved view is tested again when it is read.
-- `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. It raises every version instead of returning it to
-  the first, and keeps preferences, memories and sign-ins. **It never deletes an order that came from outside:** while there is one, it answers `RECORDS_PROTECTED` and changes nothing.
+- `POST /api/demo/reset` needs the permission `demo.reset`, which only an owner has. The orders and the tasks return to their start for everyone who shares them.
+  Beyond that it reaches only what the person who asks has of these examples: their own view of them, and views that were proposed or shown for a while. **Everything else stays, also theirs:**
+  imported data, files that are not confirmed yet, conversations and kept views of them, preferences, offered or confirmed, memories and sign-ins. Nothing of somebody else is touched, also not
+  if both are owners. The two demo accounts, and the two roles of a visitor, belong to nobody in particular, so their views go back together. It raises every version instead of returning it to
+  the first. **It never deletes an order that came from outside:** while there is one, it answers `RECORDS_PROTECTED` and changes nothing.
   Orders that MySide made up are known by their IDs (`isExampleOrder`), so a new source is protected without doing anything. The command follows the same rule.
 
 **Versions and retries**
@@ -104,7 +107,7 @@ version that may be used, tested on the same records. It is absent if there is n
 - `viewVersion` counts one person's changes to one workspace, from 0. `recordsVersion` counts changes to
   the shared records. A mismatch is `STALE_VERSION`, with nothing changed; the client reads again.
 - Both `POST` actions carry an `actionId`. Check it before the version: a repeat returns the original
-  result, although the version has moved on. The same ID with different content is `ACTION_ID_REUSED`.
+  result, although the version has moved on. The permission is checked before that, so whoever has lost it gets no earlier result either. The same ID with different content is `ACTION_ID_REUSED`.
 - `PATCH /api/preferences` has no action ID; a retry after success is answered with `STALE_VERSION`.
 
 **Sessions**
@@ -114,7 +117,25 @@ version that may be used, tested on the same records. It is absent if there is n
 - `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
   out. It works only while the server listens on its own machine, so it can never be reached from outside. Real people open
   `/api/session/sign-in`. A failure returns them to `/orders?signin=failed`, or `?signin=denied` if they have no access.
-- `permissions` tells the interface what to offer. The server checks its own copy on every request.
+- `permissions` tells the interface what to offer. The server checks its own copy on every request. The role of a real person comes from the
+  session that WorkOS signed, which is checked each time, and never from the database. With a role that is not in this table nobody can sign in, or go on.
+- The server looks again when a model, the speech service or the file service has answered, or an upload has arrived, before it shows or stores anything (`personNow` in `middleware/session.ts`). Whoever has signed out by then gets
+  `UNAUTHENTICATED`, a role without the permission gets `FORBIDDEN`, data that is not theirs any more is `NOT_FOUND`, and a role that sees other fields of it gets `STALE_VERSION`.
+  **How soon a change at WorkOS is known depends on its access token:** until it expires, the server reads the role from it and asks nobody. Each session has a token of its own.
+  The role `personal` and the two permissions for datasets are **proposed** since 2026-12-29 (MS-D02-11). An older web app refuses an answer that has them, so both are deployed together.
+
+  | Permission        | `owner`                                  | `baker` | `personal` | Allows                                                                   |
+  | ----------------- | ---------------------------------------- | ------- | ---------- | ------------------------------------------------------------------------ |
+  | `orders.read`     | Yes                                      | Yes     |            | The shared orders and tasks, and views of them                           |
+  | `trays.complete`  |                                          | Yes     |            | Recording a baked tray                                                   |
+  | `finance.read`    | Yes                                      |         |            | Nothing yet                                                              |
+  | `demo.reset`      | Yes                                      |         |            | Returning the shared examples to their start                             |
+  | `orders.exchange` | With a real account, if Box is connected |         |            | Orders from Box, and reports to it                                       |
+  | `datasets.import` | Not a visitor                            |         | Yes        | Bringing in data of one's own, and settling how it is read               |
+  | `datasets.share`  | Not a visitor                            |         |            | Giving bakers the columns of one's own data that are not marked personal |
+
+- Everything else belongs to the person, whatever the role: opening and deleting one's own data, questions about it, kept views, conversations, memories and settings.
+  No role is a way to those of somebody else. There is no demo account with the role `personal`.
 - Another person's preview, or an unknown one, is `NOT_FOUND`.
 
 **Demonstrations for visitors**

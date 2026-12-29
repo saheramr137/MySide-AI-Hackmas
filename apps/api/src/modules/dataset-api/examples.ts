@@ -20,7 +20,11 @@ const read = (...names: string[]) =>
   Object.fromEntries(names.map((name) => [name, "read" as const]));
 /** Everyone in the organization can read all of it. */
 const everyone = (columns: string[]): DatasetPolicy["grants"] =>
-  ["owner", "baker"].map((role) => ({ to: { role }, fields: read(...columns), rows: "all" }));
+  ["owner", "baker", "personal"].map((role) => ({
+    to: { role },
+    fields: read(...columns),
+    rows: "all",
+  }));
 
 const expenses = ["Date", "What", "Category", "Amount (EGP)", "Paid by card"];
 const projects = ["Project", "Client", "Status", "Fee", "Hours", "Started", "Paid on"];

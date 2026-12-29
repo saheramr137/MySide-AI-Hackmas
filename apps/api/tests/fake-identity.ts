@@ -3,6 +3,7 @@ import type { Identity, IdentityProvider } from "../src/modules/session/identity
 
 export const realOwner: Identity = { id: "user_real_owner", name: "Nadia", role: "owner" };
 export const realBaker: Identity = { id: "user_real_baker", name: "Karim", role: "baker" };
+export const realPerson: Identity = { id: "user_real_person", name: "Salma", role: "personal" };
 
 /** Signs in whoever is next, without a page of its own. For tests about what real accounts may do. */
 export function fakeIdentity(first: Identity = realOwner) {

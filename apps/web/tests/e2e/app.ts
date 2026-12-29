@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { join } from "node:path";
-import type { MeResponse } from "@myside/contracts";
+import type { DemoRole } from "@myside/contracts";
 import { expect, test as base, type BrowserContext } from "@playwright/test";
 import { apiPort, vitePort } from "./ports";
 import { startFakeBox, type FakeBox } from "../../../api/tests/fake-box";
@@ -13,7 +13,7 @@ export interface AppOptions {
   /** How the web app is served: by Vite, which passes /api on, or built and served by the API. */
   served: "dev-proxy" | "production";
   /** Who is signed in when a test starts. */
-  as: MeResponse["role"] | null;
+  as: DemoRole | null;
   /** Whether the agent has a model. Without one it understands set phrases. */
   hasModel: boolean;
   /** Whether recordings can become text. */
@@ -24,13 +24,15 @@ export interface AppOptions {
   visitorDemos: boolean;
   /** Whether real accounts can sign in and Box is connected. Both are stand-ins, and demo accounts then do not exist. */
   hasBox: boolean;
+  /** Whom the stand-in for WorkOS signs in. */
+  account: "owner" | "personal";
 }
 
-export const signIn = (context: BrowserContext, role: MeResponse["role"]) =>
+export const signIn = (context: BrowserContext, role: DemoRole) =>
   context.request.post("/api/session", { data: { userId: `user-${role}` } });
 
 const SERVER = join(import.meta.dirname, "../../../api/dist/server.js");
-/** The same app with a stand-in for WorkOS, which signs an owner in without a page of its own. */
+/** The same app with a stand-in for WorkOS, which signs somebody in without a page of its own. */
 const SERVER_WITH_ACCOUNTS = join(
   import.meta.dirname,
   "../../../api/tests/server-with-accounts.ts",
@@ -45,6 +47,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
   dailyLimit: ["", { option: true }],
   visitorDemos: [false, { option: true }],
   hasBox: [false, { option: true }],
+  account: ["owner", { option: true }],
 
   // eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring
   box: async ({}, use) => {
@@ -67,7 +70,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
 
   api: [
     async (
-      { hasModel, hasSpeech, dailyLimit, visitorDemos, hasBox, box, providers },
+      { hasModel, hasSpeech, dailyLimit, visitorDemos, hasBox, account, box, providers },
       use,
       { parallelIndex },
     ) => {
@@ -86,7 +89,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
             GOOGLE_GEMINI_BASE_URL: providers.url,
             DEEPGRAM_API_KEY: "",
             DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
-            ...(hasBox && { FAKE_BOX_URL: box.baseUrl }),
+            ...(hasBox && { FAKE_BOX_URL: box.baseUrl, ACCOUNT: account }),
             DAILY_REQUEST_LIMIT: dailyLimit,
             VISITOR_DEMOS: visitorDemos ? "5" : "",
           },

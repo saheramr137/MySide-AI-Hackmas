@@ -7,8 +7,9 @@ import {
 import express, { Router, type Response } from "express";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import { personOf } from "../../middleware/session.js";
+import { personNow, personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
+import { assertWorkspaceAccess } from "../views/views.service.js";
 import { preview } from "./agent.service.js";
 import type { Assistant } from "./assistant.js";
 import { interpretPhrases } from "./phrases.js";
@@ -37,11 +38,16 @@ export function agentRoutes(db: Database, tenantId: string, services: AgentServi
   });
   router.post("/agent/preview", async (req, res) => {
     const request = parseInput(PreviewRequestSchema, req.body);
+    // Before it is counted: whoever may not ask must not use up what everyone shares.
+    assertWorkspaceAccess(personOf(req));
     // Set phrases cost nothing.
     if (hasModel) count(personOf(req), "model");
     const cancelled = whileWaiting(res);
     const setPhrases = hasModel ? interpretPhrases : undefined;
-    res.json(await preview(db, interpret, personOf(req), request, tenantId, cancelled, setPhrases));
+    const now = () => personNow(req);
+    res.json(
+      await preview(db, interpret, personOf(req), now, request, tenantId, cancelled, setPhrases),
+    );
   });
   if (transcribe) router.use(transcriptionRoute(transcribe, (person) => count(person, "speech")));
   return router;
@@ -68,8 +74,10 @@ function transcriptionRoute(transcribe: Transcriber, count: (person: MeResponse)
     if (!type || !Buffer.isBuffer(audio) || !looksLike(type, audio)) {
       throw new HttpError("BAD_REQUEST", "This is not a recording that can be used");
     }
-    count(personOf(req));
+    count(await personNow(req));
     const text = await transcribe({ audio, type }, whileWaiting(res));
+    // The session could have ended in the meantime. Then the answer does not even say whether there was any speech.
+    await personNow(req);
     if (!text.trim()) throw new HttpError("BAD_REQUEST", "No speech was heard in the recording");
     res.json(TranscribeResponseSchema.parse({ text }));
   });

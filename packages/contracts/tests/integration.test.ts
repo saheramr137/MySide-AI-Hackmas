@@ -5,10 +5,12 @@ import {
   canApply,
   CompleteTrayRequestSchema,
   CompleteTrayResponseSchema,
+  DemoRoleSchema,
   MeResponseSchema,
   PreferencesResponseSchema,
   PreviewRequestSchema,
   PreviewResponseSchema,
+  SignInOptionsSchema,
   sumQuantity,
   TraySchema,
   UpdatePreferencesRequestSchema,
@@ -35,6 +37,7 @@ describe("example payloads match their contracts", () => {
     ["applied view", ViewResponseSchema, fixtures.appliedView],
     ["owner", MeResponseSchema, fixtures.owner],
     ["baker", MeResponseSchema, fixtures.baker],
+    ["a personal account", MeResponseSchema, fixtures.personal],
     ["preferences", PreferencesResponseSchema, fixtures.bakerPreferences],
     ["preferences change", UpdatePreferencesRequestSchema, fixtures.updateOvenCapacity],
     ["tray completion", CompleteTrayRequestSchema, fixtures.completeFirstTray],
@@ -65,6 +68,30 @@ describe("fixtures state the acceptance scenarios", () => {
 
   test("A9: the baker has no access to finance", () => {
     expect(fixtures.baker.permissions).not.toContain("finance.read");
+  });
+});
+
+describe("roles", () => {
+  const { personal } = fixtures;
+
+  test("a personal account may import data, and has nothing of the shared records", () => {
+    expect(personal.permissions).toEqual(["datasets.import"]);
+  });
+
+  test.each(["member", "admin", "Owner", "", null, undefined])("%s is none", (role) => {
+    expect(MeResponseSchema.safeParse({ ...personal, role }).success).toBe(false);
+  });
+
+  test("the accounts without a password and the demonstrations have only two", () => {
+    const options = (role: string) => ({
+      ...{ workos: false, visitorDemo: true, demoUsers: [{ id: "x", name: "X", role }] },
+    });
+    for (const role of ["owner", "baker"]) {
+      expect(SignInOptionsSchema.safeParse(options(role)).success).toBe(true);
+      expect(DemoRoleSchema.safeParse(role).success).toBe(true);
+    }
+    expect(SignInOptionsSchema.safeParse(options("personal")).success).toBe(false);
+    expect(DemoRoleSchema.safeParse("personal").success).toBe(false);
   });
 });
 

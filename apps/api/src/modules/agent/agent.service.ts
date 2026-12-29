@@ -34,6 +34,8 @@ export async function preview(
   db: Database,
   interpret: Assistant,
   person: MeResponse,
+  /** The same person after the model has answered. */
+  personNow: () => Promise<MeResponse>,
   request: PreviewRequest,
   tenantId: string,
   cancelled: AbortSignal,
@@ -42,7 +44,7 @@ export async function preview(
   const { workspace, answersPreviewId } = request;
   const userId = person.user.id;
   const owner: Owner = { tenantId, userId };
-  assertWorkspaceAccess(person, workspace);
+  assertWorkspaceAccess(person);
   const followUp = answersPreviewId
     ? findQuestion(db, userId, workspace, answersPreviewId)
     : undefined;
@@ -64,6 +66,8 @@ export async function preview(
     },
   );
 
+  // The access could have ended while the model was working. Nothing is waited for after this.
+  assertWorkspaceAccess(await personNow());
   return transaction(db, () => {
     const response = PersonalPreviewResponseSchema.parse(answer(interpretation));
     if (response.status === "failure" || response.status === "memory") return response;

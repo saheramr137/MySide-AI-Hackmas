@@ -3,12 +3,17 @@ import { LocaleSchema, VersionSchema } from "./primitives.js";
 import { TrayCapacitySchema } from "./trays.js";
 
 export const PermissionSchema = z.enum([
+  /** The records of the bakery and the team: the orders, the tasks, and the views of them. */
   "orders.read",
   "trays.complete",
   "finance.read",
   "demo.reset",
   /** Bringing in orders from the connected file service, and sending reports. Only an owner with a real account has it. */
   "orders.exchange",
+  /** Bringing in data of one's own. It says nothing about anybody else's data. */
+  "datasets.import",
+  /** Giving everyone with the role "baker" what is not personal in one's own data. */
+  "datasets.share",
 ]);
 export type Permission = z.infer<typeof PermissionSchema>;
 
@@ -18,7 +23,8 @@ export type Permission = z.infer<typeof PermissionSchema>;
  */
 export const MeResponseSchema = z.strictObject({
   user: z.strictObject({ id: z.string().min(1), name: z.string().min(1) }),
-  role: z.enum(["owner", "baker"]),
+  /** "personal": somebody who works with data of their own, and has no part in the shared records. */
+  role: z.enum(["owner", "baker", "personal"]),
   permissions: z.array(PermissionSchema),
   /** Only in a visitor's demonstration, which has records of its own and ends at this time. */
   demo: z.strictObject({ expiresAt: z.iso.datetime() }).optional(),

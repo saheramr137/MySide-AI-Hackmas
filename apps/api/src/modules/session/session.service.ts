@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { MeResponse, Permission, SignInOptions } from "@myside/contracts";
+import type { DemoRole, MeResponse, Permission, SignInOptions } from "@myside/contracts";
 import { baker, owner } from "@myside/contracts/fixtures";
 import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
@@ -18,11 +18,14 @@ export interface Access {
 }
 
 const PERMISSIONS: Record<MeResponse["role"], Permission[]> = {
-  owner: ["orders.read", "finance.read", "demo.reset"],
+  owner: ["orders.read", "finance.read", "demo.reset", "datasets.import", "datasets.share"],
   baker: ["orders.read", "trays.complete"],
+  personal: ["datasets.import"],
 };
-// Real people are in the same table, and must never be offered or accepted without their provider.
-const DEMO_IDS = [owner.user.id, baker.user.id] as const;
+/** A visitor could be anybody, so nothing of theirs is taken in. */
+const NOT_FOR_VISITORS: readonly Permission[] = ["datasets.import", "datasets.share"];
+/** Real people are in the same table, and must never be offered or accepted without their provider. */
+export const DEMO_IDS: readonly string[] = [owner.user.id, baker.user.id];
 
 interface SessionRow extends Identity {
   providerSession: string | null;
@@ -31,17 +34,23 @@ interface SessionRow extends Identity {
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** The only place where permissions are decided. */
-export const toPerson = ({ id, name, role }: Identity): MeResponse => ({
+export const toPerson = (
+  { id, name, role }: Identity,
+  demo?: NonNullable<MeResponse["demo"]>,
+): MeResponse => ({
   user: { id, name },
   role,
-  permissions: [...PERMISSIONS[role]],
+  permissions: PERMISSIONS[role].filter((one) => !demo || !NOT_FOR_VISITORS.includes(one)),
+  ...(demo && { demo }),
 });
 
 export function listDemoUsers(db: Database): SignInOptions["demoUsers"] {
   const rows = db
     .prepare("SELECT id, name, role FROM users WHERE id IN (?, ?) ORDER BY role DESC")
     .all(...DEMO_IDS);
-  return (rows as unknown as Identity[]).map(({ id, name, role }) => ({ id, name, role }));
+  return (rows as unknown as (Identity & { role: DemoRole })[]).map(({ id, name, role }) => ({
+    ...{ id, name, role },
+  }));
 }
 
 /** Returns a new token. Only its hash is stored, so the database cannot be used to sign in. */
@@ -71,11 +80,15 @@ function insertSession(db: Database, userId: string): string {
   return token;
 }
 
+/**
+ * Remembers whom the records of a real person belong to. What they may do is never read from here: the provider is asked for
+ * it with every request. The column knows two roles, so a personal account is stored with the one that can do less.
+ */
 function saveIdentity(db: Database, { id, name, role }: Identity): void {
   db.prepare(
     `INSERT INTO users VALUES (?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role`,
-  ).run(id, name, role);
+  ).run(id, name, role === "personal" ? "baker" : role);
 }
 
 function findSession(db: Database, token: string): SessionRow | undefined {
@@ -103,6 +116,8 @@ export async function findPerson(
   if (!provider) return undefined;
 
   const checked = await provider.check(row.providerSession);
+  // The person has signed out while the provider was asked.
+  if (!findSession(db, token)) return undefined;
   if (checked?.identity.id !== row.id) {
     deleteSession(db, token);
     return undefined;

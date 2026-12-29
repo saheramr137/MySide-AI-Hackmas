@@ -3,7 +3,8 @@
 For whoever presents MySide. It takes about three minutes.
 
 **Before:** open the app in two browser profiles, or in one normal and one private window, side by side. Sign in as the owner in one and as
-the baker in the other. As the owner, choose Settings, "Reset the example records".
+the baker in the other. As the owner, choose Settings, "Reset the example records". With real accounts, the baker also chooses "Restore original view" if it is offered:
+the reset leaves other people's views as they are.
 
 On your own machine, run `npm run build` and `npm start`, and open <http://127.0.0.1:3000>. Without a Gemini key there, the
 panel says "No AI model here": use the example buttons, and leave out steps 5 and 6.

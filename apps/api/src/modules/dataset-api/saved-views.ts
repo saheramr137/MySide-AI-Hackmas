@@ -73,7 +73,7 @@ export function keepAnswer(
   person: DatasetPerson,
   request: KeepViewRequest,
 ): SavedViewSummary {
-  return performOnce(db, person.userId, request, SavedViewSummarySchema, () => {
+  const kept = performOnce(db, person.userId, request, SavedViewSummarySchema, () => {
     const { datasetId, answers } = findConversation(db, person, request.conversationId);
     const answer = answers.find(({ id }) => id === request.answerId);
     if (!answer) throw new HttpError("NOT_FOUND", "There is no such answer");
@@ -99,6 +99,9 @@ export function keepAnswer(
     );
     return findView(db, person, id).summary;
   });
+  // An earlier answer has the title of data that this person may have lost since.
+  const canOpen = listDatasets(db, person).some(({ id }) => id === kept.datasetId);
+  return canOpen ? kept : { ...kept, datasetTitle: null };
 }
 
 export function openKept(

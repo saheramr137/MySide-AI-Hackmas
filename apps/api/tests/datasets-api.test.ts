@@ -436,13 +436,13 @@ describe("asking", () => {
     expect((await ask(owner, question)).status).toBe(500);
   });
 
-  test("resetting the demonstration ends conversations and keeps imported data", async () => {
+  test("resetting the demonstration keeps conversations and imported data", async () => {
     const { analysis } = scriptedAnalysis();
     const { owner } = await start({ analysis });
     const { id } = (await importFile(owner)).body as DatasetSummary;
     const { conversationId } = (await ask(owner, question)).answer;
     await owner.post("/api/demo/reset", { actionId: randomUUID() });
-    expect((await ask(owner, { ...question, conversationId })).status).toBe(404);
+    expect((await ask(owner, { ...question, conversationId })).status).toBe(200);
     expect(ids((await owner.get("/api/datasets")).body)).toContain(id);
   });
 });

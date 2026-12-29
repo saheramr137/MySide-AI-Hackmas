@@ -5,6 +5,7 @@ import { NavLink } from "react-router";
 import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
 import { DemoBar } from "@/features/demo/demo-bar";
+import { useMe } from "@/features/session/session";
 import { useLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
 import { LanguageToggle } from "./language-toggle";
@@ -28,6 +29,7 @@ interface AppShellProps {
 export function AppShell({ title, agent, agentSheet, children }: AppShellProps) {
   const { t } = useI18n();
   const language = useLanguage();
+  const hasSharedRecords = useMe().permissions.includes("orders.read");
   return (
     <div className="mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row">
       <title>{`${title} | MySide AI`}</title>
@@ -41,12 +43,16 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
             <WorkspaceLink to="/data" icon={Table2}>
               {t.data.label}
             </WorkspaceLink>
-            <WorkspaceLink to="/orders" icon={ShoppingBag}>
-              {t.orders.label}
-            </WorkspaceLink>
-            <WorkspaceLink to="/tasks" icon={ListChecks}>
-              {t.tasks.label}
-            </WorkspaceLink>
+            {hasSharedRecords && (
+              <>
+                <WorkspaceLink to="/orders" icon={ShoppingBag}>
+                  {t.orders.label}
+                </WorkspaceLink>
+                <WorkspaceLink to="/tasks" icon={ListChecks}>
+                  {t.tasks.label}
+                </WorkspaceLink>
+              </>
+            )}
           </nav>
         </div>
         <div className="flex lg:flex-col lg:gap-1">
@@ -79,7 +85,7 @@ export function AppShell({ title, agent, agentSheet, children }: AppShellProps) 
         <DemoBar />
         {/* Padding sits inside, so that sticky actions reach the edge of the page. */}
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-10">
-          <OrdersAlert />
+          {hasSharedRecords && <OrdersAlert />}
           {children}
         </div>
       </main>

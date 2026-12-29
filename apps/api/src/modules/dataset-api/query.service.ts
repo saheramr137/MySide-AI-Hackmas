@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { AnalysisContext, DatasetAnalysis, DatasetPerson, Suggestion } from "./analysis.js";
@@ -69,6 +70,8 @@ export async function answerQuery(
   db: Database,
   ask: NonNullable<DatasetAnalysis["ask"]>,
   person: DatasetPerson,
+  /** The same person after the provider has answered. */
+  personNow: () => Promise<DatasetPerson>,
   request: Question,
   cancelled: AbortSignal,
   /** Called when everything has been checked, before the provider is asked. */
@@ -78,7 +81,7 @@ export async function answerQuery(
   const found = isChoice
     ? findConversation(db, person, request.conversationId)
     : conversationFor(db, person, request.datasetId, request.conversationId);
-  const { access, policyVersion } = openDataset(db, person, found.datasetId);
+  const { access, policyVersion, grant } = openDataset(db, person, found.datasetId);
   const versions = { datasetVersion: access.dataset.version, policyVersion };
 
   let conversation: Conversation;
@@ -131,9 +134,13 @@ export async function answerQuery(
   }
   if (!analysed) throw new HttpError("NOT_FOUND", "There is no such dataset");
 
-  // Access could have ended while the model was working.
-  const now = openDataset(db, person, found.datasetId);
-  if (now.policyVersion !== policyVersion) {
+  // The session, the role or the access of that role could have changed while the model was working. An answer for somebody who
+  // could see other fields or records is not theirs any more. Nothing is waited for after this.
+  const now = openDataset(db, await personNow(), found.datasetId);
+  const seesTheSame =
+    isDeepStrictEqual(now.grant.fields, grant.fields) &&
+    isDeepStrictEqual(now.grant.rows, grant.rows);
+  if (now.policyVersion !== policyVersion || !seesTheSame) {
     throw new HttpError("STALE_VERSION", "The access to this dataset has changed");
   }
 

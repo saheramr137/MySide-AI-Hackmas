@@ -40,6 +40,7 @@ export async function startServer(options: Partial<AppOptions> = {}) {
   return {
     db,
     url,
+    withCookie,
     anonymous: {
       get: (path: string) => send("", "GET", path),
       post: (path: string, body: unknown) => send("", "POST", path, body),

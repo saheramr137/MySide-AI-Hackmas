@@ -43,14 +43,13 @@ const router = createBrowserRouter([
     hydrateFallbackElement: <></>,
     children: [
       {
-        path: "/orders",
-        element: <OrdersPage />,
-      },
-      { path: "/orders/import", element: <OrderImportPage /> },
-      { path: "/orders/report", element: <OrderReportPage /> },
-      {
-        path: "/tasks",
-        element: <TasksPage />,
+        lazy: async () => ({ Component: (await import("./workspace")).SharedRecords }),
+        children: [
+          { path: "/orders", element: <OrdersPage /> },
+          { path: "/orders/import", element: <OrderImportPage /> },
+          { path: "/orders/report", element: <OrderReportPage /> },
+          { path: "/tasks", element: <TasksPage /> },
+        ],
       },
       // "import" is never the ID of a dataset: those are UUIDs, or begin with "example-".
       { path: "/data/import", element: <DataImportPage /> },

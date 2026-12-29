@@ -1,6 +1,7 @@
 import { CircleAlert, CircleHelp } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useMe } from "@/features/session/session";
 import { useI18n } from "@/i18n/i18n";
 import {
   columnNameKey,
@@ -87,6 +88,7 @@ export function ImportReview(props: ImportReviewProps) {
   const { preview, suggestedTitle, existing, isSaving, problem, onConfirm, onCancel } = props;
   const { t, formatNumber } = useI18n();
   const words = t.data.importing;
+  const canShare = useMe().permissions.includes("datasets.share");
   const id = useId();
   const [title, setTitle] = useState(suggestedTitle);
   const [replacedId, setReplacedId] = useState("");
@@ -196,7 +198,9 @@ export function ImportReview(props: ImportReviewProps) {
           </Labelled>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">{words.classHelp}</p>
+      <p className="text-sm text-muted-foreground">
+        {canShare ? words.classHelp : words.classHelpAlone}
+      </p>
       <ul className="divide-y overflow-hidden rounded-lg border">
         {preview.columns.map((column) => {
           const own = columns.find(({ index }) => index === column.index);
@@ -322,18 +326,20 @@ export function ImportReview(props: ImportReviewProps) {
           );
         })}
       </ul>
-      <label className="flex cursor-pointer gap-3">
-        <input
-          type="checkbox"
-          checked={isShared}
-          className="focus-ring mt-0.5 size-5 shrink-0 cursor-pointer rounded-sm accent-primary"
-          onChange={(event) => setIsShared(event.target.checked)}
-        />
-        <span>
-          {words.share}
-          <span className="block text-sm text-muted-foreground">{words.shareHelp}</span>
-        </span>
-      </label>
+      {canShare && (
+        <label className="flex cursor-pointer gap-3">
+          <input
+            type="checkbox"
+            checked={isShared}
+            className="focus-ring mt-0.5 size-5 shrink-0 cursor-pointer rounded-sm accent-primary"
+            onChange={(event) => setIsShared(event.target.checked)}
+          />
+          <span>
+            {words.share}
+            <span className="block text-sm text-muted-foreground">{words.shareHelp}</span>
+          </span>
+        </label>
+      )}
       <div id={`${id}-problem`} role="alert" className="text-destructive empty:hidden">
         {shown && (
           <p className="flex gap-2">

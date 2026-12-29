@@ -18,7 +18,7 @@ export const en = {
       "Each account has data and views of its own. The orders and tasks of the example bakery are shared. These demo accounts need no password.",
     loading: "Loading accounts…",
     accounts: "Demo accounts",
-    roles: { owner: "Owner", baker: "Baker" },
+    roles: { owner: "Owner", baker: "Baker", personal: "Personal account" },
     duties: {
       owner: "Can import data, and follows the example bakery's orders",
       baker: "Sees examples and what is shared, and plans the example bakery's trays",
@@ -91,7 +91,7 @@ export const en = {
     },
     reset: {
       title: "Start the demonstration again",
-      hint: "Everyone's screens return to the first example orders and tasks. What people confirmed in their settings is kept.",
+      hint: "The example orders and tasks return to their start for everyone, and your own view of them does too. Everyone's settings, data and kept views stay.",
       start: "Reset the example records",
       confirm: "Reset for everyone",
       cancel: "Cancel",
