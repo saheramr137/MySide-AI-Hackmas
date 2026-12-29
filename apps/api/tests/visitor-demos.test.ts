@@ -12,6 +12,7 @@ import { providerBudget, speechWithinBudget } from "../src/modules/agent/provide
 import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
 import { visitorDemos, type VisitorDemos } from "../src/modules/visitors/visitors.service.js";
 import { workspaceApi } from "../src/workspace-api.js";
+import { createOldDatabase } from "./old-databases.js";
 import { startServer, type TestServer } from "./server.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -143,6 +144,21 @@ describe("one visitor", () => {
     await start();
     expect(await baked(browser(cookie, "owner"))).toBe(6);
     expect(registry.prepare("SELECT 1 FROM visitor_demos").all()).toHaveLength(1);
+  });
+
+  test("goes on with the same records if the database was upgraded in the meantime", async () => {
+    const { cookie } = await begin();
+    await server.stop();
+    visitors.close();
+    const demos = join(directory, "demos");
+    const [file = ""] = readdirSync(demos);
+    rmSync(join(demos, file));
+    createOldDatabase(join(demos, file), 6);
+    visitors = createVisitors();
+    await start();
+    // Three of Mona's five, as the version before had stored them.
+    expect(await baked(browser(cookie, "owner"))).toBe(3);
+    expect((await browser(cookie, "owner").get("/api/saved-views")).body).toEqual({ views: [] });
   });
 
   test("ends it by signing out, which deletes the records", async () => {

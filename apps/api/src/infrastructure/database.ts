@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { errorKind } from "./error-kind.js";
-import { prepareSchema, SCHEMA_VERSION, schemaVersion } from "./schema.js";
+import { needsPreparing, prepareSchema } from "./schema.js";
 
 export type Database = DatabaseSync;
 
@@ -32,8 +32,10 @@ function tryToOpen(path: string, timeout: number): Database {
   // Foreign keys stay off until the schema is ready: see prepareSchema.
   const db = new DatabaseSync(path, { timeout, enableForeignKeyConstraints: false });
   try {
+    // First, because even the journal mode is a change to a file that is not ours.
+    const isUnprepared = readTransaction(db, () => needsPreparing(db));
     db.exec("PRAGMA journal_mode = WAL");
-    if (schemaVersion(db) !== SCHEMA_VERSION) transaction(db, () => prepareSchema(db));
+    if (isUnprepared) transaction(db, () => prepareSchema(db));
     db.exec(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = ${WRITE_WAIT_MS};`);
     return db;
   } catch (error) {

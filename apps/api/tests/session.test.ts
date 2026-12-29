@@ -1,5 +1,6 @@
 import { MeResponseSchema, SignInOptionsSchema } from "@myside/contracts";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { createHash } from "node:crypto";
 import { startServer, type TestServer } from "./server.js";
 
 const code = (body: unknown) => (body as { error: { code: string } }).error.code;
@@ -34,6 +35,25 @@ describe("without a valid session", () => {
     );
     expect(options.demoUsers.map((user) => user.role)).toEqual(["owner", "baker"]);
   });
+
+  test.each(["owner", "baker", "personal"])(
+    "a real person with the stored role %s gets nothing from it, also where demo accounts are open",
+    async (role) => {
+      const { db } = server;
+      const hash = createHash("sha256").update("token").digest("hex");
+      db.prepare("INSERT INTO users VALUES ('user_real', 'Nadia', ?)").run(role);
+      // Nothing makes such a session: that of a real person is stored together with the provider's.
+      db.prepare("INSERT INTO sessions VALUES (?, 'user_real', ?)").run(hash, Date.now() + 60_000);
+      const person = server.withCookie("myside_session=token");
+      for (const path of ["/api/me", "/api/orders", "/api/datasets", "/api/saved-views"]) {
+        expect((await person.get(path)).status, path).toBe(401);
+      }
+      expect((await person.post("/api/demo/reset", {})).status).toBe(401);
+      expect((await (await server.signIn("owner")).get("/api/me")).body).toMatchObject({
+        role: "owner",
+      });
+    },
+  );
 
   test("a made-up cookie is refused", async () => {
     const res = await fetch(`${server.url}/api/me`, { headers: { cookie: "myside_session=x" } });

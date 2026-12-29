@@ -20,6 +20,7 @@ import {
 } from "../src/modules/dataset-api/store.js";
 import { discover as discoverIn } from "../src/modules/datasets/discovery.js";
 import { examine } from "../src/modules/datasets/engine.js";
+import { fakeIdentity } from "./fake-identity.js";
 import { startServer, type Client, type TestServer } from "./server.js";
 
 /*
@@ -47,10 +48,11 @@ function counted() {
 }
 async function start(options: Parameters<typeof startServer>[0] = {}) {
   const { analysis, discover, describeOnly } = counted();
-  const server = await startServer({ analysis, ...options });
+  const people = fakeIdentity();
+  const server = await startServer({ analysis, identity: people, ...options });
   servers.push(server);
   const [owner, baker] = [await server.signIn("owner"), await server.signIn("baker")];
-  return { server, discover, describeOnly, owner, baker };
+  return { server, people, discover, describeOnly, owner, baker };
 }
 
 /** Large enough that the names of the kinds and single amounts are on the page. */
@@ -153,8 +155,8 @@ describe("reading a table once", () => {
   });
 
   test("serves requests that come together, each with the right answer", async () => {
-    const { server, discover, owner, baker } = await start();
-    const second = server.addPerson("second-owner", "owner");
+    const { server, people, discover, owner, baker } = await start();
+    const second = server.addPerson(people, "second-owner", "owner");
     const id = add(server.db, {
       policy: { grants: [own, grantTo({ role: "baker" }, { Kind: "read" })] },
     });
@@ -192,8 +194,8 @@ describe("whose overview it is", () => {
   });
 
   test("someone without access gets the answer of a dataset that does not exist", async () => {
-    const { server, discover, owner, baker } = await start();
-    const second = server.addPerson("second-owner", "owner");
+    const { server, people, discover, owner, baker } = await start();
+    const second = server.addPerson(people, "second-owner", "owner");
     const id = add(server.db);
     const { questions } = await overviewOf(owner, id);
     for (const client of [second, baker]) {
@@ -290,11 +292,11 @@ describe("what makes it out of date", () => {
   });
 
   test("a session that ends and a role that changes", async () => {
-    const { server, baker } = await start();
+    const { server, people, baker } = await start();
     const id = add(server.db, { policy: { grants: [own, grantTo({ role: "baker" })] } });
-    const person = server.addPerson("third", "baker");
+    const person = server.addPerson(people, "third", "baker");
     expect((await discovery(person, id)).status).toBe(200);
-    server.db.exec("UPDATE users SET role = 'owner' WHERE id = 'third'");
+    people.sessions.set("third", { id: "third", name: "third", role: "owner" });
     expect((await discovery(person, id)).status).toBe(404);
     expect((await discovery(baker, id)).status).toBe(200);
     server.db.exec("DELETE FROM sessions");
@@ -661,8 +663,8 @@ describe("a page whose overview cannot be calculated", () => {
   test("tells nobody more than they may know, and nothing at all to the others", async () => {
     for (const { begin } of Object.values(causes)) {
       const both = await startBoth();
-      const { server, owner, baker } = both;
-      const second = server.addPerson("second-owner", "owner");
+      const { server, people, owner, baker } = both;
+      const second = server.addPerson(people, "second-owner", "owner");
       await begin(both);
       expect((await detailOf(owner)).fields.map(({ name }) => name)).toEqual([
         "Date",

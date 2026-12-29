@@ -1,8 +1,6 @@
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
-
-/** Kept in the file's `user_version`. Increase it, and extend `prepareSchema`, with every change below. */
-export const SCHEMA_VERSION = 7;
+import { z } from "zod";
 
 // What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
 const WHITESPACE = `char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198,
@@ -15,26 +13,26 @@ const CLOCK_TIME = `CHECK (
 )`;
 
 // Orders deliberately have no price or payment column: what is not stored cannot leak.
-const RECORD_TABLES = {
-  users: `
-    id TEXT PRIMARY KEY ${notBlank("id")},
-    name TEXT NOT NULL ${notBlank("name")},
-    role TEXT NOT NULL CHECK (role IN ('owner', 'baker'))`,
-  orders: `
+const FIRST_TABLES = `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'baker'))
+  ) STRICT;
+  CREATE TABLE orders (
     position INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE ${notBlank("id")},
-    customer TEXT NOT NULL ${notBlank("customer")},
+    id TEXT NOT NULL UNIQUE,
+    customer TEXT NOT NULL,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     completed INTEGER NOT NULL CHECK (completed BETWEEN 0 AND quantity),
-    pickup_time TEXT NOT NULL ${CLOCK_TIME}`,
-  tasks: `
+    pickup_time TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE tasks (
     position INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE ${notBlank("id")},
-    title TEXT NOT NULL ${notBlank("title")},
-    priority TEXT NOT NULL CHECK (priority IN ('normal', 'urgent'))`,
-};
-
-const OTHER_TABLES = `
+    id TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    priority TEXT NOT NULL CHECK (priority IN ('normal', 'urgent'))
+  ) STRICT;
   CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -66,6 +64,26 @@ const OTHER_TABLES = `
     PRIMARY KEY (user_id, action_id)
   ) STRICT;
 `;
+
+const users = (roles: string) => `
+    id TEXT PRIMARY KEY ${notBlank("id")},
+    name TEXT NOT NULL ${notBlank("name")},
+    role TEXT NOT NULL CHECK (role IN (${roles}))`;
+const CHECKED_TABLES = {
+  users: users("'owner', 'baker'"),
+  orders: `
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE ${notBlank("id")},
+    customer TEXT NOT NULL ${notBlank("customer")},
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    completed INTEGER NOT NULL CHECK (completed BETWEEN 0 AND quantity),
+    pickup_time TEXT NOT NULL ${CLOCK_TIME}`,
+  tasks: `
+    position INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE ${notBlank("id")},
+    title TEXT NOT NULL ${notBlank("title")},
+    priority TEXT NOT NULL CHECK (priority IN ('normal', 'urgent'))`,
+};
 
 // Values the person has confirmed, within the limits of PreferencesSchema. Null means not set.
 const PREFERENCES_TABLE = `
@@ -208,7 +226,10 @@ const DATASET_TABLES = `
     state TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   ) STRICT;
-  -- A checked plan that one person can open again. It holds no result.
+`;
+
+// A checked plan that one person can open again. It holds no result.
+const SAVED_VIEWS_TABLE = `
   CREATE TABLE saved_views (
     id TEXT PRIMARY KEY,
     tenant_id TEXT NOT NULL,
@@ -223,9 +244,112 @@ const DATASET_TABLES = `
   ) STRICT;
 `;
 
-export function schemaVersion(db: DatabaseSync): number {
+/**
+ * What each version changed: the first step leads from version 0 to 1. A released step never changes, because there are files that
+ * it has made. Once a table was added to one, and then two kinds of file had the number 7. Every change is a new step at the end.
+ */
+const STEPS: ((db: DatabaseSync) => void)[] = [
+  (db) => {
+    for (const [table, columns] of Object.entries(CHECKED_TABLES)) replaceTable(db, table, columns);
+  },
+  (db) => db.exec(PREFERENCES_TABLE),
+  (db) => db.exec(SIGN_IN_TABLES),
+  (db) => db.exec(QUESTIONS_TABLE),
+  (db) => db.exec(MEMORY_TABLES),
+  (db) => db.exec(PROVIDER_REQUESTS_TABLE),
+  (db) => db.exec(DATASET_TABLES),
+  (db) => {
+    completeConversations(db);
+    replaceTable(db, "users", users("'owner', 'baker', 'personal'"));
+    // One kind of version 7 has it already. Which kind a file is was found out before.
+    if (!structureOf(db).has("saved_views")) db.exec(SAVED_VIEWS_TABLE);
+  },
+];
+
+/** Kept in the file's `user_version`. */
+export const SCHEMA_VERSION = STEPS.length;
+
+/** The tables, indexes and triggers by name, each as the statement that made it. */
+type Structure = Map<string, string>;
+
+function structureOf(db: DatabaseSync): Structure {
+  // What SQLite keeps for itself, such as its statistics, can differ between files.
+  const rows = db
+    .prepare("SELECT name, sql FROM sqlite_schema WHERE substr(name, 1, 7) <> 'sqlite_'")
+    .all() as { name: string; sql: string }[];
+  return new Map(
+    rows.map(({ name, sql }) => {
+      // SQLite puts quotes around the name of a table that has been renamed, and spaces make no difference.
+      const plain = sql
+        .replace(`"${name}"`, () => name)
+        .replace(/\s*([(),])\s*|\s+/g, (_, mark?: string) => mark ?? " ");
+      return [name, plain];
+    }),
+  );
+}
+
+const known = new Map<number, Structure[]>();
+
+/** What a file of this version can look like, made by the same steps that such a file went through. */
+function structuresOf(version: number): Structure[] {
+  let structures = known.get(version);
+  if (!structures) {
+    const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+    try {
+      db.exec(FIRST_TABLES);
+      for (const step of STEPS.slice(0, version)) step(db);
+      structures = [structureOf(db)];
+      if (version === 7) {
+        db.exec(SAVED_VIEWS_TABLE);
+        structures.unshift(structureOf(db));
+      }
+    } finally {
+      db.close();
+    }
+    known.set(version, structures);
+  }
+  return structures;
+}
+
+/** Nothing if they are the same. Names that MySide does not know are only counted, because they could be anything. */
+function differences(expected: Structure, found: Structure): string[] {
+  const missing = [...expected].filter(([name, sql]) => found.get(name) !== sql);
+  const unknown = [...found.keys()].filter((name) => !expected.has(name));
+  return [
+    ...missing.map(([name]) => `${name} is missing or different`),
+    ...(unknown.length ? [`${unknown.length} more that are not known`] : []),
+  ];
+}
+
+/** Refuses a file whose structure is not that of its version, because no step could know what it is changing. */
+function checkStructure(db: DatabaseSync, version: number): void {
+  const found = structureOf(db);
+  const possible = version < 0 ? [] : structuresOf(version);
+  const [closest = ["there is no such version"]] = possible
+    .map((expected) => differences(expected, found))
+    .sort((a, b) => a.length - b.length);
+  if (closest.length === 0) return;
+  throw new Error(
+    `The database is not one of version ${version}, as it says: ${closest.join(", ")}. Nothing was changed.`,
+  );
+}
+
+function schemaVersion(db: DatabaseSync): number {
   const row = db.prepare("PRAGMA user_version").get() as { user_version: number };
   return row.user_version;
+}
+
+const isEmpty = (db: DatabaseSync) => schemaVersion(db) === 0 && structureOf(db).size === 0;
+
+/** Whether `prepareSchema` has something to do. Only reads, and throws if the file is not one that MySide has made. */
+export function needsPreparing(db: DatabaseSync): boolean {
+  const version = schemaVersion(db);
+  if (version > SCHEMA_VERSION) {
+    throw new Error("The database was written by a newer version of the application");
+  }
+  if (isEmpty(db)) return true;
+  checkStructure(db, version);
+  return version < SCHEMA_VERSION;
 }
 
 /**
@@ -233,32 +357,42 @@ export function schemaVersion(db: DatabaseSync): number {
  * it was, and with foreign keys off: replacing a table would otherwise delete the rows that refer to it.
  */
 export function prepareSchema(db: DatabaseSync): void {
-  const version = schemaVersion(db);
   // Another server may have finished while this one waited for the transaction.
-  if (version === SCHEMA_VERSION) return;
-  if (version > SCHEMA_VERSION) {
-    throw new Error("The database was written by a newer version of the application");
+  if (!needsPreparing(db)) return;
+  if (db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 0) {
+    throw new Error("The database cannot be upgraded while foreign keys are on");
   }
-  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table'").get()) {
-    if (version < 1) addRecordChecks(db);
-  } else {
-    createAndSeed(db);
-  }
-  if (version < 2) db.exec(PREFERENCES_TABLE);
-  if (version < 3) db.exec(SIGN_IN_TABLES);
-  if (version < 4) db.exec(QUESTIONS_TABLE);
-  if (version < 5) db.exec(MEMORY_TABLES);
-  if (version < 6) db.exec(PROVIDER_REQUESTS_TABLE);
-  if (version < 7) db.exec(DATASET_TABLES);
+  const isNew = isEmpty(db);
+  if (isNew) db.exec(FIRST_TABLES);
+  // First, because a value that was never allowed can fit a rule that a step changes.
+  else checkRecords(db);
+  for (const step of STEPS.slice(schemaVersion(db))) step(db);
+  if (isNew) seed(db);
+  // Before the transaction ends, and with it the way back.
+  checkStructure(db, SCHEMA_VERSION);
+  checkRecords(db);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
-/** The first tables and records. Later ones are added by the steps that upgrade an older file. */
-function createAndSeed(db: DatabaseSync): void {
-  for (const [table, columns] of Object.entries(RECORD_TABLES)) {
-    db.exec(`CREATE TABLE ${table} (${columns}) STRICT`);
+/** Reads the whole file, so only for one that is upgraded or new. */
+function checkRecords(db: DatabaseSync): void {
+  const broken = db.prepare('SELECT DISTINCT "table" AS name FROM pragma_foreign_key_check').all();
+  if (broken.length > 0) {
+    const tables = broken.map(({ name }) => String(name)).join(", ");
+    throw new Error(
+      `The database cannot be upgraded: something that ${tables} refers to is missing`,
+    );
   }
-  db.exec(OTHER_TABLES);
+  // Also finds a value that a check does not allow. The result is not repeated, because it is about people's records.
+  const { integrity_check: result } = db.prepare("PRAGMA integrity_check(1)").get() ?? {};
+  if (result !== "ok") {
+    throw new Error(
+      "The database cannot be upgraded: it is damaged, or has a value that is not allowed",
+    );
+  }
+}
+
+function seed(db: DatabaseSync): void {
   db.exec("INSERT INTO records_version VALUES (1, 1)");
   const addUser = db.prepare("INSERT INTO users VALUES (?, ?, ?)");
   for (const { user, role } of [owner, baker]) addUser.run(user.id, user.name, role);
@@ -284,19 +418,56 @@ export function seedRecords(db: DatabaseSync): void {
   );
 }
 
-/** Version 0 to 1. SQLite cannot add a check to a table, so each is copied into a stricter one. */
-function addRecordChecks(db: DatabaseSync): void {
-  for (const [table, columns] of Object.entries(RECORD_TABLES)) {
-    try {
-      db.exec(`
-        CREATE TABLE new_${table} (${columns}) STRICT;
-        INSERT INTO new_${table} SELECT * FROM ${table};
-        DROP TABLE ${table};
-        ALTER TABLE new_${table} RENAME TO ${table};
-      `);
-    } catch (cause) {
-      // Deliberately not repaired or removed here: only a person can say what the value should be.
-      throw new Error(`The database cannot be upgraded: check the stored ${table}`, { cause });
+/**
+ * SQLite cannot change a check, so the rows are copied into a new table (https://sqlite.org/lang_altertable.html#otheralter).
+ * For a table with the same columns, and without an index or a trigger of its own.
+ */
+function replaceTable(db: DatabaseSync, table: string, columns: string): void {
+  try {
+    db.exec(`
+      CREATE TABLE new_${table} (${columns}) STRICT;
+      INSERT INTO new_${table} SELECT * FROM ${table};
+      DROP TABLE ${table};
+      ALTER TABLE new_${table} RENAME TO ${table};
+    `);
+  } catch (cause) {
+    // Deliberately not repaired or removed here: only a person can say what the value should be.
+    throw new Error(`The database cannot be upgraded: check the stored ${table}`, { cause });
+  }
+}
+
+/** What both kinds of version 7 wrote about a conversation. Only one of them knew the answers. */
+const ConversationSchema = z.looseObject({
+  turns: z.array(z.unknown()),
+  answers: z.array(z.looseObject({ id: z.string(), canKeep: z.boolean() })).optional(),
+  chosen: z.array(z.unknown()),
+  open: z.looseObject({}).nullable(),
+});
+
+/** Gives an empty list of answers to those that have none, because such a conversation can go on without them. */
+function completeConversations(db: DatabaseSync): void {
+  const complete = db.prepare(
+    "UPDATE dataset_conversations SET state = json_set(state, '$.answers', json('[]')) WHERE id = ?",
+  );
+  const stored = db.prepare("SELECT id, state FROM dataset_conversations").all() as {
+    id: string;
+    state: string;
+  }[];
+  for (const { id, state } of stored) {
+    const conversation = readConversation(state);
+    if (!conversation) {
+      // Without the reason, which can quote what somebody has said.
+      throw new Error("The database cannot be upgraded: check the stored dataset_conversations");
     }
+    if (!conversation.answers) complete.run(id);
+  }
+}
+
+/** Read as the application reads it, so that nothing passes here and fails there. */
+function readConversation(state: string) {
+  try {
+    return ConversationSchema.safeParse(JSON.parse(state)).data;
+  } catch {
+    return undefined;
   }
 }

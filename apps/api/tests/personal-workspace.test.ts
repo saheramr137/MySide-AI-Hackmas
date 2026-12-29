@@ -13,6 +13,7 @@ import type {
 import { afterEach, describe, expect, test } from "vitest";
 import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
 import { EXAMPLES } from "../src/modules/dataset-api/examples.js";
+import { fakeIdentity } from "./fake-identity.js";
 import { scriptedAnalysis } from "./scripted-analysis.js";
 import { startServer, type Client, type TestServer } from "./server.js";
 
@@ -28,11 +29,12 @@ afterEach(async () => {
 
 /** Two owners and a baker. The second owner has the same role, and must not see more for it. */
 async function start(options: Parameters<typeof startServer>[0] = {}) {
-  server = await startServer({ analysis: engineAnalysis(), ...options });
+  const people = fakeIdentity();
+  server = await startServer({ analysis: engineAnalysis(), identity: people, ...options });
   return {
     owner: await server.signIn("owner"),
     baker: await server.signIn("baker"),
-    second: server.addPerson("second-owner", "owner"),
+    second: server.addPerson(people, "second-owner", "owner"),
   };
 }
 

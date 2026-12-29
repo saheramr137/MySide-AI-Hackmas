@@ -6,6 +6,7 @@ import type { Database } from "../src/infrastructure/database.js";
 import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
 import type { Suggestion } from "../src/modules/agent/assistant.js";
 import { resetDemonstration } from "../src/modules/demo/reset.js";
+import { fakeIdentity } from "./fake-identity.js";
 import { startServer, type Client, type TestServer } from "./server.js";
 
 /*
@@ -30,12 +31,14 @@ let interpretation: Suggestion;
 /** The two accounts of the demonstration, and two people who only share its records. */
 let demo: Record<"owner" | "baker", Client>;
 let people: Record<"nadia" | "karim", Client>;
-const add = (id: string, role: MeResponse["role"]) => server.addPerson(id, role);
+let identity: ReturnType<typeof fakeIdentity>;
+const add = (id: string, role: MeResponse["role"]) => server.addPerson(identity, id, role);
 
 beforeEach(async () => {
   interpretation = { kind: "view", view: cards };
+  identity = fakeIdentity();
   server = await startServer({
-    ...{ tenantId: TENANT, analysis: engineAnalysis() },
+    ...{ tenantId: TENANT, analysis: engineAnalysis(), identity },
     interpret: () => Promise.resolve(interpretation),
   });
   db = server.db;

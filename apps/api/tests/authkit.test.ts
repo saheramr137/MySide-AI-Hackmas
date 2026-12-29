@@ -254,7 +254,7 @@ describe("who may sign in", () => {
     expect(workos.state.revoked).toHaveLength(1);
   });
 
-  test("a personal account gets in with its own role, and is never stored as more than a baker", async () => {
+  test("a personal account gets in with its own role, and is stored with it", async () => {
     const person = browser();
     expect(await person.signIn({ ...layla, role: "personal" })).toMatchObject({
       ...{ status: 302, location: "/data" },
@@ -264,7 +264,7 @@ describe("who may sign in", () => {
     });
     expect((await person.get("/api/orders")).status).toBe(403);
     expect(server.db.prepare("SELECT role FROM users WHERE id = ?").get(layla.id)).toEqual({
-      role: "baker",
+      role: "personal",
     });
   });
 

@@ -4,7 +4,7 @@ import { performOnce } from "../../infrastructure/actions.js";
 import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import { assertPermission } from "../../middleware/session.js";
-import type { DatasetAnalysis, Interpretation, StoredDataset } from "./analysis.js";
+import type { DatasetAnalysis, DatasetPerson, Interpretation, StoredDataset } from "./analysis.js";
 import {
   columnNameKey,
   DatasetSummarySchema,
@@ -15,7 +15,7 @@ import {
   type ColumnReading,
 } from "@myside/contracts";
 import { cleanName, isFormula, readCsv, type CsvTable } from "./csv.js";
-import { addVersion, openOwn, personFor, type NewVersion } from "./store.js";
+import { addVersion, findDataset, openOwn, personFor, type NewVersion } from "./store.js";
 
 /*
  * Importing takes two steps. The file is read and described, and only what the person then confirms becomes a dataset.
@@ -121,6 +121,18 @@ function meaningOf({ reading, currency, decimal }: ConfirmedReading): Interpreta
   }
 }
 
+/**
+ * The answers of #48 did not say whose a dataset is and whether others can use it. A repeated request then gets what the list says
+ * now, so whoever cannot open the dataset any more is told that it does not exist.
+ */
+const firstAnswer = (db: Database, person: DatasetPerson) =>
+  DatasetSummarySchema.or(
+    DatasetSummarySchema.omit({ mine: true, shared: true }).transform((earlier) => {
+      const { mine, shared } = findDataset(db, person, earlier.id).summary;
+      return { ...earlier, mine, shared };
+    }),
+  );
+
 /** Makes the dataset once. Afterwards the file is gone, so it cannot be confirmed again in another way. */
 export function confirmImport(
   db: Database,
@@ -133,7 +145,8 @@ export function confirmImport(
   assertCanImport(person);
   if (request.shared) assertPermission(person, "datasets.share");
   const action = { ...request, importId };
-  return performOnce(db, person.user.id, action, DatasetSummarySchema, () => {
+  const importer = personFor(tenantId, person);
+  return performOnce(db, person.user.id, action, firstAnswer(db, importer), () => {
     const row = db
       .prepare(
         `DELETE FROM dataset_imports WHERE id = ? AND tenant_id = ? AND user_id = ?
@@ -156,7 +169,6 @@ export function confirmImport(
       throw new HttpError("BAD_REQUEST", "Each column needs a name of its own");
     }
     // Only the person who imported a dataset may add to it. A missing one is reported in the same way.
-    const importer = personFor(tenantId, person);
     if (request.replaces) openOwn(db, importer, request.replaces.datasetId);
 
     const columns = chosen.map(({ name }) => name);

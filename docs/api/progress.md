@@ -65,7 +65,7 @@ are the same. An error that fails when it is looked at gets the same safe answer
 scripts in `deploy` print messages.
 
 **Personal accounts, and a reset that stays with whoever asks,** on the same branch, 2026-12-29. Bringing in data was a part of being an owner. Now it is the permission `datasets.import`, which the
-new role `personal` has and nothing else: [who may do what](../contracts.md#rules). No migration was needed. The column `users.role` knows two values, so a personal account is stored as `baker`, and the role of a
+new role `personal` has and nothing else: [who may do what](../contracts.md#rules). The column `users.role` knew two values, so a personal account was stored as `baker` until version 8 of the database, as described below. The role of a
 real person is never read from there. **The project owner still has to create the role `personal` in WorkOS.** Three things were wrong and are corrected:
 
 - A reset by one owner deleted the views, proposals, unconfirmed files, dataset conversations and suggestions of everybody in the organization. Now it returns the example records, and only the
@@ -99,6 +99,39 @@ transaction is open while a model works, and no request to a model is added.
 **What MySide knows, and when:** signing out here, the end of a session after 12 hours, data that is deleted or not shared any more, and a new version of it count at once. A role or membership that is changed at
 WorkOS, and a session that is ended there, are known when the access token of that session expires and any request renews it, also in the middle of another request. Until then the token holds, and nobody
 is asked. If WorkOS cannot be reached at that moment, nothing is shown or stored. **Not checked again:** a report that Box has taken already. A model that asks several times for one answer goes on with the access from its start.
+
+**Version 8 of the database,** on the same branch, 2026-12-29. #48 and the joined branches had different tables under the number 7. A file of #48 was opened as if it were complete, and then kept views and conversations that had
+been begun failed with 500. Now version 8 takes in both, and every file from version 0 on. It also stores the role `personal`. Before anything is written, the structure of a file is compared with that of its version, not
+only the number. How to upgrade and go back: [deployment](deployment.md#upgrade-to-version-8-of-the-database).
+
+| Check                                                                                      | Result                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `migration.test.ts`, the first 75 tests                                                    | 37 failed before. Every version gives the same database as a new one and keeps every record, six servers can start together, and 17 kinds of wrong file are refused without a changed byte |
+| An upgrade that fails                                                                      | Tried at every statement from versions 0, 6 and both 7, with four kinds of wrong record, and with a process that is killed: the file stays as it was, and the next start succeeds          |
+| 16 files, made by the code of each earlier version                                         | All upgraded to the same structure, no row lost. The frozen tables in `tests/old-databases.ts` are equal to theirs                                                                         |
+| A file filled by the server of #48, then used by this one                                  | The session, the tables, a conversation, keeping its answer and an unconfirmed import go on. Versions 4, 6 and both 7 refuse the upgraded file and leave it as it is                       |
+| The steps to upgrade and to go back, with the built server and a made-up file of version 6 | Work as written. A wrong file ends the server with its reason, and stays as it was                                                                                                         |
+
+Three older tests made their "old" files by taking tables out of a new one, or without most of their rules. Such files never existed, and are now refused. So these tests start from the frozen tables, with the same expectations.
+`authkit.test.ts` expected a personal account to be stored as `baker`, and now expects `personal`. **Not covered:** the live database, of which only the version was known here. The rehearsal in the deployment is its test.
+
+**After a review of version 8,** on the same day. Five things were wrong, and each has tests that failed before:
+
+| What was wrong                                                                                                                     | Now                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The records were checked only after the upgrade. So a role `personal` in a file whose version did not allow it became valid        | They are checked before the first change as well, and again afterwards. A start without an upgrade does not read them                                                                                                                                    |
+| A conversation that is no JSON, no object, or has `answers: null` was passed over or changed                                       | The upgrade stops with "check the stored dataset_conversations", and repeats nothing of what was said. Only a complete conversation without answers gets the empty list                                                                                  |
+| With demo accounts open, a session without the provider's gave a real person the role that is stored. Nothing makes such a session | Only the two example accounts have a role from the database. The tests about people kept apart used such sessions, and 14 failed when this was closed. Their people now sign in through the stand-in for the provider. What the tests expect is the same |
+| An import that #48 had confirmed answered 500 when the request was repeated                                                        | The first answer, with whose the dataset is and whether it is shared as the list says now. Whoever cannot open it any more gets 404. Nothing is made twice                                                                                               |
+| The guide went on after a copy of the database had failed, and rehearsed with a new, empty one                                     | The versions are exchanged only if the copy can be used. `deploy/update-steps.test.ts` runs these steps as they are written, with stand-ins for the commands of the Sprite. The guide also says what a failed upgrade leaves unchanged                   |
+
+| Check                                        | Result                                                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 52 new tests, and one that changed           | 48 failed before                                                                                                                                                   |
+| 48 safeguards of version 8 broken on purpose | 47 made a test fail. The other is a second look at the version, and without it the check of the result still refuses                                               |
+| What the added check costs                   | About 1 ms for a file of 0.2 MB, 40 ms for one of 83 MB, 0.2 s for one of 414 MB, and 30 ms for 10,000 conversations. An ordinary start takes 1 to 2 ms, as before |
+| `npm run check`                              | Passed: 264 contract, 2,096 API and 104 web tests, 1 skipped outside Linux                                                                                         |
+| `npm run test:e2e`                           | 246 passed, in both ways of serving                                                                                                                                |
 
 ## State of each integration
 

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { ClockTimeSchema } from "@myside/contracts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openDatabase, transaction, type Database } from "../src/infrastructure/database.js";
+import { createTables, type OldVersion } from "./old-databases.js";
 
 let dir: string;
 let path: string;
@@ -34,18 +35,11 @@ function thrownBy(work: () => unknown): unknown {
   throw new Error("expected an error");
 }
 
-/** A file as the first version of the schema left it, with progress and a session. */
-function createVersionZero(change = ""): void {
+/** A file as an earlier version left it, with progress and a session. */
+function createOldFile(version: OldVersion, change = ""): void {
   const db = new DatabaseSync(path);
+  createTables(db, version);
   db.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL) STRICT;
-    CREATE TABLE sessions (token_hash TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE, expires_at INTEGER NOT NULL) STRICT;
-    CREATE TABLE records_version (only_row INTEGER PRIMARY KEY, version INTEGER NOT NULL) STRICT;
-    CREATE TABLE orders (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, customer TEXT NOT NULL,
-      quantity INTEGER NOT NULL, completed INTEGER NOT NULL, pickup_time TEXT NOT NULL) STRICT;
-    CREATE TABLE tasks (position INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
-      priority TEXT NOT NULL) STRICT;
     INSERT INTO users VALUES ('user-baker', 'Baker', 'baker');
     INSERT INTO sessions VALUES ('hash', 'user-baker', 1);
     INSERT INTO records_version VALUES (1, 7);
@@ -54,6 +48,15 @@ function createVersionZero(change = ""): void {
     ${change}
   `);
   db.close();
+}
+/** Looks at a file without upgrading it. */
+function look<T>(work: (db: Database) => T): T {
+  const db = new DatabaseSync(path);
+  try {
+    return work(db);
+  } finally {
+    db.close();
+  }
 }
 
 describe("starting", () => {
@@ -115,7 +118,7 @@ describe("starting", () => {
 
 describe("upgrading a database from before the checks", () => {
   test("keeps every valid record and session, and adds the checks", () => {
-    createVersionZero();
+    createOldFile(0);
     const db = openDatabase(path);
     expect(db.prepare("SELECT * FROM orders").all()).toEqual([
       {
@@ -137,22 +140,15 @@ describe("upgrading a database from before the checks", () => {
   });
 
   test("version 1 gains the later tables and keeps everything else", () => {
-    let db = openDatabase(path);
-    db.exec(
-      "UPDATE orders SET completed = 1; INSERT INTO sessions VALUES ('hash', 'user-baker', 1)",
-    );
-    const before = contents(db);
-    db.exec(
-      "DROP TABLE saved_views; DROP TABLE dataset_versions; DROP TABLE datasets; DROP TABLE dataset_imports; DROP TABLE dataset_conversations; DROP TABLE provider_requests; DROP TABLE preview_subjects; DROP TABLE memories; DROP TABLE memory_suggestions; DROP TABLE declined_suggestions; DROP TABLE view_decisions; DROP TABLE temporary_views; DROP TABLE questions; DROP TABLE preferences; DROP TABLE provider_sessions; DROP TABLE sign_ins; PRAGMA user_version = 1",
-    );
-    db.close();
-    db = openDatabase(path);
+    createOldFile(1);
+    const before = look(contents);
+    const db = openDatabase(path);
     expect(contents(db)).toEqual(before);
     expect(value(db, "SELECT count(*) FROM preferences")).toBe(0);
     expect(value(db, "SELECT count(*) FROM provider_sessions")).toBe(0);
     expect(value(db, "SELECT count(*) FROM sign_ins")).toBe(0);
     expect(value(db, "SELECT count(*) FROM questions")).toBe(0);
-    expect(value(db, "PRAGMA user_version")).toBe(7);
+    expect(value(db, "PRAGMA user_version")).toBe(8);
     db.close();
   });
 
@@ -163,34 +159,19 @@ describe("upgrading a database from before the checks", () => {
         file.prepare(`SELECT * FROM ${table}`).all(),
       ),
     ];
-    let db = openDatabase(path);
-    db.exec(`
-      UPDATE orders SET completed = 1;
-      UPDATE records_version SET version = 5;
-      INSERT INTO sessions VALUES ('hash', 'user-baker', 1);
-      INSERT INTO provider_sessions VALUES ('hash', 'encrypted');
+    createOldFile(
+      3,
+      `INSERT INTO provider_sessions VALUES ('hash', 'encrypted');
       INSERT INTO sign_ins VALUES ('state', 'verifier', 1);
       INSERT INTO views VALUES ('user-baker', 'orders', 3, '{"kept":true}');
       INSERT INTO previews VALUES ('asked', 'user-baker', 'orders', '{}', 1);
       INSERT INTO preferences VALUES ('user-baker', 2, 6, 'ar');
-      INSERT INTO actions VALUES ('user-baker', 'action', '{}', '{}');
-      DROP TABLE saved_views; DROP TABLE dataset_versions; DROP TABLE datasets; DROP TABLE dataset_imports; DROP TABLE dataset_conversations;
-      DROP TABLE provider_requests;
-      DROP TABLE questions;
-      DROP TABLE preview_subjects;
-      DROP TABLE memories;
-      DROP TABLE memory_suggestions;
-      DROP TABLE declined_suggestions;
-      DROP TABLE view_decisions;
-      DROP TABLE temporary_views;
-      PRAGMA user_version = 3;
-    `);
-    const before = all(db);
-    db.close();
-
-    db = openDatabase(path);
+      INSERT INTO actions VALUES ('user-baker', 'action', '{}', '{}');`,
+    );
+    const before = look(all);
+    const db = openDatabase(path);
     expect(all(db)).toEqual(before);
-    expect(value(db, "PRAGMA user_version")).toBe(7);
+    expect(value(db, "PRAGMA user_version")).toBe(8);
     expect(value(db, "PRAGMA integrity_check")).toBe("ok");
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     db.exec("INSERT INTO questions VALUES ('asked', 'Only full trays')");
@@ -200,7 +181,7 @@ describe("upgrading a database from before the checks", () => {
   });
 
   test("an invalid record stops the upgrade, and nothing is changed or removed", () => {
-    createVersionZero("INSERT INTO orders VALUES (1, 'bad', 'Omar', 1, 0, 'soon')");
+    createOldFile(0, "INSERT INTO orders VALUES (1, 'bad', 'Omar', 1, 0, 'soon')");
     expect(() => openDatabase(path)).toThrow(
       "The database cannot be upgraded: check the stored orders",
     );

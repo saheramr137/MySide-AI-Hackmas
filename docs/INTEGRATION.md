@@ -69,7 +69,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Tray allocation, simulation, risks, safer alternatives                     | `modules/trays/allocate.ts`, `modules/views/{assess,propose}.ts`       |
 | The agent, its rules and memory tools; set phrases without a model         | `modules/agent`, `modules/memory/{memory,recall,feedback}.ts`          |
 | Gemini, Deepgram and WorkOS                                                | `integrations/`                                                        |
-| Database, upgrades to version 6, actions that happen once                  | `infrastructure/{database,schema,actions}.ts`                          |
+| Database, upgrades to version 8, actions that happen once                  | `infrastructure/{database,schema,actions}.ts`                          |
 | Orders, tasks, trays, views, temporary views, previews                     | `modules/{orders,tasks,trays,views}`                                   |
 | Stored memory, suggestions and learning from choices                       | `modules/memory/{memory.store,suggestions,learning,memory.service}.ts` |
 | Sessions, permissions, real and demo sign-in                               | `modules/session`, `middleware/session.ts`                             |
@@ -112,8 +112,9 @@ What needs an account, a device or a decision is in one list, the [release check
 | ----- | --------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | Pinecone, after the contest | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** `main` has version 6. Box needs no new version, so only the datasets, which use 7 in #48, and Pinecone need one. The first to be merged takes 7, and the other 8. Whoever merges
-second renumbers their step, and tests an upgrade from 6 and from 7. Two branches must never ship different steps with the same number.
+**Database versions.** The deployed app has version 6. **Version 8 has everything,** and Pinecone takes 9. Two different version 7 exist, that of #48 and one with kept views as well, because a table was added to a step
+that was already pushed. So 7 is not used any more, and [version 8](api/deployment.md#upgrade-to-version-8-of-the-database) takes in both. A pushed step never changes: every change is a new step
+with the next number, tested with files from all versions before it.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
 merge `main` often. On 2026-12-28 the connector for Box was set up, the one for Pinecone was not, and no branch for Pinecone had been pushed.

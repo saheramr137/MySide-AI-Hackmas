@@ -58,9 +58,11 @@ Agreed by the AI area on 2026-12-28:
 | Data            | Made-up data only, and the import page says so. The free tier of Gemini may use what it is sent: questions, names of columns, and values that are not sensitive |
 | Without a model | `/data` is always there. Only typed questions are gone                                                                                                          |
 
-**Before merging the API:** it takes database version 7, which Box and Pinecone expect too. No branch of either had been pushed on 2026-12-28, and #44 does not change the
-database. Whoever merges second [renumbers](../INTEGRATION.md#next-integrations) and tests an upgrade from both versions. A server that is updated upgrades its database when it
-starts, and cannot go back without its [backup](deployment.md#update-a-running-sprite).
+**Before merging the API:** its tables came with database version 7, and the kept views were first added under the same number. [Version 8](deployment.md#upgrade-to-version-8-of-the-database) takes in both. A server that is updated
+upgrades its database when it starts, and cannot go back without its backup.
+
+**A file that was used with #48 alone** keeps what its people could do. So a table that was imported there still belongs to all owners: each can read it, but nobody can delete it or add a version, because #48 did
+not store with it whose it was. To own it, import it again. Examples that such a file has already are not given to personal accounts.
 
 ## The engine behind it
 

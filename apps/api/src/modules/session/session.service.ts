@@ -82,13 +82,13 @@ function insertSession(db: Database, userId: string): string {
 
 /**
  * Remembers whom the records of a real person belong to. What they may do is never read from here: the provider is asked for
- * it with every request. The column knows two roles, so a personal account is stored with the one that can do less.
+ * it with every request. Until version 8 a personal account was stored as a baker, and this is what corrects it.
  */
 function saveIdentity(db: Database, { id, name, role }: Identity): void {
   db.prepare(
     `INSERT INTO users VALUES (?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET name = excluded.name, role = excluded.role`,
-  ).run(id, name, role === "personal" ? "baker" : role);
+  ).run(id, name, role);
 }
 
 function findSession(db: Database, token: string): SessionRow | undefined {
@@ -112,7 +112,10 @@ export async function findPerson(
   const { demoSignIn, identity: provider } = access;
   const row = findSession(db, token);
   if (!row) return undefined;
-  if (row.providerSession === null) return demoSignIn ? toPerson(row) : undefined;
+  if (row.providerSession === null) {
+    // Only the example accounts have the role that is stored. Nobody else can have such a session.
+    return demoSignIn && DEMO_IDS.includes(row.id) ? toPerson(row) : undefined;
+  }
   if (!provider) return undefined;
 
   const checked = await provider.check(row.providerSession);

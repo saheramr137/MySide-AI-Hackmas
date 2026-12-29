@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { MeResponse } from "@myside/contracts";
 import { createApp, type AppOptions } from "../src/app.js";
 import { openDatabase } from "../src/infrastructure/database.js";
+import { startProviderSession } from "../src/modules/session/session.service.js";
+import type { fakeIdentity } from "./fake-identity.js";
 
 /** A real server with its own database, on a free port. */
 export async function startServer(options: Partial<AppOptions> = {}) {
@@ -49,12 +50,14 @@ export async function startServer(options: Partial<AppOptions> = {}) {
       const { headers } = await send("", "POST", "/api/session", { userId: `user-${role}` });
       return withCookie(headers.get("set-cookie")?.split(";")[0] ?? "");
     },
-    /** Somebody who is not one of the two people of the demonstration. */
-    addPerson(id: string, role: MeResponse["role"]) {
-      db.prepare("INSERT INTO users VALUES (?, ?, ?)").run(id, id, role);
-      const hash = createHash("sha256").update(id).digest("hex");
-      db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(hash, id, Date.now() + 3_600_000);
-      return withCookie(`myside_session=${id}`);
+    /**
+     * Somebody who is not one of the two people of the demonstration, so the provider says who they are and which role they have.
+     * The server must have been started with the same one. Their role changes with `people.sessions.set(id, …)`.
+     */
+    addPerson(people: ReturnType<typeof fakeIdentity>, id: string, role: MeResponse["role"]) {
+      const person = { id, name: id, role };
+      people.sessions.set(id, person);
+      return withCookie(`myside_session=${startProviderSession(db, person, id)}`);
     },
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

@@ -92,7 +92,7 @@ The log has only the kind of failure: never a name, a file or an address.
 
 **The datasets (#48) are not needed.** `infrastructure/csv.ts` has the reading of #48 without its names and types of columns. When both are on `main`, #48 should use it and drop its own copy.
 
-**The database stays at version 6.** So Pinecone or the datasets take 7, whichever is merged first. **No change for the AI area:** imported orders are ordinary orders, and the agent never reads a file.
+**Box needs no change of the database.** Who takes which version: [integration plan](../INTEGRATION.md#next-integrations). **No change for the AI area:** imported orders are ordinary orders, and the agent never reads a file.
 
 ## Known limits
 
