@@ -12,6 +12,19 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | MS-D03-05 | In progress | Opening the address. Box is done                                  |
 | MS-D03-06 | In progress | The remaining checks on the deployed application                  |
 
+## Datasets
+
+2026-12-28, on `feature/ms-d03-07-dataset-api`. Not merged or deployed. How it works, and what must be agreed: [datasets](datasets.md).
+
+| Part                                                                                     | Evidence                                                                  |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Reading CSV: quotes, Arabic, formulas, limits, names, broken files                       | `dataset-csv.test.ts`                                                     |
+| Import, versions, organizations and persons apart, hidden fields, conversations, choices | `datasets-api.test.ts`, with a scripted stand-in for the engine           |
+| Database version 7, also from a backup of version 6                                      | `database.test.ts`, `deploy/backup.test.ts`                               |
+| The real engine and agent behind these routes                                            | Only in a throwaway copy of both branches. Gemini's replies were scripted |
+
+Not tested: a real model through these routes, and anything on the Sprite.
+
 ## State of each integration
 
 | Integration            | State                                                                                |

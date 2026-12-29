@@ -1,0 +1,152 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError, apiPost, hasCode } from "@/lib/api-client";
+import {
+  DatasetQueryResponseSchema,
+  type DatasetAnswer,
+  type DatasetQueryRequest,
+  type DatasetQueryResponse,
+} from "@myside/contracts";
+
+export type Problem =
+  | { kind: "limited"; isLong: boolean }
+  /** The AI is not available. Nothing is shown in its place. */
+  | { kind: "noModel" }
+  | { kind: "unreachable" }
+  /** The data or the access to it is not what the question was about. */
+  | { kind: "stale" }
+  | { kind: "ended" }
+  | { kind: "unexpected" };
+
+type Ask = { text: string } | { questionId: string; choiceId: string };
+
+export interface DataTurn {
+  id: number;
+  /** What the person said or picked. */
+  text: string;
+  ask: Ask;
+  reply:
+    | { phase: "thinking" }
+    | { phase: "failed"; problem: Problem }
+    | { phase: "answered"; response: DatasetQueryResponse };
+}
+
+function problemOf(error: unknown, isFollowUp: boolean): Problem {
+  if (!(error instanceof ApiError)) return { kind: "unreachable" };
+  if (hasCode(error, "RATE_LIMITED")) return { kind: "limited", isLong: error.retryAfter > 60 };
+  if (hasCode(error, "PROVIDER_UNAVAILABLE")) return { kind: "noModel" };
+  if (hasCode(error, "STALE_VERSION")) return { kind: "stale" };
+  if (isFollowUp && hasCode(error, "NOT_FOUND")) return { kind: "ended" };
+  return { kind: error.code === "INVALID_RESPONSE" ? "unexpected" : "unreachable" };
+}
+
+/**
+ * Questions about one dataset and their answers. The browser keeps only what it shows: what was said before, the last
+ * plan and the meaning of a choice stay on the server, and are found by the ID of the conversation.
+ */
+export function useDataConversation(datasetId: string) {
+  const [draft, setDraft] = useState("");
+  const [turns, setTurns] = useState<readonly DataTurn[]>([]);
+  /** The answer on the page. Null for the latest. */
+  const [selected, setSelected] = useState<number | null>(null);
+  const conversationId = useRef<string | undefined>(undefined);
+  const nextId = useRef(1);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+
+  const update = (id: number, reply: DataTurn["reply"]) =>
+    setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
+
+  async function run({ id, ask }: Pick<DataTurn, "id" | "ask">) {
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    const known = conversationId.current;
+    const request: DatasetQueryRequest =
+      "text" in ask
+        ? { datasetId, text: ask.text, ...(known && { conversationId: known }) }
+        : { conversationId: known ?? "", ...ask };
+    try {
+      const response = await apiPost(
+        "/api/datasets/query",
+        request,
+        DatasetQueryResponseSchema,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      conversationId.current = response.conversationId;
+      update(id, { phase: "answered", response });
+      if (response.kind === "answer") setSelected(null);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const problem = problemOf(error, known !== undefined);
+      // The next question begins a new one.
+      if (problem.kind === "ended") conversationId.current = undefined;
+      update(id, { phase: "failed", problem });
+    }
+  }
+
+  const isThinking = turns.at(-1)?.reply.phase === "thinking";
+
+  function add(text: string, ask: Ask) {
+    const turn = { id: nextId.current++, text, ask };
+    setTurns((current) => [...current, { ...turn, reply: { phase: "thinking" } }]);
+    void run(turn);
+  }
+
+  return {
+    draft,
+    setDraft,
+    turns,
+    isThinking,
+    send: (value: string) => {
+      const text = value.trim();
+      if (!text || isThinking) return;
+      setDraft("");
+      add(text, { text });
+    },
+    pick: (questionId: string, choice: { id: string; label: string }) => {
+      if (!isThinking) add(choice.label, { questionId, choiceId: choice.id });
+    },
+    retry: (turn: DataTurn) => {
+      update(turn.id, { phase: "thinking" });
+      void run(turn);
+    },
+    stop: () => {
+      active.current?.abort();
+      const last = turns.at(-1);
+      if (last?.reply.phase !== "thinking") return;
+      setTurns((current) => current.filter(({ id }) => id !== last.id));
+      if ("text" in last.ask) setDraft(last.text);
+    },
+    restart: () => {
+      active.current?.abort();
+      conversationId.current = undefined;
+      setTurns([]);
+      setSelected(null);
+    },
+    show: setSelected,
+    shown: shownAnswer(turns, selected),
+  };
+}
+
+export type DataConversation = ReturnType<typeof useDataConversation>;
+
+export interface ShownAnswer {
+  turnId: number;
+  /** The words that it answers. After a choice, those before it. */
+  question: string;
+  answer: DatasetAnswer;
+}
+
+function shownAnswer(turns: readonly DataTurn[], selected: number | null): ShownAnswer | null {
+  const index = turns.findLastIndex(
+    ({ id, reply }) =>
+      reply.phase === "answered" &&
+      reply.response.kind === "answer" &&
+      (selected === null || id === selected),
+  );
+  const turn = turns[index];
+  if (turn?.reply.phase !== "answered" || turn.reply.response.kind !== "answer") return null;
+  const asked = turns.slice(0, index + 1).findLast(({ ask }) => "text" in ask);
+  return { turnId: turn.id, question: asked?.text ?? turn.text, answer: turn.reply.response };
+}

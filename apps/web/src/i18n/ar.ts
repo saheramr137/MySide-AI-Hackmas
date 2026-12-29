@@ -1,3 +1,4 @@
+import { datasetsAr } from "./datasets";
 import type { Messages } from "./en";
 import { exchangeAr } from "./exchange";
 
@@ -13,6 +14,7 @@ const count =
 const minutes = count("دقيقة واحدة", "دقيقتين", "دقائق", "دقيقة");
 
 export const ar: Messages = {
+  data: datasetsAr,
   exchange: exchangeAr,
   nav: { label: "مساحات العمل" },
   session: {

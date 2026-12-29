@@ -19,6 +19,10 @@ contract. **Before they are connected,** #47 and #48 need a way to confirm a cur
 
 **Open: #60** (AI), spoken summaries of answers about datasets. Nothing calls it. It holds the commits of #47 and points at `main`, so **it must not be merged before #47**. It passed lint, types and the unit tests together with #47 to #49 and #57.
 
+**Open, as drafts: datasets.** People ask about any table and can import one. Three PRs, each on top of the one before: `feature/ms-d03-07-dataset-contracts` (schemas), then
+`feature/ms-d03-07-dataset-api`, then `feature/ms-d03-07-dataset-web`. Without the engine of the AI area (`feature/ms-d02-07-dataset-engine`, not pushed yet) no question is answered, and the workspace
+has no link to the page. **Next:** review in this order. The engine is connected last, in a PR of its own.
+
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
 | PR                   | What it brought                                                                                                                                   |

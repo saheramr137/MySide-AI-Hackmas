@@ -143,7 +143,7 @@ describe("upgrading a database from before the checks", () => {
     );
     const before = contents(db);
     db.exec(
-      "DROP TABLE provider_requests; DROP TABLE preview_subjects; DROP TABLE memories; DROP TABLE memory_suggestions; DROP TABLE declined_suggestions; DROP TABLE view_decisions; DROP TABLE temporary_views; DROP TABLE questions; DROP TABLE preferences; DROP TABLE provider_sessions; DROP TABLE sign_ins; PRAGMA user_version = 1",
+      "DROP TABLE dataset_versions; DROP TABLE datasets; DROP TABLE dataset_imports; DROP TABLE dataset_conversations; DROP TABLE provider_requests; DROP TABLE preview_subjects; DROP TABLE memories; DROP TABLE memory_suggestions; DROP TABLE declined_suggestions; DROP TABLE view_decisions; DROP TABLE temporary_views; DROP TABLE questions; DROP TABLE preferences; DROP TABLE provider_sessions; DROP TABLE sign_ins; PRAGMA user_version = 1",
     );
     db.close();
     db = openDatabase(path);
@@ -152,7 +152,7 @@ describe("upgrading a database from before the checks", () => {
     expect(value(db, "SELECT count(*) FROM provider_sessions")).toBe(0);
     expect(value(db, "SELECT count(*) FROM sign_ins")).toBe(0);
     expect(value(db, "SELECT count(*) FROM questions")).toBe(0);
-    expect(value(db, "PRAGMA user_version")).toBe(6);
+    expect(value(db, "PRAGMA user_version")).toBe(7);
     db.close();
   });
 
@@ -174,6 +174,7 @@ describe("upgrading a database from before the checks", () => {
       INSERT INTO previews VALUES ('asked', 'user-baker', 'orders', '{}', 1);
       INSERT INTO preferences VALUES ('user-baker', 2, 6, 'ar');
       INSERT INTO actions VALUES ('user-baker', 'action', '{}', '{}');
+      DROP TABLE dataset_versions; DROP TABLE datasets; DROP TABLE dataset_imports; DROP TABLE dataset_conversations;
       DROP TABLE provider_requests;
       DROP TABLE questions;
       DROP TABLE preview_subjects;
@@ -189,7 +190,7 @@ describe("upgrading a database from before the checks", () => {
 
     db = openDatabase(path);
     expect(all(db)).toEqual(before);
-    expect(value(db, "PRAGMA user_version")).toBe(6);
+    expect(value(db, "PRAGMA user_version")).toBe(7);
     expect(value(db, "PRAGMA integrity_check")).toBe("ok");
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     db.exec("INSERT INTO questions VALUES ('asked', 'Only full trays')");

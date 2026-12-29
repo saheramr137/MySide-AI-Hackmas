@@ -9,6 +9,7 @@ import { interpretPhrases } from "./modules/agent/phrases.js";
 import type { Transcriber } from "./modules/agent/transcriber.js";
 import type { FileStore } from "./modules/files/file-store.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
+import type { DatasetAnalysis } from "./modules/dataset-api/analysis.js";
 import { orderExchangeRoutes } from "./modules/orders/exchange.routes.js";
 import type { PreferenceStore } from "./modules/preferences/preferences.service.js";
 import type { IdentityProvider } from "./modules/session/identity-provider.js";
@@ -35,6 +36,8 @@ export interface AppOptions {
   dailyLimit?: number | undefined;
   /** Where confirmed preferences are kept. Without it, /api/preferences does not exist. */
   preferences?: PreferenceStore;
+  /** Answers questions about datasets. Without it they can only be listed and imported. */
+  analysis?: DatasetAnalysis | undefined;
   /** Gives each visitor a workspace of their own. Without it, there are no such demonstrations. */
   visitors?: VisitorDemos | undefined;
   /** Where real owners get orders from and send reports to. Without it, or without `identity`, neither exists. */
@@ -45,7 +48,7 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): Express {
   const { db, demoSignIn, identity, origin, preferences, visitors, webDistDir } = options;
-  const { tenantId = "demo", interpret, transcribe, dailyLimit, files } = options;
+  const { tenantId = "demo", interpret, transcribe, dailyLimit, analysis, files } = options;
   const access = { demoSignIn, identity, exchangesOrders: files !== undefined };
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
@@ -82,7 +85,7 @@ export function createApp(options: AppOptions): Express {
   };
   // Not part of `workspaceApi`, which also serves the demonstrations of visitors.
   if (files) api.use(orderExchangeRoutes(db, tenantId, files));
-  api.use(workspaceApi({ db, tenantId, agent, preferences }));
+  api.use(workspaceApi({ db, tenantId, agent, preferences, analysis }));
   app.use("/api", api);
 
   if (webDistDir) app.use(webApp(webDistDir));

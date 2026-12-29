@@ -264,6 +264,31 @@ answers with `{ id, version }`. The AI area implements it.
   each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.
 - The key is held by the Sprites connector and never reaches the browser, a log or the repository.
 
+## Questions about datasets
+
+Agreed with the AI area on 2026-12-28. The routes, the pages and the engine come in PRs of their own, so nothing here is on `main` yet except the schemas.
+
+| Endpoint                                     | Schemas                                       | Owner   | Status   |
+| -------------------------------------------- | --------------------------------------------- | ------- | -------- |
+| `GET /api/datasets`, `GET /api/datasets/:id` | `DatasetListResponse`, `DatasetDetail`        | API     | Proposed |
+| `POST /api/datasets/query`                   | `DatasetQueryRequest`, `DatasetQueryResponse` | API, AI | Proposed |
+| `POST /api/datasets/imports`                 | CSV body, `ImportPreview`, `IMPORT_LIMITS`    | API     | Proposed |
+| `POST /api/datasets/imports/:id/confirm`     | `ConfirmImportRequest`, `DatasetSummary`      | API     | Proposed |
+
+- A request holds words and IDs. Person, organization, role, policy, version, plan, earlier messages, the meaning of a choice and the day are the server's own, and are refused if they
+  are sent. Access is checked again for every request.
+- `canAsk` is false on a server without the engine. It then answers `PROVIDER_UNAVAILABLE`, and the web app leads nobody to questions. Nothing may answer in the engine's place.
+- `value` in a `DatasetFigure` is text, so that no digit is lost: a plain decimal such as `-1250.10`, or a day that exists. Separators, exponents, a leading zero and Arabic digits are refused.
+  Null has a `reason`, a value has none, and a missing value is never shown as zero. `unit` is a three-letter currency code, `%` or null. Currencies are given side by side, at least two and
+  each once, and never added.
+- In a list of records, every row has exactly one cell for each column. A missing value is null.
+- `periods` is there whenever something was compared, and never with a list of records. Each has a first and a last day, which may be the same. Which period is earlier is not checked.
+- `groupedBy` says how dates were grouped, and `periods` which days were compared. The interface never guesses either from the values.
+- `question` is written by a model: plain text, never markup. The choices of a `value_question` come from the server, can be used once, and are `STALE_VERSION` after the data or the access has changed.
+- `confirm` refuses a column that is used twice, and two names that look the same to people (`columnNameKey`: capitals, spaces, wide and invisible letters do not count). Only the server knows
+  the file, so it checks every index against the import that it stored, in the transaction that saves the dataset.
+- Imported columns are `personal` until their owner says otherwise. Nothing is stored before `confirm`, which happens once for each `actionId`.
+
 ## Left open
 
 - Owner-only finance contracts. None exist, and no current scenario needs one.

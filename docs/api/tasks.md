@@ -50,6 +50,15 @@ Depends on: MS-D03-03, MS-D03-04. Needs a team decision on Box import and report
 - One deployment serves the web app and API, and data survives a restart.
 - Secrets are set on the platform, and the owner approves any paid resource first.
 
+## MS-D03-07 — Datasets
+
+Depends on: MS-D03-02. Questions also need MS-D02-07. Details: [datasets](datasets.md).
+
+- Datasets have versions that never change, and a policy that the server applies on every request.
+- A CSV file is stored only after its owner has checked its columns, and every column is private by default.
+- `POST /api/datasets/query` takes words and IDs only. Conversations, plans and choices stay on the server.
+- People see results, their calculation and what is missing in English and Arabic, and no answer that the engine did not give.
+
 ## MS-D03-06 — Operational verification
 
 Depends on: MS-D03-05.

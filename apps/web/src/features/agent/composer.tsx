@@ -11,13 +11,16 @@ import { useRecorder } from "./use-recorder";
 type Transcription = "idle" | "working" | "done" | "failed" | "limited" | "unavailable";
 
 interface ComposerProps {
-  agent: AgentPort;
-  conversation: Conversation;
+  agent: Pick<AgentPort, "canHear" | "transcribe">;
+  conversation: Pick<Conversation, "draft" | "setDraft" | "isThinking" | "send" | "stop">;
+  /** What the box is for, if it is not for a view. */
+  text?: { label: string; placeholder: string } | undefined;
 }
 
 /** Type or speak a request. Whatever happens to the microphone, typing always works. */
-export function Composer({ agent, conversation }: ComposerProps) {
+export function Composer({ agent, conversation, text }: ComposerProps) {
   const { t } = useI18n();
+  const { label, placeholder } = text ?? t.agent;
   const id = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const recorder = useRecorder();
@@ -98,7 +101,7 @@ export function Composer({ agent, conversation }: ComposerProps) {
       </p>
       <div className="rounded-lg border border-input bg-card text-card-foreground shadow-raised transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
         <label htmlFor={id} className="sr-only">
-          {t.agent.label}
+          {label}
         </label>
         <textarea
           ref={textRef}
@@ -107,7 +110,7 @@ export function Composer({ agent, conversation }: ComposerProps) {
           rows={2}
           maxLength={500}
           value={draft}
-          placeholder={t.agent.placeholder}
+          placeholder={placeholder}
           readOnly={isTranscribing}
           aria-describedby={`${id}-message`}
           onChange={(event) => setDraft(event.target.value)}
