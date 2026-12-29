@@ -20,7 +20,9 @@ export function startLive({
   modelCallsFor?: (settings: LiveSettings) => number;
 } = {}) {
   if (process.env.CI) throw new Error("Live checks do not run in CI");
-  const { GEMINI_API_KEY: apiKey, GEMINI_MODEL: defaultModel = DEFAULT_GEMINI_MODEL } = loadEnv();
+  const env = loadEnv();
+  const { GEMINI_API_KEY: apiKey, GEMINI_MODEL: defaultModel = DEFAULT_GEMINI_MODEL } = env;
+  const { GOOGLE_GEMINI_BASE_URL: baseUrl, GOOGLE_GENAI_API_VERSION: apiVersion } = env;
   if (!apiKey) throw new Error("Set GEMINI_API_KEY in the root .env file");
   const settings = readSettings(process.argv.slice(2), defaultModel, usedToday);
   const { model: name, perMinute, maxAttempts, words } = settings;
@@ -56,7 +58,7 @@ export function startLive({
     );
   }
 
-  const pacer = createPacer(createGeminiModel({ apiKey, model: name }), {
+  const pacer = createPacer(createGeminiModel({ apiKey, model: name, baseUrl, apiVersion }), {
     perMinute,
     perRun: budget.modelCalls,
     maxAttempts,

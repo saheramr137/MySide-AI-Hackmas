@@ -5,6 +5,7 @@ import {
   type FunctionCall,
 } from "@google/genai";
 import { z } from "zod";
+import { GEMINI_URL } from "../../config/env.js";
 import {
   ModelError,
   type AgentModel,
@@ -21,6 +22,9 @@ const MAX_OUTPUT_TOKENS = 4096;
 export interface GeminiOptions {
   apiKey: string;
   model?: string;
+  /** Google itself, or a Sprites connector, which adds the key on the way. Checked by `loadEnv`. */
+  baseUrl?: string;
+  apiVersion?: string;
   /** Replaces the network in tests. */
   fetch?: typeof globalThis.fetch;
 }
@@ -28,9 +32,13 @@ export interface GeminiOptions {
 /** Gemini as an `AgentModel`. It chooses tools with native function calling and runs none itself. */
 export function createGeminiModel(options: GeminiOptions): AgentModel {
   const { apiKey, model = DEFAULT_GEMINI_MODEL, fetch = globalThis.fetch } = options;
+  const { baseUrl = GEMINI_URL, apiVersion = "v1" } = options;
+  // Both are always given, because the SDK would otherwise read them from the environment, where nobody has checked them.
+  const httpOptions = { baseUrl, apiVersion };
+  const trusted = `${baseUrl}/${apiVersion}/`;
   // Without `retryOptions` the SDK sends every request once. The workflow decides about retries, because
   // only it knows the budget and the deadline.
-  const client = new GoogleGenAI({ apiKey, vertexai: false });
+  const client = new GoogleGenAI({ apiKey, vertexai: false, httpOptions });
 
   return async ({ instructions, task, tools, steps, signal }: ModelRequest) => {
     const exchange: Exchange = { sent: false };
@@ -52,7 +60,7 @@ export function createGeminiModel(options: GeminiOptions): AgentModel {
           toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } },
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           abortSignal: signal,
-          httpOptions: { fetch: observed(fetch, exchange) },
+          httpOptions: { fetch: observed(fetch, trusted, exchange) },
         },
       })
       .catch(() => {
@@ -129,10 +137,21 @@ interface Exchange {
  * Notes the status and headers, which the SDK's errors leave out. The body is read here, so that a
  * connection lost halfway counts as a network failure and not as an invalid response.
  */
-function observed(fetch: typeof globalThis.fetch, exchange: Exchange): typeof globalThis.fetch {
+function observed(
+  fetch: typeof globalThis.fetch,
+  trusted: string,
+  exchange: Exchange,
+): typeof globalThis.fetch {
   return async (input, init) => {
+    // The SDK joins the address, the version and the model as text. This is what they came to: no name, question or fragment,
+    // and nothing that leads out of the checked address again.
+    const { href, origin, pathname } = new URL(input instanceof Request ? input.url : input);
+    if (href !== origin + pathname || !href.startsWith(trusted)) {
+      throw new Error("Not the address of Gemini");
+    }
     exchange.sent = true;
-    const response = await fetch(input, init);
+    // Following a redirect would take the key and the question along. It is an answer like any other, and not a good one.
+    const response = await fetch(input, { ...init, redirect: "manual" });
     const body = await response.text();
     const { ok, status, headers } = response;
     exchange.response = { ok, status, retryAfter: headers.get("retry-after"), body };

@@ -116,7 +116,50 @@ const FilesSchema = z
     path: ["BOX_REPORTS_FOLDER_ID"],
   });
 
+/** Google itself, which is asked unless another address is set. */
+export const GEMINI_URL = "https://generativelanguage.googleapis.com";
+
+/** The gateway of Sprites 2 and of Sprites 1, and the path of one connection for Gemini in it. */
+const SPRITES_GATEWAYS = ["http://sprite.internal", "https://api.sprites.dev"];
+const GEMINI_CONNECTION = /^\/v1\/gateway\/gemini\/[\w-]+$/;
+
+/**
+ * Where the key and what people ask are sent: to Google or its connector, and to nobody else. The SDK appends a path to this as
+ * text, so it has to be written exactly as it is read. A "?" at the end, for example, would turn that path into a question.
+ */
+const geminiSchema = (allowsStandIn: boolean) => {
+  const isTrusted = ({ origin, protocol, hostname }: URL, path: string) => {
+    if (origin === GEMINI_URL) return path === "";
+    const isConnection = GEMINI_CONNECTION.test(path);
+    if (SPRITES_GATEWAYS.includes(origin)) return isConnection;
+    const isStandIn = allowsStandIn && protocol === "http:" && isLoopback(hostname);
+    return isStandIn && (path === "" || isConnection);
+  };
+  const AddressSchema = z
+    .string()
+    .transform((value) => value.trim().replace(/\/$/, ""))
+    .refine((address) => {
+      if (!URL.canParse(address)) return false;
+      const url = new URL(address);
+      const path = url.pathname.replace(/\/$/, "");
+      return address === url.origin + path && isTrusted(url, path);
+    });
+  return z.object({
+    GOOGLE_GEMINI_BASE_URL: z.preprocess(emptyAsUnset, AddressSchema.optional()),
+    /** The next part of the address. Google's stable version, or the one that the connector was tried with. */
+    GOOGLE_GENAI_API_VERSION: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .trim()
+        .pipe(z.enum(["v1", "v1beta"]))
+        .optional(),
+    ),
+  });
+};
+
 export type Env = z.infer<typeof EnvSchema> &
+  z.infer<ReturnType<typeof geminiSchema>> &
   z.infer<typeof SpeechSchema> & {
     NODE_ENV: string | undefined;
     /** Null when none of its variables is set. */
@@ -131,8 +174,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const wantsBox = Object.keys(FilesSchema.shape).some((name) => source[name]);
   // Only real accounts may use it, so without them it would be connected for nobody.
   if (wantsBox && !wantsSignIn) throw new Error("Box needs sign-in with WorkOS");
+  const env = parse(EnvSchema, source);
+  // A stand-in for tests, which only a server for this machine alone may ask.
+  const allowsStandIn = isLoopback(env.HOST) && source.NODE_ENV !== "production";
   return {
-    ...parse(EnvSchema, source),
+    ...env,
+    ...parse(geminiSchema(allowsStandIn), source),
     ...parse(SpeechSchema, source),
     NODE_ENV: source.NODE_ENV,
     signIn: wantsSignIn ? parse(SignInSchema, source) : null,

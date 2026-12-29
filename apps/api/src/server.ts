@@ -54,7 +54,7 @@ const transcribe =
       })
     : undefined;
 
-const { GEMINI_API_KEY, GEMINI_MODEL } = env;
+const { GEMINI_API_KEY, GEMINI_MODEL, GOOGLE_GEMINI_BASE_URL, GOOGLE_GENAI_API_VERSION } = env;
 const operations = openOperations(DATABASE_PATH);
 const budget = providerBudget(operations, {
   ...DEFAULT_BUDGET,
@@ -63,7 +63,10 @@ const budget = providerBudget(operations, {
   callsPerMinute: env.MODEL_CALLS_PER_MINUTE ?? DEFAULT_BUDGET.callsPerMinute,
 });
 const model = GEMINI_API_KEY
-  ? createGeminiModel({ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL })
+  ? createGeminiModel({
+      ...{ apiKey: GEMINI_API_KEY, model: GEMINI_MODEL },
+      ...{ baseUrl: GOOGLE_GEMINI_BASE_URL, apiVersion: GOOGLE_GENAI_API_VERSION },
+    })
   : undefined;
 const interpret = model && modelAssistant(withinBudget(model, budget, "accounts"));
 if (!interpret) console.warn("Only set phrases are understood: GEMINI_API_KEY is not set");

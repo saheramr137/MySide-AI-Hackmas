@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { allowsDemoSignIn, isLoopback, loadEnv } from "../src/config/env.js";
 
 test("reads the Gemini settings, and treats empty ones as unset", () => {
@@ -86,6 +86,140 @@ test("speech uses a connector or a key, not both, and neither is required", () =
   expect(() => loadEnv({ DEEPGRAM_API_KEY, DEEPGRAM_CONNECTOR_URL })).toThrow(
     new Error("Invalid environment variables: DEEPGRAM_API_KEY"),
   );
+});
+
+const GOOGLE = "https://generativelanguage.googleapis.com";
+const CONNECTOR = "http://sprite.internal/v1/gateway/gemini/conn_gh789abc012";
+const production = { NODE_ENV: "production", HOST: "0.0.0.0", GEMINI_API_KEY: "secret-key" };
+
+describe("where requests to Gemini go", () => {
+  const WRONG = new Error("Invalid environment variables: GOOGLE_GEMINI_BASE_URL");
+  const load = (GOOGLE_GEMINI_BASE_URL: string, more: object = {}) =>
+    loadEnv({ GOOGLE_GEMINI_BASE_URL, ...more }).GOOGLE_GEMINI_BASE_URL;
+
+  test("to Google itself, if nothing is set", () => {
+    expect(loadEnv(production).GOOGLE_GEMINI_BASE_URL).toBeUndefined();
+    expect(load("", production)).toBeUndefined();
+  });
+
+  test.each([
+    [GOOGLE, GOOGLE],
+    [`${GOOGLE}/`, GOOGLE],
+    [CONNECTOR, CONNECTOR],
+    [`${CONNECTOR}/`, CONNECTOR],
+    [` ${CONNECTOR} `, CONNECTOR],
+    // Sprites 1.
+    [
+      "https://api.sprites.dev/v1/gateway/gemini/conn_1",
+      "https://api.sprites.dev/v1/gateway/gemini/conn_1",
+    ],
+  ])("to %j, in production and on a developer's machine", (address, expected) => {
+    expect(load(address, production)).toBe(expected);
+    expect(load(address)).toBe(expected);
+  });
+
+  test.each([
+    // Somebody else, or something that only looks like one of them.
+    "https://attacker.example",
+    `${GOOGLE}.attacker.example`,
+    "https://attacker.example/generativelanguage.googleapis.com",
+    "https://notgenerativelanguage.googleapis.com",
+    "https://aiplatform.googleapis.com",
+    "https://sprite.internal.attacker.example/v1/gateway/gemini/conn_1",
+    "https://attacker.example/v1/gateway/gemini/conn_1",
+    // Another protocol or port.
+    "http://generativelanguage.googleapis.com",
+    `${GOOGLE}:8443`,
+    "https://sprite.internal/v1/gateway/gemini/conn_1",
+    "http://sprite.internal:8080/v1/gateway/gemini/conn_1",
+    "http://api.sprites.dev/v1/gateway/gemini/conn_1",
+    "ftp://generativelanguage.googleapis.com",
+    "file:///secret",
+    "javascript:alert(1)",
+    // Another path: another provider, no connection, or more than one.
+    `${GOOGLE}/v1beta`,
+    "http://sprite.internal",
+    "http://sprite.internal/v1/gateway/gemini",
+    "http://sprite.internal/v1/gateway/gemini/",
+    "http://sprite.internal/v1/gateway/box/conn_1",
+    `${CONNECTOR}/v1beta`,
+    `${CONNECTOR}/../../box/conn_2`,
+    `${CONNECTOR}/%2e%2e/%2e%2e/box/conn_2`,
+    "http://sprite.internal/v1/gateway/gemini/conn_1%2f..",
+    "http://sprite.internal/v1/gateway/gemini/..",
+    `${CONNECTOR}//`,
+    // A name, a password, a question or a fragment. The SDK appends its path as text, so an empty one counts too.
+    "https://user:secret@generativelanguage.googleapis.com",
+    "https://secret@generativelanguage.googleapis.com",
+    `https://generativelanguage.googleapis.com@attacker.example`,
+    `${GOOGLE}?key=secret`,
+    `${GOOGLE}?`,
+    `${GOOGLE}/?`,
+    `${GOOGLE}#secret`,
+    `${GOOGLE}#`,
+    `${CONNECTOR}?`,
+    // Read differently from how it is written.
+    `${GOOGLE}:443`,
+    "HTTPS://GenerativeLanguage.googleapis.com",
+    "https:generativelanguage.googleapis.com",
+    "https:\\\\generativelanguage.googleapis.com",
+    "https://attacker.example\\@generativelanguage.googleapis.com",
+    "https://generativelanguage.googleapis.com.",
+    "https://generativelanguage.google\tapis.com",
+    "https://generativelanguage。googleapis。com",
+    `${GOOGLE},https://attacker.example`,
+    "conn_1",
+  ])("never to %j", (address) => {
+    expect(() => load(address, production)).toThrow(WRONG);
+    expect(() => load(address)).toThrow(WRONG);
+    // Also while there is no key: it would count as soon as there is one.
+    expect(() => load(address, { ...production, GEMINI_API_KEY: "" })).toThrow(WRONG);
+  });
+
+  test("to a stand-in only from a server that only this machine can reach, and never in production", () => {
+    for (const standIn of [
+      "http://127.0.0.1:9000",
+      "http://localhost:9000",
+      "http://127.0.0.1:9000/v1/gateway/gemini/conn_1",
+    ]) {
+      expect(load(standIn)).toBe(standIn);
+      expect(load(standIn, { NODE_ENV: "test", HOST: "localhost" })).toBe(standIn);
+      expect(() => load(standIn, { NODE_ENV: "production" })).toThrow(WRONG);
+      expect(() => load(standIn, { HOST: "0.0.0.0" })).toThrow(WRONG);
+    }
+  });
+
+  test.each([
+    "https://127.0.0.1:9000",
+    "http://127.0.0.1:9000/v1beta",
+    "http://127.0.0.1:9000/?",
+    "http://secret@127.0.0.1:9000",
+    "http://2130706433:9000",
+    "http://0x7f.1:9000",
+    "http://127.0.0.1.attacker.example:9000",
+    "http://10.0.0.4:9000",
+    "http://169.254.169.254",
+    "http://0.0.0.0:9000",
+  ])("%j is no stand-in", (address) => {
+    expect(() => load(address)).toThrow(WRONG);
+  });
+
+  test("with one of the two versions in use, because the version is a part of the address", () => {
+    const version = (GOOGLE_GENAI_API_VERSION: string) =>
+      loadEnv({ ...production, GOOGLE_GENAI_API_VERSION }).GOOGLE_GENAI_API_VERSION;
+    expect(version("")).toBeUndefined();
+    expect([version("v1"), version("v1beta"), version(" v1beta ")]).toEqual([
+      ...["v1", "v1beta", "v1beta"],
+    ]);
+    for (const wrong of [
+      ...["../../box/conn_2", "v1beta/../../../box/conn_2", "%2e%2e/%2e%2e/box/conn_2"],
+      ...["v1beta/", "v1beta?key=secret", "v1beta#", "/v1beta", "V1", "v1\\..", "secret"],
+    ]) {
+      expect(() => version(wrong), wrong).toThrow(
+        new Error("Invalid environment variables: GOOGLE_GENAI_API_VERSION"),
+      );
+    }
+  });
 });
 
 test("the daily limit is a number from 0, which stops every request", () => {

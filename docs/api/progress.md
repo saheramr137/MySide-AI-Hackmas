@@ -133,6 +133,23 @@ Three older tests made their "old" files by taking tables out of a new one, or w
 | `npm run check`                              | Passed: 264 contract, 2,096 API and 104 web tests, 1 skipped outside Linux                                                                                         |
 | `npm run test:e2e`                           | 246 passed, in both ways of serving                                                                                                                                |
 
+**Where requests to Gemini go,** on the same branch, 2026-12-29. Google's SDK read the address and the version of Gemini from the environment itself, and nobody checked them. Any address was accepted, a version like
+`../../box/conn_2` led to another connector, and a redirect took the key and the question to wherever it pointed. Now `loadEnv` accepts only Google and its connector, and the server does not start with
+anything else: [the addresses](deployment.md#connect-gemini). The SDK gets them from there and no longer reads them. The address that it makes of them is looked at once more before each request, and a redirect is not followed.
+
+| Check                                                                             | Result                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env.test.ts`, 64 new tests                                                       | 63 of them failed before: other hosts, protocols, ports, paths and versions, names and passwords, questions, fragments, and addresses that are read differently from how they are written |
+| `gemini-address.test.ts`, 21 tests with the real SDK, stand-ins and a made-up key | 16 failed before. They cover redirects, variables that only the SDK knows, and the real server in production, for other machines and without a key                                        |
+| The same requests before and after, for 6 settings that are allowed               | Equal to the byte, with the same headers. Only `redirect` differs                                                                                                                         |
+| 203,000 altered addresses and versions                                            | 888 accepted, and none leads anywhere else                                                                                                                                                |
+| 29 safeguards taken out, one at a time                                            | Each makes a test fail                                                                                                                                                                    |
+| `npm run check`                                                                   | Passed: 264 contract, 2,221 API and 104 web tests, 1 skipped outside Linux                                                                                                                |
+| `npm run test:e2e`                                                                | 246 passed, in both ways of serving                                                                                                                                                       |
+
+**Different now:** versions other than `v1` and `v1beta` are refused, and a stand-in on this machine cannot be used with `NODE_ENV=production` or by a server for other machines. **Not covered:** the address on the live Sprite,
+whose form was taken from Fly.io's documentation. The rehearsal in the deployment is its test.
+
 ## State of each integration
 
 | Integration            | State                                                                                |

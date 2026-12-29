@@ -50,7 +50,7 @@ choice can be changed later.
 Source: [connectors][connectors]. The available services are in the [catalog][catalog].
 
 - A Sprite calls `http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>`, and the gateway adds
-  the key. On Sprites 1 the address differs.
+  the key. On Sprites 1 the address begins with `https://api.sprites.dev/v1/gateway` instead.
 - Access is denied by default. A policy must name which Sprites may use the connector, and may limit paths.
 - The gateway works only from a Sprite. Local development needs a fake, or a provider key in `.env`.
 - An API that is not in the catalog can use a Custom API connector if it accepts a token.

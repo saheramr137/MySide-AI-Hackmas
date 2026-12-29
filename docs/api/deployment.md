@@ -55,8 +55,19 @@ The agent's code is the same with and without the connector. These variables dec
 | `GOOGLE_GENAI_API_VERSION` | `v1beta`. The SDK's default, `v1`, has not been tried there | Not set                          |
 | `GEMINI_API_KEY`           | `placeholder`. The gateway adds the real key                | The real key                     |
 
-Only requests through the connector count for the contest. Google's SDK reads the first two variables itself, so the server
-does not check them: **if the address is missing, requests go straight to Google** and fail, because the placeholder is no key.
+Only requests through the connector count for the contest. **If the address is missing, requests go straight to Google** and fail, because the placeholder is no key.
+
+**The server starts only with an address that it knows,** because the key and what people ask are sent there:
+
+| Address                                                                                                                                                                                               | Accepted                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `https://generativelanguage.googleapis.com`                                                                                                                                                           | Always                                                               |
+| `http://sprite.internal/v1/gateway/gemini/<connection>`, and on Sprites 1 `https://api.sprites.dev/v1/gateway/gemini/<connection>` ([documentation](https://docs.fly.io/sprites/concepts/connectors)) | Always                                                               |
+| `http://127.0.0.1` or `http://localhost` with any port, alone or with the path of a connection, for a stand-in in tests                                                                               | Only if `HOST` is this machine, and never with `NODE_ENV=production` |
+
+One `/` at the end makes no difference. Anything else ends the start with `Invalid environment variables: GOOGLE_GEMINI_BASE_URL`, without the value and before anything is sent, also while there is no key. The version can be `v1` or
+`v1beta`, because it becomes a part of the address too. A redirect is never followed: it counts as a failure of Gemini. Step 4 of [an update](#update-a-running-sprite) starts the new version with the settings of the
+Sprite, so it shows whether they are accepted before anything is exchanged.
 
 ## Connect Deepgram
 
