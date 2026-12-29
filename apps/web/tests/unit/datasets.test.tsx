@@ -101,6 +101,23 @@ describe("the choice of a chart", () => {
     }
   });
 
+  test("a person can have it as a table, or periods as bars", () => {
+    const periods = answerOf(
+      [
+        ["2026-01", figure("2")],
+        ["2026-02", figure("3")],
+        ["2026-03", figure("1")],
+      ],
+      months,
+    );
+    expect(chooseVisual(periods, "table")).toEqual({ kind: "table" });
+    expect(chooseVisual(periods, "bar")).toMatchObject({
+      kind: "bars",
+      bars: [{ label: "2026-01" }, { label: "2026-02" }, { label: "2026-03" }],
+    });
+    expect(chooseVisual(periods, "line").kind).toBe("line");
+  });
+
   test("periods that follow each other are one place apart", () => {
     expect(placeOf("2026-01", "month")).toBe((placeOf("2025-12", "month") ?? 0) + 1);
     expect(placeOf("2026-Q1", "quarter")).toBe((placeOf("2025-Q4", "quarter") ?? 0) + 1);
@@ -186,7 +203,12 @@ test("amounts and days are written for the language, without losing a digit", ()
 
 describe("a conversation", () => {
   const answered = (conversationId: string): DatasetQueryResponse =>
-    DatasetQueryResponseSchema.parse({ ...answerOf([["A", figure("2")]]), conversationId });
+    DatasetQueryResponseSchema.parse({
+      ...answerOf([["A", figure("2")]]),
+      conversationId,
+      answerId: "a1",
+      displays: ["table"],
+    });
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
       status,
@@ -231,6 +253,34 @@ describe("a conversation", () => {
       { datasetId: "d1", text: "Cost by area" },
       { datasetId: "d1", text: "Only Maadi", conversationId: "c1" },
       { conversationId: "c1", questionId: "q1", choiceId: "x1" },
+    ]);
+  });
+
+  test("a suggestion is sent by its ID, and its words only name the answer on the page", async () => {
+    const { result, sent, settled } = setup(
+      reply(200, answered("c1")),
+      reply(200, answered("c1")),
+      reply(200, answered("c1")),
+    );
+    act(() => result.current.suggest({ id: "s1", text: "What is the total Cost?" }));
+    await settled();
+    expect(result.current.shown).toMatchObject({
+      question: "What is the total Cost?",
+      conversationId: "c1",
+      answerId: "a1",
+    });
+    act(() => result.current.send("Only Maadi"));
+    await settled();
+    act(() => result.current.hide());
+    expect(result.current.shown).toBeNull();
+    // The next answer is shown again.
+    act(() => result.current.suggest({ id: "s2", text: "Another" }));
+    await settled();
+    expect(result.current.shown?.question).toBe("Another");
+    expect(sent()).toEqual([
+      { datasetId: "d1", suggestionId: "s1" },
+      { datasetId: "d1", text: "Only Maadi", conversationId: "c1" },
+      { datasetId: "d1", suggestionId: "s2", conversationId: "c1" },
     ]);
   });
 

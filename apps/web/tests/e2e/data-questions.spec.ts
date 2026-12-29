@@ -3,20 +3,14 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
 
 /*
- * Questions about data with the real engine and agent. Only what the model "says" is scripted. They are skipped on a server
- * without the engine of MS-D02-07, and run by themselves once it is connected (docs/api/datasets.md).
+ * Questions about data with the real engine and agent. Only what the model "says" is scripted. No reply here comes
+ * from a real model.
  */
 
 test.use({
   hasModel: true,
   permissions: ["microphone"],
   launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
-});
-test.beforeEach(async ({ page }) => {
-  const { canAsk } = (await (await page.request.get("/api/datasets")).json()) as {
-    canAsk: boolean;
-  };
-  test.skip(!canAsk, "The dataset engine is not connected");
 });
 
 const byChannel = {
@@ -49,6 +43,7 @@ test("choose data, ask, see how it was calculated, and go on from there", async 
 }) => {
   await page.goto("/orders");
   await page.getByRole("link", { name: "Data" }).click();
+  await page.getByRole("link", { name: "Personal expenses" }).click();
   await page.getByRole("combobox").selectOption("Marketing campaigns");
   await expect(page).toHaveURL(/example-campaigns/);
 
@@ -207,7 +202,11 @@ for (const [locale, colorScheme] of [
     }, info) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/data/example-listings");
-      await page.getByRole("button").last().click();
+      await page
+        .getByRole("button", {
+          name: locale === "ar-EG" ? "اسأل عن هذه البيانات" : "Ask about this data",
+        })
+        .click();
       providers.will("plan_query", {
         kind: "summary",
         groupBy: [{ field: "المنطقة" }],

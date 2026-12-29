@@ -1,8 +1,26 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./app";
 
-test("the page explains the risk with counts, and leads to the workspace", async ({ page }) => {
+test("the first page is about one person's own data, and a team is a choice", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your data.Your answers.");
+  await expect(page.locator("main")).not.toContainText(/bak(e|ing)|cookie|oven|tray/i);
+  await expect(page.getByText("Example", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clients" }).click();
+  await expect(page.getByText("Orion Labs")).toBeVisible();
+  await page.getByRole("link", { name: "See how a bakery works like this" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Same data.Different worlds.");
+  await page.getByRole("link", { name: "MySide home" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your data.Your answers.");
+  await page.getByRole("link", { name: "Open the workspace" }).click();
+  await expect(page).toHaveURL(/\/data$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your workspace");
+});
+
+test("the bakery story explains the risk with counts, and leads to the workspace", async ({
+  page,
+}) => {
+  await page.goto("/bakery");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Same data.Different worlds.");
 
   const steps = page.getByRole("group", { name: "Steps of the example" });
@@ -20,7 +38,7 @@ test("the page explains the risk with counts, and leads to the workspace", async
 test("the views take turns until a person chooses one, and motion can be paused", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/bakery");
   const view = (name: RegExp) => page.getByRole("button", { name });
   await expect(view(/^Packed into trays/)).toHaveAttribute("aria-pressed", "true");
   await expect(view(/^Largest order/)).toHaveAttribute("aria-pressed", "true", { timeout: 8000 });
@@ -36,7 +54,7 @@ test("the views take turns until a person chooses one, and motion can be paused"
 test("the picture follows the chapter being read, and always draws the same 14 records", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/bakery");
   const drawing = page.locator("svg[data-showing]");
   const pieces = drawing.locator("g[transform]:has(> circle + text)");
   for (const chapter of ["source", "owner", "baker", "kept", "owner"]) {
@@ -59,8 +77,21 @@ for (const [locale, colorScheme] of [
   test.describe(`${locale} ${colorScheme}`, () => {
     test.use({ locale, colorScheme, contextOptions: { reducedMotion: "reduce" } });
 
-    test("the landing page is still, accessible, and fits a 320 px phone", async ({ page }) => {
+    test("the first page is accessible and fits every screen", async ({ page }) => {
       await page.goto("/");
+      await expect(page.getByRole("figure")).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`)).toEqual([]);
+      for (const width of [1280, 390, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        const overflow = () =>
+          document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        expect(await page.evaluate(overflow)).toBe(0);
+      }
+    });
+
+    test("the bakery story is still, accessible, and fits a 320 px phone", async ({ page }) => {
+      await page.goto("/bakery");
       // The example loads after the first screen.
       await expect(page.getByRole("radio")).toHaveCount(3);
       const moving = await page.evaluate(() => document.getAnimations().length);

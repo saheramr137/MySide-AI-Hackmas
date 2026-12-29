@@ -10,7 +10,11 @@ test("one click opens a workspace, where one visitor is the owner and the baker"
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
   await page.getByRole("button", { name: "Try the live demo" }).first().click();
-  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page).toHaveURL(/\/data$/);
+  // Examples can be explored, and nobody uploads a file to a public demonstration.
+  await expect(page.getByRole("link", { name: "Personal expenses" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Import a CSV file" })).toHaveCount(0);
+  await page.getByRole("navigation").getByRole("link", { name: "Orders" }).click();
   const bar = page.getByRole("region", { name: "About this demo" });
   await expect(bar).toContainText("made up and only yours");
   await expect(bar.getByRole("button", { name: "Owner" })).toHaveAttribute("aria-pressed", "true");

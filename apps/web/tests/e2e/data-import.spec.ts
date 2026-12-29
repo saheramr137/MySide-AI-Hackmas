@@ -49,7 +49,7 @@ test("a file is checked, imported, and private until its owner says otherwise", 
   await page.getByRole("checkbox", { name: /Keep the column .*Note/ }).uncheck();
   await page.getByRole("combobox", { name: "Read as" }).nth(3).selectOption("day_first");
   await page.getByRole("combobox", { name: "Privacy" }).first().selectOption("internal");
-  await page.getByRole("checkbox", { name: /Let other people/ }).check();
+  await page.getByRole("checkbox", { name: /Share this data/ }).check();
   await page.getByRole("button", { name: "Import this data" }).click();
 
   await expect(page.getByRole("combobox", { name: "Dataset" })).toHaveValue(/^[0-9a-f-]{36}$/);
@@ -118,12 +118,10 @@ test("a file can be dropped", async ({ page }) => {
 test.describe("on a server that cannot answer questions", () => {
   test.use({ hasModel: false });
 
-  test("says so, and never shows an answer of its own", async ({ page }) => {
+  test("says so, offers no place to type, and invents nothing", async ({ page }) => {
     await page.goto("/data/example-campaigns");
-    await expect(page.getByText("Questions aren't connected on this server yet.")).toBeVisible();
+    await expect(page.getByText(/This server has no AI model/)).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveCount(0);
-    // No page leads here, so that nobody takes it for a working feature.
-    await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(2);
     const response = await page.request.post("/api/datasets/query", {
       data: { datasetId: "example-campaigns", text: "Total spend" },
     });

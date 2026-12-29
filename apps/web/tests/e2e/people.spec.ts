@@ -20,6 +20,7 @@ test.describe("without a session", () => {
     await page.getByRole("link", { name: "Open the workspace" }).first().click();
     await expect(page.getByRole("table")).toHaveCount(0);
     await page.getByRole("button", { name: /^Baker/ }).click();
+    await page.getByRole("link", { name: "Orders", exact: true }).click();
     await ask(page, "trays of 6");
     await page.getByRole("button", { name: "Keep this view" }).click();
     await expect(trays(page)).toHaveCount(3);
