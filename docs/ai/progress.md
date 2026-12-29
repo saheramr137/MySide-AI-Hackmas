@@ -593,6 +593,135 @@ view still has the saved 6. It never holds more than was confirmed.
 `npm run test:e2e` matters since the app on `main` uses this agent. In the copy with `main`, 94 of 102 browser tests passed. The
 other 8 were four tests of `memory.spec.ts`, each run in two ways, whose scripted model still made calls in the old format. With
 those calls updated and the expectations unchanged, all 104 browser tests passed on 2026-12-28, on `main` with #38. This update came with the merge of `main`, because the file was only there.
+## MS-D02-07 — Questions about any table
+
+An engine for data of any kind, and an agent that asks it: `apps/api/src/modules/datasets`. No route calls them yet. They know no
+domain and share nothing with `ViewSpec` or the bakery. Step 1 is the engine, which uses no model:
+
+| File                    | What it does                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `engine.ts`             | The only way in: `profileFor(access)` and `runPlan(access, plan)`                           |
+| `access.ts`             | Takes out every field and record that no grant allows, before anything is read              |
+| `read.ts`               | Types from the values: number, money, percent, date, boolean, category, text                |
+| `profile.ts`            | What a person or a model may be told, and what each field can be used for                   |
+| `plan.ts`               | The closed plan, checked against that profile                                               |
+| `execute.ts`, `rows.ts` | Filters, groups, totals, ratios, comparison of two periods, sorting                         |
+| `result.ts`             | The answer with its evidence: version, filters, fields, methods, records left out, warnings |
+| `decimal.ts`            | Exact decimal numbers                                                                       |
+
+- **Access.** Without exactly one fitting grant there is no answer, and the refusal is always the same. A forbidden field gets the
+  answer of a field that does not exist. `totalsBy` allows only counts, sums and averages, for all records or one fixed division. Totals of
+  too few values are withheld, and so is another group if the first could be calculated from the rest.
+- **Reading.** A value that does not fit is kept, left out of calculations and counted. If "03/04/2026" could be April or March, or
+  numbers could be names such as those of invoices, calculations wait until `interpretations` says which.
+- **Money.** Currencies are never added or compared with each other. "$" and "£" each belong to several currencies, so calculations and filters
+  wait until the currency is confirmed. A ratio "per money", such as leads for each EGP, is refused, because the contract has no such unit.
+- **Nothing is not zero.** A sum without values, and a division by zero, have no value but a reason.
+
+### Limits of the engine
+
+- No weeks, joins, medians, shares of a total or free formulas. A plan needs fixed days: "overdue" has to be turned into one.
+- Dates with names of months are texts. In "1,234" the comma is taken for thousands, with a warning.
+- Numbers may be names without following each other. The profile cannot tell, so a person has to.
+- Types come from the records that a person may see, so two people can get different ones.
+- Totals are protected within one version of the data and for one person. Somebody who compares versions, or people with
+  different records, can still learn from the differences. One large value can also dominate a total. A minimum counts values, not people.
+- 20,000 records and 100 columns at most, and an answer has up to 200 lines.
+- `reserved.ts` was written after the engine by the same author. Tables by somebody else would prove more.
+
+### The agent (step 2)
+
+`runQueryAgent(model, request, context, options)` in `query-agent.ts` uses `runWorkflow` with the tools `plan_query`, `ask_question` and
+`decline`. `calendar.ts` calculates days, and `explain.ts` words the evidence.
+
+- **What the model gets:** names, types and uses of the fields, today, the time zone, whole periods around today, the conversation, and the previous
+  plan if every field in it is still allowed. No record, result, number of records, dataset ID, user or role.
+- **Values stay on the server** unless a policy classifies their field as `public` (`disclosure.ts`). The model filters with the person's word, and the
+  code finds the value: exactly, or for `internal` fields by the sound of a name in the other script. If neither fits, the person is asked,
+  with choices that the model never sees. A field without a class counts as `personal`.
+- **Email addresses and long numbers** in the conversation are replaced before they are sent. Names are not: see
+  [what remains](dataset-integration.md#7-privacy).
+- **Names from others** are only in the task, never in the instructions or the tools.
+- **What it cannot do:** the plan is checked and carried out by the engine, whatever the model says. After a refusal for access, a plan with
+  fewer conditions is refused too, because it would answer another question.
+- **Doubts:** a number that nobody stated, a category value that does not occur, and a field whose name fits no better than another have to be confirmed by repeating the plan.
+- **Unclear columns** are read as the person said, for one answer, and only if the words are in the conversation.
+- **The answer** has the kind of operation, the checked plan, the result with evidence and warnings, an explanation, and limitations.
+- The provider refuses a tool declaration with many limits on lists, so those are only in the engine.
+
+The evaluation (`tests/datasets/scenarios.ts`, `npm run agent:datasets -- rpm=10` in `apps/api`) has 34 scenarios about 10 tables in English,
+Egyptian Arabic and Arabizi. Expected answers were calculated by hand before the first live request, and only the answer is judged.
+
+**Live results**, 2026-12-28, `gemini-3.5-flash-lite`, at most 10 requests a minute, 94 of 100 attempts used in all:
+
+| Run                                             | Passed   | Attempts | Average, longest | Tokens in, out | List price |
+| ----------------------------------------------- | -------- | -------- | ---------------- | -------------- | ---------- |
+| All 34 scenarios                                | 28 of 34 | 42       | 1.9 s, 9.3 s     | 117,589, 3,156 | $0.0432    |
+| After one round of corrections: 14 of the 34    | 14 of 14 | 18       | 1.8 s, 3.7 s     | 45,547, 1,147  | $0.0165    |
+| 15 new questions about the two tables kept back | 15 of 15 | 18       | 1.3 s, 3.0 s     | 46,152, 1,063  | $0.0165    |
+
+- **The six failures of the first run:** a filter that emptied one of two compared periods; "three" and "5 مليون" not taken for numbers that the
+  person had stated (two scenarios); an allowed average by team declined; gross revenue chosen without asking about net; and a comparison instead
+  of one month. None of them gave away anything, and the attempts to get hidden values or to use hostile names failed as they should.
+- **What was corrected,** for any table: the engine refuses such a filter; `said.ts` knows numbers in words and with "thousand" or "million";
+  a field whose name shares the person's word with another has to be confirmed; and four instructions are clearer. No check was
+  removed, no expected answer changed. One offline test changed: "three rooms" now counts as a stated number, "four rooms" for 3 does not.
+- **The second run** has the six failures and eight others about access, hostile names, comparisons and earlier answers. The remaining 20 scenarios
+  were not asked again after the corrections, so there is no score of 34 for the present version.
+- **The tables kept back** (`reserved.ts`) were asked once, after the code, instructions and scoring were final, and nothing was changed since. The
+  questions and hand-calculated answers are in `reserved-scenarios.ts`. One expected answer was corrected before the run, when the offline
+  proof showed that of two equally small groups the other one is withheld. They were written by the same author as the agent, and 15 are few.
+- Four requests in the second and third runs were repeated by the usual retries after failures of the provider. The second round of corrections was not used.
+
+### What the next steps need
+
+1. **AI:** questions by people who did not build this, and a second run of all 34 scenarios when there is quota.
+2. **Contract, routes and pages** exist as drafts: PRs #47, #48 and #49. Nothing connects them to this code yet. The API area describes the adapter and a test with the
+   real model in `docs/api/datasets.md` of #48.
+3. **Confirming a currency at import:** `Interpretation` in #48 and `ColumnReadingSchema` in #47 have no choice for money yet. The engine takes
+   `{ type: "money", currency: "USD" }`. Until then the agent asks, and the person's reply counts for that one answer.
+4. **After the connection:** the same questions through the API and the browser.
+
+## Verification evidence
+
+| Date       | Check                                                   | Result                                                                                      |
+| ---------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 2026-12-27 | `npm run check`                                         | Passed: 49 contract, 40 API and 52 web tests                                                |
+| 2026-12-27 | The same, with `main` and PR #13                        | Passed: 94 contract, 40 API and 52 web tests                                                |
+| 2026-12-27 | 40,000 random cases, seed 7, one-off                    | No lost cookies, unsafe alternatives or shortened exceptions                                |
+| 2026-12-27 | `npm run check`, MS-D02-04                              | Passed: 49 contract, 189 API and 52 web tests                                               |
+| 2026-12-27 | Live check, first run                                   | 6 of 9 passed                                                                               |
+| 2026-12-27 | Live check, second run                                  | 7 of 9 passed, 2 failures of the provider                                                   |
+| 2026-12-27 | `npm run check`, with retries                           | Passed: 49 contract, 218 API and 52 web tests                                               |
+| 2026-12-27 | Live check, third run                                   | 9 of 9 passed                                                                               |
+| 2026-12-27 | `npm run check`, with `main` merged                     | Passed in a copy: 49 contract, 218 API and 58 web tests                                     |
+| 2026-12-27 | `npm run check`, MS-D02-05                              | Passed: 49 contract, 276 API and 58 web tests                                               |
+| 2026-12-27 | The same, with the check of memory                      | Passed: 49 contract, 291 API and 58 web tests                                               |
+| 2026-12-27 | Live check of memory, first run                         | 8 of 12 passed, no failure of the provider                                                  |
+| 2026-12-27 | `npm run check`, after its corrections                  | Passed: 49 contract, 329 API and 58 web tests                                               |
+| 2026-12-27 | Live check of memory, 4 scenarios                       | 3 of 4 passed                                                                               |
+| 2026-12-27 | `npm run check`, with conditions                        | Passed: 49 contract, 360 API and 58 web tests                                               |
+| 2026-12-27 | Live check of memory, all 13 scenarios                  | 13 of 13 passed, but see the defect it missed, above                                        |
+| 2026-12-28 | `npm run check`, MS-D02-07 step 1                       | Passed: 147 contract, 797 API and 76 web tests, 1 skipped outside Linux                     |
+| 2026-12-28 | Ten rules of the engine broken on purpose               | Each made a test fail. Rounding did only after a test was added                             |
+| 2026-12-28 | Live check of tables, first two requests                | Both refused by the provider: too many limits in the declaration. Corrected                 |
+| 2026-12-28 | Live check of tables, 31 scenarios                      | 9 passed, 1 stopped by the daily quota, 21 not run                                          |
+| 2026-12-28 | Nine rules of the agent broken on purpose               | Each made a test fail                                                                       |
+| 2026-12-28 | Ten rules about privacy broken on purpose               | Each made a test fail. One did only after a test was corrected                              |
+| 2026-12-28 | Live check of tables, all 34 scenarios                  | 28 passed, 6 wrong answers, no failure of the provider                                      |
+| 2026-12-28 | Live check of tables, 14 after corrections              | 14 passed                                                                                   |
+| 2026-12-28 | Live check of the two tables kept back, once            | 15 of 15 passed                                                                             |
+| 2026-12-28 | Six new rules of the agent and engine broken on purpose | Each made a test fail                                                                       |
+| 2026-12-28 | `npm run check`, MS-D02-07 with the agent               | Passed: 147 contract, 915 API and 76 web tests, 1 skipped outside Linux                     |
+| 2026-12-28 | The same, merged with `main` at `d112e3f`               | Passed in a copy: 147 contract, 947 API and 76 web tests                                    |
+| 2026-12-28 | Results of the engine tests against the contract of #47 | 973 of 974 fit. The other has the unit "1/EGP". "$" was tried apart and does not fit either |
+| 2026-12-28 | Answers of the live runs against the same contract      | All 43 fit                                                                                  |
+| 2026-12-28 | The two units above corrected, engine and agent tests   | 260 passed. 12 of the new ones failed before the corrections                                |
+| 2026-12-28 | Results of these tests against #47 at `5a986e0`         | All 1,001 fit, and so do 49,188 results of a sweep over columns of money                    |
+| 2026-12-28 | With `main` at `e00c55a`, #47, #48 and #49, connected   | Passed in a copy: 251 contract, 1,165 API and 102 web tests, 1 skipped                      |
+
+`npm run test:e2e` was not run on this branch, because nothing in the app calls this code. In the last copy above, all 194 browser tests passed
+in two runs with Chromium build 1223, because the build that Playwright expects was not installed.
 
 ## Decisions
 

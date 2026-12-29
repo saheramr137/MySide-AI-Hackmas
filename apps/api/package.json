@@ -18,7 +18,7 @@
     "agent:memory": "tsx --env-file-if-exists=../../.env tests/live/memory-live.ts",
     "agent:memory:trace": "npm run agent:memory -- --trace",
     "agent:evaluate": "tsx --env-file-if-exists=../../.env tests/live/evaluation-live.ts",
-    "agent:evaluate:trace": "npm run agent:evaluate -- --trace"
+    "agent:evaluate:trace": "npm run agent:evaluate -- --trace",
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
