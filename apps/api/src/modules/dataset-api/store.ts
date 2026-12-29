@@ -27,10 +27,12 @@ interface DatasetRow {
   policy: string;
   policyVersion: number;
   columns: string;
+  interpretations: string;
 }
 
 const SELECT = `
-  SELECT id, title, source, latest_version AS version, policy, policy_version AS policyVersion, columns
+  SELECT id, title, source, latest_version AS version, policy, policy_version AS policyVersion, columns,
+    interpretations
   FROM datasets JOIN dataset_versions AS versions
     ON versions.tenant_id = datasets.tenant_id AND dataset_id = id AND versions.version = latest_version
   WHERE datasets.tenant_id = ?`;
@@ -45,7 +47,10 @@ const isOwn = (
     ({ to }) => "userId" in to && to.userId === userId,
   );
 
-const toSummary = (row: DatasetRow, person: DatasetPerson): DatasetSummary => ({
+const toSummary = (
+  row: Pick<DatasetRow, "id" | "title" | "version" | "source" | "policy">,
+  person: DatasetPerson,
+): DatasetSummary => ({
   id: row.id,
   title: row.title,
   version: row.version,
@@ -75,32 +80,52 @@ export function listDatasets(db: Database, person: DatasetPerson): DatasetSummar
 
 const notFound = () => new HttpError("NOT_FOUND", "There is no such dataset");
 
-/** The latest version, if this person may use it. A missing one and a forbidden one are reported alike. */
-export function openDataset(db: Database, person: DatasetPerson, datasetId: string) {
+/** The latest version without its records, if this person may use it. A missing one and a forbidden one are reported alike. */
+export function findDataset(db: Database, person: DatasetPerson, datasetId: string) {
   const row = db.prepare(`${SELECT} AND id = ?`).get(person.tenantId, datasetId) as
     DatasetRow | undefined;
   const grant = row && grantOf(row, person);
   if (!row || !grant) throw notFound();
-  const { rows, interpretations } = db
+  return {
+    row,
+    person,
+    grant,
+    summary: toSummary(row, person),
+    policyVersion: row.policyVersion,
+    policy: JSON.parse(row.policy) as DatasetPolicy,
+    columns: JSON.parse(row.columns) as string[],
+  };
+}
+export type FoundDataset = ReturnType<typeof findDataset>;
+
+/** Reads the records of the version that was found. */
+export function accessTo(
+  db: Database,
+  { row, person, policy, columns }: FoundDataset,
+): DatasetAccess {
+  const { rows } = db
     .prepare(
-      `SELECT rows, interpretations FROM dataset_versions
+      `SELECT rows FROM dataset_versions
        WHERE tenant_id = ? AND dataset_id = ? AND version = ?`,
     )
-    .get(person.tenantId, datasetId, row.version) as { rows: string; interpretations: string };
+    .get(person.tenantId, row.id, row.version) as { rows: string };
   const dataset: StoredDataset = {
     id: row.id,
     tenantId: person.tenantId,
     version: row.version,
-    columns: JSON.parse(row.columns) as string[],
+    columns,
     rows: JSON.parse(rows) as StoredDataset["rows"],
-    interpretations: JSON.parse(interpretations) as NonNullable<StoredDataset["interpretations"]>,
+    interpretations: JSON.parse(row.interpretations) as NonNullable<
+      StoredDataset["interpretations"]
+    >,
   };
-  const access: DatasetAccess = {
-    dataset,
-    policy: JSON.parse(row.policy) as DatasetPolicy,
-    person,
-  };
-  return { summary: toSummary(row, person), policyVersion: row.policyVersion, access, grant };
+  return { dataset, policy, person };
+}
+
+/** The same with its records. */
+export function openDataset(db: Database, person: DatasetPerson, datasetId: string) {
+  const found = findDataset(db, person, datasetId);
+  return { ...found, access: accessTo(db, found) };
 }
 
 /** One's own dataset, for changing it. Somebody else's is reported like one that is not there. */
@@ -199,6 +224,6 @@ export function addVersion(
     JSON.stringify(input.interpretations),
     Date.now(),
   );
-  const row = { id, title, version, source, policy, policyVersion: 1, columns: "" };
+  const row = { id, title, version, source, policy };
   return toSummary(row, person ?? { tenantId, userId: "", roles: [] });
 }

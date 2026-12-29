@@ -73,6 +73,11 @@ export interface FieldDescription {
   totalsOnly: { by: string | null } | null;
 }
 
+export interface Description {
+  recordCount: number;
+  fields: FieldDescription[];
+}
+
 /** The person's pick for a value that the code could not tell. */
 export interface ChosenValue {
   field: string;
@@ -111,18 +116,22 @@ export interface Suggestion extends Answered {
   title: Phrase;
 }
 
+/** Everything that the page of a dataset shows at first, from one reading of its records. */
+export interface Discovered {
+  description: Description;
+  questions: Suggestion[];
+  overview: Suggestion[] | null;
+  toConfirm: { field: string; type: DatasetFieldType; open: OpenReading[] }[];
+}
+
 type WithoutView<T> = T extends unknown ? Omit<T, "view"> : never;
 export type ReopenedView = WithoutView<OpenedView>;
 
 export interface DatasetAnalysis {
   /** Null if this person can use nothing of it, or if it cannot be read. */
-  describe: (access: DatasetAccess) => { recordCount: number; fields: FieldDescription[] } | null;
+  describe: (access: DatasetAccess) => Description | null;
   /** Null as for `describe`. */
-  discover: (access: DatasetAccess) => {
-    questions: Suggestion[];
-    overview: Suggestion[] | null;
-    toConfirm: { field: string; type: DatasetFieldType; open: OpenReading[] }[];
-  } | null;
+  discover: (access: DatasetAccess) => Discovered | null;
   /** What to store for a kept answer. Null if this person cannot get the answer now, or not in this display. */
   keep: (
     access: DatasetAccess,

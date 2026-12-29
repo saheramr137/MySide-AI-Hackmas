@@ -4,7 +4,11 @@ import { notFound } from "./middleware/errors.js";
 import { agentRoutes, type AgentServices } from "./modules/agent/agent.routes.js";
 import type { DatasetAnalysis } from "./modules/dataset-api/analysis.js";
 import { datasetsRoutes } from "./modules/dataset-api/datasets.routes.js";
-import { countRequest, DEFAULT_DAILY_LIMIT } from "./modules/agent/request-limits.js";
+import {
+  countOverview,
+  countRequest,
+  DEFAULT_DAILY_LIMIT,
+} from "./modules/agent/request-limits.js";
 import { demoRoutes } from "./modules/demo/demo.routes.js";
 import { memoryRoutes } from "./modules/memory/memory.routes.js";
 import { ordersRoutes } from "./modules/orders/orders.routes.js";
@@ -42,6 +46,7 @@ export function workspaceApi({
       analysis,
       count: ({ user }) =>
         countRequest(db, user.id, "model", agent.dailyLimit ?? DEFAULT_DAILY_LIMIT),
+      countOverview: (userId) => countOverview(db, userId),
     }),
   );
   if (preferences) api.use(preferencesRoutes(preferences));

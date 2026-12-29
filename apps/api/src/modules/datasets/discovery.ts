@@ -37,10 +37,19 @@ const LIMITS = { questions: 6, cards: 6, records: 3, categories: 12, columns: 5,
 
 type Candidate = { subject: Subject; plan: object; isForOverview?: boolean };
 
-export function discover(access: Access): Discovery {
+export const discover = (access: Access): Discovery => discoverWithProfile(access).discovery;
+
+/**
+ * The same with the profile that it follows from, so that the table is read once for both. It makes the profile itself: one
+ * that is handed over could be of another person.
+ */
+export function discoverWithProfile(access: Access): {
+  profile: DatasetProfile;
+  discovery: Discovery;
+} {
   const { profile, run } = examine(access);
   if (profile.rowCount < LIMITS.records) {
-    return { questions: [], overview: null, toConfirm: [] };
+    return { profile, discovery: { questions: [], overview: null, toConfirm: [] } };
   }
   const confirmed = access.dataset.interpretations ?? {};
   const insights = candidates(profile, (name) => Object.hasOwn(confirmed, name)).flatMap(
@@ -65,7 +74,7 @@ export function discover(access: Access): Discovery {
       // Days with gaps, or without a date, are no picture of how something went.
       (!subject.every || insight.displays[0] === "line"),
   );
-  return {
+  const discovery: Discovery = {
     questions: insights
       .filter(({ subject }) => !isCount(subject))
       .slice(0, LIMITS.questions)
@@ -83,6 +92,7 @@ export function discover(access: Access): Discovery {
       ambiguities.filter(isOpen).map(({ kind, options }) => ({ field: name, kind, options })),
     ),
   };
+  return { profile, discovery };
 }
 
 /** Also what the engine assumes with a warning: a wrong decimal mark makes a total a thousand times too high. */

@@ -1,15 +1,15 @@
 import type { AgentModel } from "../agent/workflow.js";
 import { DatasetError } from "../datasets/dataset.js";
-import { discover, type Insight } from "../datasets/discovery.js";
+import { discoverWithProfile, type Insight } from "../datasets/discovery.js";
 import { displaysFor } from "../datasets/display.js";
 import { profileFor } from "../datasets/engine.js";
 import { operationOf } from "../datasets/explain.js";
 import type { Plan } from "../datasets/plan.js";
-import type { FieldProfile } from "../datasets/profile.js";
+import type { DatasetProfile, FieldProfile } from "../datasets/profile.js";
 import { runQueryAgent, type QueryAnswer } from "../datasets/query-agent.js";
 import type { Result } from "../datasets/result.js";
 import { keepView, openView } from "../datasets/saved-view.js";
-import type { Analysed, Answered, DatasetAnalysis } from "./analysis.js";
+import type { Analysed, Answered, DatasetAnalysis, Description } from "./analysis.js";
 
 /** Null for a dataset that this person cannot use, or that cannot be read at all. */
 function orNull(error: unknown): null {
@@ -69,6 +69,17 @@ const openReadings = ({ ambiguities }: Pick<FieldProfile, "ambiguities">) =>
     kind === "time_of_day" ? [] : [{ kind, options: [...options] }],
   );
 
+const toDescription = ({ rowCount, fields }: DatasetProfile): Description => ({
+  recordCount: rowCount,
+  fields: fields.map(({ name, type, ambiguities, totalsOnly }) => ({
+    name,
+    type,
+    unclear: ambiguities.find(({ assumed }) => assumed === null)?.options ?? null,
+    open: openReadings({ ambiguities }),
+    totalsOnly: totalsOnly ?? null,
+  })),
+});
+
 /**
  * The engine of MS-D02-07 and the personal workspace of MS-D02-09 behind the dataset routes. Only `ask` needs a model, so
  * without one there are still an overview, suggestions and kept views.
@@ -77,29 +88,20 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
   return {
     describe: (access) => {
       try {
-        const { rowCount, fields } = profileFor(access);
-        return {
-          recordCount: rowCount,
-          fields: fields.map(({ name, type, ambiguities, totalsOnly }) => ({
-            name,
-            type,
-            unclear: ambiguities.find(({ assumed }) => assumed === null)?.options ?? null,
-            open: openReadings({ ambiguities }),
-            totalsOnly: totalsOnly ?? null,
-          })),
-        };
+        return toDescription(profileFor(access));
       } catch (error) {
         return orNull(error);
       }
     },
     discover: (access) => {
       try {
-        const { questions, overview } = discover(access);
+        const { profile, discovery } = discoverWithProfile(access);
         return {
-          questions: questions.map(fromInsight),
-          overview: overview?.map(fromInsight) ?? null,
-          // From the profile and not from `discover`, which says nothing about a table with two records.
-          toConfirm: profileFor(access).fields.flatMap((field) => {
+          description: toDescription(profile),
+          questions: discovery.questions.map(fromInsight),
+          overview: discovery.overview?.map(fromInsight) ?? null,
+          // From the profile and not from `discovery`, which says nothing about a table with two records.
+          toConfirm: profile.fields.flatMap((field) => {
             const open = openReadings(field);
             return open.length > 0 ? [{ field: field.name, type: field.type, open }] : [];
           }),

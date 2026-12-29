@@ -10,7 +10,8 @@ import {
   saveConversation,
   type Conversation,
 } from "./conversations.js";
-import { openDataset } from "./store.js";
+import type { Overviews } from "./overviews.js";
+import { findDataset, openDataset } from "./store.js";
 
 /** The day of the people who use it. The server is elsewhere, and a browser could say anything. */
 const TIME_ZONE = "Africa/Cairo";
@@ -42,22 +43,22 @@ function conversationFor(db: Database, person: DatasetPerson, datasetId: string,
 }
 
 /**
- * Runs a suggestion. The server finds its plan again by its ID, so no words reach a model and nothing is counted. The words are
+ * Runs a suggestion. The server finds its plan again by its ID, so no words reach a model and no question is counted. The words are
  * not added to the conversation either, because the names in them were written by others.
  */
 export function answerSuggestion(
   db: Database,
-  analysis: DatasetAnalysis,
+  overviews: Overviews,
   person: DatasetPerson,
   { datasetId, suggestionId, conversationId }: SuggestionRequest,
 ): DatasetQueryResponse {
-  const { access } = openDataset(db, person, datasetId);
+  const found = findDataset(db, person, datasetId);
   const conversation = conversationFor(db, person, datasetId, conversationId);
-  const { questions = [], overview = null } = analysis.discover(access) ?? {};
+  const { questions = [], overview = null } = overviews.of(found) ?? {};
   const isMeant = ({ id }: Suggestion) => id === suggestionId;
-  const found = questions.find(isMeant) ?? overview?.find(isMeant);
-  if (!found) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
-  return saveAnswer(db, person, { ...conversation, open: null }, found);
+  const suggestion = questions.find(isMeant) ?? overview?.find(isMeant);
+  if (!suggestion) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
+  return saveAnswer(db, person, { ...conversation, open: null }, suggestion);
 }
 
 /**

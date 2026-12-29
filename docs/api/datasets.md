@@ -62,6 +62,32 @@ starts, and cannot go back without its [backup](deployment.md#update-a-running-s
 `open` need no model. `ask` does, and exists only where one is configured: without it, `canAsk` is false, and the page offers the overview and the suggested questions but no place
 to type.
 
+## What is kept of an overview
+
+Reading a large table takes time in which the server answers nobody else. So `dataset-api/overviews.ts` reads it once for the fields, the overview and the suggested questions, and
+keeps the finished answer for a while:
+
+- **For one person.** An answer is found by the organization, the person with their role, and everything stored about the dataset besides its records: version, policy, columns and how
+  they are read. Access is looked up in the database first, every time. Each workspace has a memory of its own, because demonstrations share the engine.
+- **In memory only,** for 15 minutes and up to 2,000,000 letters for each workspace. What was not used for longest goes first, and an answer that is too large alone is not kept at
+  all. Records are never kept.
+- **Forgotten at once** for everybody when the dataset is deleted, replaced or read differently.
+- **Both languages** are in every answer, so the language makes no difference.
+- **A limit.** One person can have 30 overviews calculated in a minute, and then gets `RATE_LIMITED` ([limits](../contracts.md#limits)). What is kept does not count, and neither limit nor
+  count has to do with the model.
+- **The page stays** at the limit, or if the calculation fails: `GET /api/datasets/:id` then says which fields this person has and which are shared with the AI, from the access rules alone.
+  Types and the number of records are null, so the page shows "Not analyzed yet" and no number. Nothing is read a second time for this. An unexpected error is logged without what it says.
+
+**How much memory:** a workspace is dropped with everything it keeps when its demonstration ends, or after 15 idle minutes at the next sweep (every 5 minutes, and before each new demonstration).
+
+| Measured on 2026-12-29, with every example opened by both roles      | Kept                                                                                                  |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| One demonstration                                                    | 15 answers, 0.43 MB. Never more, because a visitor can neither import nor change how a column is read |
+| 200 demonstrations at once, the most that the Sprite is set to allow | 85 MB. 16 idle minutes later, the memory in use was back at the start                                 |
+| The workspace of the real accounts                                   | At most 4.4 MB, with 600 people on one dataset                                                        |
+
+Opening a kept view, keeping an answer, a typed question and an import still read the whole table each time, and only typed questions are limited.
+
 ## Smoke test with the real Gemini
 
 Scripted replies say nothing about how well the model understands people, so the connection is finished only after this. Not on a day with a demonstration, and only after the

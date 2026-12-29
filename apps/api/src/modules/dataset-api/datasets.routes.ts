@@ -5,7 +5,7 @@ import { HttpError } from "../../middleware/errors.js";
 import { personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { whileWaiting } from "../agent/agent.routes.js";
-import type { DatasetAnalysis } from "./analysis.js";
+import type { DatasetAnalysis, Description } from "./analysis.js";
 import {
   ChangeViewRequestSchema,
   ConfirmImportRequestSchema,
@@ -22,27 +22,45 @@ import {
 } from "@myside/contracts";
 import { addExamples } from "./examples.js";
 import { canImport, cancelImport, confirmImport, confirmReadings, startImport } from "./imports.js";
+import { keepOverviews } from "./overviews.js";
 import { answerQuery, answerSuggestion, isSuggestion } from "./query.service.js";
 import { changeView, keepAnswer, listViews, openKept, removeView } from "./saved-views.js";
-import { deleteDataset, listDatasets, openDataset, personFor } from "./store.js";
+import { deleteDataset, findDataset, listDatasets, personFor, type FoundDataset } from "./store.js";
 
 export interface DatasetServices {
   /** Without it, datasets can only be imported and listed. */
   analysis?: DatasetAnalysis | undefined;
   /** Counts a question before it reaches the provider, or refuses it. */
   count: (person: MeResponse) => void;
+  /** The same for an overview that has to be calculated, which costs time instead. */
+  countOverview: (userId: string) => void;
 }
 
 export function datasetsRoutes(
   db: Database,
   tenantId: string,
-  { analysis, count }: DatasetServices,
+  { analysis, count, countOverview }: DatasetServices,
 ): Router {
   addExamples(db, tenantId);
   const router = Router();
   const engine = (): DatasetAnalysis => {
     if (!analysis) throw new HttpError("NOT_FOUND", "This server cannot read datasets");
     return analysis;
+  };
+  // Here and not in the engine, which demonstrations share: each has a database of its own, with the same people in it.
+  const overviews = keepOverviews(db, engine, countOverview);
+  /** Null as well if it cannot be calculated now. A page needs it for some details only, and the overview itself says why. */
+  const descriptionOf = (found: FoundDataset): Description | null => {
+    if (!analysis) return null;
+    try {
+      return overviews.of(found)?.description ?? null;
+    } catch (error) {
+      // Nobody else would hear of anything unexpected. Only that it happened: an error can quote the records.
+      if (!(error instanceof HttpError && error.code === "RATE_LIMITED")) {
+        console.error("Dataset overview failed");
+      }
+      return null;
+    }
   };
 
   router.get("/datasets", (req, res) => {
@@ -60,7 +78,7 @@ export function datasetsRoutes(
     const request = parseInput(DatasetQueryRequestSchema, req.body);
     const person = personOf(req);
     if (isSuggestion(request)) {
-      const answer = answerSuggestion(db, engine(), personFor(tenantId, person), request);
+      const answer = answerSuggestion(db, overviews, personFor(tenantId, person), request);
       res.json(DatasetQueryResponseSchema.parse(answer));
       return;
     }
@@ -87,7 +105,9 @@ export function datasetsRoutes(
   });
   router.post("/datasets/imports/:id/confirm", (req, res) => {
     const request = parseInput(ConfirmImportRequestSchema, req.body);
-    res.json(confirmImport(db, tenantId, personOf(req), req.params.id, request, analysis));
+    const summary = confirmImport(db, tenantId, personOf(req), req.params.id, request, analysis);
+    overviews.forget(summary.id);
+    res.json(summary);
   });
   router.delete("/datasets/imports/:id", (req, res) => {
     cancelImport(db, tenantId, personOf(req), req.params.id);
@@ -96,9 +116,13 @@ export function datasetsRoutes(
 
   router.get("/datasets/:id", (req, res) => {
     const person = personFor(tenantId, personOf(req));
-    const { summary, access, grant } = openDataset(db, person, req.params.id);
-    const described = analysis?.describe(access);
-    const fields = access.dataset.columns
+    const found = findDataset(db, person, req.params.id);
+    const { summary, grant, columns, policy } = found;
+    const described = descriptionOf(found);
+    // As in `authorize`: a column that this person cannot read is not named, and totals are not divided by it.
+    const dividedBy = (name: string | null) =>
+      name !== null && columns.includes(name) && grant.fields[name] === "read" ? name : null;
+    const fields = columns
       .filter((name) => Object.hasOwn(grant.fields, name))
       .map((name) => {
         const field = described?.fields.find((one) => one.name === name);
@@ -107,8 +131,8 @@ export function datasetsRoutes(
           name,
           type: field?.type ?? null,
           unclear: field?.unclear ? [...field.unclear] : null,
-          totalsOnly: field?.totalsOnly ?? (typeof own === "object" ? { by: own.totalsBy } : null),
-          sharedWithAi: access.policy.fieldClasses?.[name] === "public",
+          totalsOnly: typeof own === "object" ? { by: dividedBy(own.totalsBy) } : null,
+          sharedWithAi: policy.fieldClasses?.[name] === "public",
         };
       });
     const recordCount = described?.recordCount ?? null;
@@ -117,8 +141,9 @@ export function datasetsRoutes(
 
   router.get("/datasets/:id/discovery", (req, res) => {
     const person = personFor(tenantId, personOf(req));
-    const { summary, access } = openDataset(db, person, req.params.id);
-    const { questions = [], overview = null, toConfirm = [] } = engine().discover(access) ?? {};
+    const found = findDataset(db, person, req.params.id);
+    const { summary } = found;
+    const { questions = [], overview = null, toConfirm = [] } = overviews.of(found) ?? {};
     res.json(
       DiscoveryResponseSchema.parse({
         dataset: summary,
@@ -138,10 +163,13 @@ export function datasetsRoutes(
   });
   router.post("/datasets/:id/readings", (req, res) => {
     const request = parseInput(ConfirmReadingsRequestSchema, req.body);
-    res.json(confirmReadings(db, tenantId, personOf(req), req.params.id, request, analysis));
+    const summary = confirmReadings(db, tenantId, personOf(req), req.params.id, request, analysis);
+    overviews.forget(summary.id);
+    res.json(summary);
   });
   router.delete("/datasets/:id", (req, res) => {
     deleteDataset(db, personFor(tenantId, personOf(req)), req.params.id);
+    overviews.forget(req.params.id);
     res.status(204).end();
   });
 

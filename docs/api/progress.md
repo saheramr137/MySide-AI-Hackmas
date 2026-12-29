@@ -25,6 +25,29 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 
 Not tested: a real model through these routes, and anything on the Sprite.
 
+MS-D02-11, 2026-12-29, on `local/ms-d02-11-integration-hardening`, not pushed: [overviews are kept](datasets.md#what-is-kept-of-an-overview), and a column parses each different cell
+once. Times in ms on one PC, before and after, in two rounds with a median of 5 each. All of it is time in which the server answers nobody else, except when it is opened again.
+
+| Table                                 | Overview, first time | Opened again | Page, first time | Ten requests together |
+| ------------------------------------- | -------------------- | ------------ | ---------------- | --------------------- |
+| 50 records, 10 columns                | 9, now 7             | 8, now 2     | 12, now 10       | 69, now 23            |
+| 5,000 records, 10 columns             | 317, now 64          | 320, now 2   | 450, now 68      | 3,059, now 75         |
+| 2,000 records, 50 columns             | 602, now 123         | 581, now 2   | 881, now 120     | 5,611, now 137        |
+| 2,650 records, 50 columns, 1 MB       | 732, now 146         | 773, now 2   | 1,117, now 152   | 7,693, now 172        |
+| 5,000 records, 50 columns, short ones | 895, now 155         | 889, now 2   | 1,349, now 167   | 8,932, now 172        |
+
+| Check                                                       | Result                                                                                                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                             | Passed: 255 contract, 1,777 API and 104 web tests, 1 skipped outside Linux                                                                   |
+| `npm run test:e2e`                                          | 236 passed, in both ways of serving                                                                                                          |
+| 31 safeguards broken on purpose                             | 30 made a test fail. The other one changes nothing: a policy already names its organization                                                  |
+| 627 answers of the API, before and after                    | Equal, byte for byte                                                                                                                         |
+| 580,800 random columns, both ways of reading                | Equal                                                                                                                                        |
+| The page when an overview is refused or fails, in a browser | Still shows the fields, and whether their values may go to the AI. Only the overview is missing, and says so. The refused one also in Arabic |
+
+Not measured: anything on the Sprite. **For the web area:** if the limit ends while the page waits, the overview appears, but the kinds of the columns stay "Not analyzed yet" until
+somebody opens the page again or comes back to it. The page could read the dataset again once the overview is there. It also does not say how long to wait, although `Retry-After` is sent.
+
 ## State of each integration
 
 | Integration            | State                                                                                |

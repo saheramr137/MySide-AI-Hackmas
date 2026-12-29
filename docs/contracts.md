@@ -137,7 +137,7 @@ version that may be used, tested on the same records. It is absent if there is n
 | `UNSAFE_VIEW`          | The view now has a blocking risk                                           | Shows the risk                           |
 | `ACTION_ID_REUSED`     | An action ID was sent with different content                               | Client defect                            |
 | `RECORDS_PROTECTED`    | The reset would delete orders that came from outside                       | Explains; offers no retry                |
-| `RATE_LIMITED`         | Too many requests to a paid service. `Retry-After` has the seconds to wait | Keeps the request, says how long to wait |
+| `RATE_LIMITED`         | Too many requests ([limits](#limits)). `Retry-After` says how long to wait | Keeps the request, says how long to wait |
 | `PROVIDER_UNAVAILABLE` | A model, speech or file provider failed or timed out                       | Keeps the request, offers a retry        |
 | `PROVIDER_FORBIDDEN`   | The provider answers, but MySide has no access there                       | Explains; says who can help              |
 
@@ -145,7 +145,8 @@ An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, no
 
 ### Limits
 
-`POST /api/agent/preview` with a model, and `POST /api/agent/transcribe`, cost money or use up a quota. Each is counted on its own, before
+Requests to a model (`POST /api/agent/preview`, and a question to `POST /api/datasets/query` that is not a suggestion) and to
+`POST /api/agent/transcribe` cost money or use up a quota. Each of the two services is counted on its own, before
 the provider is asked, so a failed or cancelled request counts too:
 
 | For                    | Limit                                                   |
@@ -170,6 +171,12 @@ interface must say that no AI answered. Any other request gets `PROVIDER_UNAVAIL
 | All together      | As many at once as `VISITOR_DEMOS` says, 120 new ones in an hour, and 300 calls to the model and 300 recordings in 24 hours (`DEMO_MODEL_CALLS_PER_DAY`) |
 
 The limit of calls in a minute is shared with real accounts.
+
+**Overviews of datasets** cost no money, but the server answers nobody else while it reads a table. One person can have 30 calculated in a minute, with a real account or in a
+demonstration. This is counted apart from the services above, and before the table is read, so one that fails counts too. What is [kept](api/datasets.md#what-is-kept-of-an-overview) does not count.
+
+- `GET /api/datasets/:id/discovery`, and a suggestion sent to `POST /api/datasets/query`, then answer `RATE_LIMITED`.
+- `GET /api/datasets/:id` still answers, also when the calculation fails. It says what is certain without the records: `recordCount`, `type` and `unclear` are null.
 
 Set phrases, and everything else in the app, are not limited. Who asked and when is kept
 for a day, never what was asked.

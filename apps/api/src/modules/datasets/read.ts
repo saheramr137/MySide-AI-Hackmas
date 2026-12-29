@@ -61,11 +61,27 @@ const isMissing = (cell: Cell) =>
 export const keyOf = (text: string) =>
   text.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
 
+/** Finding out what a column means looks at each cell several times, and many cells are alike. Each is parsed once. */
+function parsedOnce<How, Found>(parse: (cell: Cell, how: How) => Found) {
+  const known = new Map<How, Map<Cell, Found>>();
+  return (cell: Cell, how: How): Found => {
+    const cells = known.get(how) ?? new Map<Cell, Found>();
+    known.set(how, cells);
+    const before = cells.get(cell);
+    if (before !== undefined) return before;
+    const found = parse(cell, how);
+    cells.set(cell, found);
+    return found;
+  };
+}
+
 export function readColumn(
   name: string,
   cells: readonly Cell[],
   confirmed?: Interpretation,
 ): Column {
+  const dayOf = parsedOnce(parseDay);
+  const amountOf = parsedOnce(parseAmount);
   const present = cells.filter((cell) => !isMissing(cell));
   const enough = (count: number) => present.length > 0 && count >= present.length * FITTING_SHARE;
   const read = (
@@ -107,8 +123,9 @@ export function readColumn(
     if (enough(dates.length)) return readDates(dates);
   }
 
-  const inPoints = amountsOf(present, "point");
-  const inCommas = amountsOf(present, "comma");
+  const amountsIn = (one: DecimalMark) => present.flatMap((cell) => amountOf(cell, one) ?? []);
+  const inPoints = amountsIn("point");
+  const inCommas = amountsIn("comma");
   const mark =
     confirmed?.decimal ?? (inCommas.length > inPoints.length ? ("comma" as const) : "point");
   const amounts = mark === "point" ? inPoints : inCommas;
@@ -215,7 +232,7 @@ const YEAR_FIRST = /^(\d{4})([-/])(\d{1,2})\2(\d{1,2})([T ]\d{1,2}:\d{2}.{0,24})
 const YEAR_LAST = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})$/;
 
 /** The calendar day as it is written. A time or a time zone does not move it. */
-function dayOf(cell: Cell, order: DateOrder): Extract<Reading, { state: "day" }> | null {
+function parseDay(cell: Cell, order: DateOrder): Extract<Reading, { state: "day" }> | null {
   if (typeof cell !== "string") return null;
   const text = latinDigits(cell.trim());
   const yearFirst = YEAR_FIRST.exec(text);
@@ -294,11 +311,8 @@ const PLAIN = {
   comma: /^(?:\d+(?:,\d+)?|\d{1,3}(?:\.\d{3})+(?:,\d+)?)$/,
 };
 
-const amountsOf = (cells: readonly Cell[], mark: DecimalMark) =>
-  cells.flatMap((cell) => amountOf(cell, mark) ?? []);
-
 /** Reads "-1,200.50", "(300)", "EGP 1,200", "12%" and Arabic digits. */
-function amountOf(cell: Cell, mark: DecimalMark): Amount | null {
+function parseAmount(cell: Cell, mark: DecimalMark): Amount | null {
   if (typeof cell === "number") {
     const amount = toDecimal(String(cell));
     return amount && { amount, currency: null, isPercent: false };
