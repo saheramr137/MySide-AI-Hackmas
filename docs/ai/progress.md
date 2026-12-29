@@ -732,6 +732,17 @@ Next: a review of the Arabic by a native speaker, a decision about the ID of an 
 | 2026-12-28 | Results of these tests against #47 at `5a986e0`                            | All 1,001 fit, and so do 49,188 results of a sweep over columns of money                                                                            |
 | 2026-12-28 | With `main` at `e00c55a`, #47, #48 and #49, connected                      | Passed in a copy: 251 contract, 1,165 API and 102 web tests, 1 skipped                                                                              |
 
+`npm run test:e2e` matters since the app on `main` uses this agent. In the copy with `main`, 94 of 102 browser tests passed. The
+other 8 were four tests of `memory.spec.ts`, each run in two ways, whose scripted model still made calls in the old format. With
+those calls updated and the expectations unchanged, all 104 browser tests passed on 2026-12-28, on `main` with #38. This update came with the merge of `main`, because the file was only there.
+
+`npm run test:e2e` was not run: nothing in the app calls this code.
+
+**Next:** agreement of API and Web on the proposed contract, then routes, storage and pages.
+
+`npm run test:e2e` was not run on this branch, because nothing in the app calls this code. In the last copy above, all 194 browser tests passed
+in two runs with Chromium build 1223, because the build that Playwright expects was not installed.
+
 ## Decisions
 
 - 2026-12-27: PR #7 is adapted, not replaced.
