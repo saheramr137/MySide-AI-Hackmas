@@ -18,6 +18,7 @@ import {
   withinBudget,
 } from "./modules/agent/provider-budget.js";
 import { DEFAULT_DAILY_LIMIT } from "./modules/agent/request-limits.js";
+import { engineAnalysis } from "./modules/dataset-api/engine-analysis.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
 import { REQUESTS_PER_DEMO, visitorDemos } from "./modules/visitors/visitors.service.js";
@@ -87,6 +88,7 @@ const visitors =
             tenantId,
             agent: demoAgent,
             preferences: sqlitePreferences(demoDb),
+            analysis: engineAnalysis(model && withinBudget(model, budget, "demo")),
           }),
       })
     : undefined;
@@ -110,6 +112,7 @@ const app = createApp({
   transcribe,
   dailyLimit: env.DAILY_REQUEST_LIMIT,
   preferences: sqlitePreferences(db),
+  analysis: engineAnalysis(model && withinBudget(model, budget, "accounts")),
   visitors,
   files: files ?? undefined,
   webDistDir,

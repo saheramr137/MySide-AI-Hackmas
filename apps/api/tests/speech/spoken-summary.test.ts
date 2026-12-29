@@ -651,7 +651,9 @@ describe("before anything is sent to a provider", () => {
 describe("the function", () => {
   it("words every fixture of the contract", () => {
     for (const response of [datasetBreakdown, datasetComparison, datasetRecords]) {
-      const { conversationId, ...answer } = response as DatasetAnswer & { conversationId: string };
+      if (response.kind !== "answer") throw new Error("not an answer");
+      const { conversationId, answerId, displays, ...answer } = response;
+      expect([answerId, displays]).toBeTruthy();
       expect(both(answer)).not.toMatch(/undefined|null|NaN|total_cost/);
       expect(both(answer)).not.toContain(conversationId);
     }

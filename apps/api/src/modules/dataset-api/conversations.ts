@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import type { DatasetQueryResponse } from "@myside/contracts";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import type { ChosenValue, DatasetPerson } from "./analysis.js";
+import type { Answered, ChosenValue, DatasetPerson } from "./analysis.js";
 
 /*
  * What was said about a dataset. The browser has only the ID. Nothing here gives access: that is decided again
@@ -10,6 +11,7 @@ import type { ChosenValue, DatasetPerson } from "./analysis.js";
 
 const KEEP_MS = 24 * 60 * 60 * 1000;
 const MAX_TURNS = 6;
+const MAX_ANSWERS = 20;
 
 /** The question about a value that is open, bound to what the person could see when it was asked. */
 export interface OpenChoice {
@@ -22,9 +24,18 @@ export interface OpenChoice {
   policyVersion: number;
 }
 
+/** An answer that the person has seen and can still keep. Its plan never leaves the server. */
+export interface GivenAnswer {
+  id: string;
+  plan: unknown;
+  canKeep: boolean;
+}
+
 export interface ConversationState {
   turns: { from: "person" | "you"; text: string }[];
   previousPlan: unknown;
+  /** The last ones. */
+  answers: GivenAnswer[];
   chosen: ChosenValue[];
   open: OpenChoice | null;
 }
@@ -42,6 +53,7 @@ export const newConversation = (datasetId: string): Conversation => ({
   revision: null,
   turns: [],
   previousPlan: null,
+  answers: [],
   chosen: [],
   open: null,
 });
@@ -72,8 +84,14 @@ export function saveConversation(
   person: DatasetPerson,
   conversation: Conversation,
 ): Conversation {
-  const { id, datasetId, revision, turns, previousPlan, chosen, open } = conversation;
-  const kept = { turns: turns.slice(-MAX_TURNS), previousPlan, chosen, open };
+  const { id, datasetId, revision, turns, previousPlan, answers, chosen, open } = conversation;
+  const kept = {
+    turns: turns.slice(-MAX_TURNS),
+    previousPlan,
+    answers: answers.slice(-MAX_ANSWERS),
+    chosen,
+    open,
+  };
   const state = JSON.stringify(kept);
   const expiresAt = Date.now() + KEEP_MS;
   if (revision === null) {
@@ -96,6 +114,23 @@ export function saveConversation(
     .run(state, expiresAt, id, person.tenantId, person.userId, revision);
   if (changes === 0) throw stale();
   return { ...conversation, ...kept, revision: revision + 1 };
+}
+
+/** Remembers an answer. Follow-up questions build on its plan. */
+export function saveAnswer(
+  db: Database,
+  person: DatasetPerson,
+  conversation: Conversation,
+  { answer, plan, displays }: Answered,
+): Extract<DatasetQueryResponse, { kind: "answer" }> {
+  const answerId = randomUUID();
+  const canKeep = !answer.limitations.includes("read_as_you_said");
+  saveConversation(db, person, {
+    ...conversation,
+    previousPlan: plan,
+    answers: [...conversation.answers, { id: answerId, plan, canKeep }],
+  });
+  return { ...answer, conversationId: conversation.id, answerId, displays: [...displays] };
 }
 
 export const openChoice = (

@@ -1,11 +1,12 @@
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import type { AnalysisContext, DatasetAnalysis, DatasetPerson } from "./analysis.js";
+import type { AnalysisContext, DatasetAnalysis, DatasetPerson, Suggestion } from "./analysis.js";
 import type { DatasetQueryRequest, DatasetQueryResponse } from "@myside/contracts";
 import {
   findConversation,
   newConversation,
   openChoice,
+  saveAnswer,
   saveConversation,
   type Conversation,
 } from "./conversations.js";
@@ -25,26 +26,57 @@ export const dayIn = (timeZone: string, now: Date): string => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
+type SuggestionRequest = Extract<DatasetQueryRequest, { suggestionId: string }>;
+type Question = Exclude<DatasetQueryRequest, SuggestionRequest>;
+
+export const isSuggestion = (request: DatasetQueryRequest): request is SuggestionRequest =>
+  "suggestionId" in request;
+
+/** The conversation that a question about this dataset goes on, or a new one. */
+function conversationFor(db: Database, person: DatasetPerson, datasetId: string, id?: string) {
+  const found = id ? findConversation(db, person, id) : newConversation(datasetId);
+  if (found.datasetId !== datasetId) {
+    throw new HttpError("NOT_FOUND", "There is no such conversation");
+  }
+  return found;
+}
+
+/**
+ * Runs a suggestion. The server finds its plan again by its ID, so no words reach a model and nothing is counted. The words are
+ * not added to the conversation either, because the names in them were written by others.
+ */
+export function answerSuggestion(
+  db: Database,
+  analysis: DatasetAnalysis,
+  person: DatasetPerson,
+  { datasetId, suggestionId, conversationId }: SuggestionRequest,
+): DatasetQueryResponse {
+  const { access } = openDataset(db, person, datasetId);
+  const conversation = conversationFor(db, person, datasetId, conversationId);
+  const { questions = [], overview = null } = analysis.discover(access) ?? {};
+  const isMeant = ({ id }: Suggestion) => id === suggestionId;
+  const found = questions.find(isMeant) ?? overview?.find(isMeant);
+  if (!found) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
+  return saveAnswer(db, person, { ...conversation, open: null }, found);
+}
+
 /**
  * Answers a question about a dataset. Access, version and conversation are looked up again every time; the request
  * holds only words and IDs. A failure of the provider leaves the conversation as it was.
  */
 export async function answerQuery(
   db: Database,
-  analysis: DatasetAnalysis,
+  ask: NonNullable<DatasetAnalysis["ask"]>,
   person: DatasetPerson,
-  request: DatasetQueryRequest,
+  request: Question,
   cancelled: AbortSignal,
   /** Called when everything has been checked, before the provider is asked. */
   count: () => void,
 ): Promise<DatasetQueryResponse> {
   const isChoice = "choiceId" in request;
-  const found = request.conversationId
+  const found = isChoice
     ? findConversation(db, person, request.conversationId)
-    : newConversation(isChoice ? "" : request.datasetId);
-  if (!isChoice && found.datasetId !== request.datasetId) {
-    throw new HttpError("NOT_FOUND", "There is no such conversation");
-  }
+    : conversationFor(db, person, request.datasetId, request.conversationId);
   const { access, policyVersion } = openDataset(db, person, found.datasetId);
   const versions = { datasetVersion: access.dataset.version, policyVersion };
 
@@ -88,7 +120,7 @@ export async function answerQuery(
   };
   let analysed;
   try {
-    analysed = await analysis.ask(text, context, cancelled);
+    analysed = await ask(text, context, cancelled);
   } catch (error) {
     // The person can pick again when the provider is back.
     if (isChoice) {
@@ -107,10 +139,8 @@ export async function answerQuery(
   const { id: conversationId } = conversation;
   const said = { from: "person" as const, text };
   if ("answer" in analysed) {
-    const { answer, plan } = analysed;
     const turns = [...conversation.turns, said];
-    saveConversation(db, person, { ...conversation, turns, previousPlan: plan });
-    return { ...answer, conversationId };
+    return saveAnswer(db, person, { ...conversation, turns }, analysed);
   }
   switch (analysed.kind) {
     case "question": {

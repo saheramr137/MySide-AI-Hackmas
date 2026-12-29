@@ -4,6 +4,7 @@ import type {
   DatasetAccess,
   DatasetAnalysis,
 } from "../src/modules/dataset-api/analysis.js";
+import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
 import type { DatasetAnswer } from "@myside/contracts";
 
 /** A valid answer that says nothing about any data. For tests only: no server uses it. */
@@ -39,20 +40,27 @@ type Reply = Analysed | null | ((context: AnalysisContext) => Analysed | Promise
 export function scriptedAnalysis(...replies: Reply[]) {
   const asked: { request: string; context: AnalysisContext }[] = [];
   const analysis: DatasetAnalysis = {
+    ...engineAnalysis(),
     describe: ({ dataset }) => ({
       recordCount: dataset.rows.length,
       fields: dataset.columns.map((name) => ({
         name,
         type: "text",
         unclear: null,
+        open: [],
         totalsOnly: null,
       })),
     }),
     ask: async (request, context) => {
       asked.push({ request, context });
       const reply = replies.shift();
-      if (reply === undefined)
-        return { answer: scriptedAnswer(context.access), plan: { step: asked.length } };
+      if (reply === undefined) {
+        return {
+          answer: scriptedAnswer(context.access),
+          displays: ["kpi", "table"],
+          plan: { step: asked.length },
+        };
+      }
       return typeof reply === "function" ? reply(context) : reply;
     },
   };

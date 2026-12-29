@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { MeResponse } from "@myside/contracts";
-import type { Database } from "../../infrastructure/database.js";
+import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { DatasetAccess, DatasetPerson, DatasetPolicy, StoredDataset } from "./analysis.js";
 import type { DatasetSummary } from "@myside/contracts";
@@ -35,11 +35,23 @@ const SELECT = `
     ON versions.tenant_id = datasets.tenant_id AND dataset_id = id AND versions.version = latest_version
   WHERE datasets.tenant_id = ?`;
 
-const toSummary = ({ id, title, version, source }: DatasetRow): DatasetSummary => ({
-  id,
-  title,
-  version,
-  source,
+/** An import belongs to the person that it is granted to by name, and never to everybody with a role. */
+const isOwn = (
+  { source, policy }: Pick<DatasetRow, "source" | "policy">,
+  { userId }: DatasetPerson,
+) =>
+  source === "import" &&
+  (JSON.parse(policy) as DatasetPolicy).grants.some(
+    ({ to }) => "userId" in to && to.userId === userId,
+  );
+
+const toSummary = (row: DatasetRow, person: DatasetPerson): DatasetSummary => ({
+  id: row.id,
+  title: row.title,
+  version: row.version,
+  source: row.source,
+  mine: isOwn(row, person),
+  shared: (JSON.parse(row.policy) as DatasetPolicy).grants.some(({ to }) => "role" in to),
 });
 
 /** The one grant for this person, if it gives them any field. With two, nobody has decided what holds. */
@@ -58,7 +70,7 @@ export function listDatasets(db: Database, person: DatasetPerson): DatasetSummar
   const rows = db
     .prepare(`${SELECT} ORDER BY source DESC, title, id`)
     .all(person.tenantId) as unknown as DatasetRow[];
-  return rows.filter((row) => grantOf(row, person) !== null).map(toSummary);
+  return rows.filter((row) => grantOf(row, person) !== null).map((row) => toSummary(row, person));
 }
 
 const notFound = () => new HttpError("NOT_FOUND", "There is no such dataset");
@@ -88,7 +100,38 @@ export function openDataset(db: Database, person: DatasetPerson, datasetId: stri
     policy: JSON.parse(row.policy) as DatasetPolicy,
     person,
   };
-  return { summary: toSummary(row), policyVersion: row.policyVersion, access, grant };
+  return { summary: toSummary(row, person), policyVersion: row.policyVersion, access, grant };
+}
+
+/** One's own dataset, for changing it. Somebody else's is reported like one that is not there. */
+export function openOwn(db: Database, person: DatasetPerson, datasetId: string) {
+  const opened = openDataset(db, person, datasetId);
+  if (!opened.summary.mine) throw notFound();
+  return opened;
+}
+
+/**
+ * Deletes everything that MySide holds about a dataset, for everybody who used it: all versions, kept views, conversations,
+ * files that were not confirmed yet, and the answers to repeated requests, which hold its title and the names of its columns.
+ */
+export function deleteDataset(db: Database, person: DatasetPerson, datasetId: string): void {
+  transaction(db, () => {
+    openOwn(db, person, datasetId);
+    const { tenantId, userId } = person;
+    // Versions and kept views go with it.
+    db.prepare("DELETE FROM datasets WHERE tenant_id = ? AND id = ?").run(tenantId, datasetId);
+    db.prepare("DELETE FROM dataset_conversations WHERE tenant_id = ? AND dataset_id = ?").run(
+      tenantId,
+      datasetId,
+    );
+    db.prepare("DELETE FROM dataset_imports WHERE tenant_id = ? AND user_id = ?").run(
+      tenantId,
+      userId,
+    );
+    db.prepare(
+      "DELETE FROM actions WHERE ? IN (response ->> '$.id', response ->> '$.datasetId')",
+    ).run(datasetId);
+  });
 }
 
 export interface NewVersion {
@@ -106,7 +149,11 @@ export interface NewVersion {
 }
 
 /** Stores a version that never changes. Call it in a transaction. */
-export function addVersion(db: Database, input: NewVersion): DatasetSummary {
+export function addVersion(
+  db: Database,
+  input: NewVersion,
+  person?: DatasetPerson,
+): DatasetSummary {
   const { tenantId, title, source, replaces } = input;
   const id = replaces?.datasetId ?? input.id ?? randomUUID();
   const version = (replaces?.version ?? 0) + 1;
@@ -152,5 +199,6 @@ export function addVersion(db: Database, input: NewVersion): DatasetSummary {
     JSON.stringify(input.interpretations),
     Date.now(),
   );
-  return { id, title, version, source };
+  const row = { id, title, version, source, policy, policyVersion: 1, columns: "" };
+  return toSummary(row, person ?? { tenantId, userId: "", roles: [] });
 }

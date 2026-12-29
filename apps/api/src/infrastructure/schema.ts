@@ -208,6 +208,19 @@ const DATASET_TABLES = `
     state TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   ) STRICT;
+  -- A checked plan that one person can open again. It holds no result.
+  CREATE TABLE saved_views (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    dataset_id TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    title TEXT NOT NULL ${notBlank("title")},
+    display TEXT NOT NULL,
+    view TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (tenant_id, dataset_id) REFERENCES datasets (tenant_id, id) ON DELETE CASCADE
+  ) STRICT;
 `;
 
 export function schemaVersion(db: DatabaseSync): number {

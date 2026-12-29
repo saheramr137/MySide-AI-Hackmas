@@ -1,16 +1,28 @@
-import type { DatasetAnswer, DatasetFieldClass, DatasetFieldType } from "@myside/contracts";
+import type {
+  DatasetAnswer,
+  DatasetDisplay,
+  DatasetFieldClass,
+  DatasetFieldType,
+  OpenedView,
+  OpenReading,
+  Phrase,
+  PreferredDisplay,
+} from "@myside/contracts";
 
 /*
- * What this module needs from the engine and agent of MS-D02-07, and nothing else of them. The types have the same shape
- * as theirs, so that connecting them takes one small adapter: docs/api/datasets.md. Until then a server has none, and
- * says so. A test may use a scripted one, but no server may answer people with it.
+ * What this module needs from the engine and agent of MS-D02-07 and the personal workspace of MS-D02-09, and nothing else of
+ * them. The types have the same shape as theirs, and `engine-analysis.ts` connects them. A test may use a scripted one, but
+ * no server may answer people with it.
  */
 
 export type StoredCell = string | number | boolean | null;
 
 /** What a person has confirmed about a column. */
 export type Interpretation =
-  { type: "number" } | { type: "text" } | { type: "date"; order: "day_first" | "month_first" };
+  | { type: "number" | "percent"; decimal?: "point" | "comma" }
+  | { type: "money"; currency?: string; decimal?: "point" | "comma" }
+  | { type: "text" }
+  | { type: "date"; order: "day_first" | "month_first" };
 
 export interface StoredDataset {
   id: string;
@@ -56,6 +68,8 @@ export interface FieldDescription {
   type: DatasetFieldType;
   /** Set when calculations have to wait until somebody says how to read it. */
   unclear: readonly string[] | null;
+  /** Everything that somebody can still settle, also what is assumed until then. */
+  open: readonly OpenReading[];
   totalsOnly: { by: string | null } | null;
 }
 
@@ -77,17 +91,51 @@ export interface AnalysisContext {
   chosen: readonly ChosenValue[];
 }
 
+export interface Answered {
+  answer: DatasetAnswer;
+  displays: readonly DatasetDisplay[];
+  /** Stays on the server. */
+  plan: unknown;
+}
+
 export type Analysed =
-  | { answer: DatasetAnswer; plan: unknown }
+  | Answered
   | { kind: "question"; question: string; choices: readonly string[] }
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
   | { kind: "declined"; reason: "not_available" | "not_supported" | "not_understood" };
 
+/** A question that follows from the columns alone, with its answer. */
+export interface Suggestion extends Answered {
+  id: string;
+  question: Phrase;
+  title: Phrase;
+}
+
+type WithoutView<T> = T extends unknown ? Omit<T, "view"> : never;
+export type ReopenedView = WithoutView<OpenedView>;
+
 export interface DatasetAnalysis {
   /** Null if this person can use nothing of it, or if it cannot be read. */
   describe: (access: DatasetAccess) => { recordCount: number; fields: FieldDescription[] } | null;
-  /** Null if access has ended. Throws an `HttpError` if the provider fails. */
-  ask: (
+  /** Null as for `describe`. */
+  discover: (access: DatasetAccess) => {
+    questions: Suggestion[];
+    overview: Suggestion[] | null;
+    toConfirm: { field: string; type: DatasetFieldType; open: OpenReading[] }[];
+  } | null;
+  /** What to store for a kept answer. Null if this person cannot get the answer now, or not in this display. */
+  keep: (
+    access: DatasetAccess,
+    plan: unknown,
+    presentation: { title: string; display: PreferredDisplay },
+  ) => object | null;
+  /** Calculates a kept view again. `stored` is not trusted either. */
+  open: (access: DatasetAccess, stored: unknown) => ReopenedView;
+  /**
+   * Answers a question in a person's own words. Left out on a server without a model.
+   * Null if access has ended. Throws an `HttpError` if the provider fails.
+   */
+  ask?: (
     request: string,
     context: AnalysisContext,
     cancelled: AbortSignal,

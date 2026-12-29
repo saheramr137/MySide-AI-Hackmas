@@ -31,6 +31,10 @@ export const DatasetSummarySchema = z.strictObject({
   version: z.int().positive(),
   /** Whether MySide made it up or somebody imported it. */
   source: z.enum(["example", "import"]),
+  /** Whether this person imported it. Only then can they add to it, confirm its columns or delete it. */
+  mine: z.boolean(),
+  /** Whether others can use some of it. An example is for everyone. */
+  shared: z.boolean(),
 });
 export type DatasetSummary = z.infer<typeof DatasetSummarySchema>;
 
@@ -38,7 +42,7 @@ export type DatasetSummary = z.infer<typeof DatasetSummarySchema>;
 export const DatasetListResponseSchema = z.strictObject({
   datasets: z.array(DatasetSummarySchema),
   canImport: z.boolean(),
-  /** False while this server has nothing that can answer questions. */
+  /** Whether questions in a person's own words can be answered, which takes a model. Suggestions and kept views do not. */
   canAsk: z.boolean(),
 });
 export type DatasetListResponse = z.infer<typeof DatasetListResponseSchema>;
@@ -71,6 +75,8 @@ export const DatasetQueryRequestSchema = z.union([
   }),
   /** Answers a `value_question`. The server knows what the IDs stand for. */
   z.strictObject({ conversationId: Id, questionId: Id, choiceId: Id }),
+  /** Runs a suggestion of `DiscoveryResponse`. Its words are not sent, because others wrote the names in them. */
+  z.strictObject({ datasetId: Id, suggestionId: Id, conversationId: Id.optional() }),
 ]);
 export type DatasetQueryRequest = z.infer<typeof DatasetQueryRequestSchema>;
 
@@ -302,9 +308,19 @@ export const DatasetDeclineReasonSchema = z.enum([
   "not_understood",
 ]);
 
+/** The ways to show an answer that say nothing wrong. The best one is first, and a table is always among them. */
+export const DatasetDisplaySchema = z.enum(["table", "kpi", "bar", "line"]);
+export type DatasetDisplay = z.infer<typeof DatasetDisplaySchema>;
+const Displays = z.array(DatasetDisplaySchema).min(1).refine(isUnique, "a display is repeated");
+
 const conversationId = { conversationId: Id };
 export const DatasetQueryResponseSchema = z.discriminatedUnion("kind", [
-  DatasetAnswerSchema.safeExtend(conversationId),
+  DatasetAnswerSchema.safeExtend({
+    ...conversationId,
+    /** Names this answer in the conversation, for keeping it. */
+    answerId: Id,
+    displays: Displays,
+  }),
   /** Written by a model: plain text, and never a link or markup. */
   z.strictObject({
     ...conversationId,
@@ -356,8 +372,35 @@ export const ImportRefusalSchema = z.strictObject({
 export type ImportRefusal = z.infer<typeof ImportRefusalSchema>;
 
 /** How a person says that a column is to be read. `auto` leaves it to its values. */
-export const ColumnReadingSchema = z.enum(["auto", "text", "number", "day_first", "month_first"]);
+export const ColumnReadingSchema = z.enum([
+  "auto",
+  "text",
+  "number",
+  "money",
+  "percent",
+  "day_first",
+  "month_first",
+]);
 export type ColumnReading = z.infer<typeof ColumnReadingSchema>;
+
+/** What a reading needs besides: which currency a symbol means, and which mark comes before the decimals. */
+const ReadingShape = {
+  reading: ColumnReadingSchema,
+  currency: CurrencySchema.optional(),
+  decimal: z.enum(["point", "comma"]).optional(),
+};
+type Reading = z.infer<z.ZodObject<typeof ReadingShape>>;
+const isWholeReading = ({ reading, currency, decimal }: Reading) =>
+  (currency === undefined || reading === "money") &&
+  (decimal === undefined || ["number", "money", "percent"].includes(reading));
+const NOT_FOR_THIS = "this does not belong to the reading";
+
+/** What the values leave open. The options are the only answers that settle it. */
+export const OpenReadingSchema = z.strictObject({
+  kind: z.enum(["date_order", "decimal_mark", "quantity_or_identifier", "currency_symbol"]),
+  options: z.array(z.string()),
+});
+export type OpenReading = z.infer<typeof OpenReadingSchema>;
 
 /** POST /api/datasets/imports, with the file as text/csv. Nothing is imported before it is confirmed. */
 export const ImportPreviewSchema = z.discriminatedUnion("status", [
@@ -373,7 +416,7 @@ export const ImportPreviewSchema = z.discriminatedUnion("status", [
         renamed: z.enum(["empty", "duplicate", "shortened"]).nullable(),
         samples: z.array(z.string()),
         type: DatasetFieldTypeSchema.nullable(),
-        unclear: z.array(z.string()).nullable(),
+        toConfirm: z.array(OpenReadingSchema),
         missing: Count,
         /** Values that a spreadsheet would run as a formula. Here they are only text. */
         formulas: Count,
@@ -413,12 +456,13 @@ export const ConfirmImportRequestSchema = z.strictObject({
           .min(1)
           .max(IMPORT_LIMITS.nameLength)
           .refine((name) => columnNameKey(name) !== "", "nothing of this name can be seen"),
-        reading: ColumnReadingSchema,
+        ...ReadingShape,
         fieldClass: DatasetFieldClassSchema,
       }),
     )
     .min(1)
     .max(IMPORT_LIMITS.columns)
+    .refine((columns) => columns.every(isWholeReading), NOT_FOR_THIS)
     // The messages name no column, because a name can be personal.
     .refine((columns) => isUnique(columns.map(({ index }) => index)), "a column is used twice")
     .refine(
@@ -427,3 +471,115 @@ export const ConfirmImportRequestSchema = z.strictObject({
     ),
 });
 export type ConfirmImportRequest = z.infer<typeof ConfirmImportRequestSchema>;
+
+/**
+ * POST /api/datasets/:id/readings. Says how columns of one's own dataset are to be read, which makes a new version.
+ * Answers with a `DatasetSummary`.
+ */
+export const ConfirmReadingsRequestSchema = z.strictObject({
+  actionId: z.uuid(),
+  /** The version that the person has seen. */
+  version: z.int().positive(),
+  columns: z
+    .array(z.strictObject({ name: Name, ...ReadingShape }))
+    .min(1)
+    .max(IMPORT_LIMITS.columns)
+    .refine((columns) => columns.every(isWholeReading), NOT_FOR_THIS)
+    .refine((columns) => isUnique(columns.map(({ name }) => name)), "a column is used twice"),
+});
+export type ConfirmReadingsRequest = z.infer<typeof ConfirmReadingsRequestSchema>;
+
+/** Words that the server makes, in both languages, so that changing the language needs no request. */
+export const PhraseSchema = z.strictObject({ en: z.string().min(1), ar: z.string().min(1) });
+export type Phrase = z.infer<typeof PhraseSchema>;
+
+/** GET /api/datasets/:id/discovery. Made from the columns by the server, without a model, and for this person only. */
+export const DiscoveryResponseSchema = z.strictObject({
+  dataset: DatasetSummarySchema,
+  questions: z.array(z.strictObject({ id: Id, text: PhraseSchema })),
+  /** A first look. Null if nothing can be said safely. */
+  overview: z
+    .array(
+      z.strictObject({
+        id: Id,
+        title: PhraseSchema,
+        question: PhraseSchema,
+        displays: Displays,
+        answer: DatasetAnswerSchema,
+      }),
+    )
+    .nullable(),
+  /** Columns that are left out until somebody says how to read them. */
+  toConfirm: z.array(
+    z.strictObject({
+      field: Name,
+      type: DatasetFieldTypeSchema,
+      open: z.array(OpenReadingSchema).min(1),
+    }),
+  ),
+});
+export type DiscoveryResponse = z.infer<typeof DiscoveryResponseSchema>;
+
+const ViewTitle = z.string().trim().min(1).max(100);
+/** `auto` is the best display for the answer of the day. */
+export const PreferredDisplaySchema = z.enum(["auto", ...DatasetDisplaySchema.options]);
+export type PreferredDisplay = z.infer<typeof PreferredDisplaySchema>;
+
+/** POST /api/saved-views. Keeps an answer of a conversation. A plan or a result from a browser is refused. */
+export const KeepViewRequestSchema = z.strictObject({
+  actionId: z.uuid(),
+  conversationId: Id,
+  answerId: Id,
+  title: ViewTitle,
+  display: PreferredDisplaySchema,
+});
+export type KeepViewRequest = z.infer<typeof KeepViewRequestSchema>;
+
+export const SavedViewSummarySchema = z.strictObject({
+  id: Id,
+  version: z.int().positive(),
+  datasetId: Id,
+  /** Null if this person cannot open the dataset now. Why is not said. */
+  datasetTitle: z.string().nullable(),
+  title: ViewTitle,
+  display: PreferredDisplaySchema,
+});
+export type SavedViewSummary = z.infer<typeof SavedViewSummarySchema>;
+
+/** GET /api/saved-views. Only one's own. */
+export const SavedViewListSchema = z.strictObject({ views: z.array(SavedViewSummarySchema) });
+
+/** PATCH /api/saved-views/:id. Changes how a view looks, and never what it calculates. */
+export const ChangeViewRequestSchema = z.strictObject({
+  version: z.int().positive(),
+  title: ViewTitle,
+  display: PreferredDisplaySchema,
+});
+export type ChangeViewRequest = z.infer<typeof ChangeViewRequestSchema>;
+
+/** GET /api/saved-views/:id. Calculated again each time. `not_available` never says why. */
+export const OpenedViewSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("ready"),
+    view: SavedViewSummarySchema,
+    display: DatasetDisplaySchema,
+    displays: Displays,
+    notices: z.array(z.enum(["fixed_days", "other_display"])),
+    answer: DatasetAnswerSchema,
+  }),
+  z.strictObject({ status: z.literal("not_available"), view: SavedViewSummarySchema }),
+  z.strictObject({
+    status: z.literal("fields_not_available"),
+    view: SavedViewSummarySchema,
+    fields: z.array(z.string()),
+  }),
+  z.strictObject({
+    status: z.literal("changed"),
+    view: SavedViewSummarySchema,
+    fields: z.array(
+      z.strictObject({ name: z.string(), change: z.enum(["type", "reading", "currency"]) }),
+    ),
+  }),
+  z.strictObject({ status: z.literal("older_data"), view: SavedViewSummarySchema }),
+]);
+export type OpenedView = z.infer<typeof OpenedViewSchema>;

@@ -207,7 +207,7 @@ describe("importing", () => {
       server.db.exec("UPDATE dataset_versions SET rows = '[]' WHERE version = 1"),
     ).toThrow("never changes");
     const example = { datasetId: "example-issues", version: 1 };
-    expect((await importFile(owner, { replaces: example })).status).toBe(409);
+    expect((await importFile(owner, { replaces: example })).status).toBe(404);
   });
 
   test.each([
@@ -428,7 +428,8 @@ describe("asking", () => {
   test("an answer that does not fit the contract is not passed on", async () => {
     vi.spyOn(console, "error").mockReturnValue();
     const { analysis } = scriptedAnalysis({
-      answer: { kind: "answer", html: "<b>" } as never,
+      answer: { kind: "answer", html: "<b>", limitations: [] } as never,
+      displays: ["table"],
       plan: 1,
     });
     const { owner } = await start({ analysis });

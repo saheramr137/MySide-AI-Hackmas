@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { MeResponse } from "@myside/contracts";
@@ -28,6 +29,14 @@ export async function startServer(options: Partial<AppOptions> = {}) {
     };
   };
 
+  const withCookie = (cookie: string) => ({
+    cookie,
+    get: (path: string) => send(cookie, "GET", path),
+    post: (path: string, body: unknown) => send(cookie, "POST", path, body),
+    patch: (path: string, body: unknown) => send(cookie, "PATCH", path, body),
+    delete: (path: string) => send(cookie, "DELETE", path),
+  });
+
   return {
     db,
     url,
@@ -37,14 +46,14 @@ export async function startServer(options: Partial<AppOptions> = {}) {
     },
     async signIn(role: MeResponse["role"]) {
       const { headers } = await send("", "POST", "/api/session", { userId: `user-${role}` });
-      const cookie = headers.get("set-cookie")?.split(";")[0] ?? "";
-      return {
-        cookie,
-        get: (path: string) => send(cookie, "GET", path),
-        post: (path: string, body: unknown) => send(cookie, "POST", path, body),
-        patch: (path: string, body: unknown) => send(cookie, "PATCH", path, body),
-        delete: (path: string) => send(cookie, "DELETE", path),
-      };
+      return withCookie(headers.get("set-cookie")?.split(";")[0] ?? "");
+    },
+    /** Somebody who is not one of the two people of the demonstration. */
+    addPerson(id: string, role: MeResponse["role"]) {
+      db.prepare("INSERT INTO users VALUES (?, ?, ?)").run(id, id, role);
+      const hash = createHash("sha256").update(id).digest("hex");
+      db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(hash, id, Date.now() + 3_600_000);
+      return withCookie(`myside_session=${id}`);
     },
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

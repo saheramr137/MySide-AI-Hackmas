@@ -13,7 +13,16 @@ import type {
 const conversationId = "conversation-1";
 
 export const datasetList: DatasetListResponse = {
-  datasets: [{ id: "example-campaigns", title: "Campaigns", version: 1, source: "example" }],
+  datasets: [
+    {
+      id: "example-campaigns",
+      title: "Campaigns",
+      version: 1,
+      source: "example",
+      mine: false,
+      shared: true,
+    },
+  ],
   canImport: true,
   canAsk: true,
 };
@@ -30,6 +39,8 @@ export const datasetDetail: DatasetDetail = {
   title: "Campaigns",
   version: 1,
   source: "example",
+  mine: false,
+  shared: true,
   recordCount: 4,
   fields: [
     { name: "Channel", type: "category", unclear: null, totalsOnly: null, sharedWithAi: true },
@@ -66,6 +77,11 @@ export const datasetChoice: DatasetQueryRequest = {
   choiceId: "choice-1",
 };
 
+export const datasetSuggestion: DatasetQueryRequest = {
+  datasetId: "example-campaigns",
+  suggestionId: "suggestion-1",
+};
+
 const evidence: DatasetEvidence = {
   dataset: { id: "example-campaigns", version: 1 },
   filters: [{ field: "Channel", op: "equals", value: "Search", kept: 3, removed: 1, undecided: 0 }],
@@ -87,6 +103,8 @@ const evidence: DatasetEvidence = {
 /** By month, with a month that has no value, and one in two currencies. */
 export const datasetBreakdown: DatasetQueryResponse = {
   conversationId,
+  answerId: "answer-1",
+  displays: ["table"],
   kind: "answer",
   operation: "breakdown",
   groupedBy: [{ field: "Started", bucket: "month" }],
@@ -122,6 +140,8 @@ export const datasetBreakdown: DatasetQueryResponse = {
 
 export const datasetComparison: DatasetQueryResponse = {
   conversationId,
+  answerId: "answer-1",
+  displays: ["kpi", "table"],
   kind: "answer",
   operation: "comparison",
   groupedBy: [],
@@ -152,6 +172,8 @@ export const datasetComparison: DatasetQueryResponse = {
 
 export const datasetRecords: DatasetQueryResponse = {
   conversationId,
+  answerId: "answer-1",
+  displays: ["table"],
   kind: "answer",
   operation: "list",
   groupedBy: [],
@@ -200,7 +222,7 @@ export const importReady: ImportPreview = {
       renamed: null,
       samples: ["Search", "=1+1"],
       type: "category",
-      unclear: null,
+      toConfirm: [],
       missing: 0,
       formulas: 1,
     },
@@ -210,7 +232,7 @@ export const importReady: ImportPreview = {
       renamed: "empty",
       samples: [],
       type: null,
-      unclear: null,
+      toConfirm: [],
       missing: 2,
       formulas: 0,
     },

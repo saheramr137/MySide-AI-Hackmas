@@ -8,12 +8,13 @@ import {
   columnNameKey,
   DatasetSummarySchema,
   type ConfirmImportRequest,
+  type ConfirmReadingsRequest,
   type DatasetSummary,
   type ImportPreview,
   type ColumnReading,
 } from "@myside/contracts";
 import { cleanName, isFormula, readCsv, type CsvTable } from "./csv.js";
-import { addVersion, openDataset, personFor } from "./store.js";
+import { addVersion, openOwn, personFor, type NewVersion } from "./store.js";
 
 /*
  * Importing takes two steps. The file is read and described, and only what the person then confirms becomes a dataset.
@@ -91,7 +92,7 @@ export function startImport(
         renamed,
         samples: [...new Set(cells)].slice(0, SAMPLES).map((cell) => cell.slice(0, SAMPLE_LENGTH)),
         type: field?.type ?? null,
-        unclear: field?.unclear ? [...field.unclear] : null,
+        toConfirm: [...(field?.open ?? [])],
         missing: table.rows.length - cells.length,
         formulas: cells.filter(isFormula).length,
       };
@@ -99,13 +100,28 @@ export function startImport(
   };
 }
 
-const READINGS: Record<ColumnReading, Interpretation | null> = {
-  auto: null,
-  text: { type: "text" },
-  number: { type: "number" },
-  day_first: { type: "date", order: "day_first" },
-  month_first: { type: "date", order: "month_first" },
-};
+interface ConfirmedReading {
+  reading: ColumnReading;
+  currency?: string | undefined;
+  decimal?: "point" | "comma" | undefined;
+}
+
+/** What the person said, in the words of the engine. Null leaves it to the values. */
+function meaningOf({ reading, currency, decimal }: ConfirmedReading): Interpretation | null {
+  switch (reading) {
+    case "auto":
+      return null;
+    case "text":
+      return { type: "text" };
+    case "day_first":
+    case "month_first":
+      return { type: "date", order: reading };
+    case "money":
+      return { type: "money", ...(currency && { currency }), ...(decimal && { decimal }) };
+    default:
+      return { type: reading, ...(decimal && { decimal }) };
+  }
+}
 
 /** Makes the dataset once. Afterwards the file is gone, so it cannot be confirmed again in another way. */
 export function confirmImport(
@@ -140,17 +156,16 @@ export function confirmImport(
     ) {
       throw new HttpError("BAD_REQUEST", "Each column needs a name of its own");
     }
-    // Only somebody who can open a dataset may add to it. A missing one is reported in the same way.
-    if (request.replaces) {
-      openDataset(db, personFor(tenantId, person), request.replaces.datasetId);
-    }
+    // Only the person who imported a dataset may add to it. A missing one is reported in the same way.
+    const importer = personFor(tenantId, person);
+    if (request.replaces) openOwn(db, importer, request.replaces.datasetId);
 
     const columns = chosen.map(({ name }) => name);
     const rows = table.rows.map((cells) => chosen.map(({ index }) => cells[index] ?? null));
     const interpretations = Object.fromEntries(
-      chosen.flatMap(({ name, reading }) => {
-        const meaning = READINGS[reading];
-        return meaning ? [[name, meaning] as const] : [];
+      chosen.flatMap((column) => {
+        const meaning = meaningOf(column);
+        return meaning ? [[column.name, meaning] as const] : [];
       }),
     );
     // What the analysis cannot use is refused now, and not when somebody asks about it.
@@ -160,7 +175,7 @@ export function confirmImport(
     const shared = chosen.filter(({ fieldClass }) => fieldClass !== "personal");
     const read = (fields: typeof chosen) =>
       Object.fromEntries(fields.map(({ name }) => [name, "read" as const]));
-    return addVersion(db, {
+    const version: NewVersion = {
       tenantId,
       title: request.title,
       source: "import",
@@ -170,14 +185,70 @@ export function confirmImport(
       replaces: request.replaces,
       policy: {
         grants: [
-          { to: { role: "owner" }, fields: read(chosen), rows: "all" },
+          // For this person, and not for everybody with the same role. One person must never have two grants.
+          { to: { userId: importer.userId }, fields: read(chosen), rows: "all" },
           ...(request.shared && shared.length > 0
             ? [{ to: { role: "baker" }, fields: read(shared), rows: "all" as const }]
             : []),
         ],
         fieldClasses: Object.fromEntries(chosen.map(({ name, fieldClass }) => [name, fieldClass])),
       },
-    });
+    };
+    return addVersion(db, version, importer);
+  });
+}
+
+/**
+ * Settles how columns of one's own dataset are read, such as which currency "$" means. The records stay as they are, but their
+ * meaning does not, so this is a new version. A kept view that used such a column says that it has changed.
+ */
+export function confirmReadings(
+  db: Database,
+  tenantId: string,
+  person: MeResponse,
+  datasetId: string,
+  request: ConfirmReadingsRequest,
+  analysis: DatasetAnalysis | undefined,
+): DatasetSummary {
+  assertCanImport(person);
+  const action = { ...request, datasetId };
+  return performOnce(db, person.user.id, action, DatasetSummarySchema, () => {
+    const owner = personFor(tenantId, person);
+    const { summary, access } = openOwn(db, owner, datasetId);
+    const { columns, rows, interpretations: earlier = {} } = access.dataset;
+    if (request.columns.some(({ name }) => !columns.includes(name))) {
+      throw new HttpError("BAD_REQUEST", "There is no such column");
+    }
+    const said = new Map(request.columns.map((column) => [column.name, meaningOf(column)]));
+    const interpretations = Object.fromEntries(
+      columns.flatMap((name) => {
+        const meaning = said.has(name)
+          ? said.get(name)
+          : Object.hasOwn(earlier, name)
+            ? earlier[name]
+            : null;
+        return meaning ? [[name, meaning] as const] : [];
+      }),
+    );
+    const { grants, fieldClasses, minGroupSize } = access.policy;
+    const version: NewVersion = {
+      tenantId,
+      title: summary.title,
+      source: "import",
+      columns,
+      rows,
+      interpretations,
+      policy: {
+        grants,
+        ...(fieldClasses && { fieldClasses }),
+        ...(minGroupSize !== undefined && { minGroupSize }),
+      },
+      replaces: { datasetId, version: request.version },
+    };
+    if (analysis && !describe(analysis, tenantId, person, { columns, rows, interpretations })) {
+      throw new HttpError("BAD_REQUEST", "These columns cannot be used");
+    }
+    return addVersion(db, version, owner);
   });
 }
 
