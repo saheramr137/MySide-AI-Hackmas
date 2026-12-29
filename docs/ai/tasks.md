@@ -79,3 +79,12 @@ Depends on: MS-D02-07. Routes, storage and pages need the agreement named in [pe
 - Nothing is offered that the person may not have, that the engine refuses, or that would mislead.
 - An answer can be kept as a view of one person. Opening it decides access again, uses the data of today, and never calculates with a column that means something else now.
 - A new kind of work needs no new code.
+
+## MS-D02-08 — Spoken answers about tables
+
+Depends on: the contract of dataset answers (MS-D03-07). Voices also need a decision about providers and disclosure.
+
+- A calculated answer is worded in English and Egyptian Arabic from its evidence, without a model and without new calculations.
+- Missing, withheld and rounded values, several currencies, percentage points and material warnings keep their meaning.
+- What a text gives away is known before anything is sent to a provider.
+- What is heard is what is on the page, also after the data or the access of the person changed.
