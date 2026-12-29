@@ -106,13 +106,13 @@ function revealed(text: string): string[] {
  */
 async function signInAndExpire(person: ReturnType<typeof browser>, member: Member) {
   workos.state.tokenLife = 2;
-  expect(await person.signIn(member)).toMatchObject({ status: 302, location: "/orders" });
+  expect(await person.signIn(member)).toMatchObject({ status: 302, location: "/data" });
   workos.state.tokenLife = 300;
   await new Promise((resolve) => setTimeout(resolve, 2100));
 }
 /** Every failure leads back to the app, in the same way and without any detail. */
-const FAILED = { status: 302, location: "/orders?signin=failed" };
-const DENIED = { status: 302, location: "/orders?signin=denied" };
+const FAILED = { status: 302, location: "/data?signin=failed" };
+const DENIED = { status: 302, location: "/data?signin=denied" };
 const code = ({ body }: { body: unknown }) => (body as { error: { code: string } }).error.code;
 const count = (table: string) =>
   server.db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number };
@@ -134,7 +134,7 @@ describe("signing in", () => {
 
     const { code, state } = workos.approve(url.href, layla);
     const done = await person.get(`/api/session/callback?code=${code}&state=${state}`);
-    expect([done.status, done.location]).toEqual([302, "/orders"]);
+    expect([done.status, done.location]).toEqual([302, "/data"]);
     const cookie = done.set.find((line) => line.startsWith(SESSION)) ?? "";
     for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) {
       expect(cookie).toContain(part);
@@ -187,7 +187,7 @@ describe("signing in", () => {
     expect(count("sessions").n).toBe(0);
 
     const stateCookie = victim.cookies.get(STATE) ?? "";
-    expect((await victim.get(callback)).location).toBe("/orders");
+    expect((await victim.get(callback)).location).toBe("/data");
     victim.cookies.set(STATE, stateCookie);
     expect(await victim.get(callback)).toMatchObject(FAILED);
     expect(count("sessions").n).toBe(1);
@@ -216,7 +216,7 @@ describe("signing in", () => {
     const person = browser();
     const callback = await person.begin(layla);
     const res = await person.get(`${callback}&returnTo=https://evil.test&redirect=//evil.test`);
-    expect(res.location).toBe("/orders");
+    expect(res.location).toBe("/data");
   });
 
   test("never adopts a session that was already in the browser", async () => {

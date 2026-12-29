@@ -10,6 +10,8 @@ import {
   DatasetQueryRequestSchema,
   DatasetQueryResponseSchema,
   DatasetResultSchema,
+  ConfirmReadingsRequestSchema,
+  KeepViewRequestSchema,
   IMPORT_LIMITS,
   ImportPreviewSchema,
 } from "../src/index.js";
@@ -22,6 +24,7 @@ describe("example payloads match their contracts", () => {
     ["question", DatasetQueryRequestSchema, fixtures.datasetQuestion],
     ["follow-up", DatasetQueryRequestSchema, fixtures.datasetFollowUp],
     ["choice", DatasetQueryRequestSchema, fixtures.datasetChoice],
+    ["suggestion", DatasetQueryRequestSchema, fixtures.datasetSuggestion],
     ["breakdown", DatasetQueryResponseSchema, fixtures.datasetBreakdown],
     ["comparison", DatasetQueryResponseSchema, fixtures.datasetComparison],
     ["records", DatasetQueryResponseSchema, fixtures.datasetRecords],
@@ -370,8 +373,9 @@ describe("the periods of an answer", () => {
   });
 
   test("are checked in an answer without a conversation too, and nothing else is let in", () => {
-    const { conversationId, ...answer } = comparison;
-    expect(conversationId).toBeTruthy();
+    if (comparison.kind !== "answer") throw new Error("not an answer");
+    const { conversationId, answerId, displays, ...answer } = comparison;
+    expect([conversationId, answerId, displays]).toBeTruthy();
     expect(DatasetAnswerSchema.safeParse(answer).success).toBe(true);
     expect(DatasetAnswerSchema.safeParse({ ...answer, periods: null }).success).toBe(false);
     expect(DatasetAnswerSchema.safeParse(comparison).success).toBe(false);
@@ -386,4 +390,47 @@ test("the Arabic example is Arabic in the repository", () => {
   expect([...label].map((letter) => letter.codePointAt(0)?.toString(16))).toEqual([
     ...["627", "644", "645", "639", "627", "62f", "64a"],
   ]);
+});
+
+describe("the personal workspace", () => {
+  const actionId = "00000000-0000-4000-8000-000000000001";
+  const keep = {
+    ...{ actionId, conversationId: "c", answerId: "a", title: "Mine", display: "auto" },
+  };
+  const readings = (column: object) =>
+    ConfirmReadingsRequestSchema.safeParse({
+      actionId,
+      version: 1,
+      columns: [{ name: "Fee", ...column }],
+    }).success;
+
+  test("a suggestion is sent by its ID, without words or a plan", () => {
+    expect(DatasetQueryRequestSchema.safeParse(fixtures.datasetSuggestion).success).toBe(true);
+    for (const more of [{ text: "Total" }, { plan: {} }, { suggestionId: "" }]) {
+      expect(
+        DatasetQueryRequestSchema.safeParse({ ...fixtures.datasetSuggestion, ...more }).success,
+      ).toBe(false);
+    }
+  });
+
+  test("a view is kept by IDs, with a title that cannot turn the page around", () => {
+    expect(KeepViewRequestSchema.safeParse(keep).success).toBe(true);
+    for (const more of [
+      { plan: {} },
+      { title: " " },
+      { title: "a\u202eb" },
+      { title: "x".repeat(101) },
+      { display: "pie" },
+    ]) {
+      expect(KeepViewRequestSchema.safeParse({ ...keep, ...more }).success).toBe(false);
+    }
+  });
+
+  test("a currency belongs to money, and a decimal mark to an amount", () => {
+    expect(readings({ reading: "money", currency: "USD", decimal: "point" })).toBe(true);
+    expect(readings({ reading: "number", decimal: "comma" })).toBe(true);
+    expect(readings({ reading: "number", currency: "USD" })).toBe(false);
+    expect(readings({ reading: "day_first", decimal: "point" })).toBe(false);
+    expect(readings({ reading: "money", currency: "usd" })).toBe(false);
+  });
 });

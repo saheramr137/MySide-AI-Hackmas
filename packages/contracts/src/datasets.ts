@@ -520,7 +520,13 @@ export const DiscoveryResponseSchema = z.strictObject({
 });
 export type DiscoveryResponse = z.infer<typeof DiscoveryResponseSchema>;
 
-const ViewTitle = z.string().trim().min(1).max(100);
+const ViewTitle = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  // Invisible letters and those that turn the direction of a text.
+  .refine((text) => !/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(text), "not a title");
 /** `auto` is the best display for the answer of the day. */
 export const PreferredDisplaySchema = z.enum(["auto", ...DatasetDisplaySchema.options]);
 export type PreferredDisplay = z.infer<typeof PreferredDisplaySchema>;

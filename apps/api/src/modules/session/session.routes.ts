@@ -22,7 +22,7 @@ import {
 /** Also part of the redirect address that is registered with the provider. */
 export const CALLBACK_PATH = "/api/session/callback";
 /** Always the same page: an address taken from the request could lead to another site. */
-const AFTER_SIGN_IN = "/orders";
+const AFTER_SIGN_IN = "/data";
 
 /** The browser is on a page of its own here, so a failure also leads back to the app, which explains it. */
 function afterFailure(error: unknown): string {

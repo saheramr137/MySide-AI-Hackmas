@@ -222,11 +222,14 @@ export function confirmReadings(
     const said = new Map(request.columns.map((column) => [column.name, meaningOf(column)]));
     const interpretations = Object.fromEntries(
       columns.flatMap((name) => {
-        const meaning = said.has(name)
-          ? said.get(name)
-          : Object.hasOwn(earlier, name)
-            ? earlier[name]
-            : null;
+        const before = Object.hasOwn(earlier, name) ? earlier[name] : undefined;
+        const now = said.get(name);
+        // Saying which mark comes before the decimals does not take back which currency it is.
+        const meaning = !said.has(name)
+          ? before
+          : now && before?.type === now.type
+            ? { ...before, ...now }
+            : now;
         return meaning ? [[name, meaning] as const] : [];
       }),
     );
