@@ -2,7 +2,7 @@ import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "@/i18n/i18n";
-import { BrandMark, Wordmark } from "./brand";
+import { BrandMark, Wordmark } from "@/components/brand";
 import { LanguageSwitch, ThemeSwitch, type ThemeChoice } from "./controls";
 import type { VisitorDemo } from "./open-workspace";
 import { useWords } from "./words";

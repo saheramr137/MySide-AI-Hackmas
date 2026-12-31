@@ -9,19 +9,19 @@ export function ExchangeLinks() {
   const { t } = useI18n();
   if (!useMe().permissions.includes("orders.exchange")) return null;
   return (
-    <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
-      <Button asChild variant="outline">
-        <Link to="/orders/import">
+    <>
+      <Button asChild variant="ghost" className="px-3">
+        <Link to="/orders/import" title={t.exchange.importLink}>
           <FileDown aria-hidden />
-          {t.exchange.importLink}
+          <span className="max-sm:sr-only">{t.exchange.importLink}</span>
         </Link>
       </Button>
-      <Button asChild variant="outline">
-        <Link to="/orders/report">
+      <Button asChild variant="ghost" className="px-3">
+        <Link to="/orders/report" title={t.exchange.reportLink}>
           <FileText aria-hidden />
-          {t.exchange.reportLink}
+          <span className="max-sm:sr-only">{t.exchange.reportLink}</span>
         </Link>
       </Button>
-    </div>
+    </>
   );
 }

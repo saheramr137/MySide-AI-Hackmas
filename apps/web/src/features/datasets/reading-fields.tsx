@@ -1,7 +1,8 @@
 import type { DatasetFieldType, OpenReading } from "@myside/contracts";
+import { cn } from "cn";
 import { useMemo, type ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
-import { select } from "./select";
+import { select } from "@/components/ui/field";
 
 /** What a person says about a column beyond its kind. Empty while nothing was chosen. */
 export interface ReadingDetails {
@@ -81,18 +82,21 @@ export const openKind = (open: readonly OpenReading[], kind: OpenReading["kind"]
 export const amountReading = (type: DatasetFieldType | null) =>
   type === "money" || type === "percent" ? type : "number";
 
-export function Labelled({
-  id,
-  label,
-  children,
-}: {
+interface LabelledProps {
   id: string;
   label: ReactNode;
+  /** Where there is room, the head of the column says it for all lines at once. The field keeps its name. */
+  hasHead?: boolean;
   children: ReactNode;
-}) {
+}
+
+export function Labelled({ id, label, hasHead = false, children }: LabelledProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label
+        htmlFor={id}
+        className={cn("text-sm font-medium", hasHead && "@3xl:sr-only @3xl:absolute")}
+      >
         {label}
       </label>
       {children}

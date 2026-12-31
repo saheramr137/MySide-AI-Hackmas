@@ -1,7 +1,8 @@
 # Spoken answers about tables
 
 MS-D02-08, step 1. A calculated answer becomes one or two short sentences in English or Egyptian Arabic. It is a pure function: no model,
-no provider, no request. **Nothing in the app calls it yet, and nothing speaks.** The routes and the player below are proposals.
+no provider, no request. Since 2026-12-31 the app reads these summaries aloud: [in the app](voice-intelligence.md#in-the-app) says how it was built and
+where. `maySendOut` decides there what may be heard. The routes and the player below are the earlier proposal.
 
 ```ts
 // apps/api/src/modules/speech/spoken-summary.ts

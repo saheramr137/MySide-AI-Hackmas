@@ -54,7 +54,12 @@ test.describe("without a session", () => {
       await page.getByRole("button", { name: /^Baker/ }).focus();
       await expect(scene).toContainText("What the baker puts in the oven");
       await expect(scene.locator(".piece")).toHaveCount(14);
-      await expect(scene.locator("canvas").last()).toBeVisible();
+      // Its photograph is there, and not only the place for it.
+      const photograph = scene.locator("img");
+      await expect(photograph).toBeVisible();
+      await expect
+        .poll(() => photograph.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
       await page.getByRole("button", { name: /^Owner/ }).press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
       await expect(page).toHaveURL(new RegExp(`${path}$`));

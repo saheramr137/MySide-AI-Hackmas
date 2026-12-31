@@ -5,7 +5,7 @@ import { examine, type Access } from "./engine.js";
 import { isNameable, phrase, type Phrase, type Subject } from "./phrasing.js";
 import { PlanSchema, type Plan } from "./plan.js";
 import type { DatasetProfile, DateBucket, FieldProfile } from "./profile.js";
-import type { Ambiguity } from "./read.js";
+import type { Ambiguity, Interpretation } from "./read.js";
 import type { Comparison, Figure, Result } from "./result.js";
 
 /*
@@ -51,8 +51,7 @@ export function discoverWithProfile(access: Access): {
   if (profile.rowCount < LIMITS.records) {
     return { profile, discovery: { questions: [], overview: null, toConfirm: [] } };
   }
-  const confirmed = access.dataset.interpretations ?? {};
-  const insights = candidates(profile, (name) => Object.hasOwn(confirmed, name)).flatMap(
+  const insights = candidates(profile, (name) => confirmedFor(access, name)).flatMap(
     ({ subject, plan: draft, isForOverview = false }) => {
       const plan = PlanSchema.parse({ dataset: profile.dataset, ...draft });
       const result = answerOf(run, plan);
@@ -95,6 +94,20 @@ export function discoverWithProfile(access: Access): {
   return { profile, discovery };
 }
 
+/** What the person has said about a column, if anything. */
+const confirmedFor = ({ dataset: { interpretations = {} } }: Access, name: string) =>
+  Object.hasOwn(interpretations, name) ? interpretations[name] : undefined;
+
+/** What plain numbers can be. In this order in every question about them. */
+export const NUMBER_USES = ["quantity", "number", "text"] as const;
+
+/**
+ * Whether only the person can say what the numbers of a column are for. Three hours and two hours are five, but the grades 3 and 2 are
+ * not, and the values look the same. Until somebody says it, the column can be asked about, but no total of it is offered.
+ */
+export const needsUse = (access: Access, { name, type, totalsOnly }: FieldProfile) =>
+  type === "number" && !totalsOnly && !confirmedFor(access, name);
+
 /** Also what the engine assumes with a warning: a wrong decimal mark makes a total a thousand times too high. */
 const isOpen = ({ kind }: Ambiguity) => kind !== "time_of_day";
 
@@ -118,7 +131,7 @@ function answerOf(run: (plan: unknown) => Result, plan: Plan): Result | null {
 /** The most telling first. Each is something that `checkPlan` allows, and what it refuses anyway is dropped. */
 function candidates(
   { rowCount, fields }: DatasetProfile,
-  isConfirmed: (name: string) => boolean,
+  confirmed: (name: string) => Interpretation | undefined,
 ): Candidate[] {
   const named = fields.filter(({ name }) => isNameable(name));
   const readable = named.filter(
@@ -130,17 +143,26 @@ function candidates(
 
   // Only money says by its unit that it can be added. Whether 3 rooms and 2 rooms are 5 is for the person to say.
   const money = readable.filter((field) => field.type === "money" && measures(field, "sum"));
-  const oneCurrency = money.find(({ currencies = [] }) => currencies.length === 1);
+  const quantities = readable.filter((field) => {
+    const said = confirmed(field.name);
+    return measures(field, "sum") && said?.type === "number" && said.adds;
+  });
+  /** What the overview is about: an amount that can be compared from group to group. */
+  const main = money.find(({ currencies = [] }) => currencies.length === 1) ?? quantities[0];
   // Other numbers can be ratings, codes or places on a map, so that an average waits for somebody to confirm them.
   const numbers = readable.filter(
-    ({ name, type, can }) => type === "number" && can.measure.includes("avg") && isConfirmed(name),
+    (field) =>
+      field.type === "number" &&
+      measures(field, "avg") &&
+      confirmed(field.name) &&
+      !quantities.includes(field),
   );
   const ordered = readable.filter(
     (field) => (field.type === "number" || field.type === "percent") && measures(field, "min"),
   );
   // Nothing is said about how a column with totals only was read, so it has to be confirmed too.
   const totals = named.filter(
-    (field) => field.totalsOnly && isConfirmed(field.name) && measures(field, "avg"),
+    (field) => field.totalsOnly && confirmed(field.name) && measures(field, "avg"),
   );
   const categories = readable.filter(
     ({ type, can, values = [] }) =>
@@ -172,21 +194,21 @@ function candidates(
     found.push({ subject, plan, isForOverview });
 
   const [category, second] = categories;
-  if (category && oneCurrency) {
-    const { name } = oneCurrency;
+  for (const field of new Set([main, quantities.find((one) => one !== main)])) {
+    if (!category || !field) continue;
     add(
-      { about: "total", field: name, by: category.name },
-      summary(sum(name), [{ field: category.name }], highestFirst("total")),
+      { about: "total", field: field.name, by: category.name },
+      summary(sum(field.name), [{ field: category.name }], highestFirst("total")),
       true,
     );
   }
   if (every) {
-    const [subject, measure] = oneCurrency
-      ? [{ about: "total" as const, field: oneCurrency.name }, sum(oneCurrency.name)]
+    const [subject, measure] = main
+      ? [{ about: "total" as const, field: main.name }, sum(main.name)]
       : [{ about: "records" as const }, count];
     add({ ...subject, every }, summary(measure, [every], whole), true);
   }
-  for (const { name } of money.slice(0, 2))
+  for (const { name } of [...money.slice(0, 2), ...quantities.slice(0, 2)])
     add({ about: "total", field: name }, summary(sum(name)), true);
   for (const { name, totalsOnly } of totals.slice(0, 1)) {
     const by = totalsOnly?.by;
@@ -201,7 +223,7 @@ function candidates(
       add(
         { about: "average", field: name, by: category.name },
         summary(average(name), [{ field: category.name }], highestFirst("average")),
-        !oneCurrency,
+        !main,
       );
     }
     add({ about: "average", field: name }, summary(average(name)), true);
@@ -210,7 +232,7 @@ function candidates(
     add(
       { about: "records", by: name },
       summary(count, [{ field: name }], highestFirst("records")),
-      !oneCurrency || name !== category?.name,
+      !main || name !== category?.name,
     );
   }
   for (const { name } of ordered.slice(0, 1)) {
@@ -221,8 +243,8 @@ function candidates(
     }));
     add({ about: "range", field: name }, summary(ends));
   }
-  if (oneCurrency) {
-    const { name } = oneCurrency;
+  if (main) {
+    const { name } = main;
     const others = fields.filter((field) => field.can.list && field.name !== name);
     add(
       { about: "top", field: name },

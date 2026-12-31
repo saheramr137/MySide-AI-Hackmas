@@ -77,6 +77,8 @@ export const DatasetQueryRequestSchema = z.union([
   z.strictObject({ conversationId: Id, questionId: Id, choiceId: Id }),
   /** Runs a suggestion of `DiscoveryResponse`. Its words are not sent, because others wrote the names in them. */
   z.strictObject({ datasetId: Id, suggestionId: Id, conversationId: Id.optional() }),
+  /** Goes on from a view that the person has kept: its answer of now begins a new conversation. */
+  z.strictObject({ datasetId: Id, viewId: Id }),
 ]);
 export type DatasetQueryRequest = z.infer<typeof DatasetQueryRequestSchema>;
 
@@ -375,7 +377,10 @@ export type ImportRefusal = z.infer<typeof ImportRefusalSchema>;
 export const ColumnReadingSchema = z.enum([
   "auto",
   "text",
+  /** Can be counted with and averaged, such as a grade or a temperature. */
   "number",
+  /** Can also be added up, such as hours or pieces. */
+  "quantity",
   "money",
   "percent",
   "day_first",
@@ -392,12 +397,19 @@ const ReadingShape = {
 type Reading = z.infer<z.ZodObject<typeof ReadingShape>>;
 const isWholeReading = ({ reading, currency, decimal }: Reading) =>
   (currency === undefined || reading === "money") &&
-  (decimal === undefined || ["number", "money", "percent"].includes(reading));
+  (decimal === undefined || ["number", "quantity", "money", "percent"].includes(reading));
 const NOT_FOR_THIS = "this does not belong to the reading";
 
 /** What the values leave open. The options are the only answers that settle it. */
 export const OpenReadingSchema = z.strictObject({
-  kind: z.enum(["date_order", "decimal_mark", "quantity_or_identifier", "currency_symbol"]),
+  kind: z.enum([
+    "date_order",
+    "decimal_mark",
+    "quantity_or_identifier",
+    "currency_symbol",
+    /** The numbers can be calculated with, but only a person knows whether adding them up says anything. */
+    "number_use",
+  ]),
   options: z.array(z.string()),
 });
 export type OpenReading = z.infer<typeof OpenReadingSchema>;

@@ -11,7 +11,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="lg:self-center"
+      className="rounded-md"
       aria-label={label}
       title={label}
       onClick={toggle}

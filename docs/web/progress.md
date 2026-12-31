@@ -13,6 +13,40 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## The application, redesigned, with a voice
+
+2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. The landing page is unchanged. The idea and
+the rules: [design system](design-system.md).
+
+| Part                                                                                      | Evidence                                                                         |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Every page, sign-in, the agent, the sheets and the states of loading, nothing and failure | All browser tests in both themes and languages, and 208 pictures of rare states  |
+| Asking, previewing, deciding and "in use" cannot be mistaken for each other               | `proposal.spec.ts`, `workspace.spec.ts`, and by eye                              |
+| Search and commands (Ctrl K), a sidebar with kept views and one's own data                | `shell.spec.ts`                                                                  |
+| One key for two children: a version and a turn with the same number                       | `data-page.test.tsx`: React's warning is reproduced with the earlier keys        |
+| Listen, stop, silence with a reason, failure of a provider, settings, reading on its own  | `speech.test.tsx`, `speech.spec.ts`; voices of Windows in both languages, silent |
+| Plain numbers are added up once somebody says that they can be                            | `personal-workspace.spec.ts`, in English and in Arabic on a phone                |
+| A kept view gets another name, and is where the next question begins                      | `personal-workspace.spec.ts`, `data-questions.spec.ts`                           |
+
+| Check on the finished state, run part by part                             | Result                                                                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format, lint, types and build                                             | Passed                                                                                                                                                   |
+| Contract, API and web tests                                               | 265, 2,287 (1 skipped outside Linux) and 132 passed                                                                                                      |
+| Browser tests against the build, in Chromium 161 and in Chrome 159        | 185 of 185 in each                                                                                                                                       |
+| Browser tests against the development server, in Chromium 161             | 181 of 185 beside lint and types: four landing pages took longer than 5 s to build. Alone, all 32 landing tests passed                                   |
+| Eight journeys by script in Chrome, from the landing page to deleted data | No message in the console, no failed request, and nothing left the computer                                                                              |
+| Contrast of 2,998 lines of text on 80 screens, with what is behind them   | All meet WCAG AA. One label was half under the bar that floats on a phone                                                                                |
+| The landing page beside the approved one, in 4 windows                    | The same words and heights. At most 2 points of a picture differ                                                                                         |
+| A dataset opened directly, desktop and phone, before and now              | What jumps while it loads (CLS): 0.56 and 0.32 before, 0 now. The largest part of the page is there after 0.96 and 3.38 s, and was after 0.80 and 3.10 s |
+
+The last look at the pictures found three things on phones, now corrected and held by tests in `stability.spec.ts` and `proposal.spec.ts`: the header of the page covered the first line
+of a preview and the title of a new answer, and the columns of a table jumped down when its overview came.
+
+Two API tests failed once while three sets of tests ran at the same time, and never again alone. Which ones was not recorded.
+
+Known limits: the owner has not seen the application yet. Nobody has used it with a screen reader or a real phone. Voices of providers were only tried with
+stand-ins. What a person prefers for the voice stays in one browser.
+
 ## The landing page, redesigned
 
 2026-12-30, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. It takes the place of the page in the

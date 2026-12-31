@@ -658,6 +658,26 @@ storage or page. No provider was asked, and no person has judged the wording in 
 | There, 212 answers for 14 tables here and the five examples of #48      | All fit the contract of #47 and the proposed one, and the default display is the one that #49 chooses               |
 | There, a file as large as #48 accepts, 5,000 records with 50 columns    | About 0.6 s for `discover`, during which the server does nothing else. So the result should be kept for the version |
 
+## Plain numbers, a kept view as a beginning, and unseen tables
+
+2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. No provider was asked.
+
+- **What plain numbers are for.** Three hours and two hours are five, but the grades 3 and 2 are not, and the values look the same. Such a column was left out of the overview
+  without a word. Now MySide asks (`number_use`), and "they can be added up" (`quantity`) is kept like every reading of a column. Only then is a total offered. The rule is in
+  `modules/datasets/discovery.ts` and knows no name of a column.
+- **A kept view is where the next question begins.** Its checked plan becomes the first turn of a new conversation, without a request to the model.
+- **Unseen tables** (`apps/api/tests/unseen`): 8 made-up tables from trades without an example, 346 records and 32 questions in English, Egyptian Arabic and Arabizi. The right
+  answers were calculated in Python, without the engine.
+
+| Check                                                                        | Result                                                                                                       |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 6 tables, 23 questions with scripted plans, before anything was changed      | All right, or rightly refused. Three overviews could only count records: this led to `number_use`            |
+| 2 more tables, 9 questions, written after the change                         | All right, or rightly refused, after one plan of the script was corrected. The engine had refused it         |
+| A model that is wrong, fails or answers late, and access that ends meanwhile | `query-agent.test.ts`, `provider-failures.test.ts` and `access-while-waiting.test.ts`, with scripted replies |
+| The same 32 questions with the real model                                    | **Not run.** `npm run agent:unseen -w @myside/api -- rpm=10` asks them and compares the figures              |
+
+Scripted plans show that the way from a question to an answer holds. They say nothing about how well the model understands people.
+
 ## MS-D02-08 — Spoken answers about tables
 
 Step 1 is done: `apps/api/src/modules/speech` words a calculated answer in English and Egyptian Arabic, without a model or a provider. Nothing

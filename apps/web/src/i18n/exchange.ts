@@ -27,6 +27,15 @@ export const exchangeEn = {
     title: "Import orders",
     label: "Import orders",
     intro: "Choose a CSV file from the orders folder in Box. You see what it would change first.",
+    /** The way from a file to orders that everyone sees. */
+    steps: {
+      label: "From a file to the orders",
+      choose: "Choose a file",
+      check: "Check it",
+      added: "Added",
+    },
+    /** Until the person confirms. */
+    notYet: "Nothing is added yet.",
     loading: "Looking in the folder…",
     failed: "The folder could not be opened.",
     choose: "Files in the folder",
@@ -145,6 +154,13 @@ export const exchangeAr: ExchangeMessages = {
     title: "استيراد الطلبات",
     label: "استيراد الطلبات",
     intro: "اختر ملف CSV من مجلد الطلبات في Box. سترى أولًا ما الذي سيتغير.",
+    steps: {
+      label: "من ملف إلى الطلبات",
+      choose: "اختر ملفًا",
+      check: "راجعه",
+      added: "تمت الإضافة",
+    },
+    notYet: "لم يُضف شيء بعد.",
     loading: "جارٍ البحث في المجلد…",
     failed: "تعذّر فتح المجلد.",
     choose: "الملفات في المجلد",

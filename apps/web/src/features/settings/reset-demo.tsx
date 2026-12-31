@@ -40,7 +40,7 @@ export function ResetDemo() {
   if (isProtected) {
     return (
       <div className="flex flex-col gap-3">
-        <h2 className="font-semibold">{t.settings.reset.title}</h2>
+        <h2 className="heading-section">{t.settings.reset.title}</h2>
         <div role="status">
           <Notice icon={PackageCheck} title={t.settings.reset.protected}>
             <p>{t.settings.reset.protectedHelp}</p>
@@ -51,10 +51,12 @@ export function ResetDemo() {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="font-semibold">{t.settings.reset.title}</h2>
-      <p className="text-sm text-muted-foreground">{t.settings.reset.hint}</p>
-      <div className="mt-1 flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+      <div className="min-w-0 flex-1 basis-60">
+        <h2 className="heading-section">{t.settings.reset.title}</h2>
+        <p className="text-sm text-pretty text-muted-foreground">{t.settings.reset.hint}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
         {isAsking ? (
           <>
             <Button autoFocus disabled={reset.isPending} onClick={() => reset.mutate()}>
@@ -85,7 +87,7 @@ export function ResetDemo() {
           </Button>
         )}
       </div>
-      <div aria-live="polite" className="text-sm empty:hidden">
+      <div aria-live="polite" className="basis-full text-sm empty:hidden">
         {reset.isError ? (
           <p className="flex items-start gap-1.5 text-destructive">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />

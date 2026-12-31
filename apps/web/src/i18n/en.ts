@@ -1,5 +1,7 @@
 import { datasetsEn } from "./datasets";
 import { exchangeEn } from "./exchange";
+import { shellEn } from "./shell";
+import { speechEn } from "./speech";
 
 type Format = (value: number) => string;
 
@@ -11,9 +13,13 @@ const minutes = count("minute", "minutes");
 export const en = {
   data: datasetsEn,
   exchange: exchangeEn,
+  shell: shellEn,
+  speech: speechEn,
   nav: { label: "Workspaces" },
   session: {
     title: "Choose an account",
+    /** Whoever is about to sign in, as the public page says it. */
+    you: "You",
     intro:
       "Each account has data and views of its own. The orders and tasks of the example bakery are shared. These demo accounts need no password.",
     loading: "Loading accounts…",
@@ -309,12 +315,31 @@ export const en = {
       `${shown} of ${total} visible${hidden ? ` — ${hidden} hidden` : ""}`,
     actions: "Actions",
     hidden: "Hidden by this view",
+    preview: "Preview",
+    inUse: "In use",
     temporary: "Only for now",
     returnToSaved: "Back to my view",
     full: "Full",
     free: (count: string) => `${count} free`,
     timeLeft: (left: number, format: Format) =>
       left < 0 ? "overdue" : left === 0 ? "now" : `in ${format(left)} min`,
+  },
+  /** Each `request` is one that the agent also understands without a model. */
+  readyViews: {
+    open: "Change view",
+    title: "Ready-made views",
+    help: "You see a preview first. Nothing changes until you keep it.",
+    orders: [
+      { name: "Cards, earliest pickup first", request: "Show the earliest pickups first" },
+      { name: "Cards, biggest orders first", request: "Show the biggest orders first, as cards" },
+      { name: "Every tray", request: "Show all the trays" },
+      { name: "Full trays only", request: "Only show full trays" },
+      {
+        name: "Full trays, and what is due within 30 minutes",
+        request: "Show full trays and anything due within 30 minutes",
+      },
+    ],
+    tasks: [{ name: "Cards, urgent first", request: "Show my tasks as cards, urgent ones first" }],
   },
   units: {
     tasks: count("task", "tasks"),
@@ -323,6 +348,13 @@ export const en = {
   },
   proposal: {
     label: "Proposed view",
+    steps: {
+      label: "Where this stands",
+      asked: "You asked",
+      preview: "Preview",
+      decide: "You decide",
+      inUse: "In use",
+    },
     versions: "Compare versions",
     stages: { now: "Your view now", requested: "As you asked", alternative: "Safer version" },
     nowTitle: "This is your view today. It stays like this unless you keep another version.",
@@ -363,7 +395,8 @@ export const en = {
   },
   failure: {
     stale: "MySide can't reach the server. You're seeing the last records it loaded.",
-    help: "MySide can't reach the server. Check your connection, then try again.",
+    title: "MySide can't reach the server",
+    help: "Check your connection, then try again.",
     page: "This page stopped working.",
     pageHelp: "What you saved is still there. Try again, or go to your workspace.",
     retry: "Try again",

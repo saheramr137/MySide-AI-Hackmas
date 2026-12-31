@@ -18,6 +18,8 @@ export interface DatasetMessages {
   label: string;
   loading: string;
   failed: string;
+  /** What is not there and what belongs to somebody else look the same, so it is always both. */
+  missing: { title: string; help: string };
   choose: string;
   import: string;
   newVersion: string;
@@ -121,6 +123,9 @@ export interface DatasetMessages {
     changed: string;
     changes: Record<"type" | "reading" | "currency", (field: string) => string>;
     askAgain: string;
+    toData: string;
+    goOn: string;
+    rename: Record<"action" | "save" | "saving" | "cancel", string>;
     remove: DeleteWords;
   };
   owner: {
@@ -130,6 +135,7 @@ export interface DatasetMessages {
     sharedWithYou: string;
     remove: DeleteWords;
   };
+  settleNumbers: Record<"quantity" | "number" | "text", string>;
   settle: Record<
     | "title"
     | "help"
@@ -188,6 +194,10 @@ export interface DatasetMessages {
   importing: {
     title: string;
     intro: string;
+    /** The way from a file to a dataset. */
+    steps: { label: string; choose: string; check: string; saved: string };
+    /** Until the person confirms. */
+    notYet: string;
     drop: string;
     pick: string;
     limits: (size: string, rows: string, columns: string) => string;
@@ -237,6 +247,10 @@ export const datasetsEn: DatasetMessages = {
   label: "Data",
   loading: "Loading your data…",
   failed: "Your data could not be loaded.",
+  missing: {
+    title: "There is nothing here for you to open",
+    help: "It may have been deleted, or it belongs to somebody else.",
+  },
   choose: "Dataset",
   import: "Import a CSV file",
   newVersion: "This dataset has changed. New answers use version",
@@ -389,6 +403,9 @@ export const datasetsEn: DatasetMessages = {
       currency: (field) => `${field} has a new currency.`,
     },
     askAgain: "Ask the question again, and keep the new answer.",
+    toData: "Open the data",
+    goOn: "Ask a follow-up",
+    rename: { action: "Rename", save: "Save the name", saving: "Saving…", cancel: "Cancel" },
     remove: {
       action: "Remove this view",
       ask: "Remove this view? The data stays.",
@@ -412,9 +429,15 @@ export const datasetsEn: DatasetMessages = {
       failed: "It couldn't be deleted. Try again.",
     },
   },
+  /** What plain numbers in a column can be. */
+  settleNumbers: {
+    quantity: "Amounts to add up, such as hours",
+    number: "Values to average, such as grades",
+    text: "Names or codes",
+  },
   settle: {
     title: "How should MySide read these columns?",
-    help: "Their values can mean more than one thing. MySide doesn't guess, so it leaves them out until you say.",
+    help: "Their values can mean more than one thing, and MySide doesn't guess. Say it once, and your overview gets better.",
     order: "Dates",
     quantity: "Numbers",
     currency: "Currency",
@@ -522,6 +545,13 @@ export const datasetsEn: DatasetMessages = {
   importing: {
     title: "Import a CSV file",
     intro: "MySide reads the file first. Nothing is saved until you have checked it.",
+    steps: {
+      label: "From a file to your data",
+      choose: "Choose a file",
+      check: "Check it",
+      saved: "Imported",
+    },
+    notYet: "Nothing is saved yet.",
     drop: "Drop a CSV file here",
     pick: "Choose a file",
     limits: (size, rows, columns) =>
@@ -565,7 +595,8 @@ export const datasetsEn: DatasetMessages = {
     readings: {
       auto: "Decide from the values",
       text: "Text or an ID",
-      number: "A number to calculate with",
+      number: "A number to average",
+      quantity: "An amount to add up",
       money: "An amount of money",
       percent: "A percentage",
       day_first: "Dates, day before month",
@@ -602,6 +633,10 @@ export const datasetsAr: DatasetMessages = {
   label: "البيانات",
   loading: "جارٍ تحميل بياناتك…",
   failed: "تعذّر تحميل بياناتك.",
+  missing: {
+    title: "لا يوجد هنا ما يمكنك فتحه",
+    help: "ربما حُذف، أو أنه يخص شخصًا آخر.",
+  },
   choose: "مجموعة البيانات",
   import: "استيراد ملف CSV",
   newVersion: "تغيّرت هذه البيانات. الإجابات الجديدة تستخدم الإصدار",
@@ -746,6 +781,14 @@ export const datasetsAr: DatasetMessages = {
       currency: (field) => `في ${field} عملة جديدة.`,
     },
     askAgain: "اطرح السؤال من جديد واحتفظ بالإجابة الجديدة.",
+    toData: "افتح البيانات",
+    goOn: "تابع بسؤال آخر",
+    rename: {
+      action: "غيّر الاسم",
+      save: "احفظ الاسم",
+      saving: "جارٍ الحفظ…",
+      cancel: "إلغاء",
+    },
     remove: {
       action: "احذف هذا العرض",
       ask: "هل تريد حذف هذا العرض؟ ستبقى البيانات.",
@@ -769,9 +812,14 @@ export const datasetsAr: DatasetMessages = {
       failed: "تعذّر الحذف. حاول مجددًا.",
     },
   },
+  settleNumbers: {
+    quantity: "كميات تُجمع، مثل الساعات",
+    number: "قيم يُحسب متوسطها، مثل الدرجات",
+    text: "أسماء أو أكواد",
+  },
   settle: {
     title: "كيف يقرأ MySide هذه الأعمدة؟",
-    help: "يمكن أن تعني قيمها أكثر من شيء. لا يخمّن MySide، لذلك يتركها جانبًا حتى توضّح المقصود.",
+    help: "يمكن أن تعني قيمها أكثر من شيء، وMySide لا يخمّن. وضّح المقصود مرة واحدة، فتتحسن نظرتك السريعة.",
     order: "التواريخ",
     quantity: "الأرقام",
     currency: "العملة",
@@ -874,6 +922,13 @@ export const datasetsAr: DatasetMessages = {
   importing: {
     title: "استيراد ملف CSV",
     intro: "يقرأ MySide الملف أولًا. لا يُحفظ شيء قبل أن تراجعه.",
+    steps: {
+      label: "من ملف إلى بياناتك",
+      choose: "اختر ملفًا",
+      check: "راجعه",
+      saved: "تم الاستيراد",
+    },
+    notYet: "لم يُحفظ شيء بعد.",
     drop: "أفلت ملف CSV هنا",
     pick: "اختر ملفًا",
     limits: (size, rows, columns) => `حتى ${size} و${rows} صف و${columns} عمود، بترميز UTF-8.`,
@@ -916,7 +971,8 @@ export const datasetsAr: DatasetMessages = {
     readings: {
       auto: "حسب القيم",
       text: "نص أو رقم تعريفي",
-      number: "رقم يدخل في الحسابات",
+      number: "رقم يُحسب متوسطه",
+      quantity: "كمية تُجمع",
       money: "مبلغ مالي",
       percent: "نسبة مئوية",
       day_first: "تاريخ، اليوم قبل الشهر",

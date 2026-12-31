@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError, apiPost, hasCode } from "@/lib/api-client";
 import {
   DatasetQueryResponseSchema,
@@ -6,6 +6,7 @@ import {
   type DatasetDisplay,
   type DatasetQueryRequest,
   type DatasetQueryResponse,
+  type PreferredDisplay,
 } from "@myside/contracts";
 
 export type Problem =
@@ -18,7 +19,12 @@ export type Problem =
   | { kind: "ended" }
   | { kind: "unexpected" };
 
-type Ask = { text: string } | { suggestionId: string } | { questionId: string; choiceId: string };
+type Ask =
+  | { text: string }
+  | { suggestionId: string }
+  | { questionId: string; choiceId: string }
+  /** Where the conversation begins. */
+  | { viewId: string };
 /** Everything but a choice, which belongs to an earlier question. */
 export const isWholeQuestion = (ask: Ask) => !("choiceId" in ask);
 
@@ -31,6 +37,13 @@ export interface DataTurn {
     | { phase: "thinking" }
     | { phase: "failed"; problem: Problem }
     | { phase: "answered"; response: DatasetQueryResponse };
+}
+
+/** A view that the person has kept and wants to go on from. */
+export interface KeptStart {
+  viewId: string;
+  title: string;
+  display: PreferredDisplay;
 }
 
 function problemOf(error: unknown, isFollowUp: boolean): Problem {
@@ -46,15 +59,25 @@ function problemOf(error: unknown, isFollowUp: boolean): Problem {
  * Questions about one dataset and their answers. The browser keeps only what it shows: what was said before, the last
  * plan and the meaning of a choice stay on the server, and are found by the ID of the conversation.
  */
-export function useDataConversation(datasetId: string) {
+export function useDataConversation(datasetId: string, start: KeptStart | null = null) {
   const [draft, setDraft] = useState("");
-  const [turns, setTurns] = useState<readonly DataTurn[]>([]);
+  const [turns, setTurns] = useState<readonly DataTurn[]>(() =>
+    start
+      ? [{ id: 1, text: start.title, ask: { viewId: start.viewId }, reply: { phase: "thinking" } }]
+      : [],
+  );
   /** The answer on the page. Null for the latest. */
   const [selected, setSelected] = useState<number | null>(null);
   const conversationId = useRef<string | undefined>(undefined);
-  const nextId = useRef(1);
+  const nextId = useRef(turns.length + 1);
   const active = useRef<AbortController | null>(null);
-  useEffect(() => () => active.current?.abort(), []);
+  const begin = useEffectEvent(() => {
+    if (turns[0]?.reply.phase === "thinking") void run(turns[0]);
+  });
+  useEffect(() => {
+    begin();
+    return () => active.current?.abort();
+  }, []);
 
   const update = (id: number, reply: DataTurn["reply"]) =>
     setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, reply } : turn)));
@@ -67,7 +90,9 @@ export function useDataConversation(datasetId: string) {
     const request: DatasetQueryRequest =
       "choiceId" in ask
         ? { conversationId: known ?? "", ...ask }
-        : { datasetId, ...ask, ...(known && { conversationId: known }) };
+        : "viewId" in ask
+          ? { datasetId, ...ask }
+          : { datasetId, ...ask, ...(known && { conversationId: known }) };
     try {
       const response = await apiPost(
         "/api/datasets/query",

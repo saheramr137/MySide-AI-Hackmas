@@ -1,5 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { WorkspacePending } from "@/features/workspace/workspace-pending";
+import { hasCode } from "@/lib/api-client";
 import { AppShell } from "./app-shell";
 
 interface PendingPageProps {
@@ -20,6 +21,7 @@ export function PendingPage({ text, queries }: PendingPageProps) {
             ? {
                 retry: () => failed.forEach((query) => void query.refetch()),
                 retrying: failed.some((query) => query.isFetching),
+                isMissing: failed.some(({ error }) => hasCode(error, "NOT_FOUND")),
               }
             : undefined
         }

@@ -413,6 +413,14 @@ describe("the personal workspace", () => {
     }
   });
 
+  test("a conversation goes on from a kept view by its ID, and from nothing else", () => {
+    const request = { datasetId: "example-campaigns", viewId: "view-1" };
+    expect(DatasetQueryRequestSchema.safeParse(request).success).toBe(true);
+    for (const more of [{ text: "Total" }, { plan: {} }, { viewId: "" }, { conversationId: "c" }]) {
+      expect(DatasetQueryRequestSchema.safeParse({ ...request, ...more }).success).toBe(false);
+    }
+  });
+
   test("a view is kept by IDs, with a title that cannot turn the page around", () => {
     expect(KeepViewRequestSchema.safeParse(keep).success).toBe(true);
     for (const more of [

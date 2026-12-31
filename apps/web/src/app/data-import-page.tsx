@@ -1,14 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldAlert } from "lucide-react";
+import { Lock, ShieldAlert } from "lucide-react";
+import { cn } from "cn";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { PageBody, PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
+import { Steps } from "@/components/steps";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import type { ImportPreview } from "@myside/contracts";
 import { FileDrop, type FileProblem } from "@/features/datasets/file-drop";
 import { ImportReview, type Confirmed } from "@/features/datasets/import-review";
 import { confirmImport, datasetsQuery, forgetImport, sendFile } from "@/features/datasets/queries";
-import { WorkspaceTitle } from "@/features/workspace/workspace-title";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
 import { AppShell } from "./app-shell";
@@ -58,54 +61,69 @@ export function DataImportPage() {
   const { error } = saving;
   return (
     <AppShell title={words.title} agent={null} agentSheet={null}>
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
-        <div>
-          <WorkspaceTitle>{words.title}</WorkspaceTitle>
-          <p className="mt-1 text-muted-foreground">{words.intro}</p>
-        </div>
-        {!list.data.canImport ? (
-          <Notice icon={ShieldAlert} title={words.forbidden} />
-        ) : read ? (
-          <ImportReview
-            key={read.preview.importId}
-            preview={read.preview}
-            suggestedTitle={read.title}
-            existing={list.data.datasets.filter(({ source }) => source === "import")}
-            isSaving={saving.isPending}
-            problem={
-              !error
-                ? null
-                : hasCode(error, "STALE_VERSION")
-                  ? words.changed
-                  : hasCode(error, "PREVIEW_EXPIRED", "NOT_FOUND")
-                    ? words.expired
-                    : words.notSaved
-            }
-            onConfirm={(confirmed) => saving.mutate({ importId: read.preview.importId, confirmed })}
-            onCancel={() => {
-              forgetImport(read.preview.importId);
-              saving.reset();
-              setRead(null);
-            }}
-          />
-        ) : (
-          <>
-            <Notice icon={ShieldAlert} title={words.synthetic} />
-            <FileDrop
-              isReading={reading.isPending}
-              problem={problem}
-              onProblem={setProblem}
-              onFile={(file) => {
-                setProblem(null);
-                reading.mutate(file);
+      <PageHeader
+        title={words.title}
+        back={{ to: "/data", label: t.data.home.back }}
+        note={
+          list.data.canImport && (
+            <Steps
+              label={words.steps.label}
+              steps={[words.steps.choose, words.steps.check, words.steps.saved]}
+              now={saving.isPending ? 2 : read ? 1 : 0}
+            />
+          )
+        }
+        isWorking={reading.isPending || saving.isPending}
+      />
+      <PageBody>
+        <div className={cn("flex flex-col gap-6", read ? "max-w-6xl" : "max-w-3xl")}>
+          {!list.data.canImport ? (
+            <StatePanel icon={Lock} title={words.forbidden} />
+          ) : read ? (
+            <ImportReview
+              key={read.preview.importId}
+              preview={read.preview}
+              suggestedTitle={read.title}
+              existing={list.data.datasets.filter(({ source }) => source === "import")}
+              isSaving={saving.isPending}
+              problem={
+                !error
+                  ? null
+                  : hasCode(error, "STALE_VERSION")
+                    ? words.changed
+                    : hasCode(error, "PREVIEW_EXPIRED", "NOT_FOUND")
+                      ? words.expired
+                      : words.notSaved
+              }
+              onConfirm={(confirmed) =>
+                saving.mutate({ importId: read.preview.importId, confirmed })
+              }
+              onCancel={() => {
+                forgetImport(read.preview.importId);
+                saving.reset();
+                setRead(null);
               }}
             />
-          </>
-        )}
-        <Button asChild variant="link" size="inline" className="w-fit">
-          <Link to="/data">{words.cancel}</Link>
-        </Button>
-      </div>
+          ) : (
+            <>
+              <p className="heading-section text-pretty">{words.intro}</p>
+              <FileDrop
+                isReading={reading.isPending}
+                problem={problem}
+                onProblem={setProblem}
+                onFile={(file) => {
+                  setProblem(null);
+                  reading.mutate(file);
+                }}
+              />
+              <Notice icon={ShieldAlert} title={words.synthetic} />
+            </>
+          )}
+          <Button asChild variant="link" size="inline" className="w-fit">
+            <Link to="/data">{words.cancel}</Link>
+          </Button>
+        </div>
+      </PageBody>
     </AppShell>
   );
 }

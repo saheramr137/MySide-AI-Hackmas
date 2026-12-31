@@ -2,6 +2,7 @@ import type { DemoRole } from "@myside/contracts";
 import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { segment, segments } from "@/components/ui/segments";
 import { useMe, useSwitchRole } from "@/features/session/session";
 import { useI18n } from "@/i18n/i18n";
 
@@ -20,41 +21,39 @@ export function DemoBar() {
     .join(":");
 
   return (
-    <section
-      aria-label={t.demo.label}
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b bg-subtle px-4 py-3 text-sm sm:px-6 lg:px-10"
-    >
-      <p className="min-w-0 flex-1 basis-72 text-pretty text-muted-foreground">
-        <Badge className="me-2 bg-primary text-primary-foreground">{t.demo.badge}</Badge>
-        {t.demo.about(formatClockTime(endTime))}
-      </p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div
-          role="group"
-          aria-label={t.demo.seeAs}
-          className="flex rounded-lg border bg-card p-0.5 text-card-foreground"
-        >
-          {ROLES.map((option) => (
-            <Button
-              key={option}
-              variant={option === role ? "default" : "ghost"}
-              aria-pressed={option === role}
-              disabled={switchRole.isPending}
-              onClick={() => {
-                if (option !== role) switchRole.mutate(option);
-              }}
-            >
-              {t.session.roles[option]}
-            </Button>
-          ))}
+    <section aria-label={t.demo.label} className="@container border-b bg-subtle text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-(--gutter) py-2">
+        <p className="min-w-0 flex-1 basis-72 text-pretty text-muted-foreground">
+          <Badge tone="preview" className="me-2">
+            {t.demo.badge}
+          </Badge>
+          {t.demo.about(formatClockTime(endTime))}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div role="group" aria-label={t.demo.seeAs} className={segments}>
+            {ROLES.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={segment}
+                aria-pressed={option === role}
+                disabled={switchRole.isPending}
+                onClick={() => {
+                  if (option !== role) switchRole.mutate(option);
+                }}
+              >
+                {t.session.roles[option]}
+              </button>
+            ))}
+          </div>
+          {/* On a phone two screens cannot be side by side, and the records should come first. */}
+          <Button asChild variant="link" size="inline" className="max-sm:hidden">
+            <a href={`/orders?demo=${other}`} target="_blank" title={t.demo.beside[other]}>
+              <span className="@max-5xl:sr-only">{t.demo.beside[other]}</span>
+              <ExternalLink aria-hidden className="rtl:-scale-x-100" />
+            </a>
+          </Button>
         </div>
-        {/* On a phone two screens cannot be side by side, and the records should come first. */}
-        <Button asChild variant="link" size="inline" className="whitespace-normal max-sm:hidden">
-          <a href={`/orders?demo=${other}`} target="_blank">
-            {t.demo.beside[other]}
-            <ExternalLink aria-hidden className="rtl:-scale-x-100" />
-          </a>
-        </Button>
       </div>
     </section>
   );

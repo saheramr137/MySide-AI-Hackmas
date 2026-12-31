@@ -1,19 +1,32 @@
 import type { DatasetDisplay, OpenedView } from "@myside/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CircleAlert, FileQuestion, Info, ShieldAlert } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  CircleAlert,
+  FileQuestion,
+  Info,
+  ShieldAlert,
+} from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Button } from "@/components/ui/button";
+import { PageBody, PageHeader } from "@/components/page-header";
+import { StatePanel } from "@/components/state-panel";
+import { Button, Point } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { AnswerView } from "@/features/datasets/answer-view";
 import { ConfirmDelete } from "@/features/datasets/confirm-delete";
 import { DisplayChoice } from "@/features/datasets/display-choice";
 import {
   changeView,
+  datasetsQuery,
   removeView,
   savedViewQuery,
   savedViewsQuery,
 } from "@/features/datasets/queries";
-import { WorkspaceTitle } from "@/features/workspace/workspace-title";
+import { RenameView } from "@/features/datasets/rename-view";
+import type { KeptStart } from "@/features/datasets/use-data-conversation";
+import { ListenButton, Spoken } from "@/features/speech/listen";
+import { useListen } from "@/features/speech/use-listen";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
 import { AppShell } from "./app-shell";
@@ -34,18 +47,21 @@ function Gone() {
   const words = t.data.views;
   return (
     <AppShell title={words.gone} agent={null} agentSheet={null}>
-      <WorkspaceTitle>{words.gone}</WorkspaceTitle>
-      <Home />
+      <PageHeader title={words.pending.label} />
+      <PageBody>
+        <StatePanel
+          icon={FileQuestion}
+          title={words.gone}
+          actions={
+            <Button asChild>
+              <Link to="/data">{t.data.home.back}</Link>
+            </Button>
+          }
+        >
+          <p>{t.data.missing.help}</p>
+        </StatePanel>
+      </PageBody>
     </AppShell>
-  );
-}
-
-function Home() {
-  const { t } = useI18n();
-  return (
-    <Button asChild variant="link" size="inline" className="w-fit">
-      <Link to="/data">{t.data.home.back}</Link>
-    </Button>
   );
 }
 
@@ -62,53 +78,80 @@ function Opened({ opened }: { opened: OpenedView }) {
     onSettled: () => client.invalidateQueries({ queryKey: savedViewsQuery.queryKey }),
   });
   const display = changing.isPending ? changing.variables : undefined;
+  const canAsk = useQuery(datasetsQuery).data?.canAsk;
+  const goOn: KeptStart = { viewId: view.id, title: view.title, display: view.display };
+  const listening = useListen(
+    opened.status === "ready"
+      ? {
+          ...{ kind: "view", viewId: view.id },
+          datasetVersion: opened.answer.result.evidence.dataset.version,
+        }
+      : null,
+  );
 
   return (
     <AppShell title={view.title} agent={null} agentSheet={null}>
-      <div className="flex flex-col gap-6">
-        <Home />
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0 flex-1 basis-72">
-            <WorkspaceTitle>
-              <bdi className="wrap-anywhere">{view.title}</bdi>
-            </WorkspaceTitle>
-            {view.datasetTitle !== null && (
-              <p className="mt-1 text-muted-foreground">
-                {words.from}{" "}
-                <Button asChild variant="link" size="inline" className="whitespace-normal">
-                  <Link to={`/data/${view.datasetId}`}>
-                    <bdi>{view.datasetTitle}</bdi>
-                  </Link>
-                </Button>
-              </p>
-            )}
-          </div>
-          {opened.status === "ready" && (
-            <DisplayChoice
-              displays={opened.displays}
-              value={display ?? opened.display}
-              onChoose={(one) => {
-                if (!changing.isPending) changing.mutate(one);
+      <PageHeader
+        title={<bdi>{view.title}</bdi>}
+        back={{ to: "/data", label: t.data.home.back }}
+        isWorking={changing.isPending}
+        note={
+          view.datasetTitle !== null && (
+            <>
+              {words.from}{" "}
+              <Button asChild variant="link" size="inline" className="whitespace-normal">
+                <Link to={`/data/${view.datasetId}`}>
+                  <bdi>{view.datasetTitle}</bdi>
+                </Link>
+              </Button>
+            </>
+          )
+        }
+        actions={
+          opened.status === "ready" && (
+            <>
+              <DisplayChoice
+                displays={opened.displays}
+                value={display ?? opened.display}
+                onChoose={(one) => {
+                  if (!changing.isPending) changing.mutate(one);
+                }}
+              />
+              <ListenButton listening={listening} />
+              <Button asChild>
+                <Link to={`/data/${view.datasetId}`} state={{ goOn }}>
+                  {canAsk ? words.goOn : words.toData}
+                  <Point icon={ArrowRight} />
+                </Link>
+              </Button>
+            </>
+          )
+        }
+      />
+      <PageBody>
+        <div className="flex flex-col gap-6">
+          {changing.isError && (
+            <div role="alert">
+              <Notice tone="error" icon={CircleAlert} title={words.notChanged} />
+            </div>
+          )}
+          <Spoken listening={listening} />
+          <Content opened={opened} display={display} />
+          <div className="flex flex-wrap items-start gap-3">
+            <RenameView view={view} />
+            <ConfirmDelete
+              words={words.remove}
+              onDelete={() => removeView(view.id)}
+              onDeleted={async () => {
+                // At once: until this page is gone, it would ask for what has just been removed.
+                await navigate("/data", { flushSync: true });
+                client.removeQueries({ queryKey: savedViewQuery(view.id).queryKey });
+                await client.invalidateQueries({ queryKey: savedViewsQuery.queryKey });
               }}
             />
-          )}
-        </div>
-        {changing.isError && (
-          <div role="alert">
-            <Notice tone="error" icon={CircleAlert} title={words.notChanged} />
           </div>
-        )}
-        <Content opened={opened} display={display} />
-        <ConfirmDelete
-          words={words.remove}
-          onDelete={() => removeView(view.id)}
-          onDeleted={async () => {
-            await navigate("/data");
-            client.removeQueries({ queryKey: savedViewQuery(view.id).queryKey });
-            await client.invalidateQueries({ queryKey: savedViewsQuery.queryKey });
-          }}
-        />
-      </div>
+        </div>
+      </PageBody>
     </AppShell>
   );
 }
@@ -135,33 +178,56 @@ function Content({ opened, display }: { opened: OpenedView; display: DatasetDisp
       );
     case "not_available":
       return (
-        <Notice icon={ShieldAlert} title={words.notAvailable}>
+        <StatePanel icon={ShieldAlert} title={words.notAvailable}>
           <p>{words.notAvailableHelp}</p>
-        </Notice>
+        </StatePanel>
       );
     case "older_data":
       return (
-        <Notice tone="urgent" icon={CalendarClock} title={words.olderData}>
+        <StatePanel tone="urgent" icon={CalendarClock} title={words.olderData}>
           <p>{words.olderDataHelp}</p>
-        </Notice>
+        </StatePanel>
       );
     case "fields_not_available":
       return (
-        <Notice tone="urgent" icon={FileQuestion} title={words.fieldsGone}>
-          <p>{opened.fields.map(isolate).join(", ")}</p>
+        <StatePanel
+          tone="urgent"
+          icon={FileQuestion}
+          title={words.fieldsGone}
+          actions={<AskAgain datasetId={opened.view.datasetId} />}
+        >
+          <p className="font-medium text-foreground">{opened.fields.map(isolate).join(", ")}</p>
           <p>{words.askAgain}</p>
-        </Notice>
+        </StatePanel>
       );
     case "changed":
       return (
-        <Notice tone="urgent" icon={FileQuestion} title={words.changed}>
-          <ul>
+        <StatePanel
+          tone="urgent"
+          icon={FileQuestion}
+          title={words.changed}
+          actions={<AskAgain datasetId={opened.view.datasetId} />}
+        >
+          <ul className="font-medium text-foreground">
             {opened.fields.map(({ name, change }) => (
               <li key={name}>{words.changes[change](isolate(name))}</li>
             ))}
           </ul>
           <p>{words.askAgain}</p>
-        </Notice>
+        </StatePanel>
       );
   }
+}
+
+/** The way to where the question can be asked again. */
+function AskAgain({ datasetId }: { datasetId: string }) {
+  const { t } = useI18n();
+  return (
+    <Button asChild>
+      <Link to={`/data/${datasetId}`}>
+        {t.data.views.toData}
+        <Point icon={ArrowRight} />
+      </Link>
+    </Button>
+  );
 }

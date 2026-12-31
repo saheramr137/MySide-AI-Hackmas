@@ -11,6 +11,7 @@ export * from "./orders.js";
 export * from "./preview.js";
 export * from "./primitives.js";
 export * from "./saved-view.js";
+export * from "./speech.js";
 export * from "./tasks.js";
 export * from "./trays.js";
 export * from "./view-spec.js";

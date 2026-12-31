@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CircleCheck, CloudUpload, Download, Info } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { DecisionBar } from "@/components/decision-bar";
+import { Button, Point } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { ExchangeFailure } from "@/features/exchange/exchange-failure";
 import { OrderTable } from "@/features/exchange/order-table";
@@ -13,7 +14,7 @@ import { ExchangePage } from "./exchange-page";
 export function OrderReportPage() {
   const { title, intro } = useI18n().t.exchange.report;
   return (
-    <ExchangePage title={title} intro={intro}>
+    <ExchangePage title={title} note={intro}>
       <Report />
     </ExchangePage>
   );
@@ -44,48 +45,14 @@ function Report() {
         </Button>
       </div>
     ) : (
-      <p role="status" className="text-muted-foreground">
+      <p role="status" className="heading-section">
         {words.loading}
       </p>
     );
   }
   const { rows, recordsVersion, canSend } = query.data;
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          {canSend && (
-            <Button disabled={sending.isPending} onClick={() => sending.mutate(recordsVersion)}>
-              <CloudUpload aria-hidden />
-              {sending.isPending ? words.sending : words.send}
-            </Button>
-          )}
-          <Button asChild variant={canSend ? "outline" : "default"}>
-            <a href="/api/reports/orders.csv" download>
-              <Download aria-hidden />
-              {words.download}
-            </a>
-          </Button>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {canSend ? words.sendHelp : words.downloadOnly}
-        </p>
-      </div>
-      <div role="status" className="empty:hidden">
-        {sending.isSuccess ? (
-          <Notice tone="safe" icon={CircleCheck} title={words.sent}>
-            <p className="wrap-anywhere">
-              {words.sentHelp(`\u2068${sending.data.fileName}\u2069`)}
-            </p>
-          </Notice>
-        ) : hasCode(sending.error, "STALE_VERSION") ? (
-          <Notice icon={Info} title={words.changed}>
-            <p>{words.changedHelp}</p>
-          </Notice>
-        ) : (
-          sending.isError && <ExchangeFailure error={sending.error} />
-        )}
-      </div>
+    <div className="flex flex-col gap-3">
       <OrderTable
         caption={words.title}
         rows={rows}
@@ -96,6 +63,40 @@ function Report() {
           { label: words.left, value: ({ left }) => left },
         ]}
       />
+      <DecisionBar
+        note={canSend ? words.sendHelp : words.downloadOnly}
+        isWorking={sending.isPending}
+        message={
+          <div role="status" className="basis-full empty:hidden">
+            {sending.isSuccess ? (
+              <Notice tone="safe" icon={CircleCheck} title={words.sent}>
+                <p className="wrap-anywhere">
+                  {words.sentHelp(`\u2068${sending.data.fileName}\u2069`)}
+                </p>
+              </Notice>
+            ) : hasCode(sending.error, "STALE_VERSION") ? (
+              <Notice icon={Info} title={words.changed}>
+                <p>{words.changedHelp}</p>
+              </Notice>
+            ) : (
+              sending.isError && <ExchangeFailure error={sending.error} />
+            )}
+          </div>
+        }
+      >
+        {canSend && (
+          <Button disabled={sending.isPending} onClick={() => sending.mutate(recordsVersion)}>
+            {sending.isPending ? words.sending : words.send}
+            <Point icon={CloudUpload} />
+          </Button>
+        )}
+        <Button asChild variant={canSend ? "outline" : "default"}>
+          <a href="/api/reports/orders.csv" download>
+            <Download aria-hidden />
+            {words.download}
+          </a>
+        </Button>
+      </DecisionBar>
     </div>
   );
 }

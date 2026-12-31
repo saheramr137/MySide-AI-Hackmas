@@ -116,8 +116,14 @@ function meaningOf({ reading, currency, decimal }: ConfirmedReading): Interpreta
       return { type: "date", order: reading };
     case "money":
       return { type: "money", ...(currency && { currency }), ...(decimal && { decimal }) };
+    case "percent":
+      return { type: "percent", ...(decimal && { decimal }) };
     default:
-      return { type: reading, ...(decimal && { decimal }) };
+      // Always said, so that a later answer takes back an earlier one.
+      return {
+        ...{ type: "number", adds: reading === "quantity" || undefined },
+        ...(decimal && { decimal }),
+      };
   }
 }
 

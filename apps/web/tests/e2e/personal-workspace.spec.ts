@@ -90,6 +90,41 @@ test("from a file to an overview, an answer, and a view that is there after a re
   await expect(page.getByRole("link", { name: /My spending/ }).last()).toBeVisible();
 });
 
+test("a kept view gets another name, and leads back into its data without a model", async ({
+  page,
+}) => {
+  await bring(page);
+  await page.getByRole("button", { name: BY_CATEGORY }).first().click();
+  await page.getByRole("button", { name: "Keep this view" }).click();
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await page.getByRole("link", { name: "Open it" }).click();
+
+  await page.getByRole("button", { name: "Rename" }).click();
+  const name = page.getByRole("textbox", { name: "Name of the view" });
+  await expect(name).toBeFocused();
+  await name.fill("Something else");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Rename" })).toBeFocused();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await name.fill("  Where the money goes ");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Save the name" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Where the money goes");
+  await expect(page.getByRole("button", { name: "Rename" })).toBeFocused();
+  await expect(answer(page).getByRole("row", { name: /Home/ })).toContainText("1,810.25");
+
+  // Nobody can be asked on this server, so nothing promises that.
+  await expect(page.getByRole("link", { name: "Ask a follow-up" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open the data" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My spending");
+  await expect(page.getByRole("heading", { name: "Where the money goes" })).toBeVisible();
+  await expect(answer(page).getByRole("row", { name: /Home/ })).toContainText("1,810.25");
+  await page.getByRole("button", { name: "Back to the overview" }).click();
+  await expect(page.getByRole("region", { name: "At a glance" })).toBeVisible();
+  await page.goto("/data");
+  await expect(page.getByRole("link", { name: /Where the money goes/ })).toBeVisible();
+});
+
 test("a kept view counts what is new", async ({ page }) => {
   await bring(page);
   await page.getByRole("button", { name: BY_CATEGORY }).first().click();
@@ -125,6 +160,49 @@ test("a currency that nobody named is asked for, and nothing is added up before"
   await expect(page.getByText("Version 2")).toBeVisible();
 });
 
+for (const [locale, width] of [
+  ["en", 1440],
+  ["ar", 390],
+] as const) {
+  test(`plain numbers are added up once somebody says that they can be, in ${locale}`, async ({
+    page,
+  }) => {
+    const words = {
+      en: {
+        ...{ bring: "Import this data", ask: "How should MySide read these columns?" },
+        ...{ glance: "At a glance", done: "Use these answers", total: /Total .*Nights/ },
+      },
+      ar: {
+        ...{ bring: "استورد هذه البيانات", ask: "كيف يقرأ MySide هذه الأعمدة؟" },
+        ...{ glance: "نظرة سريعة", done: "استخدم هذه الإجابات", total: /إجمالي .*Nights/ },
+      },
+    }[locale];
+    await page.addInitScript((value) => localStorage.setItem("myside-locale", value), locale);
+    await page.setViewportSize({ width, height: 900 });
+    const stays = ["3,210", "2,104", "5,210", "1,305", "4,104", "2,210"];
+    const rows = stays.map((numbers, index) => `2026-1${index % 3}-0${index + 1},Sea,${numbers}`);
+    await choose(page, ["Arrived,View,Nights,Room", ...rows].join("\n"), "Stays.csv");
+    await page.getByRole("button", { name: words.bring }).click();
+
+    // Both are plain numbers. Only a person knows that nights add up and that room numbers do not.
+    const question = page.getByRole("form", { name: words.ask });
+    const glance = page.getByRole("region", { name: words.glance });
+    await expect(glance).toBeVisible();
+    await expect(glance).not.toContainText(words.total);
+    const use = (name: string) => question.getByRole("group", { name }).getByRole("combobox");
+    await use("Nights").selectOption("quantity");
+    await use("Room").selectOption("text");
+    await expectAccessible(page);
+    await expectFits(page);
+    await question.getByRole("button", { name: words.done }).click();
+    await expect(question).toHaveCount(0);
+    const total = glance.getByRole("listitem").filter({ hasText: words.total }).first();
+    await expect(total).toContainText(/17|١٧/);
+    // The rooms can be a way to group, never something to add up.
+    await expect(glance).not.toContainText(/(Total|إجمالي) .\u2068Room/);
+  });
+}
+
 test("deleting takes the kept views too, and asks first", async ({ page }) => {
   await bring(page);
   const address = page.url();
@@ -135,10 +213,17 @@ test("deleting takes the kept views too, and asks first", async ({ page }) => {
   await page.getByRole("button", { name: "Delete this data" }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
   await page.getByRole("button", { name: "Delete this data" }).click();
+  const refused: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() >= 400) refused.push(response.url());
+  });
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expect(page).toHaveURL(/\/data$/);
   await expect(page.getByText("Nothing of your own here yet.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Views you kept" })).toHaveCount(0);
+  // The page that is left does not ask for it once more.
+  await page.waitForLoadState("networkidle");
+  expect(refused).toEqual([]);
   await page.goto(address);
   await expect(page.getByText("Your data could not be loaded.")).toBeVisible();
 });

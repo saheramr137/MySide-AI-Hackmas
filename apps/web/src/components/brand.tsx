@@ -1,13 +1,13 @@
 import { useId, type SVGProps } from "react";
-import markLeft from "./photos/mark-left.png";
-import markRight from "./photos/mark-right.png";
+import markLeft from "@/assets/brand/mark-left.png";
+import markRight from "@/assets/brand/mark-right.png";
 
 /*
  * The official brand, in the measures of its artwork: MySide-Icon.png and MySide-Logo.png. The lettering is that of
  * the logo as outlines, so that it stays sharp at every size and can stand on a dark ground.
  */
 
-/** The mark. Only ever at a restrained size, beside the name. */
+/** The mark. Only ever at a restrained size, beside the name or in its place. It never moves. */
 export function BrandMark(props: SVGProps<SVGSVGElement>) {
   const id = useId();
   return (

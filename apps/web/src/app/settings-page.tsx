@@ -1,4 +1,7 @@
 import { CircleAlert, LogOut } from "lucide-react";
+import type { ReactNode } from "react";
+import { PageBody, PageHeader } from "@/components/page-header";
+import { Initial } from "@/components/initial";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { useMe, useSignOut } from "@/features/session/session";
@@ -7,8 +10,8 @@ import { Remembered } from "@/features/memory/remembered";
 import { OvenCapacity } from "@/features/settings/oven-capacity";
 import { ResetDemo } from "@/features/settings/reset-demo";
 import { useLanguage } from "@/features/settings/use-preferences";
-import { WorkspaceTitle } from "@/features/workspace/workspace-title";
 import { useTheme } from "@/hooks/use-theme";
+import { VoiceSettings } from "@/features/speech/voice-settings";
 import { useI18n } from "@/i18n/i18n";
 import { AppShell } from "./app-shell";
 
@@ -21,16 +24,14 @@ export function SettingsPage() {
 
   return (
     <AppShell title={t.settings.title} agent={null} agentSheet={null}>
-      <div className="mx-auto max-w-2xl">
-        <div>
-          <WorkspaceTitle>{t.settings.title}</WorkspaceTitle>
-          <p className="mt-1 text-muted-foreground">{t.settings.intro}</p>
-        </div>
-        {/* One panel, one row for each setting. */}
-        <div className="mt-6 divide-y overflow-hidden rounded-xl border bg-card *:p-4 sm:*:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-subtle/50">
-            <p>
-              <bdi className="font-semibold">{user.name}</bdi>
+      <PageHeader title={t.settings.title} note={t.settings.intro} />
+      {/* One row for each setting: what it is on one side, and the choice on the other. */}
+      <PageBody reading>
+        <div className="-mt-6 divide-y lg:-mt-8">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-6">
+            <Initial name={user.name} className="size-11 text-lg" />
+            <p className="min-w-0 flex-1 basis-40">
+              <bdi className="heading-section">{user.name}</bdi>
               <span className="block text-sm text-muted-foreground">{t.session.roles[role]}</span>
             </p>
             <Button variant="outline" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
@@ -38,7 +39,7 @@ export function SettingsPage() {
               {demo ? t.demo.end : t.settings.signOut}
             </Button>
           </div>
-          <div className="flex flex-col gap-2">
+          <Setting>
             <Choices
               label={t.settings.language}
               hint={t.settings.languageHint}
@@ -50,12 +51,12 @@ export function SettingsPage() {
               onChoose={language.choose}
             />
             {language.failed && (
-              <div role="alert">
+              <div role="alert" className="mt-3">
                 <Notice tone="error" icon={CircleAlert} title={t.settings.languageNotSaved} />
               </div>
             )}
-          </div>
-          <div>
+          </Setting>
+          <Setting>
             <Choices
               label={t.settings.theme}
               hint={t.settings.themeHint}
@@ -68,28 +69,37 @@ export function SettingsPage() {
                 if (next !== theme) toggle();
               }}
             />
-          </div>
+          </Setting>
+          <Setting>
+            <VoiceSettings />
+          </Setting>
           {permissions.includes("orders.read") && (
-            <div>
+            <Setting>
               <OvenCapacity />
-            </div>
+            </Setting>
           )}
-          <div className="flex flex-col gap-3">
-            <div>
-              <h2 id="remembered" tabIndex={-1} className="font-semibold outline-none">
-                {t.memory.title}
-              </h2>
-              <p className="text-sm text-muted-foreground">{t.memory.hint}</p>
+          <Setting>
+            <div className="flex flex-col gap-3">
+              <div>
+                <h2 id="remembered" tabIndex={-1} className="heading-section outline-none">
+                  {t.memory.title}
+                </h2>
+                <p className="text-sm text-pretty text-muted-foreground">{t.memory.hint}</p>
+              </div>
+              <Remembered />
             </div>
-            <Remembered />
-          </div>
+          </Setting>
           {permissions.includes("demo.reset") && (
-            <div>
+            <Setting>
               <ResetDemo />
-            </div>
+            </Setting>
           )}
         </div>
-      </div>
+      </PageBody>
     </AppShell>
   );
 }
+
+const Setting = ({ children }: { children: ReactNode }) => (
+  <div className="@container py-6">{children}</div>
+);

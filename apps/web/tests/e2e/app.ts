@@ -18,6 +18,8 @@ export interface AppOptions {
   hasModel: boolean;
   /** Whether recordings can become text. */
   hasSpeech: boolean;
+  /** Which providers may read aloud, such as "deepgram,gemini". Gemini also needs `hasModel`. */
+  voices: string;
   /** How many requests to the model are left for today. Empty: as many as usual. */
   dailyLimit: string;
   /** Whether visitors can have a demonstration of their own. */
@@ -44,6 +46,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
   as: ["owner", { option: true }],
   hasModel: [false, { option: true }],
   hasSpeech: [false, { option: true }],
+  voices: ["", { option: true }],
   dailyLimit: ["", { option: true }],
   visitorDemos: [false, { option: true }],
   hasBox: [false, { option: true }],
@@ -70,7 +73,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
 
   api: [
     async (
-      { hasModel, hasSpeech, dailyLimit, visitorDemos, hasBox, account, box, providers },
+      { hasModel, hasSpeech, voices, dailyLimit, visitorDemos, hasBox, account, box, providers },
       use,
       { parallelIndex },
     ) => {
@@ -88,7 +91,8 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
             GEMINI_API_KEY: hasModel ? "placeholder" : "",
             GOOGLE_GEMINI_BASE_URL: providers.url,
             DEEPGRAM_API_KEY: "",
-            DEEPGRAM_CONNECTOR_URL: hasSpeech ? providers.url : "",
+            DEEPGRAM_CONNECTOR_URL: hasSpeech || voices !== "" ? providers.url : "",
+            SPEECH_OUTPUT: voices,
             ...(hasBox && { FAKE_BOX_URL: box.baseUrl, ACCOUNT: account }),
             DAILY_REQUEST_LIMIT: dailyLimit,
             VISITOR_DEMOS: visitorDemos ? "5" : "",

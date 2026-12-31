@@ -32,8 +32,11 @@ function start(proposal: Proposal, view = saved) {
       <>
         <button onClick={() => state.propose("My request", proposal)}>Propose</button>
         <Workspace
+          id="orders"
           title="Orders"
           state={state}
+          isTrying={false}
+          onAsk={() => undefined}
           onKeep={() => undefined}
           onCancel={state.cancel}
           onRepeat={onRepeat}

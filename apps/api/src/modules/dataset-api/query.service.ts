@@ -29,10 +29,13 @@ export const dayIn = (timeZone: string, now: Date): string => {
 };
 
 type SuggestionRequest = Extract<DatasetQueryRequest, { suggestionId: string }>;
-type Question = Exclude<DatasetQueryRequest, SuggestionRequest>;
+export type ViewRequest = Extract<DatasetQueryRequest, { viewId: string }>;
+type Question = Exclude<DatasetQueryRequest, SuggestionRequest | ViewRequest>;
 
 export const isSuggestion = (request: DatasetQueryRequest): request is SuggestionRequest =>
   "suggestionId" in request;
+export const isKeptView = (request: DatasetQueryRequest): request is ViewRequest =>
+  "viewId" in request;
 
 /** The conversation that a question about this dataset goes on, or a new one. */
 function conversationFor(db: Database, person: DatasetPerson, datasetId: string, id?: string) {
@@ -59,7 +62,7 @@ export function answerSuggestion(
   const isMeant = ({ id }: Suggestion) => id === suggestionId;
   const suggestion = questions.find(isMeant) ?? overview?.find(isMeant);
   if (!suggestion) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
-  return saveAnswer(db, person, { ...conversation, open: null }, suggestion);
+  return saveAnswer(db, person, { ...conversation, open: null }, suggestion, found.policyVersion);
 }
 
 /**
@@ -148,7 +151,7 @@ export async function answerQuery(
   const said = { from: "person" as const, text };
   if ("answer" in analysed) {
     const turns = [...conversation.turns, said];
-    return saveAnswer(db, person, { ...conversation, turns }, analysed);
+    return saveAnswer(db, person, { ...conversation, turns }, analysed, policyVersion);
   }
   switch (analysed.kind) {
     case "question": {

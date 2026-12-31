@@ -53,6 +53,34 @@ test("on a phone, the way to the safer version is shown in full", async ({ page 
   expect(await safer.evaluate((button) => button.scrollWidth - button.clientWidth)).toBe(0);
 });
 
+for (const locale of ["en-US", "ar-EG"]) {
+  test.describe(`on a small phone, ${locale}`, () => {
+    test.use({ locale, viewport: { width: 320, height: 640 } });
+
+    test("a preview begins below the title of the page, and not under it", async ({ page }) => {
+      await page.goto("/orders");
+      await page.getByRole("button").last().click();
+      await page.getByRole("textbox").fill("only show full trays");
+      await page.keyboard.press("Enter");
+      const preview = page
+        .getByRole("group")
+        .filter({ has: page.getByRole("radio") })
+        .first();
+      await expect(preview).toBeFocused();
+      // What was asked for is the first line of it. Whoever touches it touches these words, and nothing that lies above them.
+      const words = preview.getByText("only show full trays");
+      await expect
+        .poll(() =>
+          words.evaluate((line) => {
+            const { left, top, width, height } = line.getBoundingClientRect();
+            return line.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+          }),
+        )
+        .toBe(true);
+    });
+  });
+}
+
 test("the safer version can be kept, and the original restored", async ({ page }) => {
   await page.goto("/orders");
   await page.getByRole("button", { name: "Only show full trays" }).click();

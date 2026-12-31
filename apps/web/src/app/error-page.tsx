@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
-import { WorkspaceTitle } from "@/features/workspace/workspace-title";
 import { useI18n } from "@/i18n/i18n";
 import { EntryFrame } from "./entry-frame";
 
@@ -18,11 +17,13 @@ export function ErrorPage() {
   }, []);
   return (
     <EntryFrame>
-      <div className="flex w-full max-w-md flex-col gap-8">
+      <div className="flex w-full max-w-md flex-col gap-7">
         <title>{`${t.failure.page} | MySide AI`}</title>
-        <div className="flex flex-col gap-2">
-          <WorkspaceTitle ref={title}>{t.failure.page}</WorkspaceTitle>
-          <p className="text-muted-foreground">{t.failure.pageHelp}</p>
+        <div className="flex flex-col gap-3">
+          <h1 ref={title} tabIndex={-1} className="heading-statement focus-ring rounded-sm">
+            {t.failure.page}
+          </h1>
+          <p className="text-lg text-pretty text-muted-foreground">{t.failure.pageHelp}</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => window.location.reload()}>{t.failure.retry}</Button>

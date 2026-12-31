@@ -1,6 +1,7 @@
 import { ArrowUp, Check, Mic, Square, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, Point } from "@/components/ui/button";
+import { WorkingLight } from "@/components/working-light";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
 import { VoiceUnavailableError, type AgentPort } from "./agent-port";
@@ -90,16 +91,17 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-2.5"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <p id={`${id}-message`} aria-live="polite" className="px-1 text-sm empty:hidden">
+      <p id={`${id}-message`} aria-live="polite" className="px-2 text-sm text-pretty empty:hidden">
         {message}
       </p>
-      <div className="rounded-lg border border-input bg-card text-card-foreground shadow-raised transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
+      {isTranscribing && <WorkingLight className="mx-2 w-auto!" />}
+      <div className="lit-edge rounded-2xl text-card-foreground shadow-raised">
         <label htmlFor={id} className="sr-only">
           {label}
         </label>
@@ -115,13 +117,13 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
           aria-describedby={`${id}-message`}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={sendOnEnter}
-          className="block field-sizing-content max-h-40 min-h-16 w-full resize-none bg-transparent px-4 pt-3 outline-none placeholder:text-muted-foreground max-lg:text-lg"
+          className="block field-sizing-content max-h-40 min-h-17 w-full resize-none bg-transparent px-4 pt-3.5 outline-none placeholder:text-muted-foreground max-lg:text-lg"
         />
         <div className="flex items-center justify-between p-2">
           <Button
             type="button"
             variant="ghost"
-            className="px-3"
+            className="px-3.5"
             disabled={isThinking || isTranscribing}
             onClick={() => {
               if (agent.canHear === false) {
@@ -152,6 +154,7 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
               size="icon"
               aria-label={t.agent.send}
               title={t.agent.send}
+              className="disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100"
               disabled={!draft.trim() || isTranscribing}
             >
               <ArrowUp aria-hidden />
@@ -180,8 +183,11 @@ function Recording({ state, onDone, onDiscard }: RecordingProps) {
   }, [isRecording]);
 
   return (
-    <div className="flex animate-arrive flex-col gap-3 rounded-lg border border-primary bg-proposed p-3 shadow-raised ring-1 ring-primary motion-reduce:animate-none">
-      <div className="flex min-h-10 items-center gap-3 px-1">
+    <div
+      data-lit
+      className="lit-edge flex animate-arrive flex-col gap-3 rounded-2xl p-3 shadow-raised motion-reduce:animate-none"
+    >
+      <div className="flex min-h-13 items-center gap-3 px-1.5">
         <p role="alert" className="font-semibold">
           {isRecording ? t.voice.listening : t.voice.starting}
         </p>
@@ -201,8 +207,8 @@ function Recording({ state, onDone, onDiscard }: RecordingProps) {
         </Button>
         {isRecording && (
           <Button ref={doneRef} onClick={onDone}>
-            <Check aria-hidden />
             {t.voice.done}
+            <Point icon={Check} />
           </Button>
         )}
       </div>

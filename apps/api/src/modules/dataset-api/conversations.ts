@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { DatasetQueryResponse } from "@myside/contracts";
+import type { DatasetAnswer, DatasetQueryResponse } from "@myside/contracts";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { Answered, ChosenValue, DatasetPerson } from "./analysis.js";
@@ -29,6 +29,15 @@ export interface GivenAnswer {
   id: string;
   plan: unknown;
   canKeep: boolean;
+  /**
+   * What it was calculated from, and what it was said with. Only then can it be said again: the same plan could give something
+   * else than what is on the page. Missing in what was stored before answers could be read aloud.
+   */
+  given?: {
+    datasetVersion: number;
+    policyVersion: number;
+    limitations: DatasetAnswer["limitations"];
+  };
 }
 
 export interface ConversationState {
@@ -122,13 +131,16 @@ export function saveAnswer(
   person: DatasetPerson,
   conversation: Conversation,
   { answer, plan, displays }: Answered,
+  policyVersion: number,
 ): Extract<DatasetQueryResponse, { kind: "answer" }> {
   const answerId = randomUUID();
   const canKeep = !answer.limitations.includes("read_as_you_said");
+  const { limitations, result } = answer;
+  const given = { datasetVersion: result.evidence.dataset.version, policyVersion, limitations };
   saveConversation(db, person, {
     ...conversation,
     previousPlan: plan,
-    answers: [...conversation.answers, { id: answerId, plan, canKeep }],
+    answers: [...conversation.answers, { id: answerId, plan, canKeep, given }],
   });
   return { ...answer, conversationId: conversation.id, answerId, displays: [...displays] };
 }

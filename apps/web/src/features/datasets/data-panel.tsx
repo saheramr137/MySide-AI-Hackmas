@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { CloudOff, Hourglass, RotateCcw, ShieldCheck, TableProperties } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Mark } from "@/components/mark";
 import { Button } from "@/components/ui/button";
+import { WorkingLight } from "@/components/working-light";
 import { transcribe } from "@/features/agent/api-agent";
 import { Composer } from "@/features/agent/composer";
+import { Request } from "@/features/agent/request";
 import { Suggestions } from "@/features/agent/suggestions";
 import { useI18n } from "@/i18n/i18n";
 import type { DiscoveryResponse } from "@myside/contracts";
@@ -55,13 +56,14 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
         role="region"
         aria-label={t.agent.conversation}
         tabIndex={0}
-        className="focus-ring relative min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-6 -outline-offset-2!"
+        data-scrolls
+        className="focus-ring relative min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-6 -outline-offset-2!"
       >
         {turns.length === 0 ? (
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
-              <p className="text-xl font-semibold text-balance">{words.welcome}</p>
-              <p className="text-muted-foreground">
+              <p className="heading-lead text-balance">{words.welcome}</p>
+              <p className="text-pretty text-muted-foreground">
                 {canAsk ? words.promise : words.onlySuggestions}
               </p>
             </div>
@@ -74,25 +76,19 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
               <RotateCcw aria-hidden />
               {words.again}
             </Button>
-            <div role="log" className="flex flex-col gap-6">
+            <div role="log" className="flex flex-col gap-7">
               {turns.map((turn, index) => (
                 <article
                   key={turn.id}
                   className="flex animate-arrive flex-col gap-4 motion-reduce:animate-none"
                 >
-                  <p className="ms-8 w-fit self-end rounded-lg rounded-ee-sm bg-muted px-3.5 py-2 wrap-anywhere">
-                    <span className="sr-only">{t.agent.asked} </span>
-                    <bdi>{turn.text}</bdi>
-                  </p>
-                  <div className="flex gap-3">
-                    <Mark className="mt-0.5 size-5" working={turn.reply.phase === "thinking"} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-3">
-                      <Reply
-                        turn={turn}
-                        conversation={conversation}
-                        disabled={isThinking || index < turns.length - 1}
-                      />
-                    </div>
+                  <Request>{turn.text}</Request>
+                  <div className="flex min-w-0 flex-col gap-3">
+                    <Reply
+                      turn={turn}
+                      conversation={conversation}
+                      disabled={isThinking || index < turns.length - 1}
+                    />
                   </div>
                 </article>
               ))}
@@ -103,7 +99,7 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
         )}
       </div>
       {canAsk && (
-        <div className="px-4 pb-4">
+        <div className="px-3 pb-3">
           <Composer agent={{ canHear, transcribe }} conversation={conversation} text={words} />
         </div>
       )}
@@ -123,7 +119,12 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
   const words = t.data.ask;
   const { reply } = turn;
   if (reply.phase === "thinking") {
-    return <p className="text-muted-foreground">{words.thinking}</p>;
+    return (
+      <>
+        <p className="text-muted-foreground">{words.thinking}</p>
+        <WorkingLight className="w-full" />
+      </>
+    );
   }
   if (reply.phase === "failed") {
     const { problem } = reply;

@@ -150,6 +150,22 @@ anything else: [the addresses](deployment.md#connect-gemini). The SDK gets them 
 **Different now:** versions other than `v1` and `v1beta` are refused, and a stand-in on this machine cannot be used with `NODE_ENV=production` or by a server for other machines. **Not covered:** the address on the live Sprite,
 whose form was taken from Fly.io's documentation. The rehearsal in the deployment is its test.
 
+## Speech, and going on from a kept view
+
+2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. No provider was asked, and nobody has heard these voices yet.
+
+- **Three routes** under `/api/speech` list the voices, give the words of an answer, a kept view or a preview, and give their sound. A request names something that the server holds and never
+  has a text. The server checks the person, their access and the version again, before the voice is asked and after it has answered. [How it works](../ai/voice-intelligence.md).
+- **Off by default.** Only a provider that `SPEECH_OUTPUT` names gets anything, and only made-up records with public columns. Each request counts in the budget of the day, nothing is
+  tried again by itself, and no sound or text is kept or logged.
+- **`POST /api/datasets/query` with `viewId`** begins a new conversation with a kept view of the same person. No model is asked, and it needs none.
+
+| Check                                                                                                       | Result                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `speech-api.test.ts`, `speech-providers.test.ts`, with stand-ins                                            | Texts from a browser, foreign and old answers, private columns, stopping, the limit of the day, failing voices |
+| `personal-workspace.test.ts`: a kept view of somebody else, without access, of another dataset, out of date | Refused as "not found" or "changed", the same for all who may not see it                                       |
+| The real server with made-up keys and `SPEECH_OUTPUT=gemini,deepgram`                                       | It lists two voices for each language. No provider was called                                                  |
+
 ## State of each integration
 
 | Integration            | State                                                                                |

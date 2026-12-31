@@ -11,7 +11,9 @@ export type FieldType = "number" | "money" | "percent" | "date" | "boolean" | "c
 
 /** What a person has confirmed. It decides, also where the values suggest something else. */
 export type Interpretation =
-  | { type: "number" | "percent"; decimal?: DecimalMark }
+  /** `adds`: a total says something, as with hours, and not only an average, as with grades. */
+  | { type: "number"; decimal?: DecimalMark; adds?: boolean | undefined }
+  | { type: "percent"; decimal?: DecimalMark }
   | { type: "money"; currency?: string; decimal?: DecimalMark }
   | { type: "date"; order: DateOrder }
   /** Also for numbers that are only names, such as the number of an invoice. */

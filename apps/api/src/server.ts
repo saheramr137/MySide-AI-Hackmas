@@ -6,8 +6,10 @@ import { openDatabase } from "./infrastructure/database.js";
 import { openOperations } from "./infrastructure/operations.js";
 import { stopServer } from "./infrastructure/stop.js";
 import { box } from "./integrations/box/box.js";
+import { deepgramSpeech } from "./integrations/deepgram/speak.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
+import { geminiSpeech } from "./integrations/gemini/speak.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { modelAssistant } from "./modules/agent/model-assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
@@ -15,7 +17,9 @@ import {
   DEFAULT_BUDGET,
   providerBudget,
   speechWithinBudget,
+  voiceWithinBudget,
   withinBudget,
+  type Traffic,
 } from "./modules/agent/provider-budget.js";
 import { DEFAULT_DAILY_LIMIT } from "./modules/agent/request-limits.js";
 import { engineAnalysis } from "./modules/dataset-api/engine-analysis.js";
@@ -71,6 +75,25 @@ const model = GEMINI_API_KEY
 const interpret = model && modelAssistant(withinBudget(model, budget, "accounts"));
 if (!interpret) console.warn("Only set phrases are understood: GEMINI_API_KEY is not set");
 
+/** Named one by one in SPEECH_OUTPUT. They get words about made-up records only: see `disclosure.ts`. */
+const voicesFor = (traffic: Traffic) => ({
+  ...(env.SPEECH_OUTPUT.includes("deepgram") && {
+    deepgram: voiceWithinBudget(
+      deepgramSpeech({ baseUrl: DEEPGRAM_CONNECTOR_URL ?? DEEPGRAM_URL, apiKey: DEEPGRAM_API_KEY }),
+      budget,
+      traffic,
+    ),
+  }),
+  ...(env.SPEECH_OUTPUT.includes("gemini") &&
+    GEMINI_API_KEY && {
+      gemini: voiceWithinBudget(
+        geminiSpeech({ apiKey: GEMINI_API_KEY, baseUrl: GOOGLE_GEMINI_BASE_URL }),
+        budget,
+        traffic,
+      ),
+    }),
+});
+
 // The same app as for everyone else, on records of their own and with a smaller share of the providers.
 const demoAgent = {
   interpret: model ? modelAssistant(withinBudget(model, budget, "demo")) : interpretPhrases,
@@ -92,6 +115,8 @@ const visitors =
             agent: demoAgent,
             preferences: sqlitePreferences(demoDb),
             analysis: engineAnalysis(model && withinBudget(model, budget, "demo")),
+            voices: voicesFor("demo"),
+            hasMadeUpRecords: true,
           }),
       })
     : undefined;
@@ -116,6 +141,7 @@ const app = createApp({
   dailyLimit: env.DAILY_REQUEST_LIMIT,
   preferences: sqlitePreferences(db),
   analysis: engineAnalysis(model && withinBudget(model, budget, "accounts")),
+  voices: voicesFor("accounts"),
   visitors,
   files: files ?? undefined,
   webDistDir,

@@ -296,13 +296,20 @@ answers with `{ id, version }`. The AI area implements it.
 
 Agreed with the AI area on 2026-12-28. The routes, the pages and the engine come in PRs of their own, so nothing here is on `main` yet except the schemas.
 
-| Endpoint                                     | Schemas                                       | Owner   | Status   |
-| -------------------------------------------- | --------------------------------------------- | ------- | -------- |
-| `GET /api/datasets`, `GET /api/datasets/:id` | `DatasetListResponse`, `DatasetDetail`        | API     | Proposed |
-| `POST /api/datasets/query`                   | `DatasetQueryRequest`, `DatasetQueryResponse` | API, AI | Proposed |
-| `POST /api/datasets/imports`                 | CSV body, `ImportPreview`, `IMPORT_LIMITS`    | API     | Proposed |
-| `POST /api/datasets/imports/:id/confirm`     | `ConfirmImportRequest`, `DatasetSummary`      | API     | Proposed |
+| Endpoint                                     | Schemas                                        | Owner   | Status   |
+| -------------------------------------------- | ---------------------------------------------- | ------- | -------- |
+| `GET /api/datasets`, `GET /api/datasets/:id` | `DatasetListResponse`, `DatasetDetail`         | API     | Proposed |
+| `POST /api/datasets/query`                   | `DatasetQueryRequest`, `DatasetQueryResponse`  | API, AI | Proposed |
+| `POST /api/datasets/imports`                 | CSV body, `ImportPreview`, `IMPORT_LIMITS`     | API     | Proposed |
+| `POST /api/datasets/imports/:id/confirm`     | `ConfirmImportRequest`, `DatasetSummary`       | API     | Proposed |
+| `GET /api/speech/voices`                     | `SpeechVoices`                                 | API, AI | Proposed |
+| `POST /api/speech/words`                     | `SpeechRequest`, `SpeechWords`                 | API, AI | Proposed |
+| `POST /api/speech/audio`                     | `SpeechAudioRequest`, sound or `SpeechSilence` | API, AI | Proposed |
 
+- A speech request names something that the server has calculated and still holds. It never has a text, and any other key is refused. What may not be heard is a `silent` answer with
+  status 200, and what is not there or not theirs is `NOT_FOUND`, as everywhere.
+- `DatasetQueryRequest` with a `viewId` goes on from a view that the person has kept. Its answer of now begins a new conversation, and no model is asked for it.
+- `quantity` in `ColumnReading` says that plain numbers can be added up. `number_use` in `OpenReading` asks for that: nothing in the values can tell hours from room numbers.
 - A request holds words and IDs. Person, organization, role, policy, version, plan, earlier messages, the meaning of a choice and the day are the server's own, and are refused if they
   are sent. Access is checked again for every request.
 - `canAsk` is false on a server without the engine. It then answers `PROVIDER_UNAVAILABLE`, and the web app leads nobody to questions. Nothing may answer in the engine's place.

@@ -3,11 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Check, CircleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
-import { Button } from "@/components/ui/button";
+import { Button, Point } from "@/components/ui/button";
 import { useActionId } from "@/hooks/use-action-id";
 import { useI18n } from "@/i18n/i18n";
 import { keepView, savedViewsQuery } from "./queries";
-import { textField } from "./select";
+import { textField } from "@/components/ui/field";
 import type { ShownAnswer } from "./use-data-conversation";
 
 /** Names of columns are wrapped in marks that keep their direction. A title has none. */
@@ -41,11 +41,14 @@ export function KeepView({ shown, display }: KeepViewProps) {
   });
 
   if (shown.answer.limitations.includes("read_as_you_said")) {
-    return <p className="text-sm text-muted-foreground">{words.cannot}</p>;
+    return <p className="basis-full text-sm text-muted-foreground">{words.cannot}</p>;
   }
   if (saving.data) {
     return (
-      <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <p
+        role="status"
+        className="flex min-h-9 flex-wrap items-center gap-x-2.5 rounded-full bg-safe-surface px-4 text-sm font-medium max-lg:min-h-11"
+      >
         <Check aria-hidden className="size-4 text-safe" />
         {words.saved}
         <Button asChild variant="link" size="inline">
@@ -56,20 +59,15 @@ export function KeepView({ shown, display }: KeepViewProps) {
   }
   if (title === null) {
     return (
-      <Button
-        variant="outline"
-        className="w-fit"
-        autoFocus={isDeclined}
-        onClick={() => setTitle(asTitle(shown.question))}
-      >
-        <Bookmark aria-hidden />
+      <Button autoFocus={isDeclined} onClick={() => setTitle(asTitle(shown.question))}>
         {words.action}
+        <Point icon={Bookmark} />
       </Button>
     );
   }
   return (
     <form
-      className="flex w-full flex-col gap-3 rounded-lg border p-4"
+      className="flex w-full basis-full animate-arrive flex-col gap-3 rounded-xl border bg-subtle p-4 motion-reduce:animate-none"
       onSubmit={(event) => {
         event.preventDefault();
         if (title.trim()) saving.mutate(title.trim());

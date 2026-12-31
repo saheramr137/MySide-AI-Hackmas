@@ -1,6 +1,8 @@
 import { datasetsAr } from "./datasets";
 import type { Messages } from "./en";
 import { exchangeAr } from "./exchange";
+import { shellAr } from "./shell";
+import { speechAr } from "./speech";
 
 /** Arabic nouns take a different form after 1, 2, 3 to 10, and 11 or more. */
 const count =
@@ -16,9 +18,12 @@ const minutes = count("دقيقة واحدة", "دقيقتين", "دقائق", "
 export const ar: Messages = {
   data: datasetsAr,
   exchange: exchangeAr,
+  shell: shellAr,
+  speech: speechAr,
   nav: { label: "مساحات العمل" },
   session: {
     title: "اختر حسابًا",
+    you: "أنت",
     intro:
       "لكل حساب بياناته وعروضه الخاصة، أما طلبات المخبز النموذجي ومهامه فمشتركة. لا تحتاج هذه الحسابات التجريبية إلى كلمة مرور.",
     loading: "جارٍ تحميل الحسابات…",
@@ -306,12 +311,30 @@ export const ar: Messages = {
       `يظهر ${shown} من ${total}${hidden ? ` — ${hidden} مخفي` : ""}`,
     actions: "الإجراءات",
     hidden: "مخفي في هذا العرض",
+    preview: "معاينة",
+    inUse: "قيد الاستخدام",
     temporary: "مؤقت الآن",
     returnToSaved: "العودة إلى عرضي",
     full: "ممتلئة",
     free: (count) => `المتاح ${count}`,
     timeLeft: (left, format) =>
       left < 0 ? "متأخر" : left === 0 ? "الآن" : `بعد ${format(left)} د`,
+  },
+  readyViews: {
+    open: "تغيير العرض",
+    title: "عروض جاهزة",
+    help: "ترى المعاينة أولًا، ولا يتغير شيء حتى تحتفظ بها.",
+    orders: [
+      { name: "بطاقات، الأقرب استلامًا أولًا", request: "اعرض الأقرب استلامًا أولًا" },
+      { name: "بطاقات، أكبر الطلبات أولًا", request: "اعرض أكبر الطلبات أولًا كبطاقات" },
+      { name: "كل الصواني", request: "اعرض كل الصواني" },
+      { name: "الصواني الممتلئة فقط", request: "اعرض الصواني الممتلئة فقط" },
+      {
+        name: "الصواني الممتلئة وما يُستلم خلال ٣٠ دقيقة",
+        request: "اعرض الصواني الممتلئة وما يستلم خلال 30 دقيقة",
+      },
+    ],
+    tasks: [{ name: "بطاقات، العاجلة أولًا", request: "اعرض مهامي كبطاقات، العاجلة أولًا" }],
   },
   units: {
     tasks: count("مهمة واحدة", "مهمتين", "مهام", "مهمة"),
@@ -320,6 +343,13 @@ export const ar: Messages = {
   },
   proposal: {
     label: "العرض المقترح",
+    steps: {
+      label: "أين وصل هذا الطلب",
+      asked: "طلبت",
+      preview: "معاينة",
+      decide: "القرار لك",
+      inUse: "قيد الاستخدام",
+    },
     versions: "قارن بين الصيغ",
     stages: { now: "عرضك الآن", requested: "كما طلبت", alternative: "صيغة أكثر أمانًا" },
     nowTitle: "هذا عرضك اليوم، ويبقى كما هو ما لم تحتفظ بصيغة أخرى.",
@@ -359,7 +389,8 @@ export const ar: Messages = {
   },
   failure: {
     stale: "يتعذر على MySide الوصول إلى الخادم. ما تراه هو آخر سجلات تم تحميلها.",
-    help: "يتعذر على MySide الوصول إلى الخادم. تحقق من اتصالك ثم حاول مرة أخرى.",
+    title: "يتعذر على MySide الوصول إلى الخادم",
+    help: "تحقق من اتصالك ثم حاول مرة أخرى.",
     page: "توقفت هذه الصفحة عن العمل.",
     pageHelp: "ما حفظته ما زال موجودًا. حاول مرة أخرى، أو انتقل إلى مساحة عملك.",
     retry: "إعادة المحاولة",

@@ -269,3 +269,45 @@ test("a page whose files do not arrive says so, and works when they do", async (
     await expect(title(page)).toHaveText(heading);
   }
 });
+
+for (const size of [{ width: 1440, height: 900 }, PHONE]) {
+  test(`a table opens without a jump, ${size.width} px wide`, async ({ page }) => {
+    await page.setViewportSize(size);
+    let arrive = () => {};
+    const overview = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/discovery", async (route) => {
+      await overview;
+      await route.continue();
+    });
+    await page.goto(DATASET);
+    await expect(page.getByText("Looking at your data…")).toBeVisible();
+    // What comes after the overview would be pushed away under the eyes of whoever reads it already.
+    const columns = page.getByRole("heading", { name: "What you can ask about" });
+    await expect(columns).toBeAttached();
+    await expect(columns).not.toBeInViewport();
+    arrive();
+    await expect(page.getByRole("button", { name: /^Look closer/ }).first()).toBeVisible();
+  });
+}
+
+for (const locale of ["en-US", "ar-EG"] as const) {
+  test.describe(`on a small phone, ${locale}`, () => {
+    test.use({ locale, viewport: { width: 320, height: 640 } });
+
+    test("a new answer begins with its title, and the header of the page doesn't cover it", async ({
+      page,
+    }) => {
+      await page.goto(DATASET);
+      await page.getByRole("button", { name: WORDS[locale].closer }).last().click();
+      await expect(page.getByText(WORDS[locale].back)).toBeVisible();
+      await expect
+        .poll(() =>
+          answer(page).evaluate((line) => {
+            const { left, top, width, height } = line.getBoundingClientRect();
+            return line.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+          }),
+        )
+        .toBe(true);
+    });
+  });
+}

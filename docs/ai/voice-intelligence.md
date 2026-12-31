@@ -1,8 +1,36 @@
 # Voice intelligence
 
 MS-D02-08, step 3A. What the app may say aloud, in which voice, and how a provider of speech is asked. The code is in `apps/api/src/modules/speech`.
-**Nothing in the app calls it, and nothing speaks yet:** there is no provider, route, player or stored setting. Everything below under "For API" and
-"For Web" is a proposal.
+
+**In use since 2026-12-31,** in a copy of `local/ms-d02-11-integration-hardening` that waits for the owner's review: answers about data, kept views and the
+assistant's previews can be listened to. What was built is under [in the app](#in-the-app). The parts "For API" and "For Web" further down are the proposal
+that it follows. **No real voice of a provider has been called from the app yet.** Voices of Windows have read answers in both languages in Chrome, with the volume at zero:
+their beginning and end were measured, and nobody has listened to them yet.
+
+## In the app
+
+```text
+page: { conversationId, answerId } | { viewId, datasetVersion } | { previewId }     never a text
+  -> POST /api/speech/words   the words that may be read, or { kind: "silent", reason }
+  -> POST /api/speech/audio   the sound of a provider, or the same silence as JSON
+```
+
+| Part                             | What it does                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subjects.ts`                    | Finds what the ID names, for this person and as of now. Session, access, version of the data and classes of the columns are looked up again     |
+| `speech.routes.ts`               | The three routes. `GET /api/speech/voices` lists only voices that this server may ask                                                           |
+| `integrations/deepgram/speak.ts` | `POST /v1/speak` of Deepgram, English                                                                                                           |
+| `integrations/gemini/speak.ts`   | Speech of Gemini, Egyptian Arabic and English. It counts against the same daily and per-minute budget as questions                              |
+| `features/speech` (web)          | "Listen" and "Stop", the words with whose voice it is, and the settings: sound on or off, reading new answers aloud, language, a voice for each |
+
+- **One rule for every voice.** What `maySendOut` refuses is not given to a provider and not to a voice of the device either: then the page says that it stays
+  on the page. So made-up records with public columns can be heard, and nothing that anybody has imported.
+- **Voices of providers are off** until `SPEECH_OUTPUT` names them (`deepgram`, `gemini`), because they cost quota. A key alone does not switch them on.
+- **Voices of the device** are used only if the browser says that they work without a network (`localService`). If there is none for the language, the page says
+  so and shows the words. A person who picks one is never passed on to a provider.
+- If a provider fails, a voice of the device reads the same words, and the page says whose voice it is. There is no second try with another provider.
+- Nothing sounds by itself: reading new answers aloud is off until a person switches it on. Only one thing speaks at a time. Sound is not stored anywhere.
+- What the person prefers stays in their browser, because `Preferences` has no place for it yet.
 
 ## How it works
 
@@ -137,4 +165,5 @@ have different names, and a `SpokenSummary` of #60 can be passed to `speak` as i
 
 ## What can be shown today
 
-The sentences in both languages for the example previews, the refusals, and `speak` with fake providers, all in the tests. **No sound can be shown in the app.**
+Without any key: open "Shipments" among the examples, choose "How many records are there for each Destination?" and press "Listen". On Windows 11 with the
+Arabic speech pack, "Microsoft Hoda" reads Egyptian Arabic and "Microsoft David" English. With a key and `SPEECH_OUTPUT`, the same button uses the provider.

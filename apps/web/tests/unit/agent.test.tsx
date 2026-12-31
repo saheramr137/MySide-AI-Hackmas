@@ -5,12 +5,14 @@ import {
   questionResponse,
   urgentTasksPreview as proposal,
 } from "@myside/contracts/fixtures";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AgentPanel } from "@/features/agent/agent-panel";
 import { VoiceUnavailableError, type AgentPort } from "@/features/agent/agent-port";
 import { useConversation } from "@/features/agent/use-conversation";
 import { ApiError } from "@/lib/api-client";
+import { createQueryClient } from "@/lib/queries";
 import { I18nProvider } from "@/i18n/i18n";
 
 const onProposal = vi.fn();
@@ -31,7 +33,12 @@ function setup(overrides: Partial<AgentPort> = {}) {
       </>
     );
   }
-  const view = render(<Harness />, { wrapper: I18nProvider });
+  const view = render(
+    <QueryClientProvider client={createQueryClient()}>
+      <Harness />
+    </QueryClientProvider>,
+    { wrapper: I18nProvider },
+  );
   return { agent, ...view };
 }
 

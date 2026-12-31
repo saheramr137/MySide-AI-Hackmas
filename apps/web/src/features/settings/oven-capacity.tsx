@@ -1,8 +1,10 @@
 import { TrayCapacitySchema } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import { CircleAlert, Info } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
@@ -66,15 +68,33 @@ function OvenForm({ confirmed }: { confirmed: number | null }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-2"
+      className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <label htmlFor={id} className="font-semibold">
-        {t.settings.oven.label}
-      </label>
+      <div className="min-w-0 flex-1 basis-60">
+        <label htmlFor={id} className="heading-section">
+          {t.settings.oven.label}
+        </label>
+        <div id={`${id}-hint`} aria-live="polite" className="text-sm text-pretty">
+          {error ? (
+            <p className="flex items-start gap-1.5 text-destructive">
+              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {error}
+            </p>
+          ) : save.isSuccess ? (
+            <p className="text-safe">
+              {confirmed === null
+                ? t.settings.oven.cleared
+                : t.settings.oven.saved(formatNumber(confirmed))}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">{t.settings.oven.hint}</p>
+          )}
+        </div>
+      </div>
       <div className="flex gap-2">
         <input
           id={id}
@@ -90,27 +110,11 @@ function OvenForm({ confirmed }: { confirmed: number | null }) {
             setInvalid(false);
             save.reset();
           }}
-          className="focus-ring h-11 w-24 rounded-md border border-input bg-card px-3 tabular-nums lg:h-9"
+          className={cn(field, "w-20 tabular-nums")}
         />
         <Button type="submit" disabled={save.isPending}>
           {t.settings.save}
         </Button>
-      </div>
-      <div id={`${id}-hint`} aria-live="polite" className="text-sm">
-        {error ? (
-          <p className="flex items-start gap-1.5 text-destructive">
-            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {error}
-          </p>
-        ) : save.isSuccess ? (
-          <p className="text-safe">
-            {confirmed === null
-              ? t.settings.oven.cleared
-              : t.settings.oven.saved(formatNumber(confirmed))}
-          </p>
-        ) : (
-          <p className="text-muted-foreground">{t.settings.oven.hint}</p>
-        )}
       </div>
     </form>
   );

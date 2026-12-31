@@ -8,35 +8,51 @@
 :root {
   color-scheme: light;
 
-  --background: #eeedf4;
-  --foreground: #17161f;
-  --card: #fcfcfe;
-  --card-foreground: #17161f;
+  /* Paper: the frame around the work, and the sheet the records stand on. */
+  --background: #f1eef9;
+  --foreground: #0b0a19;
+  --card: #ffffff;
+  --card-foreground: #0b0a19;
   --popover: #ffffff;
-  --popover-foreground: #17161f;
-  --subtle: #f4f3f9;
-  --primary: #4833d9;
+  --popover-foreground: #0b0a19;
+  --subtle: #f8f6fd;
+  --primary: #5a31e0;
   --primary-foreground: #ffffff;
-  --muted: #e4e2ed;
-  --muted-foreground: #5b596b;
-  --accent: #e4e2ed;
-  --accent-foreground: #17161f;
-  --destructive: #a82a20;
-  --border: #dbd9e6;
-  --input: #838196;
-  --ring: #4833d9;
+  --muted: #ece8f8;
+  --muted-foreground: #58546c;
+  --accent: #ece8f8;
+  --accent-foreground: #0b0a19;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --border: #e4dff2;
+  --input: #857f9e;
+  --ring: #5a31e0;
 
-  --proposed: #ebe8ff;
-  --urgent: #8a3300;
-  --urgent-surface: #fbeee1;
-  --safe: #145a38;
-  --safe-surface: #e3f1e9;
+  /* Ink: what a person decides. The orange point in it is always the person: where you are, and your turn. */
+  --strong: #0b0a19;
+  --strong-foreground: #ffffff;
+  --you: #fe6919;
+  --you-foreground: #080712;
 
-  --unit-1: #4d63a6;
-  --unit-2: #8a6224;
-  --unit-3: #2f7355;
-  --unit-4: #99456a;
+  --proposed: #f0ebff;
+  --urgent: #9a3400;
+  --urgent-surface: #ffece0;
+  --safe: #0f5c45;
+  --safe-surface: #def3ea;
+
+  /* Four that stay apart for every kind of color vision, each with readable letters on it. */
+  --unit-1: #6348f2;
+  --unit-2: #891579;
+  --unit-3: #158353;
+  --unit-4: #713408;
   --unit-foreground: #ffffff;
+
+  /* The two lights of the brand: violet from one side, pink from the other. Never behind text on their own. */
+  --light-violet: #804cfd;
+  --light-pink: #f36bb7;
+  --wordmark-ai: #7e45f9;
+  --lit-violet: rgb(128 76 253 / 0.09);
+  --lit-pink: rgb(243 107 183 / 0.1);
 
   /* Large type is set per script. Arabic is wider and taller, and spacing would break its joins. */
   --display: clamp(2.75rem, 1.5rem + 4.6vw, 6rem);
@@ -45,12 +61,43 @@
   --display-sm-leading: 1.08;
   --tracking-display: -0.04em;
   --tracking-title: -0.015em;
+  --heading: 1.5rem;
+  --heading-leading: 1.2;
+  --statement: clamp(1.75rem, 1.35rem + 1.4vw, 2.75rem);
+  --statement-leading: 1.06;
+  /* Towards the end of a line, for something that moves: 1 or -1. */
+  --onward: 1;
 
-  --lit: rgb(72 51 217 / 0.055);
-  --shadow-raised: 0 1px 2px rgb(30 24 72 / 0.06), 0 16px 40px -18px rgb(44 32 120 / 0.24);
-  --shadow-action: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 6px 16px -8px rgb(72 51 217 / 0.7);
-  --shadow-proposed: 0 24px 70px -30px rgb(72 51 217 / 0.45);
-  --shadow-unit: inset 0 1.5px 1px rgb(255 255 255 / 0.4), 0 2px 3px -1px rgb(23 22 31 / 0.35);
+  --badge-radius: 99rem;
+  /* The one edge that everything on a page starts at. Full rows reach over it to the sides of the sheet. */
+  --gutter: 1rem;
+  /* The room above and below a record in a table. */
+  --row: 0.6875rem;
+  /* What the ways to other pages take at the foot of a small screen. */
+  --bar: calc(3.625rem + env(safe-area-inset-bottom));
+
+  --shadow-raised: 0 1px 2px rgb(11 10 25 / 0.05), 0 12px 32px -20px rgb(44 24 120 / 0.28);
+  --shadow-popover:
+    0 0 0 1px rgb(11 10 25 / 0.06), 0 4px 12px -4px rgb(11 10 25 / 0.12),
+    0 24px 56px -16px rgb(44 24 120 / 0.32);
+  --shadow-proposed: 0 0 0 4px rgb(90 49 224 / 0.1), 0 24px 64px -32px rgb(90 49 224 / 0.5);
+  --shadow-unit: inset 0 1.5px 1px rgb(255 255 255 / 0.34), 0 2px 3px -1px rgb(11 10 25 / 0.35);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --gutter: 1.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --bar: 0px;
+  }
+}
+@media (min-width: 85rem) {
+  :root {
+    --gutter: 2rem;
+  }
 }
 
 [dir="rtl"] {
@@ -60,49 +107,64 @@
   --display-sm-leading: 1.35;
   --tracking-display: 0;
   --tracking-title: 0;
+  --heading: 1.375rem;
+  --heading-leading: 1.5;
+  --statement: clamp(1.5rem, 1.2rem + 1.1vw, 2.25rem);
+  --statement-leading: 1.4;
+  --onward: -1;
 }
 
+/* Night: the whole product with the dark theme, and in both themes whatever belongs to the agent. */
 .dark {
   color-scheme: dark;
 
-  --background: #0b0b10;
-  --foreground: #eeedf6;
-  --card: #14141b;
-  --card-foreground: #eeedf6;
-  --popover: #1b1b24;
-  --popover-foreground: #eeedf6;
-  --subtle: #1b1b24;
-  --primary: #b3abff;
-  --primary-foreground: #15103d;
-  --muted: #252430;
-  --muted-foreground: #a5a3b8;
-  --accent: #252430;
-  --accent-foreground: #eeedf6;
-  --destructive: #ff9287;
-  --border: #2b2a38;
-  --input: #77758c;
-  --ring: #b3abff;
+  --background: #0a0915;
+  --foreground: #f3f0ff;
+  --card: #110f20;
+  --card-foreground: #f3f0ff;
+  --popover: #1a1730;
+  --popover-foreground: #f3f0ff;
+  --subtle: #17142a;
+  --primary: #b7a0ff;
+  --primary-foreground: #12092f;
+  --muted: #221e3a;
+  --muted-foreground: #aba4c6;
+  --accent: #221e3a;
+  --accent-foreground: #f3f0ff;
+  --destructive: #ff9a90;
+  --destructive-foreground: #2b0805;
+  --border: #272340;
+  --input: #7f78a0;
+  --ring: #d2c4ff;
 
-  --proposed: #211d42;
+  --strong: #ffffff;
+  --strong-foreground: #080712;
+  --you: #fe6919;
+  --you-foreground: #080712;
+
+  --proposed: #1f1843;
   --urgent: #ffb27e;
-  --urgent-surface: #33241b;
-  --safe: #86d3a6;
-  --safe-surface: #17291f;
+  --urgent-surface: #33201a;
+  --safe: #84dcb4;
+  --safe-surface: #12291f;
 
-  --unit-1: #a3b4ea;
-  --unit-2: #dfb873;
-  --unit-3: #8ccbaa;
-  --unit-4: #e3a1b9;
-  --unit-foreground: #1b1b19;
+  --unit-1: #8e6ffb;
+  --unit-2: #fb98d5;
+  --unit-3: #319751;
+  --unit-4: #f8c153;
+  --unit-foreground: #12092f;
 
-  --lit: rgb(140 126 255 / 0.1);
-  /* The upper edge catches the light, so a raised surface reads as a sheet of glass. */
-  --shadow-raised:
-    inset 0 1px 0 rgb(214 209 255 / 0.09), 0 24px 60px -28px rgb(66 48 220 / 0.45),
-    0 16px 40px -20px rgb(0 0 0 / 0.8);
-  --shadow-action: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 8px 28px -10px rgb(124 108 255 / 0.75);
-  --shadow-proposed: 0 28px 80px -28px rgb(108 90 255 / 0.55);
-  --shadow-unit: inset 0 1.5px 1px rgb(255 255 255 / 0.55), 0 2px 4px -1px rgb(0 0 0 / 0.7);
+  --wordmark-ai: #b7a0ff;
+  --lit-violet: rgb(128 76 253 / 0.16);
+  --lit-pink: rgb(243 107 183 / 0.08);
+
+  /* The upper edge catches the light, so that a sheet stands out from the night behind it. */
+  --shadow-raised: inset 0 1px 0 rgb(214 200 255 / 0.07), 0 16px 40px -24px rgb(0 0 0 / 0.9);
+  --shadow-popover:
+    inset 0 1px 0 rgb(214 200 255 / 0.1), 0 0 0 1px rgb(183 160 255 / 0.16),
+    0 24px 64px -16px rgb(0 0 0 / 0.85);
+  --shadow-proposed: 0 0 0 4px rgb(183 160 255 / 0.14), 0 24px 72px -32px rgb(128 76 253 / 0.7);
+  --shadow-unit: inset 0 1.5px 1px rgb(255 255 255 / 0.4), 0 2px 4px -1px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -126,7 +188,11 @@
   --text-2xl: 1.625rem;
   --text-2xl--line-height: 1.25;
   --text-2xl--letter-spacing: var(--tracking-title);
-  /* Public pages only. */
+  /* The first words of an entry page. */
+  --text-statement: var(--statement);
+  --text-statement--line-height: var(--statement-leading);
+  --text-statement--letter-spacing: var(--tracking-title);
+  /* Only for the page that is kept without an address. */
   --text-display-sm: var(--display-sm);
   --text-display-sm--line-height: var(--display-sm-leading);
   --text-display-sm--letter-spacing: var(--tracking-display);
@@ -134,22 +200,26 @@
   --text-display--line-height: var(--display-leading);
   --text-display--letter-spacing: var(--tracking-display);
 
+  /* From here the sidebar has room for words beside the workspace and the agent. */
+  --breakpoint-wide: 85rem;
+
   --radius-*: initial;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
 
   --shadow-*: initial;
   --shadow-raised: var(--shadow-raised);
-  --shadow-action: var(--shadow-action);
+  --shadow-popover: var(--shadow-popover);
   --shadow-proposed: var(--shadow-proposed);
   --shadow-unit: var(--shadow-unit);
 
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-scrim: rgb(12 11 9 / 0.55);
+  --color-scrim: rgb(8 7 18 / 0.56);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -164,9 +234,16 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-strong: var(--strong);
+  --color-strong-foreground: var(--strong-foreground);
+  --color-you: var(--you);
+  --color-you-foreground: var(--you-foreground);
+  --color-light-violet: var(--light-violet);
+  --color-light-pink: var(--light-pink);
   --color-proposed: var(--proposed);
   --color-urgent: var(--urgent);
   --color-urgent-surface: var(--urgent-surface);
@@ -178,9 +255,11 @@
   --color-unit-4: var(--unit-4);
   --color-unit-foreground: var(--unit-foreground);
 
-  --animate-arrive: arrive 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-sweep: sweep 900ms cubic-bezier(0.3, 0, 0.2, 1) both;
-  --animate-sides: sides 1.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-arrive: arrive 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-appear: appear 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 160ms ease-out;
+  --animate-working: working 1.5s cubic-bezier(0.6, 0, 0.3, 1) infinite;
 
   @keyframes arrive {
     from {
@@ -188,23 +267,25 @@
       translate: 0 0.375rem;
     }
   }
-  /* One pass of light over a new proposal. */
-  @keyframes sweep {
+  @keyframes appear {
     from {
-      opacity: 1;
-      transform: translateX(-100%);
-    }
-    to {
       opacity: 0;
-      transform: translateX(100%);
+      scale: 0.98;
+      translate: 0 -0.25rem;
     }
   }
-  @keyframes sides {
-    50% {
-      transform: rotate(180deg);
+  @keyframes fade {
+    from {
+      opacity: 0;
     }
-    100% {
-      transform: rotate(360deg);
+  }
+  /* The light goes from one side to the other while the agent works. */
+  @keyframes working {
+    from {
+      transform: translateX(calc(var(--onward) * -100%));
+    }
+    to {
+      transform: translateX(calc(var(--onward) * 250%));
     }
   }
 }
@@ -232,6 +313,13 @@
   h3 {
     text-wrap: balance;
   }
+  /* What scrolls inside the window keeps a quiet bar in the colors of its own ground. */
+  main,
+  aside,
+  [data-scrolls] {
+    scrollbar-color: color-mix(in srgb, var(--input) 55%, transparent) transparent;
+    scrollbar-width: thin;
+  }
 }
 
 /* The one focus style. Every interactive element uses it. */
@@ -243,13 +331,165 @@
   }
 }
 
-/* Light in the application is still: it falls from above on the canvas and on the one statement that
-   matters. Drawn once, never animated. */
-@utility lit-canvas {
-  background-image: radial-gradient(70rem 32rem at 12% -14rem, var(--lit), transparent);
+/* The narrow cut of the family, as on the public page. It leads by its weight, so it can stay small. */
+@utility heading-page {
+  font-size: var(--heading);
+  font-stretch: 84%;
+  font-weight: 640;
+  letter-spacing: var(--tracking-title);
+  line-height: var(--heading-leading);
 }
-@utility lit-panel {
-  background-image: linear-gradient(to bottom, var(--lit), transparent 75%);
+@utility heading-lead {
+  font-size: 1.25rem;
+  font-stretch: 87%;
+  font-weight: 620;
+  letter-spacing: calc(var(--tracking-title) * 0.8);
+  line-height: 1.35;
+}
+@utility heading-section {
+  font-size: 1.0625rem;
+  font-stretch: 90%;
+  font-weight: 620;
+  letter-spacing: calc(var(--tracking-title) / 2);
+  line-height: 1.45;
+}
+/* A number that is the answer. */
+@utility figure {
+  font-size: 1.875rem;
+  font-stretch: 84%;
+  font-weight: 640;
+  letter-spacing: var(--tracking-title);
+  line-height: 1.2;
+}
+@utility heading-statement {
+  font-size: var(--statement);
+  font-stretch: 80%;
+  font-weight: 640;
+  letter-spacing: calc(var(--tracking-title) * 1.7);
+  line-height: var(--statement-leading);
+}
+
+/* The official artwork, on paper and on night. */
+.brand-point {
+  fill: var(--you);
+}
+.wordmark-name {
+  fill: currentcolor;
+}
+.wordmark-ai {
+  fill: var(--wordmark-ai);
+}
+
+/* Light is still, and only on the frame: violet from above, pink from below. The sheet with the records has none. */
+@utility lit-canvas {
+  background-attachment: fixed;
+  background-image:
+    radial-gradient(56rem 34rem at 0 0, var(--lit-violet), transparent),
+    radial-gradient(44rem 30rem at 8% 100%, var(--lit-pink), transparent);
+}
+[dir="rtl"] body {
+  background-image:
+    radial-gradient(56rem 34rem at 100% 0, var(--lit-violet), transparent),
+    radial-gradient(44rem 30rem at 92% 100%, var(--lit-pink), transparent);
+}
+
+/* The ground of the agent: night, with the light of the brand's photograph on its horizon. */
+@utility night {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--background);
+  color: var(--foreground);
+  &::before {
+    position: absolute;
+    z-index: -1;
+    background: url("../features/landing/photos/horizon-900.webp") 50% 100% / cover;
+    content: "";
+    inset-block-end: 0;
+    inset-inline: 0;
+    block-size: 15rem;
+    mask-image: linear-gradient(to top, rgb(0 0 0 / 0.8), transparent);
+    opacity: 0.62;
+    pointer-events: none;
+  }
+}
+
+/* Where MySide listens: the two lights of the brand go around the box as soon as somebody writes or speaks. */
+@utility lit-edge {
+  --edge-from: var(--input);
+  --edge-to: var(--input);
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(100deg, var(--edge-from), var(--edge-to)) border-box;
+  &:focus-within,
+  &[data-lit] {
+    --edge-from: var(--light-violet);
+    --edge-to: var(--light-pink);
+    box-shadow: 0 0 0 4px rgb(128 76 253 / 0.2);
+  }
+}
+
+/* Between paper and night, and at the edge of what is only a preview: narrow strips that end in points. */
+@utility strips {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H10L5 100Z'/%3E%3C/svg%3E")
+    0 0 / 0.5rem 100% repeat-x;
+}
+
+/* The orange point in a button for a decision. It becomes the sign of what the button does. */
+@utility point {
+  position: relative;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  color: var(--you-foreground);
+  place-items: center;
+  &::before {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--you);
+    content: "";
+    inset: 0;
+    transform: scale(0.29);
+    transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  & svg {
+    position: relative;
+    opacity: 0;
+    transform: translateX(calc(var(--onward) * -0.375rem));
+    transition:
+      opacity 160ms,
+      transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :is(a, button):is(:hover, :focus-visible) > &::before {
+    transform: none;
+  }
+  :is(a, button):is(:hover, :focus-visible) > & svg {
+    opacity: 1;
+    transform: none;
+  }
+  [dir="rtl"] & .lucide-arrow-right {
+    scale: -1 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    & svg {
+      transition: none;
+    }
+  }
+}
+
+/* The arrow of a list to choose from. A `<select>` can hold nothing else that could draw it. */
+@utility select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23857f9e' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.625rem center;
+  background-repeat: no-repeat;
+  background-size: 1.125rem;
+  padding-inline-end: 2.25rem;
+  [dir="rtl"] & {
+    background-position: left 0.625rem center;
+  }
 }
 
 /* Records keep their identity when the view changes: each one moves from its old place to its new. */

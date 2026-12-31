@@ -61,9 +61,9 @@ export function OrdersPage() {
           />
           <NewlyBaked baked={baked} />
           <SimulateOrder orders={orders.data.orders} />
-          <ExchangeLinks />
         </>
       }
+      links={<ExchangeLinks />}
       offline={orders.isError || view.isError}
       renderAction={
         permissions.includes("trays.complete") && trays.length > 0 ? completeTray : undefined

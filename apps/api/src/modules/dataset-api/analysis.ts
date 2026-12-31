@@ -19,7 +19,8 @@ export type StoredCell = string | number | boolean | null;
 
 /** What a person has confirmed about a column. */
 export type Interpretation =
-  | { type: "number" | "percent"; decimal?: "point" | "comma" }
+  | { type: "number"; decimal?: "point" | "comma"; adds?: boolean | undefined }
+  | { type: "percent"; decimal?: "point" | "comma" }
   | { type: "money"; currency?: string; decimal?: "point" | "comma" }
   | { type: "text" }
   | { type: "date"; order: "day_first" | "month_first" };
@@ -138,8 +139,12 @@ export interface DatasetAnalysis {
     plan: unknown,
     presentation: { title: string; display: PreferredDisplay },
   ) => object | null;
+  /** Calculates an answer again from the server's own copy of its plan. Null if this person cannot get it any more. */
+  repeat: (access: DatasetAccess, plan: unknown) => DatasetAnswer | null;
   /** Calculates a kept view again. `stored` is not trusted either. */
   open: (access: DatasetAccess, stored: unknown) => ReopenedView;
+  /** The same with its plan, so that a conversation can go on from it. Null if it gives no answer now. */
+  resume: (access: DatasetAccess, stored: unknown) => Answered | null;
   /**
    * Answers a question in a person's own words. Left out on a server without a model.
    * Null if access has ended. Throws an `HttpError` if the provider fails.

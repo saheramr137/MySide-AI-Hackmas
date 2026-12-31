@@ -23,8 +23,15 @@ import {
 import { addExamples } from "./examples.js";
 import { canImport, cancelImport, confirmImport, confirmReadings, startImport } from "./imports.js";
 import { keepOverviews } from "./overviews.js";
-import { answerQuery, answerSuggestion, isSuggestion } from "./query.service.js";
-import { changeView, keepAnswer, listViews, openKept, removeView } from "./saved-views.js";
+import { answerQuery, answerSuggestion, isKeptView, isSuggestion } from "./query.service.js";
+import {
+  changeView,
+  continueView,
+  keepAnswer,
+  listViews,
+  openKept,
+  removeView,
+} from "./saved-views.js";
 import { deleteDataset, findDataset, listDatasets, personFor, type FoundDataset } from "./store.js";
 
 export interface DatasetServices {
@@ -79,6 +86,11 @@ export function datasetsRoutes(
     const person = personOf(req);
     if (isSuggestion(request)) {
       const answer = answerSuggestion(db, overviews, personFor(tenantId, person), request);
+      res.json(DatasetQueryResponseSchema.parse(answer));
+      return;
+    }
+    if (isKeptView(request)) {
+      const answer = continueView(db, engine(), personFor(tenantId, person), request);
       res.json(DatasetQueryResponseSchema.parse(answer));
       return;
     }

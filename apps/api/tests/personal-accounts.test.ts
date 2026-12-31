@@ -306,10 +306,21 @@ describe("requests straight to the API", () => {
 
 describe("one person's own data", () => {
   test.each([
-    ["a clinic", CLINIC, /"(Visit|Fee|Department)"/],
-    ["a tutor", LESSONS, /"Lesson"/],
-    ["a rental shop, in Arabic", RENTALS, /"التاريخ"/],
-  ])("from a file to a view and back to nothing: %s", async (_name, file, itsField) => {
+    {
+      ...{ name: "a clinic", file: CLINIC, itsField: /"(Visit|Fee|Department)"/ },
+      // "$" is the money of several countries, and only this person knows which one.
+      columns: [{ name: "Fee", reading: "money", currency: "CAD", decimal: "point" }],
+    },
+    {
+      ...{ name: "a tutor", file: LESSONS, itsField: /"Lesson"/ },
+      // Nor do plain numbers say whether they can be added up.
+      columns: [{ name: "Hours", reading: "quantity" }],
+    },
+    {
+      ...{ name: "a rental shop, in Arabic", file: RENTALS, itsField: /"التاريخ"/ },
+      columns: [],
+    },
+  ])("from a file to a view and back to nothing: $name", async ({ file, itsField, columns }) => {
     const person = await signIn(realPerson);
     const { id } = await bring(person, file, { title: "Very own title" });
     expect(await listOf(person)).toMatchObject({ canImport: true });
@@ -320,10 +331,8 @@ describe("one person's own data", () => {
     const { overview, toConfirm } = await discover(person, id);
     expect(overview?.length).toBeGreaterThan(0);
     expect(overview?.some(({ displays }) => displays.length > 1)).toBe(true);
-    if (toConfirm[0]) {
-      // "$" is the money of several countries, and only this person knows which one.
-      expect(toConfirm).toMatchObject([{ field: "Fee" }]);
-      const columns = [{ name: "Fee", reading: "money", currency: "CAD", decimal: "point" }];
+    expect(toConfirm.map(({ field }) => field)).toEqual(columns.map(({ name }) => name));
+    if (columns.length > 0) {
       const settled = await person.post(`/api/datasets/${id}/readings`, {
         ...{ actionId: randomUUID(), version: 1, columns },
       });

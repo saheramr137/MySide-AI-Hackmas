@@ -2,7 +2,7 @@ import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { Fragment, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useI18n } from "@/i18n/i18n";
-import { BASELINE, Wordmark } from "./brand";
+import { BASELINE, Wordmark } from "@/components/brand";
 import { LanguageSwitch, ThemeSwitch, type ThemeChoice } from "./controls";
 import type { VisitorDemo } from "./open-workspace";
 import { Photo } from "./photo";

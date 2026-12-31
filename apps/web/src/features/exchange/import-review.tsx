@@ -1,5 +1,5 @@
 import type { OrderConflict, OrderImportPreview, OrderImportProblem } from "@myside/contracts";
-import { CircleCheck, FileWarning, GitCompareArrows } from "lucide-react";
+import { ArrowRight, CircleCheck, FileWarning, GitCompareArrows } from "lucide-react";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import { OrderTable } from "./order-table";
@@ -36,8 +36,8 @@ function Ready({ preview }: { preview: Preview<"ready"> }) {
         </Notice>
       ) : (
         <div>
-          <p className="text-xl font-semibold">{words.ready(amount(orders.length))}</p>
-          <p className="mt-1 text-muted-foreground">
+          <p className="heading-lead">{words.ready(amount(orders.length))}</p>
+          <p className="mt-0.5 text-pretty text-muted-foreground">
             {words.readyHelp(t.units.cookies(cookies, formatNumber))}
           </p>
         </div>
@@ -101,7 +101,7 @@ function Conflicts({ conflicts }: { conflicts: readonly OrderConflict[] }) {
                   </span>
                 </p>
                 {about.map(({ field, against, current, incoming }) => (
-                  <dl key={field} className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                  <dl key={field} className="grid grid-cols-2 gap-x-4 text-sm">
                     <div className="min-w-0">
                       <dt className="text-muted-foreground">
                         {words.fields[field]}: {against === "file" ? words.earlier : words.here}
@@ -110,7 +110,11 @@ function Conflicts({ conflicts }: { conflicts: readonly OrderConflict[] }) {
                         <bdi>{show(field, current)}</bdi>
                       </dd>
                     </div>
-                    <div className="min-w-0">
+                    <div className="relative min-w-0 ps-8">
+                      <ArrowRight
+                        aria-hidden
+                        className="absolute start-0 top-1/2 size-4 -translate-y-1/2 text-muted-foreground rtl:-scale-x-100"
+                      />
                       <dt className="text-muted-foreground">{words.incoming}</dt>
                       <dd className="font-medium wrap-anywhere text-urgent">
                         <bdi>{show(field, incoming)}</bdi>

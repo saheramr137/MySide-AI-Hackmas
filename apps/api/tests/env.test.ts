@@ -271,3 +271,24 @@ test("Box needs real sign-in, a private address and folders of its own", () => {
     expect(attempt).not.toThrow(/secret/);
   }
 });
+
+test("reads aloud only through the providers that are named and can be asked", () => {
+  const gemini = { GEMINI_API_KEY: "a-key-that-is-not-real" };
+  const deepgram = { DEEPGRAM_API_KEY: "a-key-that-is-not-real" };
+  // Having a key is not enough: a voice can cost money.
+  expect(loadEnv({ ...gemini, ...deepgram }).SPEECH_OUTPUT).toEqual([]);
+  expect(loadEnv({ SPEECH_OUTPUT: "" }).SPEECH_OUTPUT).toEqual([]);
+  const both = { ...gemini, ...deepgram, SPEECH_OUTPUT: " Deepgram, gemini,deepgram " };
+  expect(loadEnv(both).SPEECH_OUTPUT).toEqual(["deepgram", "gemini"]);
+
+  for (const wrong of [
+    { SPEECH_OUTPUT: "deepgram" },
+    { SPEECH_OUTPUT: "gemini" },
+    { ...gemini, SPEECH_OUTPUT: "gemini,deepgram" },
+    { ...gemini, SPEECH_OUTPUT: "somebody" },
+  ]) {
+    expect(() => loadEnv(wrong), JSON.stringify(wrong)).toThrow(
+      "Invalid environment variables: SPEECH_OUTPUT",
+    );
+  }
+});

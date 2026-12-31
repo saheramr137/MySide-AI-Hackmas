@@ -14,7 +14,7 @@ export function OrdersAlert() {
   const { data } = useQuery(viewQuery("orders"));
   if (pathname === "/orders" || !data?.current || canApply(data.current)) return null;
   return (
-    <div role="alert" className="mb-6">
+    <div role="alert" className="px-(--gutter) pt-4 pb-1">
       <Notice tone="urgent" icon={ShieldAlert} title={t.savedRisk.elsewhere}>
         <Button asChild variant="link" size="inline" className="justify-start">
           <Link to="/orders">

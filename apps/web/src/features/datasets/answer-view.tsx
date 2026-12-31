@@ -29,16 +29,16 @@ export function AnswerView({ answer, display }: AnswerViewProps) {
   return (
     <div className="@container flex flex-col gap-6">
       {lines === 0 ? (
-        <p className="rounded-lg border px-5 py-8">{t.data.answer.empty}</p>
+        <p className="rounded-xl border px-5 py-8 text-muted-foreground">{t.data.answer.empty}</p>
       ) : (
         <>
           {visual.kind === "bars" && (
-            <div className="rounded-lg border p-5">
+            <div className="rounded-xl border p-5 @lg:p-6">
               <BarChart {...visual} />
             </div>
           )}
           {visual.kind === "line" && (
-            <div className="rounded-lg border p-5">
+            <div className="rounded-xl border p-5 @lg:p-6">
               <LineChart {...visual} />
             </div>
           )}
@@ -66,26 +66,28 @@ function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }>
   const words = t.data.answer;
   const figures = Object.entries(result.groups[0]?.figures ?? {});
   return (
-    <dl className="grid gap-4 @lg:grid-cols-2">
+    <dl className="grid gap-px overflow-hidden rounded-xl border bg-border @lg:grid-cols-2">
       {figures.map(([name, figure]) => (
-        <div key={name} className="flex flex-col gap-1 rounded-lg border p-5">
-          <dt className="text-sm text-muted-foreground">
+        <div
+          key={name}
+          className="flex flex-col gap-1.5 bg-card p-5 @lg:p-6 @lg:last:odd:col-span-2"
+        >
+          <dt className="text-sm font-medium text-muted-foreground">
             <bdi>{measureName(name)}</bdi>
           </dt>
-          <dd className="text-2xl font-semibold wrap-anywhere">
+          <dd className="figure wrap-anywhere">
             <FigureText figure={isComparison(figure) ? figure.current : figure} />
           </dd>
           {isComparison(figure) && (
-            <dd className="flex flex-wrap gap-x-4 text-sm">
-              <span>
-                {words.previous}: <FigureText figure={figure.previous} />
-              </span>
-              <span>
-                {words.change}: <FigureText figure={figure.change} />
-              </span>
-              <span>
-                {words.changePercent}: <FigureText figure={figure.changePercent} />
-              </span>
+            <dd className="mt-1 flex flex-col gap-1 border-t pt-3 text-sm">
+              {(["previous", "change", "changePercent"] as const).map((part) => (
+                <span key={part} className="flex flex-wrap justify-between gap-x-4">
+                  <span className="text-muted-foreground">{words[part]}: </span>
+                  <span className="font-medium">
+                    <FigureText figure={figure[part]} />
+                  </span>
+                </span>
+              ))}
             </dd>
           )}
         </div>
@@ -94,7 +96,7 @@ function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }>
   );
 }
 
-const cell = "px-3 text-start align-top first:ps-4 last:pe-4";
+const cell = "px-3 text-start align-top first:ps-4 last:pe-4 @md:first:ps-5 @md:last:pe-5";
 
 function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer }) {
   const { t } = useI18n();
@@ -146,7 +148,8 @@ function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer 
       role="region"
       aria-label={words.title}
       tabIndex={0}
-      className="focus-ring overflow-x-auto rounded-lg border"
+      data-scrolls
+      className="focus-ring overflow-x-auto rounded-xl border"
     >
       <table className="w-full">
         <caption className="sr-only">{words.title}</caption>
@@ -161,14 +164,14 @@ function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer 
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className="border-t">
+            <tr key={index} className="border-t transition-colors hover:bg-subtle/60">
               {row.map((value, column) =>
                 column === 0 ? (
-                  <th key={column} scope="row" className={`${cell} py-3 font-semibold`}>
+                  <th key={column} scope="row" className={`${cell} py-2.5 font-semibold`}>
                     {value}
                   </th>
                 ) : (
-                  <td key={column} className={`${cell} py-3 text-sm`}>
+                  <td key={column} className={`${cell} py-2.5 text-sm`}>
                     {value}
                   </td>
                 ),
@@ -181,8 +184,15 @@ function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer 
   );
 }
 
+interface AnswerWarningsProps {
+  answer: DatasetAnswer;
+  /** In a small picture, where a box of its own would be louder than the number. */
+  isQuiet?: boolean;
+}
+
 /** What could mislead somebody who reads only the numbers. It is never folded away. */
-export function AnswerWarnings({ answer: { result, limitations } }: { answer: DatasetAnswer }) {
+export function AnswerWarnings({ answer, isQuiet = false }: AnswerWarningsProps) {
+  const { result, limitations } = answer;
   const { t, formatNumber } = useI18n();
   const measureName = useMeasureName();
   const texts = [
@@ -201,17 +211,28 @@ export function AnswerWarnings({ answer: { result, limitations } }: { answer: Da
   const isSerious = result.evidence.warnings.some(({ code }) =>
     ["conflicting_values", "value_not_found", "mixed_currency"].includes(code),
   );
+  const list = (
+    <ul className="flex flex-col gap-1">
+      {texts.map((text) => (
+        <li key={text}>{text}</li>
+      ))}
+    </ul>
+  );
+  if (isQuiet && !isSerious) {
+    return (
+      <div className="flex gap-2 text-sm text-pretty text-muted-foreground">
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+        {list}
+      </div>
+    );
+  }
   return (
     <Notice
       tone={isSerious ? "urgent" : "neutral"}
       icon={isSerious ? TriangleAlert : Info}
       title={t.data.evidence.warnings}
     >
-      <ul className="flex flex-col gap-1">
-        {texts.map((text) => (
-          <li key={text}>{text}</li>
-        ))}
-      </ul>
+      {list}
     </Notice>
   );
 }

@@ -41,6 +41,13 @@
   --proposed: #ece6ff;
   --urgent: #9a3400;
   --urgent-surface: #ffece0;
+  --safe: #145a38;
+  --safe-surface: #e3f1e9;
+  --destructive: #a82a20;
+  /* The workspace has its own shapes and edges, and this page keeps the ones it was drawn with. */
+  --badge-radius: 0.375rem;
+  --gutter: initial;
+  --row: initial;
 
   /* Each step is about half as large again as the one below it, so a heading leads its text and never drowns it. */
   /* Large type is set per script. Arabic is wider and taller, and spacing would break its joins. */
@@ -107,6 +114,9 @@
   --proposed: #221a4d;
   --urgent: #ffb27e;
   --urgent-surface: #3a2118;
+  --safe: #86d3a6;
+  --safe-surface: #17291f;
+  --destructive: #ff9287;
 
   color: var(--foreground);
 }

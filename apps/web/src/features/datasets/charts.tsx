@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DatasetFigure } from "@myside/contracts";
 import { FigureText, GroupText, useMeasureName } from "./figure";
@@ -22,11 +22,11 @@ export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
       {figure.value !== null && (
         <span
           aria-hidden
-          className={`h-3 min-w-0.5 shrink-0 rounded-e-sm ${isPrevious ? "bg-input" : "bg-unit-1"}`}
+          className={`h-3.5 min-w-0.5 shrink-0 rounded-e-sm ${isPrevious ? "bg-input" : "bg-unit-1"}`}
           style={{ width: `${longest === 0 ? 0 : (lengthOf(figure) / longest) * 62}%` }}
         />
       )}
-      <span className="min-w-0 text-sm">
+      <span className={`min-w-0 text-sm ${isPrevious ? "text-muted-foreground" : "font-medium"}`}>
         <FigureText figure={figure} />
       </span>
     </span>
@@ -49,9 +49,12 @@ export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
           </span>
         )}
       </div>
-      <ul className="flex flex-col gap-3">
+      <ul className="-mx-2.5 flex flex-col">
         {bars.map(({ label, current, previous }, index) => (
-          <li key={index} className="grid items-center gap-x-4 gap-y-1 @md:grid-cols-[9rem_1fr]">
+          <li
+            key={index}
+            className="grid items-center gap-x-4 gap-y-1 rounded-md px-2.5 py-1.5 transition-colors hover:bg-subtle @md:grid-cols-[9rem_1fr]"
+          >
             <span className="text-sm wrap-anywhere text-muted-foreground">
               <GroupText value={label} />
             </span>
@@ -72,6 +75,7 @@ const HEIGHT = 100;
 export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>) {
   const { t, locale } = useI18n();
   const measureName = useMeasureName();
+  const id = useId();
   const [pointed, setPointed] = useState<number | null>(null);
   const first = points[0]?.at ?? 0;
   const span = (points.at(-1)?.at ?? 0) - first || 1;
@@ -91,6 +95,17 @@ export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>
       return `${isNext ? "L" : "M"}${across} ${HEIGHT - y}`;
     })
     .join("");
+  const area = path
+    .split("M")
+    .filter(Boolean)
+    .map((part) => {
+      const places = part.split("L");
+      const [start = ""] = places;
+      const [from = ""] = start.split(" ");
+      const [to = ""] = (places.at(-1) ?? "").split(" ");
+      return places.length < 2 ? "" : `M${from} ${HEIGHT}L${part}L${to} ${HEIGHT}Z`;
+    })
+    .join("");
   const shown = placed[pointed ?? placed.length - 1];
 
   return (
@@ -107,7 +122,9 @@ export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>
             <span className="text-muted-foreground">
               <GroupText value={shown.key} />
             </span>
-            <FigureText figure={shown.figure} />
+            <span className="font-semibold">
+              <FigureText figure={shown.figure} />
+            </span>
           </span>
         )}
       </div>
@@ -118,6 +135,14 @@ export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>
           preserveAspectRatio="none"
           className="absolute inset-0 size-full overflow-visible"
         >
+          <defs>
+            <linearGradient id={`${id}-light`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--unit-1)" stopOpacity="0.26" />
+              <stop offset="1" stopColor="var(--unit-1)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {/* The light under the line. It goes down where a part of the line begins and ends. */}
+          <path d={area} fill={`url(#${id}-light)`} />
           <path
             d={path}
             fill="none"
@@ -135,6 +160,7 @@ export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>
             style={{ insetInlineStart: `${x}%` }}
             onPointerEnter={() => setPointed(index)}
           >
+            {pointed === index && <span className="absolute inset-y-0 start-1/2 w-px bg-input" />}
             {figure.value !== null && (
               <span
                 className={`absolute start-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-unit-1 ring-2 rtl:translate-x-1/2 ${pointed === index ? "ring-ring" : "ring-card"}`}

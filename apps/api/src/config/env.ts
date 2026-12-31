@@ -82,11 +82,33 @@ const SpeechSchema = z
         .optional(),
     ),
     DEEPGRAM_API_KEY: z.preprocess(emptyAsUnset, z.string().min(20).optional()),
+    /** Who may get words about made-up records to read them aloud. Nobody, unless they are named: it can cost money. */
+    SPEECH_OUTPUT: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .default("")
+        .transform((list) => [
+          ...new Set(
+            list
+              .split(",")
+              .map((name) => name.trim().toLowerCase())
+              .filter(Boolean),
+          ),
+        ])
+        .pipe(z.array(z.enum(["deepgram", "gemini"]))),
+    ),
   })
   .refine((speech) => !(speech.DEEPGRAM_CONNECTOR_URL && speech.DEEPGRAM_API_KEY), {
     message: "Use a connector or a key, not both",
     path: ["DEEPGRAM_API_KEY"],
-  });
+  })
+  .refine(
+    (speech) =>
+      !speech.SPEECH_OUTPUT.includes("deepgram") ||
+      Boolean(speech.DEEPGRAM_CONNECTOR_URL ?? speech.DEEPGRAM_API_KEY),
+    { message: "Deepgram is not configured", path: ["SPEECH_OUTPUT"] },
+  );
 
 /**
  * Box, only through a Sprites connector: the server never holds a credential for it. Each address is everything in front of
@@ -177,10 +199,14 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const env = parse(EnvSchema, source);
   // A stand-in for tests, which only a server for this machine alone may ask.
   const allowsStandIn = isLoopback(env.HOST) && source.NODE_ENV !== "production";
+  const speech = parse(SpeechSchema, source);
+  if (speech.SPEECH_OUTPUT.includes("gemini") && !env.GEMINI_API_KEY) {
+    throw new Error("Invalid environment variables: SPEECH_OUTPUT");
+  }
   return {
     ...env,
     ...parse(geminiSchema(allowsStandIn), source),
-    ...parse(SpeechSchema, source),
+    ...speech,
     NODE_ENV: source.NODE_ENV,
     signIn: wantsSignIn ? parse(SignInSchema, source) : null,
     box: wantsBox ? parse(FilesSchema, source) : null,

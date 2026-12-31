@@ -3,6 +3,7 @@ import {
   OpenedViewSchema,
   SavedViewSummarySchema,
   type ChangeViewRequest,
+  type DatasetQueryResponse,
   type KeepViewRequest,
   type OpenedView,
   type PreferredDisplay,
@@ -12,7 +13,8 @@ import { performOnce } from "../../infrastructure/actions.js";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { DatasetAnalysis, DatasetPerson } from "./analysis.js";
-import { findConversation } from "./conversations.js";
+import { findConversation, newConversation, saveAnswer } from "./conversations.js";
+import type { ViewRequest } from "./query.service.js";
 import { listDatasets, openDataset } from "./store.js";
 
 /*
@@ -104,6 +106,12 @@ export function keepAnswer(
   return canOpen ? kept : { ...kept, datasetTitle: null };
 }
 
+/** What the analysis reads. The title and the display can have been changed since; neither takes part in the calculation. */
+const storedOf = ({ view }: ViewRow, { title, display }: SavedViewSummary) => ({
+  ...(JSON.parse(view) as object),
+  presentation: { title, display },
+});
+
 export function openKept(
   db: Database,
   analysis: DatasetAnalysis,
@@ -113,10 +121,25 @@ export function openKept(
   const { row, summary: view } = findView(db, person, id);
   if (view.datasetTitle === null) return { status: "not_available", view };
   const { access } = openDataset(db, person, view.datasetId);
-  // The title and the display can have been changed since. Neither takes part in the calculation.
-  const presentation = { title: view.title, display: view.display };
-  const stored = { ...(JSON.parse(row.view) as object), presentation };
-  return OpenedViewSchema.parse({ ...analysis.open(access, stored), view });
+  return OpenedViewSchema.parse({ ...analysis.open(access, storedOf(row, view)), view });
+}
+
+/**
+ * Goes on from a kept view. Its answer of now begins a new conversation, whose next question can build on the plan. Nothing is sent
+ * to a model for this, and the title is no part of the conversation.
+ */
+export function continueView(
+  db: Database,
+  analysis: DatasetAnalysis,
+  person: DatasetPerson,
+  { datasetId, viewId }: ViewRequest,
+): DatasetQueryResponse {
+  const { row, summary: view } = findView(db, person, viewId);
+  if (view.datasetTitle === null || view.datasetId !== datasetId) throw notFound();
+  const { access, policyVersion } = openDataset(db, person, datasetId);
+  const answered = analysis.resume(access, storedOf(row, view));
+  if (!answered) throw new HttpError("STALE_VERSION", "This view gives no answer now");
+  return saveAnswer(db, person, newConversation(datasetId), answered, policyVersion);
 }
 
 export function changeView(

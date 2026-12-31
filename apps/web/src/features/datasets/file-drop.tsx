@@ -1,7 +1,8 @@
-import { CircleAlert, FileUp } from "lucide-react";
+import { CircleAlert, FileUp, FolderOpen } from "lucide-react";
 import { useId, useRef, useState, type DragEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, Point } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { WorkingLight } from "@/components/working-light";
 import { useI18n } from "@/i18n/i18n";
 import { IMPORT_LIMITS, type ImportRefusal } from "@myside/contracts";
 
@@ -53,12 +54,15 @@ export function FileDrop({ isReading, problem, onFile, onProblem }: FileDropProp
         }}
         onDragLeave={() => setIsOver(false)}
         onDrop={drop}
-        className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-input px-5 py-12 text-center data-over:border-primary data-over:bg-proposed"
+        className="flex flex-col items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-input bg-subtle px-5 py-12 text-center transition-colors data-over:border-solid data-over:border-primary data-over:bg-proposed sm:py-16"
       >
-        <FileUp aria-hidden className="size-8 text-muted-foreground" />
-        <p className="text-lg font-semibold" role="status">
+        <span className="grid size-14 place-items-center rounded-full bg-card text-primary shadow-raised">
+          <FileUp aria-hidden className="size-6" />
+        </span>
+        <p className="heading-lead" role="status">
           {isReading ? words.reading : words.drop}
         </p>
+        {isReading && <WorkingLight className="w-40" />}
         {/* The button opens it, so that it looks and works like every other one. */}
         <input
           ref={input}
@@ -76,6 +80,7 @@ export function FileDrop({ isReading, problem, onFile, onProblem }: FileDropProp
         />
         <Button disabled={isReading} onClick={() => input.current?.click()}>
           {words.pick}
+          <Point icon={FolderOpen} />
         </Button>
         <p className="text-sm text-muted-foreground">
           {words.limits(

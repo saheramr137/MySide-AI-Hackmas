@@ -24,7 +24,7 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
     .toSorted((a, b) => a.pickupTime.localeCompare(b.pickupTime));
   const times = [...new Set(open.map((order) => order.pickupTime))].toSorted().slice(0, MAX_STOPS);
   const [next] = times;
-  if (next === undefined) return <p className="text-xl font-semibold">{t.orders.allBaked}</p>;
+  if (next === undefined) return <p className="heading-lead">{t.orders.allBaked}</p>;
 
   const left = (order: Order) => order.quantity - order.completed;
   const cookies = (count: number) => t.units.cookies(count, formatNumber);
@@ -60,7 +60,7 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-xl font-semibold text-balance">
+      <p className="heading-lead text-balance">
         {t.orders.brief(cookies(toBake), minutesUntil(next, clock), formatNumber)}
       </p>
       {/* Three shared rows: cookies, the line, names. So the line stays straight however long a name is. */}
@@ -70,9 +70,9 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
         style={columns}
       >
         <li className="row-span-3 grid grid-rows-subgrid">
-          <Line dot="bg-primary" start className="row-start-2" />
+          <Line dot="bg-you" start className="row-start-2" />
           <div className="row-start-3">
-            <p className="mt-2 font-semibold text-primary">{t.orders.now}</p>
+            <p className="mt-2 font-semibold">{t.orders.now}</p>
             <p className="text-muted-foreground tabular-nums">{formatClockTime(clock)}</p>
           </div>
         </li>
@@ -160,7 +160,7 @@ interface LineProps {
 function Line({ dot, start = false, className }: LineProps) {
   return (
     <span aria-hidden className={cn("flex items-center", start && "flex-row-reverse", className)}>
-      <span className="h-0.5 flex-1 bg-border" />
+      <span className="h-px flex-1 bg-input/60" />
       <span className={`size-2.5 rounded-full ${dot}`} />
     </span>
   );

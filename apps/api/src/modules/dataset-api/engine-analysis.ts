@@ -1,15 +1,22 @@
 import type { AgentModel } from "../agent/workflow.js";
 import { DatasetError } from "../datasets/dataset.js";
-import { discoverWithProfile, type Insight } from "../datasets/discovery.js";
+import { discoverWithProfile, needsUse, NUMBER_USES, type Insight } from "../datasets/discovery.js";
 import { displaysFor } from "../datasets/display.js";
-import { profileFor } from "../datasets/engine.js";
+import { examine, profileFor } from "../datasets/engine.js";
 import { operationOf } from "../datasets/explain.js";
-import type { Plan } from "../datasets/plan.js";
+import { checkPlan, type Plan } from "../datasets/plan.js";
 import type { DatasetProfile, FieldProfile } from "../datasets/profile.js";
 import { runQueryAgent, type QueryAnswer } from "../datasets/query-agent.js";
 import type { Result } from "../datasets/result.js";
 import { keepView, openView } from "../datasets/saved-view.js";
-import type { Analysed, Answered, DatasetAnalysis, Description } from "./analysis.js";
+import type {
+  Analysed,
+  Answered,
+  DatasetAccess,
+  DatasetAnalysis,
+  Description,
+  Discovered,
+} from "./analysis.js";
 
 /** Null for a dataset that this person cannot use, or that cannot be read at all. */
 function orNull(error: unknown): null {
@@ -69,6 +76,27 @@ const openReadings = ({ ambiguities }: Pick<FieldProfile, "ambiguities">) =>
     kind === "time_of_day" ? [] : [{ kind, options: [...options] }],
   );
 
+/** What to ask the person about the columns. First what keeps one from being used, then what would only make the overview better. */
+function toConfirm(access: DatasetAccess, { fields }: DatasetProfile): Discovered["toConfirm"] {
+  const waiting = fields.map((field) => ({
+    ...{ field: field.name, type: field.type },
+    open: openReadings(field),
+    isPlain: needsUse(access, field),
+  }));
+  const numberUse = { kind: "number_use" as const, options: [...NUMBER_USES] };
+  return [
+    ...waiting
+      .filter(({ open }) => open.length > 0)
+      .map(({ field, type, open, isPlain }) => {
+        const isAsked = open.some(({ kind }) => kind === "quantity_or_identifier");
+        return { field, type, open: isPlain && !isAsked ? [...open, numberUse] : open };
+      }),
+    ...waiting
+      .filter(({ open, isPlain }) => open.length === 0 && isPlain)
+      .map(({ field, type }) => ({ field, type, open: [numberUse] })),
+  ];
+}
+
 const toDescription = ({ rowCount, fields }: DatasetProfile): Description => ({
   recordCount: rowCount,
   fields: fields.map(({ name, type, ambiguities, totalsOnly }) => ({
@@ -101,10 +129,7 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
           questions: discovery.questions.map(fromInsight),
           overview: discovery.overview?.map(fromInsight) ?? null,
           // From the profile and not from `discovery`, which says nothing about a table with two records.
-          toConfirm: profile.fields.flatMap((field) => {
-            const open = openReadings(field);
-            return open.length > 0 ? [{ field: field.name, type: field.type, open }] : [];
-          }),
+          toConfirm: toConfirm(access, profile),
         };
       } catch (error) {
         return orNull(error);
@@ -115,6 +140,15 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
         return keepView(access, { plan, presentation });
       } catch (error) {
         // This person cannot get this answer, or not any more.
+        if (error instanceof DatasetError) return null;
+        throw error;
+      }
+    },
+    repeat: (access, plan) => {
+      try {
+        const { profile, run } = examine(access);
+        return toAnswered(checkPlan(plan, profile), run(plan)).answer;
+      } catch (error) {
         if (error instanceof DatasetError) return null;
         throw error;
       }
@@ -140,6 +174,10 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
         default:
           return opened;
       }
+    },
+    resume: (access, stored) => {
+      const opened = openView(access, stored);
+      return opened.status === "ready" ? toAnswered(opened.plan, opened.result) : null;
     },
     ...(model && {
       ask: async (request, { previousPlan, ...context }, cancelled) => {

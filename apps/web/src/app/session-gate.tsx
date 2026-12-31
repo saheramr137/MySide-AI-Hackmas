@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react";
+import { CloudOff } from "lucide-react";
 import type { ReactNode } from "react";
-import { Mark } from "@/components/mark";
+import { StatePanel } from "@/components/state-panel";
 import { Button } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
+import { WorkingLight } from "@/components/working-light";
 import { SessionProvider } from "@/features/session/session";
 import { PersonalLanguage } from "@/features/settings/use-preferences";
 import { useI18n } from "@/i18n/i18n";
@@ -29,13 +29,21 @@ export function SessionGate({ children }: { children: ReactNode }) {
   return (
     <EntryFrame>
       {me.isPending ? (
-        <Mark working className="size-10" />
+        // Usually this takes a moment only, which needs no sign at all.
+        <WorkingLight className="w-28 animate-fade fill-mode-backwards delay-500" />
       ) : (
-        <div role="alert" className="flex max-w-md flex-col items-start gap-4">
-          <Notice tone="error" icon={CircleAlert} title={t.failure.help} />
-          <Button disabled={me.isFetching} onClick={() => void me.refetch()}>
-            {me.isFetching ? t.failure.retrying : t.failure.retry}
-          </Button>
+        <div role="alert" className="w-full max-w-lg">
+          <StatePanel
+            icon={CloudOff}
+            title={t.failure.title}
+            actions={
+              <Button disabled={me.isFetching} onClick={() => void me.refetch()}>
+                {me.isFetching ? t.failure.retrying : t.failure.retry}
+              </Button>
+            }
+          >
+            <p>{t.failure.help}</p>
+          </StatePanel>
         </div>
       )}
     </EntryFrame>

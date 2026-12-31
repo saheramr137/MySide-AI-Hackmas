@@ -85,6 +85,10 @@
 .how-window .text-lg {
   font-size: 1.1875rem;
 }
+/* The signs for the kinds of columns are the workspace's. */
+.how-window thead svg {
+  display: none;
+}
 .how-window ul {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

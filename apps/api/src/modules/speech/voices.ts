@@ -1,16 +1,19 @@
+import type { SpokenLocale } from "@myside/contracts";
 import { z } from "zod";
 
 /*
- * The voices of the app, what is known about each, and how one is chosen. Nothing is stored here: until the schema is shared,
- * `VoicePreferencesSchema` is a proposal for the API and Web areas.
+ * The voices of the app, what is known about each, and how one is chosen. Nothing is stored here: a person's preferences stay on
+ * their device, and the page sends the voice with each request.
  */
 
 /** Chosen by the caller, never guessed from a text: a request in Arabic with Latin letters is answered in "ar-EG". */
-export type SpokenLocale = "en" | "ar-EG";
+export type { SpokenLocale };
 export type SpeechProviderId = "deepgram" | "gemini";
 export type Delivery = "buffered" | "streamed";
 
 interface VoiceEntry {
+  /** For people. */
+  name: string;
   locale: SpokenLocale;
   provider: SpeechProviderId;
   /** The provider's own name for it. Ours stays the same if that changes. */
@@ -25,6 +28,7 @@ const FLASH = "gemini-3.8-flash-tts";
 /** Our IDs may be stored with a person's preferences, so they never change and are never given to another voice. */
 export const VOICES = {
   "ar-eg-advisor-5": {
+    name: "Advisor",
     locale: "ar-EG",
     provider: "gemini",
     providerVoice: "ar-eg-advisor-5",
@@ -34,6 +38,7 @@ export const VOICES = {
     ],
   },
   "ar-eg-techagent-3": {
+    name: "Tech agent",
     locale: "ar-EG",
     provider: "gemini",
     providerVoice: "ar-eg-techagent-3",
@@ -43,12 +48,14 @@ export const VOICES = {
     ],
   },
   "aura-2-athena-en": {
+    name: "Athena",
     locale: "en",
     provider: "deepgram",
     providerVoice: "aura-2-athena-en",
     models: [{ model: "aura-2-athena-en", tested: ["buffered"] }],
   },
   "aura-2-neptune-en": {
+    name: "Neptune",
     locale: "en",
     provider: "deepgram",
     providerVoice: "aura-2-neptune-en",

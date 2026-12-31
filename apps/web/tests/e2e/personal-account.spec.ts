@@ -107,7 +107,7 @@ test("is not offered what a team shares, and an address leads to one's own data"
     await expect(page).toHaveURL(/\/data$/);
   }
   await page.goto("/settings");
-  await expect(page.getByText("Personal account", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Personal account", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What MySide remembers" })).toBeVisible();
   await expect(page.getByRole("spinbutton")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Reset/ })).toHaveCount(0);
@@ -154,7 +154,9 @@ for (const [locale, colorScheme] of [
       await expectWellMade(page);
       await page.goto("/settings");
       await expect(
-        page.getByText(isArabic ? "حساب شخصي" : "Personal account", { exact: true }),
+        page
+          .getByRole("main")
+          .getByText(isArabic ? "حساب شخصي" : "Personal account", { exact: true }),
       ).toBeVisible();
       await expectWellMade(page);
     });

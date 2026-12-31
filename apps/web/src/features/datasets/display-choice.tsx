@@ -1,6 +1,6 @@
 import type { DatasetDisplay } from "@myside/contracts";
 import { ChartColumn, ChartLine, SquareSigma, Table2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { segment, segments } from "@/components/ui/segments";
 import { useI18n } from "@/i18n/i18n";
 
 const ICONS = { table: Table2, kpi: SquareSigma, bar: ChartColumn, line: ChartLine };
@@ -18,23 +18,20 @@ export function DisplayChoice({ displays, value, onChoose }: DisplayChoiceProps)
   const words = t.data.displays;
   if (displays.length < 2) return null;
   return (
-    <div
-      role="group"
-      aria-label={words.label}
-      className="flex flex-wrap gap-0.5 rounded-lg border p-0.5"
-    >
+    <div role="group" aria-label={words.label} className={segments}>
       {displays.map((display) => {
         const Icon = ICONS[display];
         return (
-          <Button
+          <button
             key={display}
-            variant={display === value ? "default" : "ghost"}
+            type="button"
+            className={segment}
             aria-pressed={display === value}
             onClick={() => onChoose(display)}
           >
-            <Icon aria-hidden />
+            <Icon aria-hidden className="max-sm:hidden" />
             {words[display]}
-          </Button>
+          </button>
         );
       })}
     </div>

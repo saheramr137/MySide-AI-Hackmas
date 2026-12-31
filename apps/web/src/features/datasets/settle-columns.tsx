@@ -7,17 +7,24 @@ import { useActionId } from "@/hooks/use-action-id";
 import { useI18n } from "@/i18n/i18n";
 import { confirmReadings, datasetsQuery } from "./queries";
 import { amountReading, CurrencyChoice, DecimalChoice, Labelled, openKind } from "./reading-fields";
-import { select } from "./select";
+import { select } from "@/components/ui/field";
 
 type Open = DiscoveryResponse["toConfirm"][number];
 type Column = ConfirmReadingsRequest["columns"][number];
 
+/** What the numbers of a column can be. */
+const USES = ["quantity", "number", "text"] as const;
+type Use = (typeof USES)[number];
+
 interface Answers {
   order?: string;
-  quantity?: string;
+  quantity?: Use | undefined;
   currency?: string;
   decimal?: string;
 }
+
+const numbersOpen = (open: Open["open"]) =>
+  openKind(open, "quantity_or_identifier") ?? openKind(open, "number_use");
 
 /** Null until everything that is open about the column has been answered. */
 function columnOf({ field: name, type, open }: Open, answers: Answers): Column | null {
@@ -25,15 +32,16 @@ function columnOf({ field: name, type, open }: Open, answers: Answers): Column |
   if (openKind(open, "date_order")) {
     return order ? { name, reading: order as "day_first" | "month_first" } : null;
   }
-  if (openKind(open, "quantity_or_identifier")) {
-    if (quantity === "identifier") return { name, reading: "text" };
+  const use = numbersOpen(open);
+  if (use) {
+    if (quantity === "text") return { name, reading: "text" };
     if (!quantity) return null;
   }
   if (openKind(open, "currency_symbol") && !currency) return null;
   if (openKind(open, "decimal_mark") && !decimal) return null;
   return {
     name,
-    reading: amountReading(type),
+    reading: use && quantity ? quantity : amountReading(type),
     ...(currency && { currency }),
     ...(decimal && { decimal: decimal as "point" | "comma" }),
   };
@@ -70,7 +78,7 @@ export function SettleColumns({ dataset, toConfirm }: SettleColumnsProps) {
   return (
     <form
       aria-labelledby={`${id}-title`}
-      className="@container mt-6 flex flex-col gap-4 rounded-lg border p-5"
+      className="@container flex flex-col gap-4 rounded-xl border bg-subtle p-5"
       onSubmit={(event) => {
         event.preventDefault();
         const columns = toConfirm.flatMap((one) => columnOf(one, answers[one.field] ?? {}) ?? []);
@@ -81,7 +89,7 @@ export function SettleColumns({ dataset, toConfirm }: SettleColumnsProps) {
       <div className="flex gap-3">
         <CircleHelp aria-hidden className="mt-1 size-4.5 shrink-0 text-urgent" />
         <div>
-          <h2 id={`${id}-title`} className="font-semibold">
+          <h2 id={`${id}-title`} className="heading-section">
             {words.title}
           </h2>
           <p className="text-sm text-muted-foreground">{words.help}</p>
@@ -92,9 +100,9 @@ export function SettleColumns({ dataset, toConfirm }: SettleColumnsProps) {
           const key = `${id}-${index}`;
           const own = answers[field] ?? {};
           const order = openKind(open, "date_order");
-          const quantity = openKind(open, "quantity_or_identifier");
+          const quantity = numbersOpen(open);
           const currency = openKind(open, "currency_symbol");
-          const isAmount = own.quantity !== "identifier";
+          const isAmount = own.quantity !== "text";
           return (
             <li key={field} className="border-t pt-4">
               <fieldset className="grid gap-3 @lg:grid-cols-2">
@@ -118,11 +126,10 @@ export function SettleColumns({ dataset, toConfirm }: SettleColumnsProps) {
                     id={`${key}-quantity`}
                     label={words.quantity}
                     value={own.quantity ?? ""}
-                    options={[
-                      ["quantity", t.data.importing.readings.number],
-                      ["identifier", t.data.importing.readings.text],
-                    ]}
-                    onChange={(value) => answer(field, { quantity: value })}
+                    options={USES.map((use) => [use, t.data.settleNumbers[use]])}
+                    onChange={(value) =>
+                      answer(field, { quantity: USES.find((use) => use === value) })
+                    }
                   />
                 )}
                 {currency && (

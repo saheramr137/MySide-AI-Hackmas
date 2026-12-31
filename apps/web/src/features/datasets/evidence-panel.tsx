@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { Calculator, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DatasetCell, DatasetAnswer, DatasetFilter } from "@myside/contracts";
@@ -13,16 +13,19 @@ export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
   const { rows, filters, calculations } = evidence;
   const undecided = filters.reduce((sum, filter) => sum + filter.undecided, 0);
   return (
-    <details open className="group rounded-lg border">
-      <summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-5 py-3 font-semibold [&::-webkit-details-marker]:hidden">
-        {words.title}
+    <details open className="group @container rounded-xl bg-subtle">
+      <summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-3 font-semibold [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2.5">
+          <Calculator aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          {words.title}
+        </span>
         <ChevronDown
           aria-hidden
           className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
-      <div className="flex flex-col gap-4 border-t px-5 py-4 text-sm">
-        <div>
+      <div className="grid gap-x-10 gap-y-4 px-5 pt-1 pb-5 text-sm @xl:grid-cols-2">
+        <div className="@xl:col-span-2">
           <p>{words.used(formatNumber(rows.used), formatNumber(rows.considered))}</p>
           {rows.excluded.byFilters > 0 && (
             <p className="text-muted-foreground">
@@ -74,7 +77,7 @@ export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
           </Part>
         )}
         {answer.periods && <Periods periods={answer.periods} />}
-        <p className="text-muted-foreground">
+        <p className="text-pretty text-muted-foreground @xl:col-span-2">
           {words.source(formatNumber(evidence.dataset.version))}{" "}
           {words.limits.only_records_you_may_see}
         </p>
@@ -84,8 +87,8 @@ export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
 }
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-1">
-    <h3 className="font-semibold">{title}</h3>
+  <div className="flex min-w-0 flex-col gap-1">
+    <h3 className="font-medium text-muted-foreground">{title}</h3>
     {children}
   </div>
 );

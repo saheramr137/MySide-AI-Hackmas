@@ -67,6 +67,44 @@ test("choose data, ask, see how it was calculated, and go on from there", async 
   expect(providers.requests.join()).not.toContain("12400.5");
 });
 
+test("a kept view is where the next question begins, also after a reload", async ({
+  page,
+  providers,
+}) => {
+  await page.goto("/data/example-campaigns");
+  providers.will("plan_query", byChannel);
+  await ask(page, "How much did we spend in each channel?");
+  const result = page.getByRole("region", { name: "Answer", exact: true });
+  await expect(result.getByRole("row", { name: /Search/ })).toContainText("54,800.85");
+  await page.getByRole("group", { name: "Show as" }).getByRole("button", { name: "Table" }).click();
+  await page.getByRole("button", { name: "Keep this view" }).click();
+  await page.getByRole("textbox", { name: "Name of the view" }).fill("Spend by channel");
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await page.getByRole("link", { name: "Open it" }).click();
+  await expect(page).toHaveURL(/\/data\/views\//);
+
+  await page.getByRole("link", { name: "Ask a follow-up" }).click();
+  await expect(page).toHaveURL(/\/data\/example-campaigns$/);
+  await expect(page.getByRole("heading", { name: "Spend by channel" })).toBeVisible();
+  await page.reload();
+  await expect(result.getByRole("row", { name: /Search/ })).toContainText("54,800.85");
+  // Once, and in the way that the person has chosen for it.
+  await expect(page.getByRole("log").getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("img", { name: /Chart of/ })).toHaveCount(0);
+  const before = providers.requests.length;
+
+  providers.will("plan_query", {
+    ...byChannel,
+    where: [{ field: "Started", op: "between", from: "2026-11-01", to: "2026-11-30" }],
+  });
+  await ask(page, "Only November");
+  await expect(result.getByRole("row", { name: /Search/ })).toContainText("15,900");
+  expect(providers.requests).toHaveLength(before + 1);
+  expect(providers.requests.at(-1)).toContain("previousPlan");
+  // The name of the view is the person's own, and no model needs it.
+  expect(providers.requests.join()).not.toContain("Spend by channel");
+});
+
 test("a word that could be several values is settled by a choice", async ({ page, providers }) => {
   await page.goto("/data/example-invoices");
   const plan = {

@@ -16,6 +16,9 @@ import {
   type KeepViewRequest,
 } from "@myside/contracts";
 
+/** Once more, because a connection can fail. What is not there would not be there the second time either. */
+const retry = (failures: number, error: Error) => failures < 1 && !hasCode(error, "NOT_FOUND");
+
 export const datasetsQuery = queryOptions({
   queryKey: ["datasets"],
   // Every page asks for it. What changes it here also says so.
@@ -26,6 +29,7 @@ export const datasetsQuery = queryOptions({
 export const datasetQuery = (id: string) =>
   queryOptions({
     queryKey: ["datasets", id],
+    retry,
     queryFn: ({ signal }) =>
       apiRequest(`/api/datasets/${encodeURIComponent(id)}`, DatasetDetailSchema, { signal }),
   });
@@ -50,6 +54,7 @@ export const savedViewsQuery = queryOptions({
 export const savedViewQuery = (id: string) =>
   queryOptions({
     queryKey: ["saved-views", id],
+    retry,
     queryFn: ({ signal }) =>
       apiRequest(`/api/saved-views/${encodeURIComponent(id)}`, OpenedViewSchema, { signal }),
   });

@@ -1,6 +1,6 @@
 import { Bookmark, FileUp, MessageCircleQuestion, ShieldCheck, Table2 } from "lucide-react";
 import { Link } from "react-router";
-import { Mark } from "@/components/mark";
+import { BrandMark, Wordmark } from "@/components/brand";
 import { DataExamples } from "@/features/landing/data-examples";
 import { OpenWorkspace, useVisitorDemo } from "@/features/landing/open-workspace";
 import { useI18n } from "@/i18n/i18n";
@@ -24,8 +24,9 @@ export function WelcomePage() {
       <div className="dark bg-background text-foreground">
         <header className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-x-4 ps-5 pe-3 sm:px-8">
           <p className="flex items-center gap-2.5 text-lg font-semibold">
-            <Mark className="size-7" />
-            MySide
+            <BrandMark className="h-7.5" />
+            <Wordmark className="mt-1 h-4.75" />
+            <span className="sr-only">MySide AI</span>
           </p>
           <div className="flex items-center gap-1">
             {demo && (

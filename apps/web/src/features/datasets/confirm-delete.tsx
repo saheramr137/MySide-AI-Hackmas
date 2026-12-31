@@ -39,11 +39,16 @@ export function ConfirmDelete({ words, onDelete, onDeleted }: ConfirmDeleteProps
     <div
       role="group"
       aria-label={words.action}
-      className="flex flex-col gap-3 rounded-lg border p-4"
+      className="flex max-w-prose flex-col gap-3 rounded-xl border border-destructive/40 p-4"
     >
       <p>{words.ask}</p>
       <div className="flex flex-wrap gap-2">
-        <Button autoFocus disabled={deleting.isPending} onClick={() => deleting.mutate()}>
+        <Button
+          variant="danger"
+          autoFocus
+          disabled={deleting.isPending}
+          onClick={() => deleting.mutate()}
+        >
           {deleting.isPending ? words.deleting : words.confirm}
         </Button>
         <Button

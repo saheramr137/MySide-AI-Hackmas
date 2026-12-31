@@ -48,7 +48,7 @@ export function Remembered() {
   const { memories } = query.data;
   if (memories.length === 0) return <p className="text-muted-foreground">{t.memory.empty}</p>;
   return (
-    <ul aria-label={t.memory.title} className="divide-y rounded-md border bg-card">
+    <ul aria-label={t.memory.title} className="divide-y rounded-xl border bg-card">
       {memories.map((memory) => (
         <Memory key={memory.id} memory={memory} />
       ))}
@@ -61,8 +61,8 @@ function Memory({ memory }: { memory: MemoriesResponse["memories"][number] }) {
   const forget = useForgetMemory(memory);
   const text = t.memory.prefers(describePreference(memory.preference, t));
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3.5 py-3">
-      <div className="min-w-0">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 ps-4 pe-3">
+      <div className="min-w-0 flex-1 basis-48">
         <p>{text}</p>
         <p className="text-sm text-muted-foreground">
           <PlaceOf workspace={memory.workspace} when={memory.when} />
