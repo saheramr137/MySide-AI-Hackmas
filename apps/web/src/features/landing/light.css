@@ -1,0 +1,456 @@
+/* Chapter 6. A room that is lit by what the view shows. The words stand on its dark wall. */
+.light-room {
+  /* The window and the verdict under it fit on one screen. */
+  --u: clamp(0.9px, min(0.084vw, (100svh - 6rem) / 660), 1.75px);
+
+  position: relative;
+  display: flex;
+  min-height: calc(5.5rem + 730 * var(--u));
+  flex-direction: column;
+  background: #0a0621;
+  isolation: isolate;
+  overflow: clip;
+}
+.light-scene {
+  position: absolute;
+  z-index: -1;
+  width: calc(1600 * var(--u));
+  height: calc(900 * var(--u));
+  inset-block-start: 5.5rem;
+  inset-inline-start: calc(100vw - 1254 * var(--u));
+}
+.light-photo {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(transparent, #000 2.6%, #000 60%, transparent 88%);
+}
+.light-photo img {
+  width: 100%;
+  height: 100%;
+}
+[dir="rtl"] .light-photo {
+  transform: scaleX(-1);
+}
+.light-photo.grain::after {
+  opacity: 0.24;
+}
+/* The wall stays dark enough to read on. */
+.light-photo::before {
+  position: absolute;
+  z-index: 1;
+  background: linear-gradient(90deg, rgb(10 6 33 / 0.82) 24%, transparent 39%);
+  content: "";
+  inset: 0;
+}
+
+/* Its own layer, so that the dark lies between the photograph and the boxes. */
+.pane {
+  position: absolute;
+  isolation: isolate;
+  color: #1a0a3a;
+}
+/* The light goes out, and the glow around the pane with it. */
+.pane::before {
+  position: absolute;
+  z-index: -1;
+  background: linear-gradient(#0d0628, #170833);
+  box-shadow: 0 0 calc(9 * var(--u)) calc(7 * var(--u)) #0c0526;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+.pane[data-dark="true"]::before {
+  opacity: 1;
+}
+.pane > p {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+  font-size: max(0.875rem, calc(12 * var(--u)));
+  inset-block-start: calc(7 * var(--u));
+  inset-inline: calc(10 * var(--u));
+  line-height: 1.35;
+  transition: color 300ms;
+}
+.pane > p strong {
+  font-weight: 650;
+}
+.pane > p svg {
+  width: 1em;
+  height: 1em;
+  align-self: center;
+  margin-inline-end: -0.25rem;
+}
+.pane[data-dark="true"] > p {
+  color: var(--rose);
+}
+/* Whatever is in a box stands on its sill, against the light. */
+.pane-items {
+  --item:
+    linear-gradient(90deg, transparent 43%, rgb(150 110 255 / 0.3) 43% 57%, transparent 57%),
+    linear-gradient(100deg, #2b1263, #12072f 60%);
+
+  position: absolute;
+  display: grid;
+  gap: calc(5 * var(--u));
+  grid-template-columns: repeat(var(--columns), calc(55 * var(--u)));
+  inset-block-end: 0;
+  inset-inline-start: calc(8 * var(--u));
+}
+.pane:nth-child(1) .pane-items {
+  gap: calc(14 * var(--u));
+  inset-inline-start: calc(14 * var(--u));
+}
+.pane:nth-child(2) .pane-items {
+  inset-inline-start: calc(12 * var(--u));
+}
+.pane-items i {
+  display: grid;
+  height: calc(62 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: var(--item);
+  box-shadow: 0 0 calc(5 * var(--u)) rgb(20 6 60 / 0.5);
+  color: #efe5ff;
+  font-size: calc(17 * var(--u));
+  font-style: normal;
+  font-weight: 600;
+  place-items: center;
+  transition:
+    background-color 300ms,
+    opacity 600ms;
+}
+.pane[data-dark="true"] .pane-items i {
+  border: 1.5px dashed rgb(255 164 211 / 0.8);
+  background: none;
+  box-shadow: none;
+  color: var(--rose);
+}
+
+.light-verdict {
+  position: absolute;
+  display: flex;
+  width: calc(430 * var(--u));
+  align-items: flex-start;
+  gap: 0.75rem;
+  inset-block-start: calc(548 * var(--u));
+  inset-inline-start: calc(627 * var(--u));
+  line-height: 1.35;
+}
+.light-verdict > svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+  color: #86d3a6;
+  margin-block-start: 0.125rem;
+}
+.light-verdict[data-step="asked"] > svg {
+  color: #ffb27e;
+}
+.light-verdict > span {
+  display: grid;
+  gap: 0.5rem;
+}
+.light-verdict .text-sm {
+  font-size: 1rem;
+}
+.light-verdict strong {
+  font-size: 1.3125rem;
+  font-stretch: 90%;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.light-words {
+  width: 38vw;
+  flex: 1;
+  padding: clamp(6.5rem, 13svh, 8.5rem) 0 1rem;
+  margin-inline-start: var(--edge);
+}
+.light-words > p {
+  max-width: 29em;
+  color: #ddd5f3;
+  margin-block-start: 1.25rem;
+}
+.light-words fieldset {
+  min-height: 17rem;
+  margin-block-start: clamp(1.5rem, 3.4svh, 2.5rem);
+}
+.light-words label {
+  position: relative;
+  display: block;
+  border-block-start: 1px solid rgb(255 255 255 / 0.2);
+  color: rgb(255 255 255 / 0.66);
+  cursor: pointer;
+  padding-block: 0.75rem;
+  transition: color 200ms;
+}
+.light-words label:hover,
+.light-words label:has(:checked) {
+  color: #ffffff;
+}
+/* The same ring and point as wherever else there is a choice. */
+.light-words .t-statement {
+  display: flex;
+  align-items: center;
+  font-size: clamp(1.25rem, 1.05rem + 0.6vw, 1.625rem);
+  gap: 0.6875rem;
+}
+.light-words .t-statement::before {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  flex-shrink: 0;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  content: "";
+  transition: scale 420ms var(--settle);
+}
+.light-words label:has(:checked) .t-statement::before {
+  border-color: var(--you);
+  background: var(--you);
+  scale: 1.1;
+}
+.light-step {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 480ms var(--settle);
+}
+.light-step > span {
+  /* Short of the glow around the window. */
+  max-width: 32em;
+  min-height: 0;
+  overflow: clip;
+  padding-inline-start: 1.375rem;
+}
+.light-words label:not(:has(:checked)) .light-step {
+  visibility: hidden;
+}
+.light-words label:has(:checked) .light-step {
+  grid-template-rows: 1fr;
+}
+.light-step strong {
+  display: block;
+  font-weight: 600;
+  padding-block-start: 0.25rem;
+}
+
+.light-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 4rem;
+  padding: 1.5rem var(--edge) clamp(2.5rem, 4vw, 4.5rem);
+}
+/* On the wall, beside the verdict, which stands under the window. */
+.light-rule .t-statement {
+  max-width: min(36vw, 19em);
+}
+.light-rule p:last-child {
+  color: #cdc6e4;
+  font-size: 0.9375rem;
+}
+.light-rule p:last-child > :first-child {
+  margin-inline-end: 0.375rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* While the question is being read, the light behind the third box goes out. After that it is the reader's switch. */
+    .light-room {
+      view-timeline: --room;
+    }
+    .light-scene[data-untouched="true"] .pane[data-dark="true"]::before {
+      animation: go-out linear both;
+    }
+    .light-scene[data-untouched="true"] .pane[data-dark="true"] > p {
+      animation: name-out linear both;
+    }
+    .light-scene[data-untouched="true"] .pane[data-dark="true"] .pane-items i {
+      animation: item-out linear both;
+    }
+    .light-scene[data-untouched="true"] .pane[data-dark="true"]::before,
+    .light-scene[data-untouched="true"] .pane[data-dark="true"] > p,
+    .light-scene[data-untouched="true"] .pane[data-dark="true"] .pane-items i {
+      animation-range: cover 32% cover 41%;
+      animation-timeline: --room;
+    }
+    /* Here the window comes after the words, so it is the window that has to be in sight. */
+    @media (max-width: 63.99rem) {
+      .light-scene {
+        view-timeline: --room;
+      }
+      .light-scene[data-untouched="true"] .pane[data-dark="true"]::before,
+      .light-scene[data-untouched="true"] .pane[data-dark="true"] > p,
+      .light-scene[data-untouched="true"] .pane[data-dark="true"] .pane-items i {
+        animation-range: entry 40% entry 70%;
+      }
+    }
+  }
+}
+@keyframes go-out {
+  from {
+    opacity: 0;
+  }
+}
+/* Nothing is called out of sight while it can still be seen. */
+@keyframes name-out {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes item-out {
+  from {
+    border-color: transparent;
+    background: var(--item);
+    color: #efe5ff;
+  }
+}
+
+/* The Arabic question is one long line. In two it stays on its wall, as the English one does. */
+@media (min-width: 64rem) {
+  [dir="rtl"] .light-words h2 {
+    max-width: 30vw;
+    text-wrap: balance;
+  }
+}
+
+/* The switch comes first, then what it does to the window, so both are in sight together. */
+@media (max-width: 63.99rem) {
+  .light-room {
+    --u: min(calc((100vw - 2 * var(--edge)) / 428), 1.25px);
+
+    min-height: 0;
+    padding-block-start: calc(var(--chapter) + 0.5rem);
+  }
+  .light-words {
+    display: contents;
+  }
+  .light-words > * {
+    margin-inline: var(--edge);
+  }
+  .light-words fieldset {
+    position: relative;
+    display: grid;
+    min-height: 0;
+    gap: 0 0.25rem;
+    grid-template-columns: repeat(3, auto);
+    margin-block-start: 1.5rem;
+  }
+  .light-words label:nth-of-type(1) .t-statement {
+    grid-column: 1;
+  }
+  .light-words label:nth-of-type(2) .t-statement {
+    grid-column: 2;
+  }
+  .light-words label:nth-of-type(3) .t-statement {
+    grid-column: 3;
+  }
+  /* The ground of the three names, as under every other choice. */
+  .light-words fieldset::before {
+    z-index: -1;
+    border-radius: 1.25rem;
+    background: rgb(26 18 62 / 0.9);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    content: "";
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .light-words label,
+  .light-words label:has(:checked) {
+    display: contents;
+    color: #ffffff;
+  }
+  .light-words .t-statement {
+    min-height: 2.875rem;
+    justify-content: center;
+    border-radius: 1rem;
+    cursor: pointer;
+    font-size: 1.0625rem;
+    font-stretch: 92%;
+    gap: 0.5rem;
+    grid-row: 1;
+    letter-spacing: 0;
+    line-height: 1.15;
+    margin: 0.3125rem 0;
+    padding-inline: 0.5rem;
+    transition:
+      background-color 220ms,
+      color 220ms;
+  }
+  .light-words label:first-of-type .t-statement {
+    margin-inline-start: 0.3125rem;
+  }
+  .light-words label:last-of-type .t-statement {
+    margin-inline-end: 0.3125rem;
+  }
+  .light-words label:has(:checked) .t-statement {
+    background: #ffffff;
+    color: #0b0a19;
+  }
+  .landing .light-words label:has(:focus-visible) .t-statement {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* All three lie in one place, so the window below never moves. */
+  .light-step {
+    grid-area: 2 / 1 / 3 / -1;
+    grid-template-rows: 1fr;
+    margin-block-start: 0.75rem;
+    transition: opacity 260ms;
+  }
+  .light-step > span {
+    max-width: 38em;
+    padding-inline-start: 0;
+  }
+  .light-words label:not(:has(:checked)) .light-step {
+    opacity: 0;
+  }
+  .light-scene {
+    position: relative;
+    order: 2;
+    height: calc(680 * var(--u));
+    inset-block-start: 0;
+    inset-inline-start: calc(var(--edge) - 627 * var(--u));
+    margin-block-start: 1rem;
+  }
+  .light-photo {
+    height: calc(900 * var(--u));
+    inset-block-end: auto;
+  }
+  .light-photo::before {
+    content: none;
+  }
+  .light-rule {
+    order: 3;
+  }
+  .light-rule .t-statement {
+    max-width: 19em;
+  }
+}
+@media (min-width: 23.4rem) and (max-width: 63.99rem) {
+  .light-words .t-statement {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 40rem) {
+  /* The words say it, and there is no room for the sign beside them. */
+  .pane > p svg {
+    display: none;
+  }
+  .light-scene {
+    height: calc(530 * var(--u) + 7rem);
+  }
+  .light-verdict {
+    inset-block-start: calc(524 * var(--u));
+  }
+}
+@media (max-width: 23rem) {
+  .light-words .t-statement {
+    font-size: 0.9375rem;
+    font-stretch: 86%;
+    gap: 0.375rem;
+    padding-inline: 0.375rem;
+  }
+}

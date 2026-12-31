@@ -82,6 +82,18 @@ test("brings in a file, keeps a view of it, finds it again, and deletes everythi
   expect(refused).toEqual([]);
 });
 
+test("comes in from the first page, signs in, and is in the workspace", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Open workspace" }).first().click();
+  await expect(page).toHaveURL(/\/data$/);
+  await expect(
+    page.getByRole("complementary", { name: "Same data. Different worlds." }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Continue to sign in" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your workspace");
+  await expect(page).toHaveURL(/\/data$/);
+});
+
 test("is not offered what a team shares, and an address leads to one's own data", async ({
   page,
 }) => {

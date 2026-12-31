@@ -8,7 +8,7 @@ test("one click opens a workspace, where one visitor is the owner and the baker"
   context,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   await page.getByRole("button", { name: "Try the live demo" }).first().click();
   await expect(page).toHaveURL(/\/data$/);
   // Examples can be explored, and nobody uploads a file to a public demonstration.

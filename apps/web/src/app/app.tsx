@@ -29,19 +29,15 @@ const SettingsPage = lazy(async () => ({
 
 // Each page loads with its own code, so the public page does not wait for the workspace.
 // The page for errors is part of the first file, because it must also work when another one does not arrive.
+const landing = {
+  lazy: async () => ({ Component: (await import("./landing-page")).LandingPage }),
+  hydrateFallbackElement: <></>,
+  errorElement: <ErrorPage />,
+};
 const router = createBrowserRouter([
-  {
-    path: "/",
-    lazy: async () => ({ Component: (await import("./welcome-page")).WelcomePage }),
-    hydrateFallbackElement: <></>,
-    errorElement: <ErrorPage />,
-  },
-  {
-    path: "/bakery",
-    lazy: async () => ({ Component: (await import("./bakery-page")).BakeryPage }),
-    hydrateFallbackElement: <></>,
-    errorElement: <ErrorPage />,
-  },
+  { path: "/", ...landing },
+  // For now, because the page had this address for a while.
+  { path: "/bakery", ...landing },
   {
     lazy: async () => ({ Component: (await import("./workspace")).Workspace }),
     hydrateFallbackElement: <></>,

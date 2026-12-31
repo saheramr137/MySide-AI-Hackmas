@@ -77,8 +77,8 @@ to these tokens and delete variants nobody uses.
 - Settings are one centered panel of at most 42 rem on the same page surface, with a ruled row for each setting.
 - **Long names and enlarged text** are normal content. Let text wrap, let a group of buttons wrap before one shrinks below
   its words, and never fix the height of something that holds text.
-- **Before the workspace** (`EntryFrame`): one column of at most 28 rem. From 1024 px, sign-in puts the landing page's
-  sculpture beside it. The scene has no ambient motion there; it moves to the view of the account being considered.
+- **Before the workspace** (`EntryFrame`): one column of at most 28 rem. From 1024 px, sign-in puts the
+  sculpture of shared records beside it. The scene has no ambient motion there; it moves to the view of the account being considered.
 
 **Right to left:** logical classes only; `rtl:-scale-x-100` on icons that point; `<bdi>` around data;
 `dir="auto"` on free text. Numbers and times come from `useI18n`. Arabic counts use `units`, which handles
@@ -98,28 +98,62 @@ A change to shared records is also named for everyone who has them open (`NewlyB
 
 ## Public pages
 
-The first page (`/`, `app/welcome-page.tsx`) is about a person's own data. The story of the bakery (`/bakery`, `app/bakery-page.tsx`) is one example.
-Both use `features/landing`, and the same tokens and components, and are louder.
+The landing page (`/`, `app/landing-page.tsx`, `features/landing`) is a film, not a screen of the workspace. It has its own palette, type sizes and
+buttons: what all chapters share is in `landing.css`, and each chapter has a file of its own. It leads to `/data`. For now `/bakery` shows it too.
+`app/welcome-page.tsx`, about one person's own data, has no address and is kept for its examples (`DataExamples`).
 
-- **Only here:** `text-display` and `text-display-sm`, the `large` button, light, and depth. Light shows where to
-  look: the shared records and the view in use. It is never a background texture.
-- **The opening and the last screen are a stage:** they carry `.dark` in both themes. Everything between follows the theme.
-- **Sign-in** shares the stage, the sculpture and the threads, which are still there. Nothing else from this list.
-- **The sculpture** is CSS 3D with no library. It has one solid plate of shared records and glass views above it, and
-  its pieces travel; they are never copied. Captions keep clear of the floating pieces, which a unit test checks. Its controls are real text, and the scene is hidden from screen readers.
-- **The threads** (`living-threads.tsx`) are the living background: one thread of light per shared record, with the
-  record travelling along it. They run into the shared source, keep to the sculpture's side and turn back above the controls.
-  A phone has no free side, so there they are only a faint glow without travelling records.
-- **The central story** (`one-source.tsx`) ties each record in an interface to its place in the source. The words
-  scroll normally and the picture follows them; never take over scrolling.
-- **Motion** may be slow and ambient, with a visible pause. It is off with reduced motion, and scroll effects move
-  content without hiding it.
-- **Show the product, not a picture of it:** examples use the real renderer with the contract fixtures and carry an
-  "Example" badge.
-- **Cost:** animate transforms, opacity or a canvas; never a filter or shadow on something that moves. Ambient canvas
-  motion uses `useAmbientFrames`, which stops off screen and slows down on slow devices. Load it lazily.
+**The idea is light.** Everyone stands on the same ground, each with a shadow of their own. Violet light comes from one side and pink from the
+other, and what you see depends on where you stand.
+
+- **Orange means one thing: you.** Your shadow, your turn, your choice. On this page it never warns and never decorates.
+- **Photographs carry the chapters.** They show people and places in light, graded in the colours of the page. The grain lies over them (`.grain`),
+  so the files stay small. Use only pictures that are free for commercial use, name the photographer at the end of the page, and never present anyone
+  as a customer. No brands, signs or names may be readable in it. In Arabic the pictures of the roles are mirrored, except one with writing
+  (`hasWriting`). A picture has no text of its own (`alt=""`): what matters is said beside it. `Photo` offers two sizes and loads late; only the first
+  picture loads at once.
+- **The reader's figure stays free.** No words of the opening may lie on the person in orange. In a wide window the words end before them
+  (`--figure-x`), and in an upright one the picture begins below the words, however long they are. If that picture changes, change these measures in
+  `opening.css` and `opening-scene.ts`, and the test for them.
+- **Paper and night take turns.** Between them the light goes as it does behind a blind (`.blind`), and the pictures of the roles change the same way.
+  This is the only transition. No glowing shapes, no gradient text, no row of equal cards.
+- **Type:** the family of the workspace on its width axis, with `t-giant`, `t-title`, `t-statement` and `t-lead`. Sizes are set per script, each about
+  half as large again as the next, so a heading leads its text and never drowns it. One large statement for each chapter. Names and figures stand in
+  a `<bdi>`: in Arabic, a Latin name then keeps to the same edge of its column as the Arabic ones. A line break never parts a number from its unit
+  (`30\u00a0minutes`). Where a large statement would end with two words left over, balance its lines (`text-wrap: balance`).
+- **A chapter is as long as what it shows.** Between chapters there is one space, `--chapter`. Nothing is held still while the page scrolls past it, and
+  a chapter that a person can change keeps its height, so that nothing below it moves.
+- **What a reader doesn't need steps back. It is never crossed out.** The message in "New chat" is one message, grey up to the question.
+- **The wordmark is large once**, at the very end. In the header the official mark and lettering (`brand.tsx`) keep a restrained size.
+- **The header takes the light of the chapter under it.** Each chapter says which: `data-chapter` with `data-tone="night"`, `"paper"` or `"rose"`.
+  It has a ground of its own as soon as the first words of the opening come under it, and on a phone the way into the workspace joins it when the one
+  in the opening goes under it. The menu has the five chapters, the workspace, the language and the light. It is a `<dialog>` beside the header, because
+  its own closing must not wait for the header.
+- **A choice between a few is a set of `.choices`:** a ring at what can be taken, the orange point at what has been taken. All of them are in sight at
+  once, whole and at least 44 px high. No row that has to be pushed sideways, and no list whose end is cut off.
+- **Show the product, not a picture of it:** examples use the real renderer, the wording of the product and results of its own rules, and carry an
+  "Example" badge. They are a size larger than in the workspace and have only as many records as a phone can show at that size. Where two views don't fit
+  beside each other, they take turns. The answers in `role-data.ts` are compared with those of the real engine by `role-data.test.ts`.
+- **Motion** follows the scrolling or answers a person. What starts by itself ends by itself within five seconds: the light that passes over the line
+  of people, and the request that is said once and then waits for a decision. Never take over scrolling, and never hide anything until an animation
+  has run. With reduced motion, or in a browser without `animation-timeline`, everything is simply there.
+- **When the example changes,** what was there leaves before the next thing arrives, and what is alike in both stays where it is (`data-stays`). The header
+  stays above it. While it moves, the browser holds a picture in front of the page, so a press ends the movement and is passed on: nobody has to wait.
+- **The ring of the focus** is `--ring`: violet on paper, white on a photograph.
+- **Profiles** in the footer are the official ones (`PROFILES` in `closing.tsx`). Never link to one that doesn't exist.
+- **Cost:** animate transforms, opacity, masks or a `clip-path`; never a filter or a shadow on something that moves.
+- **Loading:** the opening comes first. The chapters and the footer are a file of their own (`landing-chapters.tsx`), which is asked for when the
+  first picture is there, so keep what only they need out of the opening. Links slide only once the page is whole: until then they lead there at
+  once. Whoever comes back from the workspace stands where they left (`landing-page.tsx`). `vite-preload.ts` writes the page's first files into the
+  start script of `index.html`, in the language that will be shown. On a phone the picture waits for the main script, because a slow connection
+  cannot carry both and the words matter more. It is an AVIF there, a quarter lighter than a WebP that looks the same. Its blurred colours,
+  `queue-tiny.webp`, are part of the stylesheet and stand in for it. The lights load after it. When that picture changes, make both of its small
+  versions again and change `first-picture.ts`, which the page and the script share.
 - **Targets**, on the production build: Lighthouse performance 95 and accessibility 100, LCP 2.5 s, CLS 0.1, INP 200 ms.
 - Nothing is claimed that does not exist: no customers, figures, integrations or purchases.
+
+**Sign-in** has the stage of the earlier page, which carries `.dark` in both themes: `text-display-sm`, the `large` button, the sculpture of shared
+records in CSS 3D (`worlds.tsx`), and the threads of light behind it (`living-threads.tsx`), which stand still there. Captions keep clear of the
+floating pieces, which a unit test checks. The scene is hidden from screen readers, and the words below it say what it shows.
 
 ## The agent
 
@@ -170,7 +204,7 @@ purpose: to the proposal when a preview starts, to the page title when it ends. 
 
 ## Do not
 
-- Add gradients, glows, glass (outside [public pages](#public-pages) and the two `lit-*` utilities), stock illustrations or emoji as decoration.
+- Add gradients, glows, glass or photographs (outside [public pages](#public-pages) and the two `lit-*` utilities), stock illustrations or emoji as decoration.
 - Show a number, badge, chart or avatar that no data supports.
 - Put every group of content in a card, or a card inside a card.
 - Use all-caps labels, dot-separated meta text, or arrows on buttons that do not move anywhere.

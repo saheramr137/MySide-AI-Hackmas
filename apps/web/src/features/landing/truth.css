@@ -1,0 +1,619 @@
+/* Chapter 5. One record stands in the middle and gives off light. Each person sees the part that falls on their side. */
+.truth {
+  --lead-side: #8a66ff;
+
+  position: relative;
+  background: #0a0621;
+  isolation: isolate;
+  overflow: clip;
+  padding-block: var(--chapter) clamp(2.5rem, 4vw, 4.5rem);
+}
+.truth-photo {
+  position: absolute;
+  z-index: -1;
+  height: min(66rem, 100%);
+  inset-block-start: 0;
+  inset-inline: 0;
+  mask-image: linear-gradient(#000 62%, transparent 92%);
+  overflow: clip;
+}
+.truth-photo::before {
+  position: absolute;
+  z-index: 1;
+  background:
+    linear-gradient(to bottom, rgb(10 6 24 / 0.55), transparent 22%),
+    linear-gradient(90deg, rgb(18 6 48 / 0.5), rgb(18 6 48 / 0.08));
+  content: "";
+  inset: 0;
+}
+.truth-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+[dir="rtl"] .truth-photo {
+  transform: scaleX(-1);
+}
+.truth-head {
+  display: grid;
+  gap: 1.25rem;
+  padding-inline: var(--edge);
+}
+.truth-head > p {
+  max-width: 32em;
+  text-shadow: 0 0 1.5rem rgb(18 6 48 / 0.8);
+  text-wrap: balance;
+}
+
+/* On a small screen the two views take turns in one place, and this says whose it is. */
+.truth-switch {
+  display: none;
+}
+.truth-stage {
+  position: relative;
+  display: grid;
+  align-items: start;
+  gap: 1.25rem;
+  margin-block-start: clamp(2rem, 3.6vw, 4rem);
+  padding-inline: var(--edge);
+}
+.beam {
+  display: none;
+}
+/* Both views are as high as the longer one. */
+.truth-stage fieldset {
+  display: grid;
+  min-width: 0;
+  align-self: stretch;
+}
+.truth-stage legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.625rem;
+  margin-block-end: 0.75rem;
+}
+.truth-stage legend strong {
+  font-size: 1.25rem;
+  font-stretch: 90%;
+  font-weight: 600;
+}
+.truth-stage legend span {
+  color: #ece7fa;
+}
+/* The colours of the two sides, as they are at the edges of the record. */
+.truth-stage legend::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--lead-side);
+  content: "";
+}
+.truth-interviewer legend::before {
+  background: var(--pink);
+}
+.truth-board {
+  display: grid;
+  border-radius: 1.5rem;
+  background: rgb(19 10 56 / 0.88);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 3rem 6rem -2rem rgb(4 2 20 / 0.8);
+  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 1.125rem 0.875rem 0.625rem;
+}
+.truth-board > div {
+  display: grid;
+  grid-template-rows: auto repeat(6, minmax(0, 1fr));
+}
+.truth-board h3 {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 560;
+  padding: 0 0.625rem 0.5rem;
+}
+.truth-board h3 span {
+  color: var(--muted-foreground);
+}
+.truth-board label {
+  display: grid;
+  align-content: center;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.08);
+  cursor: pointer;
+  line-height: 1.35;
+  margin-block-end: 0.375rem;
+  padding: 0.4375rem 0.75rem;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+.truth-board label:hover {
+  background: rgb(255 255 255 / 0.17);
+}
+.truth-board label bdi:first-of-type {
+  font-weight: 560;
+}
+.truth-board label bdi:last-of-type {
+  color: #c9c1e6;
+  font-size: 0.875rem;
+}
+.truth-board label:has(:checked) {
+  background: #ffffff;
+  box-shadow: 0 0 2.5rem rgb(190 165 255 / 0.75);
+  color: #0b0a19;
+}
+.truth-board label:has(:checked) bdi:last-of-type {
+  color: #4c4663;
+}
+.landing .truth-board label:has(:focus-visible) {
+  border-radius: 0.75rem;
+}
+
+.truth-record {
+  position: relative;
+  border-radius: 1.25rem;
+  background: linear-gradient(100deg, #e7deff, #ffffff 34%, #ffffff 60%, #ffdff0);
+  box-shadow: 0 0 6rem rgb(205 165 255 / 0.6);
+  color: #0b0a19;
+  padding: 1.25rem;
+}
+.truth-record > p {
+  color: #554f6d;
+  font-size: 0.9375rem;
+}
+.truth-record h3 {
+  font-size: 1.625rem;
+  font-stretch: 84%;
+  font-weight: 620;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  margin-block: 0.125rem 0.625rem;
+}
+.truth-record dl > div {
+  position: relative;
+  border-block-start: 1px solid rgb(60 30 140 / 0.16);
+  line-height: 1.35;
+  padding-block: 0.5rem;
+}
+.truth-record dt {
+  color: #554f6d;
+  font-size: 0.875rem;
+}
+.truth-value {
+  font-weight: 560;
+}
+/* Who sees it, in words and with a point for each of the two: full where they do, and empty where they don't. */
+.truth-sees {
+  display: flex;
+  align-items: center;
+  color: #554f6d;
+  font-size: 0.875rem;
+}
+.truth-sees::before,
+.truth-sees::after,
+.truth-record dl > div::before,
+.truth-record dl > div::after {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  border: 1.5px solid #8b85a3;
+  border-radius: 50%;
+  background: #ffffff;
+  content: "";
+}
+.truth-sees::before {
+  margin-inline-end: 0.1875rem;
+  order: -2;
+}
+.truth-sees::after {
+  margin-inline-end: 0.4375rem;
+  order: -1;
+}
+.truth-record [data-lead="true"]::before,
+[data-lead="true"] .truth-sees::before {
+  border-color: #633bee;
+  background: #633bee;
+}
+.truth-record [data-interviewer="true"]::after,
+[data-interviewer="true"] .truth-sees::after {
+  border-color: #d9408f;
+  background: #d9408f;
+}
+.truth-record dl + p {
+  border-block-start: 1px solid rgb(60 30 140 / 0.16);
+  padding-block-start: 0.625rem;
+}
+
+.truth-list {
+  border-radius: 1.5rem;
+  background: linear-gradient(#fbe9f6, #f6d3ea);
+  box-shadow: 0 3rem 6rem -2rem rgb(4 2 20 / 0.8);
+  color: #0b0a19;
+  font-size: 0.9375rem;
+  padding: 1rem 0.625rem 0.625rem;
+}
+.truth-list p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 0.75rem 0.375rem;
+}
+.truth-list p strong {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.truth-list p span {
+  color: #5d4a63;
+}
+.truth-list li {
+  position: relative;
+  border-radius: 0.625rem;
+}
+.truth-list label {
+  display: grid;
+  border-radius: inherit;
+  cursor: pointer;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  line-height: 1.375rem;
+  padding: 0.25rem 0.75rem;
+  transition: background-color 200ms;
+}
+.truth-list label:hover {
+  background: rgb(255 255 255 / 0.5);
+}
+.landing .truth-list label:has(:focus-visible) {
+  border-radius: 0.625rem;
+  outline-color: #5a31e0;
+}
+.truth-list li + li::before {
+  position: absolute;
+  height: 1px;
+  background: rgb(120 30 90 / 0.14);
+  content: "";
+  inset-block-start: 0;
+  inset-inline: 0.75rem;
+}
+.truth-list bdi:first-of-type {
+  font-weight: 560;
+}
+.truth-list label > :not(:first-of-type) {
+  color: #5d4a63;
+}
+.truth-list label > span {
+  text-align: end;
+}
+.truth-list .is-lit {
+  background: #ffffff;
+  box-shadow: 0 0 2rem rgb(243 107 183 / 0.75);
+  font-weight: 560;
+}
+.truth-list .is-lit::before,
+.truth-list .is-lit + li::before {
+  opacity: 0;
+}
+.truth-caption {
+  color: #d8d0ef;
+  font-size: 0.9375rem;
+  margin-block-start: 1.25rem;
+  padding-inline: var(--edge);
+}
+.truth-caption > :first-child {
+  margin-inline-end: 0.375rem;
+}
+
+.truth-notes {
+  display: grid;
+  gap: 2.5rem;
+  margin-block-start: clamp(2.75rem, 4.4vw, 4.5rem);
+  padding-inline: var(--edge);
+}
+.truth-notes h3 {
+  font-size: clamp(1.375rem, 1.1rem + 0.7vw, 1.875rem);
+}
+.truth-notes p {
+  max-width: 34em;
+  color: #cdc6e4;
+  margin-block-start: 0.5rem;
+}
+.truth-averages {
+  display: grid;
+  max-width: 32rem;
+  gap: 0.5rem;
+  margin-block-start: 1.25rem;
+}
+.truth-averages > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5rem minmax(0, 1fr);
+}
+.truth-averages dd {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  text-align: end;
+}
+/* What each of the two can ask about. Where a field is left out, the others close up. */
+.truth-fields {
+  display: grid;
+  gap: 0.875rem;
+  margin-block-start: 1.25rem;
+}
+.truth-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.truth-fields dt {
+  width: 100%;
+}
+.truth-fields dd {
+  border-radius: 0.375rem;
+  background: linear-gradient(100deg, #cbb8ff, #f1ebff);
+  color: #0b0a19;
+  font-size: 0.875rem;
+  font-weight: 560;
+  padding: 0.3125rem 0.75rem;
+}
+.truth-fields > :last-child dd {
+  background: linear-gradient(100deg, #ffe3f2, #ffb0d9);
+}
+.truth-averages .mark {
+  height: 1rem;
+  border-end-end-radius: 0.25rem;
+  border-start-end-radius: 0.25rem;
+}
+
+@media (min-width: 44rem) {
+  .truth-notes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .truth-head,
+  .truth-notes {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .truth-head {
+    align-items: end;
+  }
+}
+/* All three beside each other, with the light between them. */
+@media (min-width: 74rem) {
+  .truth-stage {
+    align-items: center;
+    column-gap: clamp(2.5rem, 5vw, 6.5rem);
+    grid-template-columns: minmax(0, 1.45fr) 14rem minmax(0, 1.16fr);
+  }
+  /* The points stand at the edges that the light leaves by, so the words are only said. */
+  .truth-record {
+    z-index: 2;
+    padding-inline: 1.75rem;
+  }
+  .truth-record dl > div::before,
+  .truth-record dl > div::after {
+    position: absolute;
+    inset-block-start: calc(50% - 0.3125rem);
+  }
+  .truth-record dl > div::before {
+    inset-inline: -2.0625rem auto;
+  }
+  .truth-record dl > div::after {
+    inset-inline: auto -2.0625rem;
+  }
+  .truth-sees {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .beam {
+    position: absolute;
+    z-index: 1;
+    display: block;
+    background: linear-gradient(90deg, rgb(146 104 255 / 0.05), rgb(196 172 255 / 0.62) 48%);
+    inset: 0;
+    mix-blend-mode: screen;
+    pointer-events: none;
+    transition: clip-path 620ms var(--settle);
+  }
+  .beam + .beam {
+    background: linear-gradient(-90deg, rgb(243 107 183 / 0.3), rgb(255 170 214 / 0.78) 48%);
+  }
+}
+/* Just enough room for all three: with smaller text, a name keeps to one line. */
+@media (min-width: 74rem) and (max-width: 84rem) {
+  .truth-list {
+    font-size: 0.875rem;
+  }
+}
+/* The record comes under the two views, with who sees what in words. */
+@media (max-width: 73.99rem) {
+  .truth-stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .truth-interviewer {
+    grid-area: 1 / 2;
+  }
+  .truth-record {
+    grid-column: 1 / -1;
+  }
+  .truth-record dl > div::before,
+  .truth-record dl > div::after {
+    content: none;
+  }
+  .truth-record dl {
+    display: grid;
+    border-block-start: 1px solid rgb(60 30 140 / 0.16);
+    column-gap: 1rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .truth-record dl > div {
+    border: 0;
+  }
+  .truth-value {
+    display: block;
+  }
+  .truth-sees {
+    align-items: start;
+    line-height: 1.3;
+    margin-block-start: 0.1875rem;
+  }
+  .truth-sees::before,
+  .truth-sees::after {
+    margin-block-start: 0.25rem;
+  }
+  .truth-board {
+    gap: 0.375rem;
+    padding: 0.875rem 0.5rem 0.5rem;
+  }
+  .truth-board h3 {
+    padding-inline: 0.5rem;
+  }
+  .truth-board label {
+    padding-inline: 0.5rem;
+  }
+  .truth-board label bdi:first-of-type {
+    font-size: 0.9375rem;
+    font-stretch: 92%;
+    white-space: nowrap;
+  }
+  .truth-list {
+    font-size: 0.875rem;
+    padding-block: 0.875rem 0.5rem;
+    padding-inline: 0.375rem;
+  }
+  .truth-list p {
+    padding-inline: 0.5rem;
+  }
+  .truth-list label {
+    gap: 0.375rem;
+    padding: 0.1875rem 0.5rem;
+  }
+  .truth-list li + li::before {
+    inset-inline: 0.5rem;
+  }
+}
+@media (max-width: 43.99rem) {
+  .truth-switch {
+    display: block;
+    margin-block: 1.75rem 0;
+    padding-inline: var(--edge);
+  }
+  .truth-switch .choices {
+    grid-template-columns: repeat(2, auto);
+  }
+  .truth-stage {
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-block-start: 0.75rem;
+  }
+  /* Both stand in the same place, so nothing below them moves when they change. */
+  .truth-lead,
+  .truth-interviewer {
+    grid-area: 1 / 1;
+    transition:
+      opacity 260ms 100ms ease-out,
+      translate 480ms 60ms var(--settle),
+      visibility 0s;
+  }
+  /* One leaves to its own side, and then the other comes from the other side. */
+  .truth-stage[data-viewer="lead"] .truth-interviewer,
+  .truth-stage[data-viewer="interviewer"] .truth-lead {
+    opacity: 0;
+    transition:
+      opacity 120ms ease-in,
+      translate 120ms ease-in,
+      visibility 0s 120ms;
+    visibility: hidden;
+  }
+  .truth-stage[data-viewer="lead"] .truth-interviewer {
+    translate: calc(var(--toward-start) * -1.5rem);
+  }
+  .truth-stage[data-viewer="interviewer"] .truth-lead {
+    translate: calc(var(--toward-start) * 1.5rem);
+  }
+  /* The switch says who it is. */
+  .truth-stage legend strong,
+  .truth-stage legend::before {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .truth-stage legend {
+    margin-block-end: 0.375rem;
+  }
+  .truth-record dl {
+    display: block;
+  }
+  .truth-record dl > div {
+    display: grid;
+    align-items: center;
+    column-gap: 1rem;
+    grid-template-columns: minmax(8.5rem, 1fr) minmax(0, 11rem);
+  }
+  .truth-record dl > div + div {
+    border-block-start: 1px solid rgb(60 30 140 / 0.16);
+  }
+  .truth-record dd {
+    display: contents;
+  }
+  .truth-value {
+    grid-area: 2 / 1;
+  }
+  .truth-sees {
+    align-items: center;
+    grid-area: 1 / 2 / 3;
+    margin: 0;
+  }
+  .truth-sees::before,
+  .truth-sees::after {
+    margin-block-start: 0;
+  }
+}
+/* The smallest screens: a name keeps to one line. */
+@media (max-width: 23rem) {
+  .truth-switch .choices label {
+    font-size: 0.9375rem;
+    gap: 0.4375rem;
+    padding-inline: 0.5625rem;
+  }
+  .truth-board {
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+  }
+  .truth-board h3 {
+    font-size: 0.875rem;
+    font-stretch: 88%;
+    padding-inline: 0.25rem;
+  }
+  .truth-board label {
+    padding-inline: 0.25rem;
+  }
+  .truth-board label bdi:first-of-type {
+    font-size: 0.875rem;
+    font-stretch: 80%;
+  }
+  .truth-board label bdi:last-of-type {
+    font-size: 0.75rem;
+    font-stretch: 84%;
+  }
+  .truth-list {
+    font-size: 0.8125rem;
+    font-stretch: 88%;
+  }
+  .truth-record dl > div {
+    column-gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 8rem);
+  }
+  .truth-value {
+    font-size: 0.9375rem;
+  }
+}

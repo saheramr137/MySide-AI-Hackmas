@@ -17,7 +17,7 @@ test.describe("without a session", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Open the workspace" }).first().click();
+    await page.getByRole("link", { name: "Open workspace" }).first().click();
     await expect(page.getByRole("table")).toHaveCount(0);
     await page.getByRole("button", { name: /^Baker/ }).click();
     await page.getByRole("link", { name: "Orders", exact: true }).click();
@@ -32,6 +32,34 @@ test.describe("without a session", () => {
     await page.getByRole("button", { name: /^Owner/ }).click();
     await expect(row(page, "Sarah")).toBeVisible();
     await expect(page.getByText("You kept a view")).toHaveCount(0);
+  });
+
+  test("every way in shows the same scene, and leads to the page that was asked for", async ({
+    page,
+    context,
+  }) => {
+    const scene = page.getByRole("complementary", { name: "Same data. Different worlds." });
+    for (const [path, heading] of [
+      ["/data", "Your workspace"],
+      ["/data/example-campaigns", "Marketing campaigns"],
+      ["/data/import", "Import a CSV file"],
+      ["/orders", "Orders"],
+      ["/tasks", "Tasks"],
+      ["/settings", "Settings"],
+    ] as const) {
+      await context.clearCookies();
+      await page.goto(path);
+      // The scene is about the account being considered.
+      await expect(scene).toContainText("What the owner promises customers");
+      await page.getByRole("button", { name: /^Baker/ }).focus();
+      await expect(scene).toContainText("What the baker puts in the oven");
+      await expect(scene.locator(".piece")).toHaveCount(14);
+      await expect(scene.locator("canvas").last()).toBeVisible();
+      await page.getByRole("button", { name: /^Owner/ }).press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(scene).toHaveCount(0);
+    }
   });
 });
 

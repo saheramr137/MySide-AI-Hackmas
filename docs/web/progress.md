@@ -13,6 +13,85 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## The landing page, redesigned
+
+2026-12-30, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. It takes the place of the page in the
+next section, from the header to the footer. Sign-in keeps its scene. The idea and the rules: [design system](design-system.md#public-pages).
+
+After a first review it was refined: smaller titles, a shorter page, one message where lines were crossed out, larger text in the examples, all roles in sight on
+a phone, and the profiles on X and Instagram.
+
+| Part                                                                        | Evidence                                                                                            |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| A shadow in the first picture leads to what that person sees                | `landing.spec.ts`. Every name in sight is whole and can be pressed, in 7 windows and both languages |
+| Eight roles, each with a question and an answer                             | `role-data.test.ts` asks the real engine the same questions. `landing.spec.ts`: all are whole       |
+| A request becomes a proposal and a preview, and only the reader keeps it    | `landing.spec.ts`. The real renderer and the product's words, with prepared tasks                   |
+| The steps lead to every part of the example, and quick presses count        | `landing.spec.ts`. What the example says follows the language of the page                           |
+| One record in the views of two people, each with what they may see          | `landing.spec.ts`, `role-data.test.ts`. On a phone the two views take turns                         |
+| A view that hides urgent work can't be kept                                 | `landing.spec.ts`. Prepared results of the product's rules: 12 of 14 visible, then 14 of 14         |
+| Proposed pilot price, questions, ways into the workspace, `/bakery`         | `landing.spec.ts`, `personal-account.spec.ts`, `visitor-demo.spec.ts`. The words of the price stay  |
+| The header has a ground as soon as words come under it. The menu on a phone | `landing.spec.ts`. On a phone the header takes over the way into the workspace                      |
+| Profiles on X, Instagram and GitHub                                         | `landing.spec.ts`: names and addresses                                                              |
+| What starts by itself ends, and with reduced motion nothing moves           | `landing.spec.ts`                                                                                   |
+| The opening doesn't wait for the chapters, and a link to one leads to it    | `landing.spec.ts`. If the chapters don't arrive, the page says so: `stability.spec.ts`              |
+| English and Arabic, light and dark, from 320 to 1280 px                     | axe and overflow in `landing.spec.ts`. Up to 2560 px measured and looked at by hand                 |
+
+`npm run check` passed, run part by part (contracts 264, API 2,221 with 1 skipped, web 113), and the browser tests in both configurations (324), once with
+Chromium 161 and once with Chrome 159, one set after another. Two tests about the sculpture of the earlier page went with it: the views that took turns, and
+the picture that followed the reading.
+
+What the review of the pages and the tests found, now corrected and held by tests:
+
+- A link that was pressed while the page was still being drawn could lead too far down. Links now slide only once the page is whole.
+- "Accountant" was cut off in windows about 1024 px wide, and on small phones the last name on the shadows reached the edge.
+- The header had no ground while the words of the opening went under it.
+- After a change of the page's language, the example still said its last sentence in the other one.
+
+One case of the first round is not explained: "a typed question goes on from a suggestion" in `personal-workspace.spec.ts` waited 4 to 9 seconds longer than usual
+for its own server in 4 of about 20 runs against the build, always beside another set of tests, and failed in 2 of them. Alone it passed 40 of 40 times, and in
+the last round it passed in all four sets. No code of the API or the workspace was changed here.
+
+The page is 10,295 px long in a window of 1440 × 900 (13,143 before it was refined) and 11,950 px at 390 × 844 (14,017).
+
+First visit with an empty cache, on the production build and one Windows 11 machine:
+
+| Measure                                                     | Earlier page   | This page      |
+| ----------------------------------------------------------- | -------------- | -------------- |
+| Lighthouse performance and accessibility, phone (simulated) | 98 to 100, 100 | 96 to 97, 100  |
+| Lighthouse performance and accessibility, desktop           | 100, 100       | 100, 100       |
+| LCP, desktop with 10 Mbit/s                                 | 0.45 s         | 0.54 s         |
+| LCP, phone with 1.6 Mbit/s and a 4 times slower CPU         | 1.95 s         | 2.31 s         |
+| CLS, at most                                                | 0.019          | 0              |
+| Files, desktop and phone                                    | 280 kB         | 711 and 583 kB |
+| Work of the processor at rest, desktop                      | 15% of a core  | none           |
+
+The words are there after 1.98 s on that phone, and the picture is what the LCP measures. With the simulated connection of Lighthouse it comes after 2.4 to 2.5 s.
+Measured on the same day, the page as it was before the refinement has the same scores and times.
+
+`robots.txt` does not exist, so the server answers with the app's page, and Lighthouse counts that against the page (SEO 92). It was so before.
+
+Not tested: a screen reader, a real phone, Safari and Firefox.
+
+## The original first page and sign-in scene
+
+2026-12-29, on `local/ms-d02-11-integration-hardening`. Not merged or deployed. The project's owner confirmed the landing page of `4f88761` as the approved
+design, so it is the first page again.
+
+| Part                                                                             | Evidence                                                                                           |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `/` shows the original landing page. For now `/bakery` shows the same            | `landing.spec.ts`. 232 windows, taken while scrolling, are the same as the original's to the pixel |
+| What moves, and what answers a person, is the same                               | 19 parts compared with normal motion: turns, choice, pause, story, steps, links, keyboard, theme   |
+| Its ways in lead to `/data`                                                      | `landing.spec.ts`, `personal-account.spec.ts`, `visitor-demo.spec.ts`                              |
+| Sign-in shows the original scene, whatever page was asked for, and leads to it   | `people.spec.ts`. With a real account the server always returns to `/data`, as before              |
+| The page about one person's own data has no address, and its examples still work | `welcome-page.test.tsx`                                                                            |
+
+`npm run check` passed (contracts 264, API 2,221 with 1 skipped, web 105), and the browser tests in both configurations (276), once with Chromium 161 and once with
+Chrome 159. Run at the same time on one computer, the two sets slowed each other down until a few waits ran out, so Chrome's set was run alone.
+
+Sign-in keeps its newer words about accounts and data; only the scene is the original one. The words and examples of the landing page are still the bakery's.
+
+Not tested: a screen reader, a real phone, Safari and Firefox.
+
 ## Stability of the workspace
 
 2026-12-29, on `local/ms-d02-11-integration-hardening`. Not merged or deployed. Nothing that worked looks different.

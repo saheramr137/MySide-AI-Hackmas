@@ -256,8 +256,9 @@ for (const locale of ["en-US", "ar-EG"] as const) {
 test("a page whose files do not arrive says so, and works when they do", async ({ page }) => {
   for (const [path, file, heading] of [
     ["/settings", /settings-page/, "Settings"],
-    ["/", /welcome-page/, "Your data.Your answers."],
-    ["/bakery", /bakery-page/, "Same data.Different worlds."],
+    ["/", /landing-page/, "AI that worksthe way you do."],
+    ["/", /landing-chapters/, "AI that worksthe way you do."],
+    ["/bakery", /landing-page/, "AI that worksthe way you do."],
   ] as const) {
     await page.route(file, (route) => route.abort());
     await page.goto(path);

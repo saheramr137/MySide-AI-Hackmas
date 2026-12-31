@@ -9,7 +9,10 @@ import { ThemeToggle } from "./theme-toggle";
 
 const STEPS = { bring: FileUp, look: Table2, ask: MessageCircleQuestion, keep: Bookmark } as const;
 
-/** The first page: one person and their own data, whatever it is about. Working with others is a choice below. */
+/**
+ * One person and their own data, whatever it is about. Working with others is a choice below.
+ * No address leads here: the first page is `LandingPage`. It is kept for its examples and words.
+ */
 export function WelcomePage() {
   const { t } = useI18n();
   const words = t.welcome;

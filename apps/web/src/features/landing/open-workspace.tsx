@@ -9,12 +9,13 @@ export interface VisitorDemo {
   start: () => void;
 }
 
-/** Null until the server has said that anyone can try the app, which is asked after the page has appeared. */
-export function useVisitorDemo(to: string): VisitorDemo | null {
+/** Null until the server has said that anyone can try the app, which is asked after the page has appeared (`isReady`). */
+export function useVisitorDemo(to: string, isReady = true): VisitorDemo | null {
   const navigate = useNavigate();
   const [isOffered, setIsOffered] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   useEffect(() => {
+    if (!isReady) return;
     let isShown = true;
     void import("@/features/demo/start")
       .then(({ demoIsOffered }) => demoIsOffered())
@@ -24,7 +25,7 @@ export function useVisitorDemo(to: string): VisitorDemo | null {
     return () => {
       isShown = false;
     };
-  }, []);
+  }, [isReady]);
   if (!isOffered) return null;
   return {
     isStarting,

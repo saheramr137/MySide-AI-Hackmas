@@ -169,21 +169,11 @@ export const en = {
     title: "Same data. Different worlds.",
     sameData: "Same data.",
     differentWorlds: "Different worlds.",
-    intro:
-      "Everyone shares the same records. MySide lets each person describe how they want to see them, then tests the change before it's kept.",
     open: "Open the workspace",
     signIn: "Sign in",
-    seeSafety: "See how a change is tested",
     example: "Example",
-    nav: { label: "On this page", safety: "How it stays safe", pilot: "Pilot pricing" },
     worlds: {
-      label: "Choose a view",
       shared: "One set of records, shared by everyone",
-      names: {
-        pickup: "By pickup time",
-        trays: "Packed into trays",
-        largest: "Largest order first",
-      },
       whose: {
         pickup: "What the owner promises customers",
         trays: "What the baker puts in the oven",
@@ -191,77 +181,7 @@ export const en = {
       },
       caption:
         "Illustration: 14 cookies for two customers. Only the view changes, never the orders.",
-      pause: "Pause the motion",
-      play: "Play the motion",
     },
-    source: {
-      title: "One source. Every way of working.",
-      intro: "Follow 14 cookies from one shared list into two people's workspaces.",
-      caption: "An illustration with example orders, not a live answer.",
-      frames: { source: "Shared orders", owner: "The owner's view", baker: "The baker's view" },
-      chapters: {
-        source: {
-          title: "It starts as one shared list",
-          text: "Two orders, 14 cookies, and one record of each. Everyone works from this.",
-          request: null as string | null,
-        },
-        owner: {
-          title: "The owner sees who comes next",
-          text: "The rows become cards in the order customers arrive. The threads show where each cookie is really kept.",
-          request: "Show the next pickup first, as cards" as string | null,
-        },
-        baker: {
-          title: "The baker sees what fits the oven",
-          text: "The same 14 cookies, grouped the way they are baked. The last tray still has room for four.",
-          request: "My oven fits six at a time" as string | null,
-        },
-        kept: {
-          title: "The records never moved",
-          text: "Each person keeps their own view. Underneath, nothing was copied and no order changed.",
-          request: null as string | null,
-        },
-      },
-    },
-    story: {
-      title:
-        "A view can hide something that matters. MySide checks before you find out the hard way.",
-      intro: "Follow one request from a bakery at 4:40 PM. Choose a step to see its effect.",
-      steps: "Steps of the example",
-      today: {
-        title: "Today, everything is in sight",
-        text: "14 cookies are due by 5:00 PM.",
-      },
-      asked: {
-        title: "The baker asks for full trays only",
-        text: "It sounds tidy. But John's last 2 cookies don't fill a tray, so 12 stay visible and 2 disappear, 20 minutes before pickup.",
-      },
-      safer: {
-        title: "A safer rule keeps all 14",
-        text: "Partial trays stay when pickup is within 30 minutes. This version can be approved, and the orders stay exactly as they were.",
-      },
-      todayNotice: "This is the view before anyone asks for a change.",
-      caption: "Prepared results shown in the product's own interface. Not a live answer.",
-    },
-    tasks: {
-      title: "A bakery is only the first example.",
-      intro:
-        "The same workspace arranges any shared list. Here, three tasks move from a table to cards with the urgent one first.",
-      label: "Choose a layout",
-      table: "Table",
-      cards: "Cards, urgent first",
-    },
-    start: {
-      title: "See your side of it.",
-      text: "Open the workspace, ask for a view, and compare it before you decide. Nothing changes until you keep it.",
-    },
-    pilot: {
-      title: "Proposed pilot price",
-      price: "$29",
-      per: "per location, per month",
-      note: "A proposal for early pilots, not a subscription you can buy. Nothing here takes a payment.",
-    },
-    status:
-      "MySide is an early prototype that runs on made-up records. On a server without an AI model, the agent answers a small set of example requests.",
   },
   memory: {
     title: "What MySide remembers",
