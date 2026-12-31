@@ -43,7 +43,7 @@ export type DatasetErrorCode =
   | "mixed_currency"
   | "totals_only";
 
-/** The message can be shown to the person and to a model: it holds nothing that they may not know. */
+/** The message can quote what the person or a hidden filter says, so a model never gets it: see `RETRY_HINT` in `query-agent.ts`. */
 export class DatasetError extends Error {
   constructor(
     readonly code: DatasetErrorCode,

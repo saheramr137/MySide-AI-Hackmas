@@ -42,6 +42,14 @@ export function fieldForModel(field: FieldProfile, fieldClass: FieldClass) {
 export const isSharedWithModel = (field: FieldProfile, policy: Policy) =>
   "values" in fieldForModel(field, classOf(policy, field.name));
 
+const VEILED = /known-value-(\d{1,6})/g;
+/** Not inside a longer word. */
+function replaceWhole(text: string, value: string, by: () => string): string {
+  if (value === "") return text;
+  const escaped = value.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "gu"), by);
+}
+
 /** Replaces values with names such as "known-value-1", and puts them back. One for each run. */
 export function createVeil() {
   const hidden: string[] = [];
@@ -49,13 +57,21 @@ export function createVeil() {
     const index = hidden.includes(value) ? hidden.indexOf(value) : hidden.push(value) - 1;
     return `known-value-${index + 1}`;
   };
+  const behind = (number: string) => hidden[Number(number) - 1];
   return {
     hide,
     /** Hides what looks like contact details. Names and everything else in a text stay. */
     hideContacts: (text: string) => text.replace(CONTACTS, hide),
+    /** Hides these values wherever they stand alone in a text. */
+    hideValues: (text: string, values: readonly string[]) =>
+      values
+        .toSorted((one, other) => other.length - one.length)
+        .reduce((rest, value) => replaceWhole(rest, value, () => hide(value)), text),
     /** Leaves names that were never given out as they are. */
-    reveal: (text: string) =>
-      text.replace(/known-value-(\d{1,6})/g, (name, number) => hidden[Number(number) - 1] ?? name),
+    reveal: (text: string) => text.replace(VEILED, (name, number) => behind(number) ?? name),
+    /** The hidden values that a text of the model stands for. */
+    valuesIn: (text: string) =>
+      [...text.matchAll(VEILED)].flatMap(([, number = ""]) => behind(number) ?? []),
   };
 }
 export type Veil = ReturnType<typeof createVeil>;

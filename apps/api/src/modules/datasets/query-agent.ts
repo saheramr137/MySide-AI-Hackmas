@@ -11,7 +11,7 @@ import {
   type StepTrace,
 } from "../agent/workflow.js";
 import { periodsAround, resolveDay } from "./calendar.js";
-import { DatasetError } from "./dataset.js";
+import { DatasetError, type DatasetErrorCode } from "./dataset.js";
 import {
   classOf,
   createVeil,
@@ -82,7 +82,13 @@ export type QueryAnswer =
       limitations: readonly Limitation[];
     }
   /** Written by the model, or by the code if it is about how to read a column or about a number that nobody said. */
-  | { kind: "question"; question: string; choices: readonly string[] }
+  | {
+      kind: "question";
+      question: string;
+      choices: readonly string[];
+      /** Values in it that the model does not know. They are for the person, and the next request must not send them. */
+      hidden?: readonly string[] | undefined;
+    }
   /** Made by the code. The model does not know the choices, and `said` is its reading of the person's word. */
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
   /** `not_available` never tells whether something exists that this person may not see. */
@@ -101,6 +107,28 @@ export interface QueryOptions {
 
 /** One call answers a clear question. The rest is for corrections and for failures of the provider. */
 export const QUERY_BUDGET: Budget = { modelCalls: 5, toolCalls: 8, timeoutMs: 20_000 };
+
+/**
+ * What the model is told when a plan is refused. Hidden values are back in the plan by then, so a message about its content could
+ * give one away, even one about a column that does not exist. These hold nothing from the plan, the request or the table.
+ */
+const RETRY_HINT: Readonly<Record<DatasetErrorCode, string>> = {
+  not_available: "Decline with not_available.",
+  invalid_dataset: "This table cannot be read. Decline with not_available.",
+  invalid_plan:
+    "Check the plan against the description of the tool and the types of the fields. Keep every condition.",
+  stale_version: "The table has changed. Decline with not_available.",
+  unknown_field:
+    "Use only the listed fields, written exactly like that. If what the person wants is not among them, decline with not_available.",
+  not_supported:
+    'Look at "calculate", "filter" and "group" of each field. If they do not allow what the person wants, decline with not_supported.',
+  interpretation_needed:
+    'Nobody has said how to read this field. Ask the person, and offer its "unclear" options as choices.',
+  mixed_currency:
+    "Use the one currency that the person named, or ask which one. Never convert or add up different currencies.",
+  totals_only:
+    "Only totals of this field may be shown. Decline with not_available if the person wants single records.",
+};
 
 const INSTRUCTIONS = `You turn a person's question about a table into a query plan. They write English, Arabic (also
 Egyptian Arabic, and Arabic in Latin letters, where 3 is ع, 7 is ح, 2 is ء or ق) or a mixture. You act only by calling one tool.
@@ -330,7 +358,7 @@ export async function runQueryAgent(
           const doubt = findDoubt(plan, profile, access, said);
           if (doubt && !doubted.some((one) => isDeepStrictEqual(one, plan))) {
             doubted.push(plan);
-            return { observe: { ...doubt, message: veil.hideContacts(doubt.message) } };
+            return { observe: doubt };
           }
           const result = runPlan(reading, plan);
           return {
@@ -350,7 +378,12 @@ export async function runQueryAgent(
           if (!(error instanceof DatasetError)) throw error;
           if (error.code === "totals_only" || error.code === "unknown_field")
             refusedConditions = input.where?.length ?? 0;
-          const observe = { error: error.code, message: error.message };
+          const isListed = profile.fields.some(({ name }) => name === error.field);
+          const observe = {
+            error: error.code,
+            ...(isListed && error.field !== null && { field: error.field }),
+            message: RETRY_HINT[error.code],
+          };
           return error.code === "interpretation_needed" && error.field !== null
             ? lacks(`reading of ${error.field}`, askHowToRead(error.field), observe)
             : { observe };
@@ -373,7 +406,19 @@ export async function runQueryAgent(
         const unclear = unclearQuestion(asked.question, asked.choices, profile);
         const own = unclear && askHowToRead(unclear.name);
         const choices = unclear?.areCodes ? { choices: asked.choices } : {};
-        return { finish: { kind: "question", ...asked, ...(own && { ...own, ...choices }) } };
+        // Contact details are recognized again in every text.
+        const isShown = (value: string) => veil.hideContacts(value).includes(value);
+        const hidden = [proposed.question, ...proposed.choices]
+          .flatMap(veil.valuesIn)
+          .filter(isShown);
+        return {
+          finish: {
+            kind: "question",
+            ...asked,
+            ...(own && { ...own, ...choices }),
+            ...(hidden.length > 0 && { hidden }),
+          },
+        };
       },
     }),
     defineTool<{ reason: DeclineReason }, QueryAnswer>({
@@ -387,11 +432,14 @@ export async function runQueryAgent(
     }),
   ];
 
+  const hidden = conversation.flatMap((turn) => turn.hidden ?? []);
+  const forModel = (text: string) => veil.hideContacts(veil.hideValues(text, hidden));
+
   const { result, steps } = await runWorkflow({
     model: cancelled ? cancellable(model, cancelled) : model,
     instructions: INSTRUCTIONS,
     task: {
-      conversation: conversation.map(({ from, text }) => ({ from, text: veil.hideContacts(text) })),
+      conversation: conversation.map(({ from, text }) => ({ from, text: forModel(text) })),
       today,
       timeZone,
       periods: periodsAround(today),
@@ -517,9 +565,7 @@ function applyReadings(
     if (!isQuoted || readingSaid(name, profile, conversation) !== option) {
       throw new DatasetError(
         "interpretation_needed",
-        open?.kind === "currency_symbol"
-          ? `The person has not answered which currency ${JSON.stringify(name)} is in. Ask them, and offer codes such as those in "unclear" as choices.`
-          : `The person has not said how to read ${JSON.stringify(name)}. Ask them.`,
+        `Nobody has said how to read ${JSON.stringify(name)}`,
         name,
       );
     }
@@ -557,7 +603,9 @@ function findDoubt(
       if (unknown.length > 0) {
         return {
           confirm: "value_not_found",
-          message: `${unknown.map((value) => JSON.stringify(value)).join(" and ")} is not among the "values" of ${JSON.stringify(filter.field)}. If one of them means the same, use it. If the person really means a value that does not occur, repeat this call.`,
+          field: field.name,
+          message:
+            'A value in the condition on this field is not among its "values". If one of them clearly means the same, use it. Otherwise ask the person.',
         };
       }
     }

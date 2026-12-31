@@ -164,8 +164,9 @@ export async function answerQuery(
   }
   switch (analysed.kind) {
     case "question": {
-      const { question, choices } = analysed;
-      const turns = [...conversation.turns, said, { from: "you" as const, text: question }];
+      const { question, choices, hidden } = analysed;
+      const asked = { from: "you" as const, text: question, ...(hidden && { hidden }) };
+      const turns = [...conversation.turns, said, asked];
       saveConversation(db, person, { ...conversation, turns });
       return { conversationId, kind: "question", question, choices: [...choices] };
     }

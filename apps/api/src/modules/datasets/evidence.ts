@@ -24,6 +24,8 @@ import { numbersIn, plainNumber, wordsOf } from "./said.js";
 export interface Turn {
   from: "person" | "you";
   text: string;
+  /** Values in this text that the model did not see when it wrote it. They stay hidden from it later too. */
+  hidden?: readonly string[] | undefined;
 }
 type Filter = Plan["where"][number];
 

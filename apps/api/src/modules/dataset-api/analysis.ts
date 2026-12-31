@@ -106,7 +106,13 @@ export interface Answered {
 
 export type Analysed =
   | Answered
-  | { kind: "question"; question: string; choices: readonly string[] }
+  | {
+      kind: "question";
+      question: string;
+      choices: readonly string[];
+      /** Values in it that the model does not know, and must not get with the next request. */
+      hidden?: readonly string[] | undefined;
+    }
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
   | { kind: "declined"; reason: "not_available" | "not_supported" | "not_understood" };
 

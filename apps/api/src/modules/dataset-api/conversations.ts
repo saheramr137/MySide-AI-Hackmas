@@ -41,7 +41,8 @@ export interface GivenAnswer {
 }
 
 export interface ConversationState {
-  turns: { from: "person" | "you"; text: string }[];
+  /** `hidden` are values in a question that the person may see, and the model not. */
+  turns: { from: "person" | "you"; text: string; hidden?: readonly string[] | undefined }[];
   previousPlan: unknown;
   /** The last ones. */
   answers: GivenAnswer[];

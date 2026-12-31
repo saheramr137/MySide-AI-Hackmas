@@ -239,3 +239,43 @@ describe("a column that can be read in two ways", () => {
     expect(figureOf(next)).toBe("question");
   });
 });
+
+test("a hidden value in a question is for the person, and never goes to the model with what follows", async () => {
+  const rows = ["Halima Fathy,40", "Halima Fathy,50", "Orsolya Nagy,70", "Orsolya Nagy,0"];
+  const id = await bring(
+    ["Client,Minutes", ...rows, ...rows.map((row) => row + "0"), ""].join("\n"),
+  );
+  const where = (value: string) => ({ where: [{ field: "Client", op: "equals", value }] });
+  const first = await ask(id, "Minutes of halima", [total("Minutes", where("halima fathy"))]);
+  // 40 + 50 + 400 + 500 = 990, and 70 + 0 + 700 + 0 = 770 more.
+  expect(figureOf(first)).toBe("990");
+
+  const choices = ["known-value-1", "Everyone"];
+  const asked = questionOf(
+    await ask(
+      id,
+      "And now?",
+      [{ tool: "ask_question", input: { question: "Only for known-value-1?", choices } }],
+      first.conversationId,
+    ),
+  );
+  expect(asked).toEqual({
+    ...{ conversationId: first.conversationId, kind: "question" },
+    ...{ question: "Only for Halima Fathy?", choices: ["Halima Fathy", "Everyone"] },
+  });
+
+  const picked = await ask(
+    id,
+    "Halima Fathy",
+    [total("Minutes", where("known-value-1"))],
+    first.conversationId,
+  );
+  expect(figureOf(picked)).toBe("990");
+  const all = await ask(id, "And everyone?", [total("Minutes")], first.conversationId);
+  expect(figureOf(all)).toBe("1760");
+  const again = await ask(id, "Once more", [total("Minutes")], first.conversationId);
+  expect(figureOf(again)).toBe("1760");
+  expect(seen).toHaveLength(5);
+  expect(seen.join()).toContain("Only for known-value-1?");
+  expect(seen.join()).not.toContain("Halima Fathy");
+});
