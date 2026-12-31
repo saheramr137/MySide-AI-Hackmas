@@ -19,6 +19,13 @@ const moving = (page: Page) =>
         .length,
   );
 
+/** How far the page still has to scroll until a chapter is where a link leads to. */
+const distanceTo = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((chapter) => {
+    const { scrollMarginBlockStart } = getComputedStyle(chapter);
+    return Math.round(chapter.getBoundingClientRect().top - parseFloat(scrollMarginBlockStart));
+  });
+
 test("the page explains the risk with counts, and leads to the workspace", async ({ page }) => {
   await page.goto("/");
   await expect(title(page)).toHaveText(TITLE);
@@ -150,12 +157,7 @@ test("a link that is pressed while the rest of the page is being drawn leads to 
   });
   await page.goto("/");
   await expectWholePage(page);
-  const isThere = () =>
-    page.locator("#roles").evaluate((chapter) => {
-      const { scrollMarginBlockStart } = getComputedStyle(chapter);
-      return Math.round(chapter.getBoundingClientRect().top - parseFloat(scrollMarginBlockStart));
-    });
-  await expect.poll(isThere).toBe(0);
+  await expect.poll(() => distanceTo(page, "#roles")).toBe(0);
 });
 
 test("in the window of a laptop, the eight roles are in sight with the answer", async ({
@@ -166,6 +168,8 @@ test("in the window of a laptop, the eight roles are in sight with the answer", 
   await page.getByRole("banner").getByRole("link", { name: "Your role" }).click();
   const roles = page.getByRole("region", { name: /Everyone thinks in something else/ });
   const names = roles.getByRole("group", { name: "Choose a role" });
+  // The names are in sight a moment before the page has stopped moving.
+  await expect.poll(() => distanceTo(page, "#roles")).toBe(0);
   await expect(names).toBeInViewport({ ratio: 0.99 });
   // Choosing changes the picture, the word and the answer. The names stay where they are.
   const before = await names.boundingBox();
