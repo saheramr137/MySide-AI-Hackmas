@@ -30,7 +30,8 @@ import { workspaceApi } from "./workspace-api.js";
 
 const env = loadEnv();
 const { HOST, PORT, DATABASE_PATH, signIn } = env;
-const db = openDatabase(DATABASE_PATH);
+const initial = env.WORKOS_SIGN_UP === "1" ? "accounts" : signIn ? "empty" : "demo";
+const db = openDatabase(DATABASE_PATH, undefined, initial);
 
 // Resolves to apps/web/dist from both src/ (tsx) and dist/ (node).
 const webDist = join(import.meta.dirname, "../../web/dist");
@@ -45,6 +46,7 @@ const identity =
     cookiePassword: signIn.WORKOS_COOKIE_PASSWORD,
     organizationId: signIn.WORKOS_ORGANIZATION_ID,
     redirectUri: signIn.APP_URL + CALLBACK_PATH,
+    offersSignUp: env.WORKOS_SIGN_UP === "1",
   });
 if (!identity && !demoSignIn) console.warn("Nobody can sign in: WorkOS is not configured");
 

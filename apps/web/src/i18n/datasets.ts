@@ -70,6 +70,8 @@ export interface DatasetMessages {
     | "back"
     | "mine"
     | "nothing"
+    | "firstImport"
+    | "noFiles"
     | "nothingHelp"
     | "cannotImport"
     | "kept"
@@ -324,6 +326,8 @@ export const datasetsEn: DatasetMessages = {
     back: "Your workspace",
     mine: "Your data",
     nothing: "Nothing of your own here yet.",
+    firstImport: "Import a CSV to see an overview and ask questions about your data.",
+    noFiles: "This account cannot import files.",
     nothingHelp:
       "Import a CSV file, or start with a made-up example below. What you import is only for you.",
     cannotImport:
@@ -705,6 +709,8 @@ export const datasetsAr: DatasetMessages = {
     back: "مساحة عملك",
     mine: "بياناتك",
     nothing: "لا توجد بيانات خاصة بك هنا بعد.",
+    firstImport: "استورد ملف CSV لترى نظرة سريعة على بياناتك وتسأل عنها.",
+    noFiles: "لا يمكن لهذا الحساب استيراد ملفات.",
     nothingHelp: "استورد ملف CSV، أو ابدأ بمثال غير حقيقي من الأمثلة أدناه. ما تستورده لك وحدك.",
     cannotImport: "لا يمكن لهذا الحساب استيراد ملفات. الأمثلة غير الحقيقية أدناه جاهزة للاستكشاف.",
     kept: "عروض احتفظت بها",

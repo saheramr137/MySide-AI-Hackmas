@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { errorKind } from "./error-kind.js";
-import { needsPreparing, prepareSchema } from "./schema.js";
+import { hasDemoAccounts, needsPreparing, prepareSchema } from "./schema.js";
 
 export type Database = DatabaseSync;
 
@@ -13,13 +13,18 @@ const STARTUP_TRY_MS = 250;
 /** A waiting write stops this process from answering anyone, so it does not wait long. */
 const WRITE_WAIT_MS = 1000;
 
-/** Opens the database, creating and filling it with the synthetic demo data the first time. */
-export function openDatabase(path: string, deadlineMs = STARTUP_DEADLINE_MS): Database {
+/** WorkOS starts with no records. Registration also refuses an existing demonstration file. */
+type InitialData = "demo" | "empty" | "accounts";
+export function openDatabase(
+  path: string,
+  deadlineMs = STARTUP_DEADLINE_MS,
+  initial: InitialData = "demo",
+): Database {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const deadline = performance.now() + deadlineMs;
   for (;;) {
     try {
-      return tryToOpen(path, Math.min(STARTUP_TRY_MS, deadlineMs));
+      return tryToOpen(path, Math.min(STARTUP_TRY_MS, deadlineMs), initial);
     } catch (error) {
       // Anything else, such as a damaged file, would only fail again.
       if (!isBusy(error) || performance.now() >= deadline) throw error;
@@ -28,19 +33,40 @@ export function openDatabase(path: string, deadlineMs = STARTUP_DEADLINE_MS): Da
   }
 }
 
-function tryToOpen(path: string, timeout: number): Database {
+function tryToOpen(path: string, timeout: number, initial: InitialData): Database {
   // Foreign keys stay off until the schema is ready: see prepareSchema.
   const db = new DatabaseSync(path, { timeout, enableForeignKeyConstraints: false });
   try {
     // First, because even the journal mode is a change to a file that is not ours.
-    const isUnprepared = readTransaction(db, () => needsPreparing(db));
+    const isUnprepared = readTransaction(db, () => {
+      const needed = needsPreparing(db);
+      if (initial === "accounts") assertAccountFile(db);
+      return needed;
+    });
     db.exec("PRAGMA journal_mode = WAL");
-    if (isUnprepared) transaction(db, () => prepareSchema(db));
+    if (isUnprepared)
+      transaction(db, () => {
+        prepareSchema(db, initial === "demo");
+        if (initial === "accounts") assertAccountFile(db);
+      });
     db.exec(`PRAGMA foreign_keys = ON; PRAGMA busy_timeout = ${WRITE_WAIT_MS};`);
     return db;
   } catch (error) {
     db.close();
     throw error;
+  }
+}
+
+/** Existing demo files can contain real imports. Keep them intact for separate review. */
+function assertAccountFile(db: Database): void {
+  const table = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?");
+  if (
+    (table.get("users") && hasDemoAccounts(db)) ||
+    (table.get("datasets") && db.prepare("SELECT 1 FROM datasets WHERE source = 'example'").get())
+  ) {
+    throw new Error(
+      "This database contains demonstration data. Use a separate DATABASE_PATH for registration.",
+    );
   }
 }
 

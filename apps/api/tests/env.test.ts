@@ -292,3 +292,12 @@ test("reads aloud only through the providers that are named and can be asked", (
     );
   }
 });
+
+test("hosted registration needs real sign-in and a deliberately chosen database", () => {
+  const registration = { ...SIGN_IN, WORKOS_SIGN_UP: "1", DATABASE_PATH: "real.db" };
+  expect(loadEnv(SIGN_IN).WORKOS_SIGN_UP).toBe("0");
+  expect(loadEnv(registration).WORKOS_SIGN_UP).toBe("1");
+  expect(() => loadEnv({ WORKOS_SIGN_UP: "1" })).toThrow("WORKOS_SIGN_UP");
+  expect(() => loadEnv({ ...registration, DATABASE_PATH: "" })).toThrow("DATABASE_PATH");
+  expect(() => loadEnv({ ...registration, WORKOS_SIGN_UP: "maybe" })).toThrow("WORKOS_SIGN_UP");
+});

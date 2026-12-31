@@ -24,7 +24,11 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
     .toSorted((a, b) => a.pickupTime.localeCompare(b.pickupTime));
   const times = [...new Set(open.map((order) => order.pickupTime))].toSorted().slice(0, MAX_STOPS);
   const [next] = times;
-  if (next === undefined) return <p className="heading-lead">{t.orders.allBaked}</p>;
+  if (next === undefined) {
+    // Nothing has been baked where nobody has ordered.
+    const text = orders.length === 0 ? t.orders.noneYet : t.orders.allBaked;
+    return <p className="heading-lead">{text}</p>;
+  }
 
   const left = (order: Order) => order.quantity - order.completed;
   const cookies = (count: number) => t.units.cookies(count, formatNumber);

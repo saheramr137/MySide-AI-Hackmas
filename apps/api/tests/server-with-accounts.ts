@@ -3,16 +3,43 @@ import { join } from "node:path";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/infrastructure/database.js";
 import { box } from "../src/integrations/box/box.js";
+import { authKit } from "../src/integrations/workos/authkit.js";
 import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
 import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
 import { ORDERS_FOLDER, REPORTS_FOLDER } from "./fake-box.js";
 import { fakeIdentity, realOwner, realPerson } from "./fake-identity.js";
+import { API_KEY, CLIENT_ID, ORGANIZATION_ID, startFakeWorkOS } from "./fake-workos.js";
 
-const { ACCOUNT, FAKE_BOX_URL = "", PORT } = process.env;
-const db = openDatabase(":memory:");
+const { ACCOUNT, APP_URL = "", FAKE_BOX_URL = "", PORT } = process.env;
+/** As an installation that has just been set up: nobody has an account, and there is no example. */
+const isNew = ACCOUNT === "new";
+const db = openDatabase(":memory:", undefined, isNew ? "accounts" : "demo");
+
+/** The real integration with its SDK. Only the service and its page are stand-ins. */
+async function registration() {
+  const workos = await startFakeWorkOS([
+    { id: "user_salma", firstName: "Salma", role: "personal" },
+    { id: "user_omar", firstName: "Omar", role: "personal" },
+    { id: "user_nadia", firstName: "Nadia", role: "owner" },
+    // Invited without a role of this app, and somebody of another organization.
+    { id: "user_hana", firstName: "Hana", role: "member" },
+    { id: "user_ziad", firstName: "Ziad", role: "personal", organizationId: "org_other" },
+  ]);
+  return authKit({
+    ...{ apiKey: API_KEY, clientId: CLIENT_ID, organizationId: ORGANIZATION_ID },
+    cookiePassword: "a-test-password-of-32-characters",
+    redirectUri: `${APP_URL}/api/session/callback`,
+    offersSignUp: true,
+    api: workos.api,
+  });
+}
+
 createApp({
   ...{ db, demoSignIn: false, tenantId: "org_bakery" },
-  identity: fakeIdentity(ACCOUNT === "personal" ? realPerson : realOwner),
+  ...(isNew && { origin: APP_URL }),
+  identity: isNew
+    ? await registration()
+    : fakeIdentity(ACCOUNT === "personal" ? realPerson : realOwner),
   analysis: engineAnalysis(),
   preferences: sqlitePreferences(db),
   files: box({

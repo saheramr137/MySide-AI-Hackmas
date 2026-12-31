@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DemoRole, MeResponse, Permission, SignInOptions } from "@myside/contracts";
 import { baker, owner } from "@myside/contracts/fixtures";
 import { transaction, type Database } from "../../infrastructure/database.js";
+import { hasDemoAccounts } from "../../infrastructure/schema.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { Identity, IdentityProvider } from "./identity-provider.js";
 
@@ -137,6 +138,9 @@ export async function findPerson(
     });
   }
   const person = toPerson(identity);
+  if (person.role === "owner" && !hasDemoAccounts(db)) {
+    person.permissions = person.permissions.filter((one) => one !== "demo.reset");
+  }
   // Never in `toPerson`: demo accounts and visitors are owners too, and anyone can be one of those.
   if (access.exchangesOrders && person.role === "owner") person.permissions.push("orders.exchange");
   return person;

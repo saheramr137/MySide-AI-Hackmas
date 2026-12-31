@@ -12,8 +12,11 @@ export interface Identity {
  * kept in the database and never sent to a browser. Failures are safe `HttpError`s.
  */
 export interface IdentityProvider {
+  readonly offersSignUp?: boolean;
   /** Where to send the browser, and what to remember until it comes back. */
-  begin(): Promise<{ url: string; state: string; codeVerifier: string }>;
+  begin(
+    screen?: "sign-in" | "sign-up",
+  ): Promise<{ url: string; state: string; codeVerifier: string }>;
   /** Exchanges a one-time code. Refuses anyone without a role here. */
   finish(code: string, codeVerifier: string): Promise<{ identity: Identity; session: string }>;
   /**

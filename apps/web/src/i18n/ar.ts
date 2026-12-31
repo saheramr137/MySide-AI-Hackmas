@@ -43,6 +43,8 @@ export const ar: Messages = {
       title: "تسجيل الدخول إلى MySide",
       intro: "بياناتك وعروضك لك وحدك، إلا إذا شاركتها.",
       action: "المتابعة إلى تسجيل الدخول",
+      create: "إنشاء حساب",
+      invitation: "الدخول متاح بدعوة. استخدم البريد الإلكتروني الذي وصلتك عليه الدعوة.",
       failed: "لم ينجح تسجيل الدخول.",
       failedHelp: "لم يتغير شيء. يمكنك المحاولة مرة أخرى.",
       denied: "لا يملك هذا الحساب صلاحية الدخول إلى MySide.",
@@ -420,6 +422,7 @@ export const ar: Messages = {
             : `الاستلام التالي بعد ${minutes(left, format)}.`
       }`,
     allBaked: "تم خبز كل الطلبات.",
+    noneYet: "لا توجد طلبات بعد.",
     cookiesFor: (cookies, customer) => `${cookies} لـ ${customer}`,
     justBaked: (what) => `تم خبز: ${what}.`,
     justBakedHelp: "تحدّثت الطلبات المشتركة لدى الجميع، ويبقى لكل شخص عرضه.",

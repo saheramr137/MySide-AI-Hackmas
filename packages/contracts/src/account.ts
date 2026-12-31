@@ -38,6 +38,8 @@ export type MeResponse = z.infer<typeof MeResponseSchema>;
 export const SignInOptionsSchema = z.strictObject({
   /** Whether real people can sign in, by opening /api/session/sign-in. */
   workos: z.boolean(),
+  /** The host enables AuthKit registration for invited people. Membership is still required. */
+  signUp: z.literal(true).optional(),
   /** Whether anyone can try the app in a workspace of their own, with POST /api/demo/start. */
   visitorDemo: z.boolean(),
   demoUsers: z.array(

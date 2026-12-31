@@ -54,7 +54,7 @@ export function DataHomePage() {
       />
       <PageBody>
         <div className="@container flex flex-col gap-9">
-          {mine.length === 0 && <Nothing canImport={canImport} />}
+          {mine.length === 0 && <Nothing canImport={canImport} hasExamples={examples.length > 0} />}
           <div className="grid items-start gap-x-8 gap-y-9 empty:hidden @3xl:grid-cols-2">
             {mine.length > 0 && (
               <Group title={words.mine}>
@@ -94,13 +94,15 @@ export function DataHomePage() {
               hasSharedRecords && "@3xl:grid-cols-2",
             )}
           >
-            <Group title={words.examples} help={words.examplesHelp}>
-              <Rows isWide={!hasSharedRecords}>
-                {examples.map((one) => (
-                  <DatasetRow key={one.id} dataset={one} />
-                ))}
-              </Rows>
-            </Group>
+            {examples.length > 0 && (
+              <Group title={words.examples} help={words.examplesHelp}>
+                <Rows isWide={!hasSharedRecords}>
+                  {examples.map((one) => (
+                    <DatasetRow key={one.id} dataset={one} />
+                  ))}
+                </Rows>
+              </Group>
+            )}
             {hasSharedRecords && (
               <Group title={words.more} help={words.moreHelp}>
                 <Rows>
@@ -117,7 +119,7 @@ export function DataHomePage() {
 }
 
 /** Before anything is there, the desk is empty, and the one thing to do is in the light. */
-function Nothing({ canImport }: { canImport: boolean }) {
+function Nothing({ canImport, hasExamples }: { canImport: boolean; hasExamples: boolean }) {
   const { t } = useI18n();
   const words = t.data.home;
   return (
@@ -143,7 +145,13 @@ function Nothing({ canImport }: { canImport: boolean }) {
       />
       <h2 className="heading-lead max-w-prose">{words.nothing}</h2>
       <p className="mt-1 max-w-md text-pretty text-muted-foreground">
-        {canImport ? words.nothingHelp : words.cannotImport}
+        {hasExamples
+          ? canImport
+            ? words.nothingHelp
+            : words.cannotImport
+          : canImport
+            ? words.firstImport
+            : words.noFiles}
       </p>
       {canImport && (
         <Button asChild className="mt-5 w-fit">

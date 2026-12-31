@@ -39,6 +39,8 @@ export const en = {
       title: "Sign in to MySide",
       intro: "Your data and your views are yours alone, unless you share them.",
       action: "Continue to sign in",
+      create: "Create an account",
+      invitation: "Access is by invitation. Use the email address your invitation was sent to.",
       failed: "Signing in didn't work.",
       failedHelp: "Nothing was changed. You can try again.",
       denied: "This account has no access to MySide.",
@@ -426,6 +428,7 @@ export const en = {
             : `Next pickup in ${minutes(left, format)}.`
       }`,
     allBaked: "Everything is baked.",
+    noneYet: "No orders yet.",
     cookiesFor: (cookies: string, customer: string) => `${cookies} for ${customer}`,
     justBaked: (what: string) => `Just baked: ${what}.`,
     justBakedHelp: "The shared orders are updated for everyone. Each person keeps their own view.",

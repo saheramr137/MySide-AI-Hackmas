@@ -356,7 +356,7 @@ export function needsPreparing(db: DatabaseSync): boolean {
  * Creates, fills or upgrades the database. Call it in a transaction, so that a failure leaves the file as
  * it was, and with foreign keys off: replacing a table would otherwise delete the rows that refer to it.
  */
-export function prepareSchema(db: DatabaseSync): void {
+export function prepareSchema(db: DatabaseSync, seedDemo = true): void {
   // Another server may have finished while this one waited for the transaction.
   if (!needsPreparing(db)) return;
   if (db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 0) {
@@ -367,7 +367,10 @@ export function prepareSchema(db: DatabaseSync): void {
   // First, because a value that was never allowed can fit a rule that a step changes.
   else checkRecords(db);
   for (const step of STEPS.slice(schemaVersion(db))) step(db);
-  if (isNew) seed(db);
+  if (isNew) {
+    db.exec("INSERT INTO records_version VALUES (1, 1)");
+    if (seedDemo) seed(db);
+  }
   // Before the transaction ends, and with it the way back.
   checkStructure(db, SCHEMA_VERSION);
   checkRecords(db);
@@ -392,8 +395,12 @@ function checkRecords(db: DatabaseSync): void {
   }
 }
 
+/** WorkOS identities cannot have either of these two local fixture IDs. */
+export function hasDemoAccounts(db: DatabaseSync): boolean {
+  return !!db.prepare("SELECT 1 FROM users WHERE id IN (?, ?)").get(owner.user.id, baker.user.id);
+}
+
 function seed(db: DatabaseSync): void {
-  db.exec("INSERT INTO records_version VALUES (1, 1)");
   const addUser = db.prepare("INSERT INTO users VALUES (?, ?, ?)");
   for (const { user, role } of [owner, baker]) addUser.run(user.id, user.name, role);
   seedRecords(db);

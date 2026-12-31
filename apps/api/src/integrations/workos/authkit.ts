@@ -17,6 +17,7 @@ export interface AuthKitOptions {
   /** The one organization whose members may sign in. */
   organizationId: string;
   redirectUri: string;
+  offersSignUp?: boolean;
   /** Another address for the WorkOS API. Only for tests. */
   api?: Pick<WorkOSOptions, "apiHostname" | "port" | "https">;
 }
@@ -82,9 +83,15 @@ export function authKit(options: AuthKitOptions): IdentityProvider {
   const checks = new Map<string, ReturnType<typeof check>>();
 
   return {
-    begin: () =>
+    offersSignUp: options.offersSignUp === true,
+    begin: (screen = "sign-in") =>
       guard(() =>
-        users.getAuthorizationUrlWithPKCE({ provider: "authkit", organizationId, redirectUri }),
+        users.getAuthorizationUrlWithPKCE({
+          provider: "authkit",
+          organizationId,
+          redirectUri,
+          ...(screen === "sign-up" && options.offersSignUp && { screenHint: "sign-up" as const }),
+        }),
       ),
 
     finish: (code, codeVerifier) =>

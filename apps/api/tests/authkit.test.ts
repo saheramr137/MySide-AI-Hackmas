@@ -1,5 +1,6 @@
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
+import { openDatabase } from "../src/infrastructure/database.js";
 import { authKit } from "../src/integrations/workos/authkit.js";
 import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
 import { startServer, type TestServer } from "./server.js";
@@ -23,12 +24,13 @@ let workos: FakeWorkOS;
 let server: TestServer;
 let log: MockInstance<typeof console.error>;
 
-const provider = (cookiePassword = "a-test-password-of-32-characters") =>
+const provider = (cookiePassword = "a-test-password-of-32-characters", offersSignUp = false) =>
   authKit({
     apiKey: API_KEY,
     clientId: CLIENT_ID,
     organizationId: ORGANIZATION_ID,
     cookiePassword,
+    offersSignUp,
     redirectUri: `${ORIGIN}/api/session/callback`,
     api: workos.api,
   });
@@ -635,5 +637,78 @@ describe("demo accounts", () => {
       expect((await demo.anonymous.get(path)).status).toBe(404);
     }
     await demo.stop();
+  });
+});
+
+describe("hosted registration", () => {
+  test("is unavailable unless explicitly enabled", async () => {
+    const person = browser();
+    expect((await person.get("/api/session/options")).body).not.toHaveProperty("signUp");
+    expect((await person.get("/api/session/sign-up")).status).toBe(404);
+    expect(person.cookies.has(STATE)).toBe(false);
+  });
+
+  async function register(member: Member) {
+    const db = openDatabase(":memory:", undefined, "accounts");
+    const accounts = await startServer({
+      db,
+      demoSignIn: false,
+      identity: provider(undefined, true),
+      origin: ORIGIN,
+    });
+    try {
+      const person = browser(accounts);
+      expect((await person.get("/api/session/options")).body).toEqual({
+        workos: true,
+        signUp: true,
+        demoUsers: [],
+        visitorDemo: false,
+      });
+      const started = await person.get("/api/session/sign-up?role=owner");
+      const url = new URL(started.location ?? "");
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        screen_hint: "sign-up",
+        organization_id: ORGANIZATION_ID,
+        code_challenge_method: "S256",
+        provider: "authkit",
+        redirect_uri: ORIGIN + "/api/session/callback",
+        state: person.cookies.get(STATE),
+      });
+      const { code, state } = workos.approve(url.href, member);
+      const callback = "/api/session/callback?code=" + code + "&state=" + state;
+      const done = await person.get(callback);
+      const me = await person.get("/api/me");
+      const listing = await person.get("/api/datasets");
+      const repeat = await person.get(callback);
+      expect(repeat.location).toBe("/data?signin=failed");
+      return { done, me, listing };
+    } finally {
+      await accounts.stop();
+      db.close();
+    }
+  }
+
+  test("a personal member sees a blank workspace and the import action", async () => {
+    const { done, me, listing } = await register({ ...layla, role: "personal" });
+    expect(done.location).toBe("/data");
+    expect(me.body).toMatchObject({ role: "personal", permissions: ["datasets.import"] });
+    expect(listing.body).toMatchObject({ canImport: true, datasets: [] });
+  });
+  test("an owner starts without a reset permission or example tables", async () => {
+    const { me, listing } = await register(ziad);
+    expect(me.body).toMatchObject({
+      role: "owner",
+      permissions: ["orders.read", "finance.read", "datasets.import", "datasets.share"],
+    });
+    expect(listing.body).toMatchObject({ canImport: true, datasets: [] });
+  });
+  test.each([
+    { ...layla, role: "member" },
+    { ...layla, organizationId: "org_other", role: "personal" },
+  ])("does not grant access to %o", async (member) => {
+    const { done, me, listing } = await register(member);
+    expect(done.location).toBe("/data?signin=denied");
+    expect(me.status).toBe(401);
+    expect(listing.status).toBe(401);
   });
 });

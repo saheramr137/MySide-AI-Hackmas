@@ -94,6 +94,25 @@ In the WorkOS dashboard, where `<APP_URL>` is the Sprite's address, such as `htt
 4. **Sessions:** a short access token duration. A session ended in the dashboard, or a changed role, takes effect
    here when the token expires, as [WorkOS describes](https://workos.com/docs/authkit/sessions).
 
+### Optional registration for invited accounts
+
+Keep one origin for the built app and API. Register the exact callback, including the local port.
+After configuring AuthKit and the organization as above, enable registration in the intended WorkOS
+environment. Test an invitation for the personal role. Set `WORKOS_SIGN_UP=1` on the server only after
+deploying the matching web app. The sign-in screen then offers **Create an account**. This opens
+AuthKit with the sign-up hint. Only an allowed organization membership and role grant access.
+Opening the link grants no role. Check this with an invited person and an uninvited person.
+
+Use an explicit, persistent `DATABASE_PATH` outside the repository in its own directory.
+A new WorkOS database starts empty. Registration refuses a file with demo accounts or sample tables.
+Keep older files and their backups. Some may also contain real imports. Review migration separately
+before switching an existing deployment. Keep the same path across restarts. For an installation
+without samples leave `VISITOR_DEMOS=0`. A separate visitor demo database can still contain examples.
+
+`GET /api/session/options` includes `"signUp": true` when the server offers registration.
+Check for an empty list of demo users and `"workos": true`. This only confirms local configuration.
+Verify the hosted callback, sign-out and return sign-in before announcing availability.
+
 ## Configure and start
 
 Create `~/myside/.env` on the Sprite, readable only by its user. Names and meanings: [.env.example](../../.env.example).

@@ -111,6 +111,14 @@ export function SignIn({ onConsider }: SignInProps) {
           </a>
         </Button>
       )}
+      {hasRealSignIn && options.data?.signUp && (
+        <div className="flex flex-col items-start gap-2">
+          <Button asChild variant="outline">
+            <a href="/api/session/sign-up">{t.session.signIn.create}</a>
+          </Button>
+          <p className="text-sm text-pretty text-muted-foreground">{t.session.signIn.invitation}</p>
+        </div>
+      )}
       {users?.length === 0 && !hasRealSignIn && !hasDemo && (
         <Notice icon={Info} title={t.session.unavailable}>
           <p>{t.session.unavailableHelp}</p>

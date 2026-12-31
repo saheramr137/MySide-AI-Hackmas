@@ -23,9 +23,10 @@ interface Failure {
 
 /**
  * Stands in for the WorkOS API, so that tests use the real SDK without a network. It checks what WorkOS
- * documents: the client secret, one-time codes and the PKCE verifier. It is not proof that WorkOS agrees.
+ * documents: the client secret, one-time codes and the PKCE verifier. It is not proof that WorkOS agrees. For a browser it also
+ * has a page in place of the hosted one, where one of `people` can be chosen.
  */
-export async function startFakeWorkOS() {
+export async function startFakeWorkOS(people: readonly Member[] = []) {
   const keys = newKeys();
   const strangerKeys = newKeys();
   const codes = new Map<string, { member: Member; challenge: string }>();
@@ -94,7 +95,28 @@ export async function startFakeWorkOS() {
     return { status: 200, body: JSON.stringify(answer) };
   }
 
+  function approve(authorizationUrl: string, member: Member): { code: string; state: string } {
+    const { searchParams } = new URL(authorizationUrl);
+    const code = randomUUID();
+    codes.set(code, { member, challenge: searchParams.get("code_challenge") ?? "" });
+    return { code, state: searchParams.get("state") ?? "" };
+  }
+  function hostedPage(address: string): string {
+    const { searchParams } = new URL(address);
+    const screen = searchParams.get("screen_hint") ?? "sign-in";
+    const links = people.map((member) => {
+      const query = new URLSearchParams(approve(address, member)).toString();
+      return `<li><a href="${searchParams.get("redirect_uri") ?? ""}?${query}">${member.firstName ?? member.id}</a></li>`;
+    });
+    return `<!doctype html><title>Stand-in</title><h1>Stand-in for WorkOS: ${screen}</h1><ul>${links.join("")}</ul>`;
+  }
+
   const server = createServer((req, res) => {
+    if (req.url?.startsWith("/user_management/authorize?")) {
+      const page = hostedPage(`http://${req.headers.host ?? ""}${req.url}`);
+      res.writeHead(200, { "content-type": "text/html" }).end(page);
+      return;
+    }
     void (async () => {
       let answer: Failure = { status: 404, body: "{}" };
       if (req.url === `/sso/jwks/${CLIENT_ID}`) {
@@ -119,12 +141,7 @@ export async function startFakeWorkOS() {
     issued,
     api: { apiHostname: "127.0.0.1", port: (server.address() as AddressInfo).port, https: false },
     /** What the WorkOS page does once the person has proved who they are. */
-    approve(authorizationUrl: string, member: Member): { code: string; state: string } {
-      const { searchParams } = new URL(authorizationUrl);
-      const code = randomUUID();
-      codes.set(code, { member, challenge: searchParams.get("code_challenge") ?? "" });
-      return { code, state: searchParams.get("state") ?? "" };
-    },
+    approve,
     stop: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());

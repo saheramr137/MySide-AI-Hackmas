@@ -1,6 +1,7 @@
 import type { MeResponse } from "@myside/contracts";
 import express, { Router } from "express";
 import type { Database } from "../../infrastructure/database.js";
+import { hasDemoAccounts } from "../../infrastructure/schema.js";
 import { HttpError } from "../../middleware/errors.js";
 import { personNow, personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
@@ -48,7 +49,7 @@ export function datasetsRoutes(
   tenantId: string,
   { analysis, count, countOverview }: DatasetServices,
 ): Router {
-  addExamples(db, tenantId);
+  if (hasDemoAccounts(db)) addExamples(db, tenantId);
   const router = Router();
   const engine = (): DatasetAnalysis => {
     if (!analysis) throw new HttpError("NOT_FOUND", "This server cannot read datasets");

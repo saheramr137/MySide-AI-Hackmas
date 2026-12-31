@@ -64,7 +64,14 @@ export function sessionRoutes(
   router.get("/session/options", (_req, res) => {
     const demoUsers = demoSignIn ? listDemoUsers(db) : [];
     const workos = identity !== undefined;
-    res.json(SignInOptionsSchema.parse({ workos, visitorDemo, demoUsers }));
+    res.json(
+      SignInOptionsSchema.parse({
+        workos,
+        visitorDemo,
+        demoUsers,
+        ...(identity?.offersSignUp && { signUp: true }),
+      }),
+    );
   });
 
   router.post("/session", async (req, res) => {
@@ -77,12 +84,17 @@ export function sessionRoutes(
     res.json(MeResponseSchema.parse(await findPerson(db, access, token)));
   });
 
-  router.get("/session/sign-in", async (_req, res) => {
-    const { url, state, codeVerifier } = await requireProvider().begin();
+  const begin = (screen: "sign-in" | "sign-up") => async (_req: Request, res: Response) => {
+    const provider = requireProvider();
+    if (screen === "sign-up" && !provider.offersSignUp)
+      throw new HttpError("NOT_FOUND", "Not found");
+    const { url, state, codeVerifier } = await provider.begin(screen);
     saveSignIn(db, state, codeVerifier);
     res.cookie(names.signIn, state, { ...cookie, maxAge: SIGN_IN_MINUTES * 60_000 });
     res.redirect(url);
-  });
+  };
+  router.get("/session/sign-in", begin("sign-in"));
+  router.get("/session/sign-up", begin("sign-up"));
 
   router.get("/session/callback", async (req, res) => {
     const provider = requireProvider();

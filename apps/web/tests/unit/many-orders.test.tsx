@@ -39,6 +39,14 @@ test("the pickups that have no room are named up to a limit, and the rest are co
   expect(wide).toContain("Customer 7, pickup at 5:17 PM, and 32 more.");
 });
 
+test("nothing is said to be baked before the first order", () => {
+  const { rerender } = render(<PickupBrief orders={[]} clock="16:40" />, { wrapper: I18nProvider });
+  expect(screen.getByText("No orders yet.")).toBeTruthy();
+  const baked = orders.map((order) => ({ ...order, completed: order.quantity }));
+  rerender(<PickupBrief orders={baked} clock="16:40" />);
+  expect(screen.getByText("Everything is baked.")).toBeTruthy();
+});
+
 test.each([
   ["en", "And 34 orders besides."],
   ["ar", "وغيرها: ٣٤ طلبًا."],

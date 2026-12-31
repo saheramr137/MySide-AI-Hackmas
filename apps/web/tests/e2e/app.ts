@@ -26,8 +26,8 @@ export interface AppOptions {
   visitorDemos: boolean;
   /** Whether real accounts can sign in and Box is connected. Both are stand-ins, and demo accounts then do not exist. */
   hasBox: boolean;
-  /** Whom the stand-in for WorkOS signs in. */
-  account: "owner" | "personal";
+  /** Whom the stand-in for WorkOS signs in. With "new", people choose on its page, and nothing is there before. */
+  account: "owner" | "personal" | "new";
 }
 
 export const signIn = (context: BrowserContext, role: DemoRole) =>
@@ -73,7 +73,18 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
 
   api: [
     async (
-      { hasModel, hasSpeech, voices, dailyLimit, visitorDemos, hasBox, account, box, providers },
+      {
+        hasModel,
+        hasSpeech,
+        voices,
+        dailyLimit,
+        visitorDemos,
+        hasBox,
+        account,
+        box,
+        providers,
+        baseURL,
+      },
       use,
       { parallelIndex },
     ) => {
@@ -93,7 +104,7 @@ export const test = base.extend<AppOptions & { api: void; providers: Providers; 
             DEEPGRAM_API_KEY: "",
             DEEPGRAM_CONNECTOR_URL: hasSpeech || voices !== "" ? providers.url : "",
             SPEECH_OUTPUT: voices,
-            ...(hasBox && { FAKE_BOX_URL: box.baseUrl, ACCOUNT: account }),
+            ...(hasBox && { FAKE_BOX_URL: box.baseUrl, ACCOUNT: account, APP_URL: baseURL ?? "" }),
             DAILY_REQUEST_LIMIT: dailyLimit,
             VISITOR_DEMOS: visitorDemos ? "5" : "",
           },

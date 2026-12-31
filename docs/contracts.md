@@ -116,7 +116,10 @@ version that may be used, tested on the same records. It is absent if there is n
   session. No request has a user ID, and one is never accepted.
 - `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
   out. It works only while the server listens on its own machine, so it can never be reached from outside. Real people open
-  `/api/session/sign-in`. A failure returns them to `/orders?signin=failed`, or `?signin=denied` if they have no access.
+  `/api/session/sign-in`. When the optional `signUp: true` appears in `GET /api/session/options`, invited users
+  can open `GET /api/session/sign-up` to register through AuthKit. Both routes use the same callback, membership check
+  and one-time state. Success leads to `/data`. A failure returns to `/data?signin=failed`, or `?signin=denied` if access is refused.
+  The extra option requires matching web and API versions. A workspace without demo accounts omits `demo.reset`.
 - `permissions` tells the interface what to offer. The server checks its own copy on every request. The role of a real person comes from the
   session that WorkOS signed, which is checked each time, and never from the database. With a role that is not in this table nobody can sign in, or go on.
 - The server looks again when a model, the speech service or the file service has answered, or an upload has arrived, before it shows or stores anything (`personNow` in `middleware/session.ts`). Whoever has signed out by then gets

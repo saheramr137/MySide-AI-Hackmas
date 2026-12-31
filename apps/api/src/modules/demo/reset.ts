@@ -3,7 +3,7 @@ import { OrdersResponseSchema } from "@myside/contracts";
 import { isExampleOrder } from "@myside/contracts/fixtures";
 import { performOnce } from "../../infrastructure/actions.js";
 import { transaction, type Database } from "../../infrastructure/database.js";
-import { seedRecords } from "../../infrastructure/schema.js";
+import { hasDemoAccounts, seedRecords } from "../../infrastructure/schema.js";
 import { HttpError } from "../../middleware/errors.js";
 import { assertPermission } from "../../middleware/session.js";
 import { ordersResponse, readOrders } from "../orders/orders.service.js";
@@ -42,6 +42,8 @@ export function resetOnce(
  * a single one stops the whole reset. Whoever calls this has begun the transaction, so none can arrive in between.
  */
 function resetRecords(db: Database, askedBy?: string): void {
+  if (!hasDemoAccounts(db))
+    throw new HttpError("RECORDS_PROTECTED", "This workspace has no demonstration to reset.");
   if (!readOrders(db).every(isExampleOrder)) {
     throw new HttpError(
       "RECORDS_PROTECTED",
