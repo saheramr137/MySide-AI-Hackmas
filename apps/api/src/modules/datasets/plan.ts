@@ -145,8 +145,8 @@ export type Plan = z.infer<typeof PlanSchema>;
 export type SummaryPlan = Extract<Plan, { kind: "summary" }>;
 export type RecordsPlan = Extract<Plan, { kind: "records" }>;
 
-const refuse = (code: ConstructorParameters<typeof DatasetError>[0], message: string) =>
-  new DatasetError(code, message);
+const refuse = (...reason: ConstructorParameters<typeof DatasetError>) =>
+  new DatasetError(...reason);
 
 /** The fields that a measure calculates with. */
 export const fieldsOf = (measure: Measure): string[] =>
@@ -184,12 +184,14 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
       throw refuse(
         "interpretation_needed",
         `The amounts of ${quoted} have a symbol that several currencies use. Someone has to confirm which one is meant, by its code of three letters, before it can be used for ${what}.`,
+        name,
       );
     }
     if (open) {
       throw refuse(
         "interpretation_needed",
         `${quoted} can be read as ${open.options.join(" or ")}. Someone has to confirm which, before it can be used for ${what}.`,
+        name,
       );
     }
     throw refuse("not_supported", `${quoted} is a ${type} field and cannot be used for ${what}.`);

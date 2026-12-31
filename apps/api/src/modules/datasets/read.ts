@@ -293,7 +293,9 @@ const MEANINGS = new Map(
     ),
   ]),
 );
-const canMean = (symbol: string, code: string) => MEANINGS.get(symbol)?.includes(code) ?? false;
+/** Whether a currency is written with this symbol, which others use as well. */
+export const canMean = (symbol: string, code: string) =>
+  MEANINGS.get(symbol)?.includes(code) ?? false;
 
 interface Amount {
   amount: Decimal;

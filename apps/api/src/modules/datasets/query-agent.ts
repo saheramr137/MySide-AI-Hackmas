@@ -22,12 +22,22 @@ import {
   type ChosenValue,
 } from "./disclosure.js";
 import { profileFor, runPlan, type Access } from "./engine.js";
+import {
+  isArabic,
+  openExchange,
+  openReading,
+  readingSaid,
+  unclearQuestion,
+  unsaidNumber,
+  type Turn,
+} from "./evidence.js";
 import { explain, operationOf, type Operation } from "./explain.js";
+import { askNumber, askReading, type Asking } from "./phrasing.js";
 import { checkPlan, PLAN_LIMITS, type Plan } from "./plan.js";
 import type { DatasetProfile } from "./profile.js";
-import { isCurrencyCode, keyOf, type Interpretation } from "./read.js";
+import { keyOf, type Interpretation } from "./read.js";
 import type { Result } from "./result.js";
-import { findRival, numbersIn, plainNumber } from "./said.js";
+import { findRival } from "./said.js";
 
 /*
  * Turns a question about any table into a plan for the engine. The model only chooses a plan from the description that
@@ -41,7 +51,7 @@ export interface QueryContext {
   today: string;
   timeZone: string;
   /** What was said before, oldest first: what the person asked, and what this agent asked back. */
-  earlier?: readonly { from: "person" | "you"; text: string }[];
+  earlier?: readonly Turn[];
   /** The plan of the answer that the person is looking at, for "the same, but only for February". */
   previousPlan?: Plan | undefined;
   /** The answers to earlier `value_question`s of this conversation. The request stays the same and is asked again. */
@@ -71,6 +81,7 @@ export type QueryAnswer =
       explanation: readonly string[];
       limitations: readonly Limitation[];
     }
+  /** Written by the model, or by the code if it is about how to read a column or about a number that nobody said. */
   | { kind: "question"; question: string; choices: readonly string[] }
   /** Made by the code. The model does not know the choices, and `said` is its reading of the person's word. */
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
@@ -245,11 +256,35 @@ export async function runQueryAgent(
   const { access, today, timeZone, earlier = [], previousPlan, chosen = [] } = context;
   const { budget = QUERY_BUDGET, cancelled, report, trace, traceFailure } = options;
   const profile = profileFor(access);
-  const conversation = [...earlier, { from: "person" as const, text: request }];
+  const conversation: Turn[] = [...earlier, { from: "person", text: request }];
   const said = conversation.filter(({ from }) => from === "person").map(({ text }) => text);
+  const shownPlan =
+    previousPlan && isStillAllowed(previousPlan, profile) ? previousPlan : undefined;
+  const language = isArabic(conversation, profile) ? "ar" : "en";
 
   const veil = createVeil();
   const doubted: unknown[] = [];
+  /** What the model has already been told that the person did not say. */
+  const missing = new Set<string>();
+  /** Asks the person for what the last plan was missing. For a model that finds no way on. */
+  let lastResort: QueryAnswer | null = null;
+  /**
+   * The model can correct itself once. A second time the code asks the person, because repeating a plan says nothing about
+   * what they want, and costs no further call.
+   */
+  const lacks = (what: string, asking: Asking | null, observe: Record<string, string>) => {
+    lastResort = asking && { kind: "question", ...asking };
+    if (lastResort && missing.has(what)) return { finish: lastResort };
+    missing.add(what);
+    return { observe };
+  };
+  const askHowToRead = (name: string): Asking | null => {
+    const field = profile.fields.find((one) => one.name === name);
+    const open = field && openReading(field);
+    // Whoever has said it is not asked again. Then the model has not used what they said.
+    if (!open || readingSaid(name, profile, conversation) !== null) return null;
+    return askReading(name, open, language);
+  };
   /** Conditions of a plan that was refused because this person may not do that, or because there is no such field. */
   let refusedConditions = 0;
 
@@ -259,10 +294,11 @@ export async function runQueryAgent(
       description:
         "Answer the question with a plan. It is checked first, and you are told what is wrong with it.",
       input: planInput(),
-      // Proposing the same plan again confirms it.
+      // Proposing the same plan again confirms how the model understood a word, but never a number or a reading.
       repeatable: true,
       run: (proposed) => {
         const { readAs = [], ...input } = revealIn(proposed, veil.reveal) as Input;
+        lastResort = null;
         try {
           const reading = applyReadings(access, profile, readAs, conversation);
           const wanted = checkPlan(
@@ -282,6 +318,15 @@ export async function runQueryAgent(
           if ("unknown" in resolved)
             return { finish: { kind: "value_question", ...resolved.unknown } };
           const { plan, isBySound } = resolved;
+          const unsaid = unsaidNumber(plan, profile, conversation, shownPlan, today);
+          if (unsaid) {
+            // Without the number, which could be a hidden value that the model has put in the wrong place.
+            const isHidden = !isDeepStrictEqual(proposed.where, input.where);
+            return lacks("number", isHidden ? null : askNumber(unsaid, language), {
+              confirm: "number_not_stated",
+              message: `The person did not say the number in the condition on ${JSON.stringify(unsaid.field)}. Repeating this call does not confirm it. Leave the condition out, take a number that they said, or ask them.`,
+            });
+          }
           const doubt = findDoubt(plan, profile, access, said);
           if (doubt && !doubted.some((one) => isDeepStrictEqual(one, plan))) {
             doubted.push(plan);
@@ -305,7 +350,10 @@ export async function runQueryAgent(
           if (!(error instanceof DatasetError)) throw error;
           if (error.code === "totals_only" || error.code === "unknown_field")
             refusedConditions = input.where?.length ?? 0;
-          return { observe: { error: error.code, message: error.message } };
+          const observe = { error: error.code, message: error.message };
+          return error.code === "interpretation_needed" && error.field !== null
+            ? lacks(`reading of ${error.field}`, askHowToRead(error.field), observe)
+            : { observe };
         }
       },
     }),
@@ -317,13 +365,16 @@ export async function runQueryAgent(
         question: z.string().trim().min(1).max(300),
         choices: z.array(z.string().trim().min(1).max(100)).max(4),
       }),
-      run: ({ question, choices }) => ({
-        finish: {
-          kind: "question",
-          question: veil.reveal(question),
-          choices: choices.map(veil.reveal),
-        },
-      }),
+      run: (proposed) => {
+        const asked = {
+          question: veil.reveal(proposed.question),
+          choices: proposed.choices.map(veil.reveal),
+        };
+        const unclear = unclearQuestion(asked.question, asked.choices, profile);
+        const own = unclear && askHowToRead(unclear.name);
+        const choices = unclear?.areCodes ? { choices: asked.choices } : {};
+        return { finish: { kind: "question", ...asked, ...(own && { ...own, ...choices }) } };
+      },
     }),
     defineTool<{ reason: DeclineReason }, QueryAnswer>({
       name: "decline",
@@ -349,10 +400,9 @@ export async function runQueryAgent(
           fieldForModel(field, classOf(access.policy, field.name)),
         ),
       },
-      ...(previousPlan &&
-        isStillAllowed(previousPlan, profile) && {
-          previousPlan: planForModel(previousPlan, profile, access.policy, veil),
-        }),
+      ...(shownPlan && {
+        previousPlan: planForModel(shownPlan, profile, access.policy, veil),
+      }),
     },
     tools,
     budget,
@@ -360,7 +410,7 @@ export async function runQueryAgent(
     ...(trace && { trace }),
     ...(traceFailure && { traceFailure }),
   });
-  return { answer: result ?? { kind: "declined", reason: "not_understood" }, steps };
+  return { answer: result ?? lastResort ?? { kind: "declined", reason: "not_understood" }, steps };
 }
 
 function cancellable(model: AgentModel, cancelled: AbortSignal): AgentModel {
@@ -442,18 +492,16 @@ function applyReadings(
   access: Access,
   profile: DatasetProfile,
   readAs: NonNullable<Input["readAs"]>,
-  conversation: NonNullable<QueryContext["earlier"]>,
+  conversation: readonly Turn[],
 ): Access {
   if (readAs.length === 0) return access;
-  const said = conversation.filter(({ from }) => from === "person").map(({ text }) => text);
   const interpretations: Record<string, Interpretation> = { ...access.dataset.interpretations };
   for (const { field: name, option, words } of readAs) {
     const field = profile.fields.find((one) => one.name === name);
-    const open = field?.ambiguities.find(({ assumed }) => assumed === null);
-    const isCurrency = open?.kind === "currency_symbol";
+    const open = field && openReading(field);
     const reading = !open?.options.includes(option)
       ? undefined
-      : isCurrency
+      : open.kind === "currency_symbol"
         ? { type: "money" as const, currency: option }
         : READINGS[option];
     if (!reading) {
@@ -463,39 +511,21 @@ function applyReadings(
       );
     }
     const key = keyOf(words);
-    if (!said.some((text) => keyOf(text).includes(key))) {
+    const isQuoted = openExchange(conversation).some(
+      ({ from, text }) => from === "person" && keyOf(text).includes(key),
+    );
+    if (!isQuoted || readingSaid(name, profile, conversation) !== option) {
       throw new DatasetError(
         "interpretation_needed",
-        `The person has not said how to read ${JSON.stringify(name)}. Ask them.`,
-      );
-    }
-    if (isCurrency && currencyAnswered(conversation) !== option) {
-      throw new DatasetError(
-        "interpretation_needed",
-        `The person has not answered which currency ${JSON.stringify(name)} is in. Ask them, and offer codes such as those in "unclear" as choices.`,
+        open?.kind === "currency_symbol"
+          ? `The person has not answered which currency ${JSON.stringify(name)} is in. Ask them, and offer codes such as those in "unclear" as choices.`
+          : `The person has not said how to read ${JSON.stringify(name)}. Ask them.`,
+        name,
       );
     }
     interpretations[name] = reading;
   }
   return { ...access, dataset: { ...access.dataset, interpretations } };
-}
-
-/**
- * The one currency that the person named last, after a question. Not before one: "dollars" can be of many countries, and
- * "the total in USD" may ask to convert. Small letters count only alone, because "top" and "all" are codes too.
- */
-function currencyAnswered(conversation: NonNullable<QueryContext["earlier"]>): string | null {
-  const asked = conversation.findIndex(({ from }) => from === "you");
-  if (asked < 0) return null;
-  const named = conversation.slice(asked).flatMap(({ from, text }) => {
-    if (from !== "person") return [];
-    const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
-    const codes = words.length === 1 ? words.map((word) => word.toUpperCase()) : words;
-    const known = [...new Set(codes.filter(isCurrencyCode))];
-    return known.length > 0 ? [known] : [];
-  });
-  const [code, ...others] = named.at(-1) ?? [];
-  return code !== undefined && others.length === 0 ? code : null;
 }
 
 const READINGS: Readonly<Record<string, Interpretation>> = {
@@ -505,14 +535,13 @@ const READINGS: Readonly<Record<string, Interpretation>> = {
   identifier: { type: "text" },
 };
 
-/** Looks for values that nobody gave. The model can confirm them by repeating the plan. */
+/** Looks for a word that the model may have misunderstood. It can confirm how it reads the word by repeating the plan. */
 function findDoubt(
   plan: Plan,
   profile: DatasetProfile,
   { policy }: Access,
   said: readonly string[],
 ) {
-  const stated = numbersIn(said);
   for (const filter of plan.where) {
     if (filter.op === "is_missing" || filter.op === "is_present") continue;
     const field = profile.fields.find(({ name }) => name === filter.field);
@@ -529,15 +558,6 @@ function findDoubt(
         return {
           confirm: "value_not_found",
           message: `${unknown.map((value) => JSON.stringify(value)).join(" and ")} is not among the "values" of ${JSON.stringify(filter.field)}. If one of them means the same, use it. If the person really means a value that does not occur, repeat this call.`,
-        };
-      }
-    }
-    if (field && ["number", "money", "percent"].includes(field.type)) {
-      const unsaid = values.filter((value) => !stated.has(plainNumber(String(value)) ?? ""));
-      if (unsaid.length > 0) {
-        return {
-          confirm: "number_not_stated",
-          message: `The person does not seem to say ${unsaid.join(" or ")}. If they say it in words or in a short form, repeat this call. If not, do not choose a number for them: ask.`,
         };
       }
     }

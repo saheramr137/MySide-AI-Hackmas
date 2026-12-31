@@ -62,7 +62,16 @@ export function answerSuggestion(
   const isMeant = ({ id }: Suggestion) => id === suggestionId;
   const suggestion = questions.find(isMeant) ?? overview?.find(isMeant);
   if (!suggestion) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
-  return saveAnswer(db, person, { ...conversation, open: null }, suggestion, found.policyVersion);
+  // A question that was open is given up. A word that comes later is no answer to it.
+  const { turns } = conversation;
+  const answered = turns.at(-1)?.from === "you" ? turns.slice(0, -1) : turns;
+  return saveAnswer(
+    db,
+    person,
+    { ...conversation, turns: answered, open: null },
+    suggestion,
+    found.policyVersion,
+  );
 }
 
 /**

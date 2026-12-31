@@ -48,6 +48,8 @@ export class DatasetError extends Error {
   constructor(
     readonly code: DatasetErrorCode,
     message: string,
+    /** The column that somebody has to say something about, for "interpretation_needed". */
+    readonly field: string | null = null,
   ) {
     super(message);
   }

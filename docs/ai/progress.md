@@ -606,8 +606,9 @@ domain and share nothing with `ViewSpec` or the bakery. Step 1 is the engine, wh
 - **Names from others** are only in the task, never in the instructions or the tools.
 - **What it cannot do:** the plan is checked and carried out by the engine, whatever the model says. After a refusal for access, a plan with
   fewer conditions is refused too, because it would answer another question.
-- **Doubts:** a number that nobody stated, a category value that does not occur, and a field whose name fits no better than another have to be confirmed by repeating the plan.
-- **Unclear columns** are read as the person said, for one answer, and only if the words are in the conversation.
+- **Doubts:** a category value that does not occur, and a field whose name fits no better than another, have to be confirmed by repeating the plan. A number that
+  nobody stated cannot be confirmed like that: see [evidence](#evidence-for-readings-and-numbers).
+- **Unclear columns** are read as the person said, for one answer, and only if they said it about that column, in what still waits for its answer.
 - **The answer** has the kind of operation, the checked plan, the result with evidence and warnings, an explanation, and limitations.
 - The provider refuses a tool declaration with many limits on lists, so those are only in the engine.
 
@@ -677,6 +678,37 @@ storage or page. No provider was asked, and no person has judged the wording in 
 | The same 32 questions with the real model                                    | **Not run.** `npm run agent:unseen -w @myside/api -- rpm=10` asks them and compares the figures              |
 
 Scripted plans show that the way from a question to an answer holds. They say nothing about how well the model understands people.
+
+## Evidence for readings and numbers
+
+2026-12-31, task 2I.1, after an independent review, in a copy of the reviewed code. Not merged or deployed. No provider was asked.
+
+The review showed six wrong results in which the model proposed something that the person had not said, and the code believed it: "March" settled
+the order of day and month, a repeated `Minutes > 50` counted as confirmed, and an old "CAD" settled the currency of another column. Now
+the code looks at the person's own words (`evidence.ts`, with the vocabulary in `readings.ts`):
+
+- **Only what still waits for its answer counts:** the last request, with the questions and replies that led to it. An answer ends that.
+- **A reading needs its column.** It is a reply to a question about that column, a statement that can only be about it, or a correction of the answer right before.
+  A setting that was confirmed at import stays valid without any of this.
+- **A number needs the person.** They said it, in digits or words, or said yes to a question with that number, or it is in the same column's condition in the answer that
+  they go on from. The model is told once what is missing. If it proposes the same again, the code asks, in English or Egyptian Arabic.
+- **No further call to the model,** and no change of the instructions, the contract or the pages. The question contains no value that is hidden from the model.
+
+| Check                                                 | Result                                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| The reviewer's `check-evidence.mjs`, before and after | 35 controls passed both times. The six evidence checks failed before and pass now                 |
+| The new tests on the reviewed code                    | 87 of 184 failed with the reviewed agent, and none with the new one. No existing test was changed |
+| Rules of this section broken on purpose               | 32 rules, each made a test fail. Six did only after tests were added                              |
+| `npm run check`                                       | Passed: 265 contract, 2,471 API and 132 web tests, 1 skipped outside Linux                        |
+| `npm run test:e2e`                                    | 370 passed, with the pinned Chromium, in a copy made from the reviewed files and the patch        |
+
+**What remains:**
+
+- The code checks that a number was said, not that it belongs to that column or direction. "The top 50" is also a 50.
+- Conditions on dates and categories, the currency of an amount and `limit` are not checked in this way.
+- The words are finite. A way to say it that is not known costs one more question, and never a guess.
+- A reading holds for one answer, so a follow-up about such a column asks again, unless the setting is confirmed in the dataset.
+- Replies of the model were scripted. How often the real one needs the question is not known.
 
 ## MS-D02-08 — Spoken answers about tables
 
