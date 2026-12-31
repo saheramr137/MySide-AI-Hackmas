@@ -139,8 +139,11 @@ export interface StoredConversation {
   tenantId: string;
   userId: string;
   datasetId: string;
-  /** What the person wrote, and the questions that the model asked. Never the values that the code offered. */
-  turns: { from: "person" | "you"; text: string }[];
+  /**
+   * What the person wrote, and the questions that the model asked. Never the values that the code offered. `hidden` are values in
+   * a question that the model did not see. They are never returned, and are taken out again before the model reads the turn.
+   */
+  turns: { from: "person" | "you"; text: string; hidden?: string[] }[];
   /** Of the last answer. Its records and results are not kept. */
   previousPlan: Plan | null;
   /** The open question about a value. A choice ID works once, and only with this question ID. */

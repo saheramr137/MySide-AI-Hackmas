@@ -13,6 +13,12 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+## Creating an account
+
+2026-12-31, task 2I.2 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. Where the server offers it, the sign-in page has "Create an account", which leads to the hosted
+page. Nobody types a password here. An account without data sees the import and no examples, and an owner without orders reads "No orders yet." and no longer "Everything is baked." Evidence:
+`account-entry.test.tsx`, `many-orders.test.tsx` and `new-account.spec.ts`, with the check for accessibility and widths from 320 to 1280 in both languages.
+
 ## The application, redesigned, with a voice
 
 2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. The landing page is unchanged. The idea and

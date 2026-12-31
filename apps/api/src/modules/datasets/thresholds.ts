@@ -162,9 +162,11 @@ const MINUS = /^(?:-|−|minus|negative|سالب|ناقص|salib|sale[bp]|na2es)$
 const LOSS = whole(
   "loss(?:es)?|lost|deficit|drop\\p{L}*|decline\\p{L}*|below zero|minus|negative|(?:ال)?(?:خساره|خساير|خسائر|خسر\\p{L}*|عجز|انخفاض|نقص)|5osara|khosara|khasa2er",
 );
+/** No phrase here has more words than this. */
+const NEAR = 8;
 const IS_UNIT = /^(?:(?=.*\p{L})[\p{L}\p{N}]{2,}|%|\p{Sc})$/u;
 const isEnding = (tokens: readonly string[], index: number) => {
-  const rest = tokens.slice(index).join(" ");
+  const rest = tokens.slice(index, index + NEAR).join(" ");
   return OR_MORE.test(rest) || OR_LESS.test(rest) || JOINS.test(tokens[index] ?? "");
 };
 
@@ -199,10 +201,12 @@ function ownersOf(tokens: readonly string[], names: readonly string[]): (readonl
       if (isHere) owners.fill([name], start, start + words.length);
     }
   }
+  const parts = names.map((name) => ({ name, words: [...wordsOf(name)] }));
   return owners.map((own, index) => {
     const word = tokens[index] ?? "";
-    if (own.length > 0 || !/^\p{L}{3,}$/u.test(word) || isOfRequest(word)) return own;
-    return names.filter((name) => [...wordsOf(name)].some((part) => isSame(part, word)));
+    if (own.length > 0 || !/^\p{L}{3,}$/u.test(word)) return own;
+    const found = parts.filter(({ words }) => words.some((part) => isSame(part, word)));
+    return found.length > 0 && isOfRequest(word) ? own : found.map(({ name }) => name);
   });
 }
 
@@ -271,18 +275,16 @@ interface Columns {
   names: readonly string[];
   /** Those of them that can have a lowest and a highest value. */
   limited: ReadonlySet<string>;
-  /** What the column that this is for has in it. */
-  type: FieldType;
 }
 
 /** Each number in a sentence, with what it is said about. */
-function saidIn(sentence: string, { names, limited, type }: Columns): Said[] {
+function saidIn(sentence: string, { names, limited }: Columns, percent: boolean): Said[] {
   const tokens = tokensOf(flat(sentence));
   const owners = ownersOf(tokens, names);
   const at = (index: number) => tokens[index] ?? "";
   // "Total Level 50" names a column, and says no number.
   const isTaken = (index: number) => /^\d/.test(at(index)) && !!owners[index]?.length;
-  const mentions = mentionsIn(tokens, { percent: type === "percent", isTaken });
+  const mentions = mentionsIn(tokens, { percent, isTaken });
   const dates = datesAmong(tokens, mentions);
   const isAside = (index: number) => FILLER.test(at(index)) || isMoney(at(index));
   const isOwned = (index: number) => !!owners[index]?.length;
@@ -298,9 +300,10 @@ function saidIn(sentence: string, { names, limited, type }: Columns): Said[] {
         (word, place) =>
           RANGE.test(word) || !(isAside(first.end + place) || word === at(second.end)),
       );
+    const from = Math.max(0, first.start - NEAR);
     const lead = tokens
-      .slice(0, first.start)
-      .filter((_, place) => !isAside(place) && !isOwned(place));
+      .slice(from, first.start)
+      .filter((_, place) => !isAside(from + place) && !isOwned(from + place));
     const isPair = BETWEEN.test(lead.join(" ")) || UP_TO.test(between.join(" "));
     return isPair && between.length > 0 && between.every((word) => RANGE.test(word));
   };
@@ -314,12 +317,12 @@ function saidIn(sentence: string, { names, limited, type }: Columns): Said[] {
     while (dates.has(first) && dates.has(first - 1)) first--;
     let place = mentions[first]?.start ?? start;
     while (place > 0 && (isAside(place - 1) || (isNegative && place === start))) place--;
-    const lead = tokens.slice(Math.max(0, place - 8), place).join(" ");
+    const lead = tokens.slice(Math.max(0, place - NEAR), place).join(" ");
 
     // After its unit: "50 minutes or more".
     let after = end;
     while (after < end + 3 && IS_UNIT.test(at(after)) && !isEnding(tokens, after)) after++;
-    const ending = tokens.slice(after).join(" ");
+    const ending = tokens.slice(after, after + NEAR).join(" ");
     const range = isLowest ? (["lowest"] as const) : isHighest ? (["highest"] as const) : null;
     const trailing = OR_MORE.test(ending)
       ? (["lowest"] as const)
@@ -361,7 +364,7 @@ function saidIn(sentence: string, { names, limited, type }: Columns): Said[] {
       (own.words === "" && !isOwned(place - 1) && RANKED.test(lead)) ||
       (!isOwned(end) && RANKS.test(at(end)));
     const isShown = own.words === "" && columns.size === 0 && SHOWN.test(lead);
-    const isOfRecords = !isOwned(end) && RECORDS.test(tokens.slice(end).join(" "));
+    const isOfRecords = !isOwned(end) && RECORDS.test(at(end));
     return {
       values,
       ...(isExcluded ? opposite(own) : { bounds: own.bounds, includes: own.includes }),
@@ -402,21 +405,13 @@ export interface Statement {
   question: string | null;
 }
 
-/**
- * The numbers of a condition that nobody gave as its limit: about this column, and in this direction. `before` are the
- * conditions of the answer that they go on from.
- */
-export function unstated(
-  filter: Filter,
-  said: readonly Statement[],
-  columns: Columns,
-  before: readonly Filter[],
-): Need["value"][] {
+/** Every number in what the person wrote. A reply is about what was asked. With `percent`, "half" is 50. */
+function numbersSaid(said: readonly Statement[], columns: Columns, percent: boolean) {
   const { names } = columns;
-  const all = said.flatMap(({ text, question }) => {
+  return said.flatMap(({ text, question }) => {
     const mentions = text
       .split(/[!?؟\n]+|\.(?!\d)/)
-      .flatMap((sentence) => saidIn(sentence, columns));
+      .flatMap((sentence) => saidIn(sentence, columns, percent));
     if (question === null) return mentions.map((one) => ({ ...one, isReply: false }));
     // "50" alone answers what was asked.
     const words = tokensOf(flat(question));
@@ -435,7 +430,31 @@ export function unstated(
       isCount: one.isCount || (one.bounds.length === 0 && isCount),
     }));
   });
+}
+
+/**
+ * Reads what the person wrote once, and gives a function that finds the numbers of a condition that nobody gave as its limit: about
+ * this column, and in this direction. `before` are the conditions of the answer that they go on from.
+ */
+export function limitsIn(said: readonly Statement[], columns: Columns, before: readonly Filter[]) {
+  const read = new Map<boolean, ReturnType<typeof numbersSaid>>();
+  const numbersFor = (percent: boolean) => {
+    const known = read.get(percent) ?? numbersSaid(said, columns, percent);
+    read.set(percent, known);
+    return known;
+  };
   const turnsAround = said.some(({ text }) => OTHERS.test(flat(text)));
+  return (filter: Filter, type: FieldType) =>
+    unstated(filter, type, numbersFor(type === "percent"), before, turnsAround);
+}
+
+function unstated(
+  filter: Filter,
+  type: FieldType,
+  all: ReturnType<typeof numbersSaid>,
+  before: readonly Filter[],
+  turnsAround: boolean,
+): Need["value"][] {
   const earlier = before.filter(({ field }) => field === filter.field).flatMap(needsOf);
   /** "And 60?" goes on in the direction of the answer before. */
   const goesOn = (bound: Bound | null) => earlier.some((one) => one.bound === bound);
@@ -451,7 +470,7 @@ export function unstated(
     return all.some((one) => {
       if (!one.values.has(number) || one.isCount) return false;
       if (one.columns.size > 0 && !one.columns.has(filter.field)) return false;
-      if (one.isTime && columns.type !== "number") return false;
+      if (one.isTime && type !== "number") return false;
       if (one.isDate && !countsPeriods(filter.field)) return false;
       if (isBelowZero && !one.isNegative) return one.isLoss;
       if (bound === null) {

@@ -17,6 +17,7 @@ memory lifecycle passed with the real model on 2026-12-28, before the changes of
 | MS-D02-07 | Implemented | `feature/ms-d02-07-dataset-engine`, PR #57     |
 | MS-D02-08 | In progress | PRs #60 and #68                                |
 | MS-D02-09 | Implemented | `feature/ms-d02-09-personal-workspace`, PR #69 |
+| MS-D02-11 | Implemented | `feature/ms-d02-11-release-candidate`          |
 
 ## Useful starting points
 
@@ -704,11 +705,46 @@ the code looks at the person's own words (`evidence.ts`, with the vocabulary in 
 
 **What remains:**
 
-- The code checks that a number was said, not that it belongs to that column or direction. "The top 50" is also a 50.
+- That a number belongs to its column and direction is checked since 2I.2: [next section](#limits-and-hidden-values).
 - Conditions on dates and categories, the currency of an amount and `limit` are not checked in this way.
 - The words are finite. A way to say it that is not known costs one more question, and never a guess.
 - A reading holds for one answer, so a follow-up about such a column asks again, unless the setting is confirmed in the dataset.
 - Replies of the model were scripted. How often the real one needs the question is not known.
+
+## Limits, and hidden values
+
+2026-12-31, task 2I.2 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. No provider was asked.
+
+**A hidden value never goes out by way of a correction.** The model writes placeholders for what it may not see, and the code puts the values back
+before it checks a plan. An error could then name the value, and the next request sent it out. Now each kind of error has one fixed text, with the error code and at most the name of a column that the model
+already knows. What the code has put into a question for the person is stored with that turn as `hidden`, and is taken out again before any later request.
+
+**A number is a limit only of the column and in the direction that it was said** (`thresholds.ts`). "The top 50" says how many records to show, so it is no
+reason for `Minutes > 50`:
+
+| Said                                          | Is evidence for                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| "the top 50", "50 rows", "أعلى 50", "awel 50" | How many to show, and never a condition                                                     |
+| "Parts above 50"                              | `Parts`, and no other column. Without a name next to it, the number can be about any column |
+| "more than 50", "at least 50", "over 50"      | Above 50; 50 or above; either of the two. Never the other direction                         |
+| "leave out those above 50"                    | 50 or below                                                                                 |
+| "and 60?", after an answer about above 50     | The same column in the same direction                                                       |
+| "50", in reply to a question                  | The column and the direction that the question names. Not if it asked how many to show      |
+| "5 March 2024", "45 minutes"                  | A column of years, and one of plain numbers. No other number, and no amount of money        |
+
+| Check                                              | Result                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Three privacy tests of an independent review       | Failed before, and pass. With the tests added here, 11 of 24 failed before                                                                                                                                                                                                       |
+| `thresholds.test.ts`, 136 cases in three languages | 115 of the first 135 failed with the code before, and none now. No existing test was changed                                                                                                                                                                                     |
+| Rules broken on purpose                            | 20 rules about limits, each made a test fail. One did only after a test was added                                                                                                                                                                                                |
+| The reviewer's `check-evidence.mjs` and controls   | 6 evidence checks and 35 controls passed                                                                                                                                                                                                                                         |
+| `npm run check` and `npm run test:e2e`             | Passed: 265 contract, 2,640 API and 138 web tests, 1 skipped outside Linux, and 386 browser tests, in Chrome 159 and in the pinned Chromium. There, one test of the landing page failed at first because it measured before the page had stopped scrolling. Corrected, it passes |
+
+The longest question with 50 columns and eight conditions takes about 0.06 s of server time on one PC.
+
+**What is still not checked against the person's words:** conditions on categories and dates, the currency of an amount, the number of records (`limit`), and a number with no name next to it, which can be put on another
+column of numbers. A value that is not in the table, and a condition that was not stated, can still be confirmed by proposing the plan again. So an answer always shows its conditions. The
+more general corrections can cost the model an attempt: only a live check can show how often.
 
 ## MS-D02-08 — Spoken answers about tables
 

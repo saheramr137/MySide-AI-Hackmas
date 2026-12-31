@@ -8,20 +8,25 @@ holds work that `main` lacks, except the open pull requests below.
 - For the state of a branch or PR, this page takes precedence over the area progress files.
 - Whoever opens, closes, merges or replaces a PR updates this page: in that PR, or in a small one to `main`.
 
-Last checked against GitHub: 2026-12-28.
+Last checked against GitHub: 2026-12-31.
 
 ## Pull requests
 
-**Open: #67** (API), documentation only: what was deployed as `cf7b08f`, the release candidate. It needs no deployment.
+**Open, as a draft: the release candidate** (MS-D02-11, all areas), `feature/ms-d02-11-release-candidate`. It holds everything of the seven open PRs below and what was built on them: the hardening of permissions, storage and
+errors, the approved landing page and application, spoken answers, the checks of [readings, numbers and hidden values](ai/progress.md#evidence-for-readings-and-numbers), and
+[registration](api/progress.md#registration-and-workspaces-that-start-empty). **Do not build any of this again, and do not merge one of the seven as well.** Whether they are closed is decided with the candidate.
 
-**Open: #57** (AI), the engine for the [datasets](#decisions-the-team-must-make), which nothing calls yet, and the drafts #47 to #49 around it. Since `de0aada` it waits until a person says which currency `$` or `£` is, and refuses "for each EGP", so all that it answers fits the
-contract. **Before they are connected,** #47 and #48 need a way to confirm a currency at import. The AI area joined all four with `main` in a copy and reports that all tests passed.
+| PR            | Head        | In the candidate                                                                                               |
+| ------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| #47 contracts | `5a986e065` | All commits. 6 of 8 files developed further                                                                    |
+| #48 API       | `508d40dec` | All commits. 25 of 30 files developed further                                                                  |
+| #49 web       | `8e5464bd9` | All commits. 49 of 57 files developed further, and `select.ts` replaced by the components of the design system |
+| #57 engine    | `de0aada14` | All commits. 11 of 28 files developed further                                                                  |
+| #60 summaries | `17a7575f7` | All commits. 10 of 17 files developed further                                                                  |
+| #68 voice     | `83d54afaf` | All commits. 3 of 10 files developed further                                                                   |
+| #69 workspace | `be0a88b44` | All commits. 12 of 37 files developed further                                                                  |
 
-**Open: #60** (AI), spoken summaries of answers about datasets. Nothing calls it. It holds the commits of #47 and points at `main`, so **it must not be merged before #47**. It passed lint, types and the unit tests together with #47 to #49 and #57.
-
-**Open, as drafts: datasets.** People ask about any table and can import one. Three PRs, each on top of the one before: `feature/ms-d03-07-dataset-contracts` (schemas), then
-`feature/ms-d03-07-dataset-api`, then `feature/ms-d03-07-dataset-web`. Without the engine of the AI area (`feature/ms-d02-07-dataset-engine`, not pushed yet) no question is answered, and the workspace
-has no link to the page. **Next:** review in this order. The engine is connected last, in a PR of its own.
+None of the seven has a commit that the candidate lacks. The deployed app has none of this.
 
 Everything else reached `main` after CI passed on the exact commit. #42 and #43 were squashed, and the others have merge commits:
 
@@ -55,6 +60,7 @@ Everything else reached `main` after CI passed on the exact commit. #42 and #43 
 | #39 (squashed)       | A more reliable agent: it changes only what was asked for, understands tray sizes in both languages, and refuses to touch another person's memory |
 | #65 (squashed)       | Round cookies in a table of trays on narrow screens                                                                                               |
 | #66 (squashed)       | What was deployed as `ff1764d`, and the final script of the demonstration                                                                         |
+| #67                  | What was deployed as `cf7b08f`, documentation only                                                                                                |
 | #44 (squashed)       | A warning when a new order makes a kept view unsafe, with a tested safer version, and one way in for new orders                                   |
 
 Closed without merging: #7, replaced by #14; #23, identical to #17; #32, replaced by this version of the page.

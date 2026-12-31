@@ -15,7 +15,7 @@ import {
   wordsIn,
 } from "./readings.js";
 import { numbersIn, plainNumber, wordsOf } from "./said.js";
-import { unstated, type Statement } from "./thresholds.js";
+import { limitsIn, type Statement } from "./thresholds.js";
 
 /*
  * Whether the person said what a plan takes for granted: how to read a column that can be read in two ways, and the numbers in its
@@ -247,11 +247,11 @@ export function unsaidNumber(
     return [{ text, question }, ...(isOne ? [{ text: question, question: null }] : [])];
   });
 
+  const unstated = limitsIn(said, { names, limited }, previousPlan?.where ?? []);
   for (const filter of plan.where) {
     const field = profile.fields.find(({ name }) => name === filter.field);
     if (!field || !NUMBERS.includes(field.type)) continue;
     const percent = field.type === "percent";
-    const before = previousPlan?.where ?? [];
     const currency = "currency" in filter ? filter.currency : null;
     /** Months, years and nothing at all have words of their own. */
     const isInWords = (value: string | number | boolean) =>
@@ -262,9 +262,7 @@ export function unsaidNumber(
         if (filter.op === "more_than") return !!currency && namesCurrency(text, currency);
         return filter.op !== "not_equals" && saysNone(flat(text), filter.field);
       });
-    const open = unstated(filter, said, { names, limited, type: field.type }, before).filter(
-      (value) => !isInWords(value),
-    );
+    const open = unstated(filter, field.type).filter((value) => !isInWords(value));
     if (open.length === 0) continue;
     const texts = said.map(({ text }) => text);
     const all = numbersIn(texts, { percent });

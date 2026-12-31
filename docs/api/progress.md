@@ -150,6 +150,21 @@ anything else: [the addresses](deployment.md#connect-gemini). The SDK gets them 
 **Different now:** versions other than `v1` and `v1beta` are refused, and a stand-in on this machine cannot be used with `NODE_ENV=production` or by a server for other machines. **Not covered:** the address on the live Sprite,
 whose form was taken from Fly.io's documentation. The rehearsal in the deployment is its test.
 
+## Registration, and workspaces that start empty
+
+2026-12-31, task 2I.2 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. How to turn it on: [deployment](deployment.md#optional-registration-for-invited-accounts).
+
+| Part                                                                                               | Evidence                                                                               |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/session/sign-up` leads to the hosted page, with PKCE, the state and the same callback    | `authkit.test.ts`, with the real SDK and a stand-in for the service                    |
+| No access without the organization and a role that is known here. A role in the address is ignored | `authkit.test.ts`, `new-account.spec.ts`                                               |
+| A new database has no person, order, task, table or view. A file with a demonstration is refused   | `empty-workspace.test.ts`                                                              |
+| Register, import, keep a view, sign out, come back. Another account finds nothing                  | `new-account.spec.ts`, in English and Arabic, as built and with the development server |
+| The built server on one address: health, options, redirects not followed, a second start           | 19 checks with placeholders for the settings, by hand                                  |
+
+**Not proved:** the real WorkOS. The address and callback, an invitation, the role `personal` and signing out need its settings and a person. An installation without
+registration whose file has examples still shows them.
+
 ## Speech, and going on from a kept view
 
 2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. No provider was asked, and nobody has heard these voices yet.
