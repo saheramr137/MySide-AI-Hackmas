@@ -68,7 +68,8 @@ export function createVeil() {
         .toSorted((one, other) => other.length - one.length)
         .reduce((rest, value) => replaceWhole(rest, value, () => hide(value)), text),
     /** Leaves names that were never given out as they are. */
-    reveal: (text: string) => text.replace(VEILED, (name, number) => behind(number) ?? name),
+    reveal: (text: string) =>
+      text.replace(VEILED, (name, number: string) => behind(number) ?? name),
     /** The hidden values that a text of the model stands for. */
     valuesIn: (text: string) =>
       [...text.matchAll(VEILED)].flatMap(([, number = ""]) => behind(number) ?? []),

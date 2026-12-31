@@ -179,17 +179,21 @@ function condition(filter: NumberFilter): Phrase {
 }
 
 /** Asks whether a condition is meant that has a number nobody said. Only the first answer has the number in it. */
-export function askNumber(filter: Plan["where"][number], language: Language): Asking | null {
+export function askNumber(
+  filter: Plan["where"][number],
+  language: Language,
+  isElsewhere = false,
+): Asking | null {
   if (filter.op === "is_missing" || filter.op === "is_present") return null;
   if (!isNameable(filter.field)) return null;
   const said = condition(filter);
   return language === "en"
     ? {
-        question: `Should I use only records where ${en(filter.field)} is ${said.en}? You did not say this number.`,
+        question: `Should I use only records where ${en(filter.field)} is ${said.en}?${isElsewhere ? "" : " You did not say this number."}`,
         choices: [`Yes, ${said.en}`, "No, leave that out"],
       }
     : {
-        question: `آخد بس السجلات اللي ${ar(filter.field)} فيها ${said.ar}؟ الرقم ده ما اتقالش.`,
+        question: `آخد بس السجلات اللي ${ar(filter.field)} فيها ${said.ar}؟${isElsewhere ? "" : " الرقم ده ما اتقالش."}`,
         choices: [`أيوه، ${said.ar}`, "لأ، من غير الشرط ده"],
       };
 }

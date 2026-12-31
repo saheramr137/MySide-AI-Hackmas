@@ -15,6 +15,7 @@ import {
   wordsIn,
 } from "./readings.js";
 import { numbersIn, plainNumber, wordsOf } from "./said.js";
+import { unstated, type Statement } from "./thresholds.js";
 
 /*
  * Whether the person said what a plan takes for granted: how to read a column that can be read in two ways, and the numbers in its
@@ -203,12 +204,6 @@ export function unclearQuestion(
   return null;
 }
 
-const valuesOf = (filter: Filter): readonly (string | number | boolean)[] => {
-  if ("values" in filter) return filter.values;
-  if ("from" in filter) return [filter.from, filter.to];
-  return "value" in filter ? [filter.value] : [];
-};
-
 /** A question that offers several things. Yes is no answer to it. */
 const OFFERS_SEVERAL = whole("or|او|ولا|aw|wala");
 const NONE = whole(
@@ -221,9 +216,15 @@ const saysNone = (text: string, name: string) =>
     [...wordsOf(name)].some((own) => own.startsWith(word) || word.startsWith(own)),
   );
 
+export interface Unsaid {
+  filter: Filter;
+  /** The number was said, but not as this limit: "the top 50" is no reason for "Minutes above 50". */
+  isElsewhere: boolean;
+}
+
 /**
- * The first condition with a number that the person did not say in what still waits for its answer. A number that is in a condition
- * on the same column of the answer that they go on from was said or confirmed before.
+ * The first condition with a number that the person did not give as its limit, in what still waits for its answer. What is in a
+ * condition on the same column of the answer that they go on from was said or confirmed before.
  */
 export function unsaidNumber(
   plan: Plan,
@@ -231,43 +232,46 @@ export function unsaidNumber(
   turns: readonly Turn[],
   previousPlan: Plan | undefined,
   today: string,
-): Filter | null {
-  // "Total Level 50" names a column, and says no number.
-  const numbered = profile.fields.flatMap(({ name }) => (/\p{N}/u.test(name) ? flat(name) : []));
-  const withoutNames = (text: string) =>
-    numbered
-      .toSorted((one, other) => other.length - one.length)
-      .reduce((rest, name) => rest.replace(whole(escaped(name), "gu"), NAME), flat(text));
+): Unsaid | null {
+  const NUMBERS = ["number", "money", "percent"];
+  const names = profile.fields.map(({ name }) => name);
+  const limited = new Set(
+    profile.fields.flatMap(({ name, type }) => ([...NUMBERS, "date"].includes(type) ? name : [])),
+  );
   const exchange = openExchange(turns);
-  const texts = exchange.flatMap(({ from, text }, index) => {
+  const said = exchange.flatMap(({ from, text }, index): Statement[] => {
     if (from === "you") return [];
-    const said = withoutNames(text);
-    const asked = withoutNames(exchange[index - 1]?.text ?? "");
-    const isYes = agrees(text) && numbersIn([said]).size === 0 && !OFFERS_SEVERAL.test(asked);
-    return isYes ? [said, asked] : [said];
+    const question = exchange[index - 1]?.text ?? null;
+    const isYes = question !== null && agrees(text) && numbersIn([text]).size === 0;
+    const isOne = isYes && !OFFERS_SEVERAL.test(flat(question));
+    return [{ text, question }, ...(isOne ? [{ text: question, question: null }] : [])];
   });
-  const isUnsaid = (filter: Filter) => {
+
+  for (const filter of plan.where) {
     const field = profile.fields.find(({ name }) => name === filter.field);
-    if (!field || !["number", "money", "percent"].includes(field.type)) return false;
-    const known = numbersIn(texts, { percent: field.type === "percent" });
-    for (const one of previousPlan?.where ?? []) {
-      if (one.field !== filter.field) continue;
-      for (const value of valuesOf(one)) known.add(plainNumber(String(value)) ?? "");
-    }
-    for (const text of texts) {
-      for (const period of periodsSaid(text, filter.field, today)) known.add(String(period));
-    }
-    // "In pounds" is the condition that the amount is more than 0 EGP.
-    const currency = "currency" in filter && filter.op === "more_than" ? filter.currency : null;
-    const meansZero = (text: string) =>
-      saysNone(text, filter.field) || (!!currency && namesCurrency(text, currency));
-    if (texts.some(meansZero)) known.add("0");
-    return valuesOf(filter).some((value) => {
-      const number = plainNumber(String(value));
-      return number === null || !known.has(number);
-    });
-  };
-  return plan.where.find(isUnsaid) ?? null;
+    if (!field || !NUMBERS.includes(field.type)) continue;
+    const percent = field.type === "percent";
+    const before = previousPlan?.where ?? [];
+    const currency = "currency" in filter ? filter.currency : null;
+    /** Months, years and nothing at all have words of their own. */
+    const isInWords = (value: string | number | boolean) =>
+      said.some(({ text }) => {
+        if (periodsSaid(text, filter.field, today).map(String).includes(String(value))) return true;
+        if (plainNumber(String(value)) !== "0") return false;
+        // "In pounds" is the condition that the amount is more than 0 EGP.
+        if (filter.op === "more_than") return !!currency && namesCurrency(text, currency);
+        return filter.op !== "not_equals" && saysNone(flat(text), filter.field);
+      });
+    const open = unstated(filter, said, { names, limited, type: field.type }, before).filter(
+      (value) => !isInWords(value),
+    );
+    if (open.length === 0) continue;
+    const texts = said.map(({ text }) => text);
+    const all = numbersIn(texts, { percent });
+    const isElsewhere = open.every((value) => all.has(plainNumber(String(value)) ?? ""));
+    return { filter, isElsewhere };
+  }
+  return null;
 }
 
 /** Digits stand for letters in "sa3a", "3ayez" and "wa7ed", and not in "b2b" or "3bedroom". */

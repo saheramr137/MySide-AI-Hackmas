@@ -96,6 +96,7 @@ const PERIODS = meaningOf<Period>(
   ["month", "month months شهر شهور اشهر shahr shohoor"],
   ["year", "year years سنة سنين سنوات عام sana seneen"],
 );
+export const isPeriod = (word: string) => PERIODS.has(word) || TWO_PERIODS.has(word);
 const TWO_PERIODS = meaningOf<Period>(
   ["minute", "دقيقتين"],
   ["hour", "ساعتين sa3teen sa3ten"],
@@ -118,7 +119,7 @@ const CONVERSIONS: readonly (readonly [Period, number, Period])[] = [
 const ARTICLE = /^(?:an?|of)$/;
 const AND = /^(?:and|w|we|و)$/;
 /** Between two numbers that share what follows: "5 to 10 million". */
-const RANGE = /^(?:to|and|or|w|we|aw|l|le|و|او|ل|الى|لحد|-|–)$/;
+export const RANGE = /^(?:to|and|or|w|we|aw|l|le|و|او|ل|الى|لحد|-|–)$/;
 /** Right after this, "one" and "an hour" are amounts. They are none in "which one" and "the hour". */
 const COMPARES =
   /(?:^| )(?:than|at least|at most|exactly|over|under|above|below|فوق|تحت|الاقل|الاكتر|(?:اكتر|اكثر|اقل|اكبر|اصغر|اطول|اقصر|ازيد|اعلى) من|(?:aktar|akter|a2al+|akbar|asghar|atwal|azyad) men)$/;
@@ -151,7 +152,7 @@ function apart(word: string, isCompared: boolean): string[] {
 }
 
 /** Words and signs. Short forms and what Arabic joins to a number are taken apart. */
-const tokensOf = (text: string): string[] =>
+export const tokensOf = (text: string): string[] =>
   (
     plain(text)
       .replace(/ـ/g, "")
@@ -276,79 +277,104 @@ function amountsIn(tokens: readonly string[]) {
   return { at, afterArticles, andPart, amount };
 }
 
+/** A number in a text, with every way to write it: half an hour is 30, "5 million" also 5. */
+export interface Mention {
+  /** Its first word, and the one after its last. */
+  start: number;
+  end: number;
+  values: Set<string>;
+}
+
 /**
- * Every number that somebody wrote, in digits or in words, also with "thousand" or "million". "Twenty five" is 25, and neither
- * 20 nor 5. A length of time is there in the units next to its own as well, so half an hour is 30. With `percent`, a half is 50.
+ * Every number that somebody wrote, in digits or in words, also with "thousand" or "million", and where it stands. "Twenty five" is
+ * 25, and neither 20 nor 5. A length of time is there in the units next to its own as well. With `percent`, a half is 50.
+ * Words for which `isTaken` holds are read as names.
  */
-export function numbersIn(texts: readonly string[], { percent = false } = {}): Set<string> {
-  const stated = new Set<string>();
-  const say = (value: Decimal) => stated.add(toText(value).replace(/^-/, ""));
-  const sayPeriod = (value: Decimal, period: Period) => {
-    say(value);
+export function mentionsIn(
+  tokens: readonly string[],
+  { percent = false, isTaken }: { percent?: boolean; isTaken?: (index: number) => boolean } = {},
+): Mention[] {
+  const mentions: Mention[] = [];
+  const say = (value: Decimal, one = mentions.at(-1)) =>
+    one?.values.add(toText(value).replace(/^-/, ""));
+  const sayPeriod = (value: Decimal, period: Period, one = mentions.at(-1)) => {
+    say(value, one);
     for (const [large, count, small] of CONVERSIONS) {
-      if (period === large) say(times(value, count));
+      if (period === large) say(times(value, count), one);
       const larger = period === small && divide(value, ofInteger(count));
-      if (larger && !larger.rounded) say(larger.value);
+      if (larger && !larger.rounded) say(larger.value, one);
     }
   };
 
-  for (const text of texts) {
-    const tokens = tokensOf(text);
-    const { at, afterArticles, andPart, amount } = amountsIn(tokens);
-    const isCompared = (index: number) => {
-      const place = ARTICLE.test(at(index - 1)) ? index - 1 : index;
-      return COMPARES.test(tokens.slice(Math.max(0, place - 2), place).join(" "));
-    };
-    /** The amount before this one, for "5 to 10 million". */
-    let before: Amount | null = null;
-    let index = 0;
-    while (index < tokens.length) {
-      const found = amount(index);
-      if (!found) {
-        const word = at(index);
-        const one = PERIODS.get(word);
-        const period = TWO_PERIODS.get(word) ?? one;
-        const more = period && andPart(index + 1, true);
-        if (period && (more || !one || isCompared(index))) {
-          sayPeriod(add(ofInteger(one ? 1 : 2), more?.value ?? ofInteger(0)), period);
-        }
-        if (ZERO.test(word)) say(ofInteger(0));
-        for (const digits of digitsIn(word)) say(toDecimal(digits) ?? ofInteger(0));
-        index = more?.end ?? index + 1;
-        continue;
-      }
-
-      const { value, end, by, count, isPart } = found;
-      const shares =
-        before && !before.by && tokens.slice(before.end, index).every((word) => RANGE.test(word));
-      const place = afterArticles(end);
-      const period = PERIODS.get(at(place));
-      index = end;
-      // "Under 5 million" can also be about a column that is in millions.
-      if (count) say(count);
-      if (period) {
-        const more = andPart(place + 1, true);
-        sayPeriod(more ? add(value, more.value) : value, period);
-        if (before && shares) sayPeriod(before.value, period);
-      } else if (isPart) {
-        if (percent) say(times(value, 100));
-      } else if (by !== undefined) {
-        if (before && shares) say(times(before.value, by));
-        const next = amount(AND.test(at(end)) ? end + 1 : end);
-        const isMore = next && !next.isPart && compare(next.value, ofInteger(by)) < 0;
-        const isOne = isMore && compare(next.value, ofInteger(100)) >= 0 && !/\d/.test(at(end));
-        if (isMore) say(add(value, next.value));
-        // "Two thousand five hundred" is one number. "A million and three rooms" are two.
-        if (isOne) index = next.end;
-        else say(value);
-      } else if (toText(value) !== "1" || /^\d/.test(at(end - 1)) || isCompared(end - 1)) {
-        say(value);
-      }
-      before = found;
+  const { at, afterArticles, andPart, amount } = amountsIn(tokens);
+  const isCompared = (index: number) => {
+    const place = ARTICLE.test(at(index - 1)) ? index - 1 : index;
+    return COMPARES.test(tokens.slice(Math.max(0, place - 2), place).join(" "));
+  };
+  /** The amount before this one, for "5 to 10 million". */
+  let before: (Amount & { mention: Mention | undefined }) | null = null;
+  let index = 0;
+  while (index < tokens.length) {
+    if (isTaken?.(index)) {
+      index++;
+      continue;
     }
+    const found = amount(index);
+    const mention: Mention = { start: index, end: found?.end ?? index + 1, values: new Set() };
+    mentions.push(mention);
+    if (!found) {
+      const word = at(index);
+      const one = PERIODS.get(word);
+      const period = TWO_PERIODS.get(word) ?? one;
+      const more = period && andPart(index + 1, true);
+      if (period && (more || !one || isCompared(index))) {
+        sayPeriod(add(ofInteger(one ? 1 : 2), more?.value ?? ofInteger(0)), period);
+      }
+      if (ZERO.test(word)) say(ofInteger(0));
+      for (const digits of digitsIn(word)) say(toDecimal(digits) ?? ofInteger(0));
+      index = more?.end ?? index + 1;
+      mention.end = index;
+      continue;
+    }
+
+    const { value, end, by, count, isPart } = found;
+    const shares =
+      before && !before.by && tokens.slice(before.end, index).every((word) => RANGE.test(word));
+    const place = afterArticles(end);
+    const period = PERIODS.get(at(place));
+    index = end;
+    // "Under 5 million" can also be about a column that is in millions.
+    if (count) say(count);
+    if (period) {
+      const more = andPart(place + 1, true);
+      sayPeriod(more ? add(value, more.value) : value, period);
+      if (before && shares) sayPeriod(before.value, period, before.mention);
+    } else if (isPart) {
+      if (percent) say(times(value, 100));
+    } else if (by !== undefined) {
+      if (before && shares) say(times(before.value, by), before.mention);
+      const next = amount(AND.test(at(end)) ? end + 1 : end);
+      const isMore = next && !next.isPart && compare(next.value, ofInteger(by)) < 0;
+      const isOne = isMore && compare(next.value, ofInteger(100)) >= 0 && !/\d/.test(at(end));
+      if (isMore) say(add(value, next.value));
+      // "Two thousand five hundred" is one number. "A million and three rooms" are two.
+      if (isOne) index = mention.end = next.end;
+      else say(value);
+    } else if (toText(value) !== "1" || /^\d/.test(at(end - 1)) || isCompared(end - 1)) {
+      say(value);
+    }
+    before = { ...found, mention };
   }
-  return stated;
+  return mentions.filter(({ values }) => values.size > 0);
 }
+
+/** Every number in these texts, wherever it stands. */
+export const numbersIn = (texts: readonly string[], options: { percent?: boolean } = {}) =>
+  new Set(
+    texts.flatMap((text) =>
+      mentionsIn(tokensOf(text), options).flatMap(({ values }) => [...values]),
+    ),
+  );
 
 /** The words of a name or a sentence, without what is in brackets, such as a unit. */
 export const wordsOf = (text: string) =>

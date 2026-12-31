@@ -152,6 +152,13 @@ const AROUND_NOW: readonly (readonly [number, string])[] = [
   [-1, "last|previous|past|اللي فاتت?|الماضيه?|elly fat(?:et)?"],
   [1, "next|coming|(?:اللي |ال)جايه?|القادمه?|(?:elly |el )gaya?"],
 ];
+const monthOf = (word: string) => MONTHS.get(word) ?? MONTHS.get(word.replace(/^[ولب]/, ""));
+export const isMonthName = (word: string) => monthOf(word) !== undefined;
+const counts = (column: string, unit: string) => whole(unit).test(flat(column).replace(/_/g, " "));
+/** Whether the numbers in a column are days, months or years of the calendar, by its name. */
+export const countsPeriods = (column: string) =>
+  [YEAR, MONTH, DAY].some((unit) => counts(column, unit));
+
 /** "In March" for a column that counts months, and "last year" for one of years. For any other column these are no numbers. */
 export function periodsSaid(text: string, column: string, today: string): number[] {
   const [year = 0, month = 0] = today.split("-").map(Number);
@@ -160,12 +167,9 @@ export function periodsSaid(text: string, column: string, today: string): number
     AROUND_NOW.flatMap(([shift, words]) =>
       whole(`(?:${words}) ${unit}|${unit} (?:${words})`).test(said) ? [shift] : [],
     );
-  const counts = (unit: string) => whole(unit).test(flat(column).replace(/_/g, " "));
-  if (counts(YEAR)) return shifts(YEAR).map((shift) => year + shift);
-  if (!counts(MONTH)) return [];
-  const named = wordsIn(said).flatMap(
-    (word) => MONTHS.get(word) ?? MONTHS.get(word.replace(/^[ولب]/, "")) ?? [],
-  );
+  if (counts(column, YEAR)) return shifts(YEAR).map((shift) => year + shift);
+  if (!counts(column, MONTH)) return [];
+  const named = wordsIn(said).flatMap((word) => monthOf(word) ?? []);
   return [...named, ...shifts(MONTH).map((shift) => ((month + shift + 11) % 12) + 1)];
 }
 const dayOf = (word: string) => /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(word)?.[1];

@@ -350,10 +350,14 @@ export async function runQueryAgent(
           if (unsaid) {
             // Without the number, which could be a hidden value that the model has put in the wrong place.
             const isHidden = !isDeepStrictEqual(proposed.where, input.where);
-            return lacks("number", isHidden ? null : askNumber(unsaid, language), {
-              confirm: "number_not_stated",
-              message: `The person did not say the number in the condition on ${JSON.stringify(unsaid.field)}. Repeating this call does not confirm it. Leave the condition out, take a number that they said, or ask them.`,
-            });
+            return lacks(
+              "number",
+              isHidden ? null : askNumber(unsaid.filter, language, unsaid.isElsewhere),
+              {
+                confirm: "number_not_stated",
+                message: `The person did not say the number in the condition on ${JSON.stringify(unsaid.filter.field)} as a limit of this column in this direction. Repeating this call does not confirm it. Leave the condition out, take what they said, or ask them. How many records to show is the limit of the plan, and no condition.`,
+              },
+            );
           }
           const doubt = findDoubt(plan, profile, access, said);
           if (doubt && !doubted.some((one) => isDeepStrictEqual(one, plan))) {
