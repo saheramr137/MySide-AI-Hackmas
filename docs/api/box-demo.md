@@ -3,12 +3,12 @@
 For the recording. It shows the whole way with the **real Box**, on made-up orders that exist only in memory. The live database is never opened, and
 everything but reports sent to Box is gone when it stops. **Never import in the running app instead:** an imported order cannot be deleted there, and blocks the reset of the examples.
 
-| Part                             | In this demonstration                                                                                                                                 |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app, its rules and its pages | Real                                                                                                                                                  |
-| Box: list, download, upload      | Real, through the Sprites connector, with the four files of [box-example](box-example)                                                                |
-| Signing in                       | A stand-in: whoever opens it is the owner Nadia or the team operator Karim. Never say that WorkOS signed them in here                                 |
-| The agent                        | Set phrases only, so it uses nothing of Gemini's quota. Record the agent in the [main demonstration](../submission.md#demonstration-60-to-90-seconds) |
+| Part                             | In this demonstration                                                                                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app, its rules and its pages | Real                                                                                                                                                                              |
+| Box: list, download, upload      | Real, through the Sprites connector, with the four files of [box-example](box-example)                                                                                            |
+| Signing in                       | A stand-in: whoever opens it is the owner Nadia or the team operator Karim. Never say that WorkOS signed them in here                                                             |
+| The agent                        | Set phrases only, so it uses nothing of Gemini's quota. Record the agent in the [main demonstration](../submission.md#demonstration-60-to-90-seconds-with-speech-and-shared-work) |
 
 **Who can open it:** only whoever runs the command. It listens on the Sprite's own `127.0.0.1`, which its address does not lead to, and `fly` passes it on to your machine.
 

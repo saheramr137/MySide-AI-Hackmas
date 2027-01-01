@@ -357,7 +357,7 @@ Then follow [live verification](live-verification.md).
 
 **To go back,** a person decides to lose what was saved since step 5. The version before and the copy from step 5 take their places again. What was there is kept: the version in `~/myside-failed-…`, and in
 `~/myside-data/failed/…` the database with the files beside it and the open demonstrations, whose visitors begin again. The copy is put on the disk and checked **before the service is stopped,** and nothing starts unless everything has worked.
-If the database still has [the version](#upgrade-to-version-8-of-the-database) that step 5 has printed for the copy, nothing needs to be lost: write `DATA=keep` in the first line, and only the versions of MySide are exchanged.
+If the database still has [the version](#upgrade-the-database) that step 5 has printed for the copy, nothing needs to be lost: write `DATA=keep` in the first line, and only the versions of MySide are exchanged.
 In a new console, first set the two names that step 5 has printed. Then paste all of it at once:
 
 ```sh
@@ -425,31 +425,31 @@ DATA=restore   # Or DATA=keep, as above.
 If the Sprite itself is damaged, `fly sprites restore -o my-org -s myside <ID>` returns the whole disk and its services to the
 checkpoint. Everything since then is gone. Delete the previous version and old backups only when the new version has been verified.
 
-## Upgrade to version 8 of the database
+## Upgrade the database
 
-**Versions 9 and 10** came later and only add tables: what somebody has confirmed about themselves (`focus_items`), and the consent and the queue for the [search copy of memory](../contracts.md#search-copy-of-memory). No existing record is changed. Everything below holds for them as well: an
-earlier program refuses the file, and the only way back is the copy from before.
+**This version of MySide keeps its database in version 10,** and the deployed one in version 6. A server that finds an older file upgrades it when it starts, in one transaction: everything or nothing.
 
-Version 8 stores the role `personal` and the views that people keep. A server that finds an older file upgrades it when it starts, in one transaction: everything or nothing.
+Version 8 stores the role `personal` and the views that people keep. Versions 9 and 10 only add tables: what somebody has confirmed about themselves (`focus_items`), and the consent and the queue for the [search copy of memory](../contracts.md#search-copy-of-memory).
 
 | The file                                             | What the server does                                                                                      |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | None yet                                             | Creates it, with the example records                                                                      |
 | Version 0 to 6                                       | Upgrades it. The live database has version 6                                                              |
 | Version 7, with or without the table `saved_views`   | Upgrades it. Two branches used the number 7 for different tables, so the server looks which of them it is |
-| Version 8                                            | Checks its structure and writes nothing                                                                   |
+| Version 8 or 9                                       | Upgrades it, by adding tables only                                                                        |
+| Version 10                                           | Checks its structure and writes nothing                                                                   |
 | Anything else, also a known number with other tables | Refuses to start, and changes nothing                                                                     |
 
 No record is changed, with one exception: a conversation about data from the version 7 without `saved_views` gets an empty list of answers. **Nobody's role is guessed.** Until version 8 a personal account was
 stored as `baker`. It is corrected when WorkOS confirms the person again, at the next sign-in or renewal of the session. What a real person may do never depends on it.
 
-**Before:** the versions of MySide before this one refuse a file of version 8, so the only way back is a copy of the older file. The [pipeline](pipeline.md#when-something-fails) refuses this step until a person runs it with
+**Before:** the versions of MySide before this one refuse a file of version 10, so the only way back is a copy of the older file. The [pipeline](pipeline.md#when-something-fails) refuses this step until a person runs it with
 "Allow a database upgrade". By hand, follow [the steps above](#update-a-running-sprite) as for any update. Step 4 already upgrades a copy, and step 5 exchanges nothing unless it has made another one.
 
-**Afterwards,** the server is healthy only if the upgrade has succeeded. References and the whole file are checked before the first change and again after the last one. On a developer's PC an upgrade took 6 ms with a
-file of 0.2 MB and about 0.7 s with one of 414 MB, of which the check before the first change was 0.2 s. A file of version 8 is not read like this again: only its structure is compared, in 1 to 2 ms at each start.
+**Afterwards,** the server is healthy only if the upgrade has succeeded. References and the whole file are checked before the first change and again after the last one. On a developer's PC the upgrade to version 8 took 6 ms with a
+file of 0.2 MB and about 0.7 s with one of 414 MB, of which the check before the first change was 0.2 s. A file that is up to date is not read like this again: only its structure is compared at each start, which took 1 to 2 ms with version 8. From 6 to 10 at once was tried with a small file: [rehearsal](../release-plan.md#what-was-rehearsed).
 
-To see the version, with `8` as the answer:
+To see the version, with `10` as the answer after the upgrade and `6` before it:
 
 ```sh
 node -e "const { DatabaseSync } = require('node:sqlite'); console.log(new DatabaseSync(process.argv[1], { readOnly: true }).prepare('PRAGMA user_version').get().user_version)" ~/myside-data/myside.db
@@ -474,7 +474,7 @@ If the server before was ended without warning, its last changes are still in `m
 | `something that … refers to is missing`             | A record belongs to a person or a thing that is not there                                                 | The same. `PRAGMA foreign_key_check` on a copy shows which                                    |
 | `it is damaged, or has a value that is not allowed` | The whole file was checked, and something is wrong with it                                                | `PRAGMA integrity_check` on a copy shows what. If the file is damaged, use the last good copy |
 
-**To go back** from version 8, follow "To go back" above with the copy from step 5, and leave `DATA=restore`: the version before refuses a file of version 8. What was saved since is lost, but stays in `myside-data/failed`. So do the
+**To go back** from version 10, follow "To go back" above with the copy from step 5, and leave `DATA=restore`: the version before refuses a file of version 10. What was saved since is lost, but stays in `myside-data/failed`. So do the
 open demonstrations, because they are upgraded too, when their visitor comes back.
 
 **The next change of the database** is a new step at the end of `STEPS` in `infrastructure/schema.ts`. A step that was released, or only pushed, never changes. `tests/old-databases.ts` keeps the tables of every version as they

@@ -40,8 +40,8 @@ Each step needs the one before it. The project owner approves the steps in bold.
 - [ ] A copy of the database, and the new version on another copy: steps 3 and 4. Expected: `{"status":"ok"}` and `"visitorDemo":true,"demoUsers":[]`
 - [ ] `WORKOS_SIGN_UP` and `SPEECH_OUTPUT` are not set. Nothing else has to change in the settings
 - [ ] **Switch:** step 5. Note the two names that it prints, `PREVIOUS` and `BACKUP`. The app is away for a few seconds
-- [ ] The version of the database is 8, and the health is `ok`: [how to see it](api/deployment.md#upgrade-to-version-8-of-the-database)
-- [ ] One question about Shipments in English and one in Arabic, one spoken, and the [demonstration](submission.md#demonstration-60-to-90-seconds) once from start to end. About ten requests to Gemini
+- [ ] The version of the database is 10, and the health is `ok`: [how to see it](api/deployment.md#upgrade-the-database)
+- [ ] One question about Shipments in English and one in Arabic, one spoken, and the [demonstration](submission.md#demonstration-60-to-90-seconds-with-speech-and-shared-work) once from start to end. About ten requests to Gemini
 - [ ] An owner with a real account signs in, and finds the orders and the saved view of before
 - [ ] **Open the address,** and repeat the first step from a device that is not signed in to Fly.io
 
@@ -73,8 +73,10 @@ Each step needs the one before it. The project owner approves the steps in bold.
 | Back to the earlier settings, and back to the deployed version with the copy                    | Works. Every order of before is there                                                                                                                                                                |
 | Both versions with settings of the same shape as on the Sprite: connectors, Box, demonstrations | They start. Nothing was sent to anybody                                                                                                                                                              |
 
-On the commit of 2027-01-01, all parts of `npm run check` passed: 268 contract tests, 3,481 API tests (1 is for Linux only), 199 web tests, format, lint, types and builds. So did all 446 browser tests, in the pinned Chromium on Windows, with
-stand-ins for every provider. Everything but the browser tests also passed on Linux, with all 3,482 API tests. CI has not seen this state yet.
+On `534e94d`, with version 8 of the database, all parts of `npm run check` passed: 268 contract tests, 3,481 API tests (1 is for Linux only), 199 web tests, format, lint, types and builds. So did all 446 browser tests, in the pinned Chromium on Windows, with
+stand-ins for every provider. Everything but the browser tests also passed on Linux, with all 3,482 API tests, and CI passed on that commit.
+
+On `d36ad40`, the candidate of now with version 10, they passed on Windows: 268 contract tests, 3,710 API tests and one more that is for Linux only, 223 web tests, and all 480 browser tests, again with stand-ins for every provider. **Neither CI nor Linux has seen it yet.**
 
 The commands of step 5 and of the way back run in tests with stand-ins for the Sprite's own commands. **They have not run on a Sprite.**
 

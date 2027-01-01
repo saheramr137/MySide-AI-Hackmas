@@ -119,7 +119,7 @@ What needs an account, a device or a decision is in one list, the [release check
 | 1     | Pinecone with the real index, after the contest | API, then AI | The code is in the candidate. Needed: a connector or a key, and `npm run memory:copy -- --live`. **A first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
 **Database versions.** The deployed app has version 6. Version 8 has the questions about data, 9 what somebody has confirmed about themselves, and **10 everything,** with the consent and the queue for the search copy. Two different version 7 exist, that of #48 and one with kept views as well, because a table was added to a step
-that was already pushed. So 7 is not used any more, and [version 8](api/deployment.md#upgrade-to-version-8-of-the-database) takes in both. A pushed step never changes: every change is a new step
+that was already pushed. So 7 is not used any more, and [version 8](api/deployment.md#upgrade-the-database) takes in both. A pushed step never changes: every change is a new step
 with the next number, tested with files from all versions before it.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and

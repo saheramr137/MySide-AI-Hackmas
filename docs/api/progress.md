@@ -184,7 +184,7 @@ is asked. If WorkOS cannot be reached at that moment, nothing is shown or stored
 
 **Version 8 of the database,** on the same branch, 2026-12-29. #48 and the joined branches had different tables under the number 7. A file of #48 was opened as if it were complete, and then kept views and conversations that had
 been begun failed with 500. Now version 8 takes in both, and every file from version 0 on. It also stores the role `personal`. Before anything is written, the structure of a file is compared with that of its version, not
-only the number. How to upgrade and go back: [deployment](deployment.md#upgrade-to-version-8-of-the-database).
+only the number. How to upgrade and go back: [deployment](deployment.md#upgrade-the-database).
 
 | Check                                                                                      | Result                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
