@@ -5,7 +5,7 @@ import {
   type ViewSpec,
 } from "@myside/contracts";
 import {
-  bakeryOrders,
+  exampleOrders,
   biggestOrdersPreview,
   DEMO_CLOCK,
   fullTraysPreview,
@@ -38,7 +38,7 @@ const context = (changes: Partial<AgentContext["situation"]> = {}): AgentContext
   currentView: null,
   situation: {
     tasks: genericTasks,
-    orders: bakeryOrders,
+    orders: exampleOrders,
     clock: DEMO_CLOCK,
     ovenCapacity: 6,
     ...changes,
@@ -116,7 +116,7 @@ describe("a compound request", () => {
     const eight = orders("Trays of 8, only full ones, but never hide anything due within the hour");
     const { proposal, steps } = await runViewAgent(model, eight, context());
     expect(seen[1]?.steps[0]?.observations).toMatchObject([
-      { canBeApplied: false, risks: [{ kind: "exceeds_oven_capacity", confirmedCapacity: 6 }] },
+      { canBeApplied: false, risks: [{ kind: "exceeds_batch_capacity", confirmedCapacity: 6 }] },
     ]);
     expect(steps[1]?.observations).toMatchObject([{ error: "hides_more" }]);
     expect(proposal).toMatchObject({
@@ -162,9 +162,18 @@ describe("a request that is really unsafe", () => {
         canBeApplied: false,
         shown: 12,
         total: 14,
-        hidden: [{ quantity: 2, pickupTime: "17:00" }],
+        hidden: [{ quantity: 2, dueTime: "17:00" }],
         risks: [{ kind: "hides_urgent_orders", orders: 1 }],
-        saferVersion: { view: safer, shown: 14 },
+        saferVersion: {
+          // The model reads the plain names of the contract's own: see model-names.ts.
+          view: {
+            ...safer,
+            source: "batches",
+            fields: ["contents", "due"],
+            visibility: { rule: "full_batches_only", keepDueWithinMinutes: 30 },
+          },
+          shown: 14,
+        },
       },
     ]);
     // What was asked for stays visible next to the revision.
@@ -496,13 +505,41 @@ describe("a capacity that nobody has given", () => {
       "I have a new oven, show full trays",
       "غير حجم الصينية",
       "Full trays, but not 7 per tray",
-      "Full trays, 6 crackers per tray",
+      "Full trays, 6 ginger crackers per tray",
     ])("%s: the size may be another, so asking is allowed", async (request) => {
       const { model } = scripted(call("ask_question", question));
       const { interpretation } = await runViewAgent(model, orders(request), inUse);
       expect(interpretation.kind).toBe("question");
     });
   });
+
+  test.each([
+    ["Full trays", "6 crackers per tray"],
+    ["Full boxes", "6 candles per box"],
+  ])(
+    "%s, %s: it says the size, whatever is counted, so asking for it is refused",
+    async (kind, size) => {
+      const request = `${kind}, ${size}`;
+      const { model, seen } = scripted(
+        call("ask_question", question),
+        changing({
+          capacity: { to: 6, words: size },
+          visibility: { to: { rule: "full_trays_only" }, words: kind },
+        }),
+        changing({
+          capacity: { to: 6, words: size },
+          visibility: { to: keepWithin(30), words: kind },
+        }),
+      );
+      const inUse = { ...unknown, currentView: { ...allOf(7) } };
+      const { interpretation } = await runViewAgent(model, orders(request), inUse);
+      expect(seen[1]?.steps[0]?.observations).toMatchObject([{ error: "already_answered" }]);
+      expect(interpretation).toEqual({
+        kind: "view",
+        view: { ...allOf(6), visibility: { rule: "full_trays_only" } },
+      });
+    },
+  );
 
   test("an answer keeps the conditions of the earlier request", async () => {
     const followUp = {

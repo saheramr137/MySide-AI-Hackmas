@@ -88,8 +88,13 @@ const discovery: DiscoveryResponse = DiscoveryResponseSchema.parse({
   ],
 });
 
+/** What the page has sent. */
+const sent: unknown[] = [];
 /** Answers as the server does, and keeps what it was asked. */
-function serve(overrides: Record<string, () => Response> = {}) {
+function serve(
+  overrides: Record<string, () => Response> = {},
+  followUps: { id: string; text: { en: string; ar: string } }[] = [],
+) {
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
       status,
@@ -97,8 +102,9 @@ function serve(overrides: Record<string, () => Response> = {}) {
     });
   const asked: string[] = [];
   let answers = 0;
-  vi.stubGlobal("fetch", (path: string) => {
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     asked.push(path);
+    if (typeof init?.body === "string") sent.push(JSON.parse(init.body));
     const answer = {
       "/api/datasets": () => json(200, { datasets: [summary], canImport: true, canAsk: true }),
       "/api/datasets/d1": () => json(200, detail),
@@ -116,6 +122,10 @@ function serve(overrides: Record<string, () => Response> = {}) {
             ]),
             conversationId: "c1",
             ...{ answerId: `a${String(answers)}`, displays: ["bar", "table"] },
+            told: [
+              { kind: "answer", text: both(`Music has the most hours (${String(answers)}).`) },
+            ],
+            followUps,
           }),
         );
       },
@@ -158,6 +168,7 @@ const setWidth = (px: number) =>
   }));
 
 beforeEach(() => {
+  sent.length = 0;
   localStorage.clear();
   document.documentElement.lang = "en";
   setWidth(1440);
@@ -189,6 +200,26 @@ test("the next answer begins with its own display, not with the one chosen befor
   fireEvent.click(screen.getByRole("button", { name: "What is the total Hours?" }));
   await screen.findByRole("region", { name: "What is the total Hours?" });
   expect((await ways()).getByRole("button", { name: "Bars", pressed: true })).toBeTruthy();
+});
+
+test("the agent says the answer in words and offers how to go on, without a model", async () => {
+  serve({}, [{ id: "f1", text: { en: "The same by Day", ar: "نفس الكلام حسب اليوم" } }]);
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: /Look closer.*Hours by Subject/ }));
+  const log = within(await screen.findByRole("log"));
+  expect(await log.findByText("Music has the most hours (1).")).toBeTruthy();
+  expect(log.queryByText(/in your workspace/)).toBeNull();
+  // The first suggestions stay in reach below it.
+  expect(screen.getByRole("list", { name: "Try asking" })).toBeTruthy();
+  const next = within(log.getByRole("list", { name: "Go on from here" }));
+  fireEvent.click(next.getByRole("button", { name: "The same by Day" }));
+  expect(await log.findByText("Music has the most hours (2).")).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "The same by Day" })).toBeTruthy();
+  expect(sent.at(-1)).toEqual({ conversationId: "c1", answerId: "a1", followUpId: "f1" });
+  // The first answer keeps its words, and can be shown again.
+  expect(log.getByText("Music has the most hours (1).")).toBeTruthy();
+  fireEvent.click(log.getByRole("button", { name: "Show this answer" }));
+  expect(await screen.findByRole("region", { name: "Hours by Subject" })).toBeTruthy();
 });
 
 test("the single figures of the overview stand before its charts", async () => {

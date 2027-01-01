@@ -2,9 +2,15 @@ import { z } from "zod";
 import { OrdersResponseSchema } from "./orders.js";
 import { ActionIdSchema, ClockTimeSchema, VersionSchema } from "./primitives.js";
 
+/*
+ * A tray is a batch: units of open orders that are worked on together. Views, previews and answers in existing databases have
+ * this name and others of its kind ("cookies" for units, "baked" for completed, "oven capacity" for how many fit in a batch), so
+ * the contract keeps them. The web app and the agent say batch, unit, completed and capacity instead.
+ */
+
 export const TrayCapacitySchema = z.int().min(1).max(48);
 
-/** Some of the unbaked units of one order. */
+/** Some of the open units of one order. */
 export const OrderPortionSchema = z.strictObject({
   orderId: z.string().min(1),
   customer: z.string().min(1),

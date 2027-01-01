@@ -18,7 +18,7 @@ import { openOperations } from "../src/infrastructure/operations.js";
 import { interpretPhrases } from "../src/modules/agent/phrases.js";
 import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
 import type { FileStore } from "../src/modules/files/file-store.js";
-import type { Identity } from "../src/modules/session/identity-provider.js";
+import type { Member } from "../src/modules/session/identity-provider.js";
 import { visitorDemos } from "../src/modules/visitors/visitors.service.js";
 import { workspaceApi } from "../src/workspace-api.js";
 import { fakeIdentity, realBaker, realOwner, realPerson } from "./fake-identity.js";
@@ -31,8 +31,8 @@ import { startServer, type Client, type TestServer } from "./server.js";
 
 const TENANT = "org_studio";
 const OTHER_TENANT = "org_clinic";
-const secondPerson: Identity = { id: "user_real_second", name: "Hana", role: "personal" };
-const secondOwner: Identity = { id: "user_second_owner", name: "Tarek", role: "owner" };
+const secondPerson: Member = { id: "user_real_second", name: "Hana", role: "personal" };
+const secondOwner: Member = { id: "user_second_owner", name: "Tarek", role: "owner" };
 
 /** Three kinds of work that have nothing to do with each other, and nothing with the example records. */
 const CLINIC = [
@@ -97,7 +97,7 @@ const cookiesOf = (response: Response) =>
     .filter((pair) => !pair?.endsWith("="))
     .join("; ");
 /** To the stand-in for WorkOS and back, as a browser would. */
-async function signIn(person: Identity, at = server): Promise<Client> {
+async function signIn(person: Member, at = server): Promise<Client> {
   identity.next = person;
   const begun = await fetch(`${at.url}/api/session/sign-in`, { redirect: "manual" });
   const back = await fetch(at.url + (begun.headers.get("location") ?? ""), {
@@ -106,7 +106,7 @@ async function signIn(person: Identity, at = server): Promise<Client> {
   return at.withCookie(cookiesOf(back));
 }
 /** What an administrator does at WorkOS while somebody is signed in. Null: the person is not a member any more. */
-function changeRole(id: string, role: Identity["role"] | null): void {
+function changeRole(id: string, role: Member["role"] | null): void {
   for (const [session, person] of identity.sessions) {
     if (person.id !== id) continue;
     if (role) identity.sessions.set(session, { ...person, role });
@@ -183,7 +183,7 @@ const stored = (text = "") =>
 
 describe("which accounts there are", () => {
   test("a personal account may import, and has nothing of an administrator", async () => {
-    const permissions = async (person: Identity) => (await me(await signIn(person))).permissions;
+    const permissions = async (person: Member) => (await me(await signIn(person))).permissions;
     expect(await me(await signIn(realPerson))).toEqual({
       user: { id: realPerson.id, name: "Salma" },
       role: "personal",
@@ -230,7 +230,7 @@ describe("which accounts there are", () => {
 
 /** Every place that needs more than an account, and what each of the three gets there. */
 const order = { actionId: randomUUID() };
-const PLACES: [string, string, unknown, Record<Identity["role"], number>][] = [
+const PLACES: [string, string, unknown, Record<Member["role"], number>][] = [
   ["GET", "/api/orders", undefined, { owner: 200, baker: 200, personal: 403 }],
   ["GET", "/api/tasks", undefined, { owner: 200, baker: 200, personal: 403 }],
   ["GET", "/api/view?workspace=orders", undefined, { owner: 200, baker: 200, personal: 403 }],
@@ -476,7 +476,7 @@ const answerOf = (response: unknown) => {
 };
 
 describe("somebody else in the same organization", () => {
-  test.each<[string, Identity, Identity]>([
+  test.each<[string, Member, Member]>([
     ["two personal accounts", realPerson, secondPerson],
     ["two owners", realOwner, secondOwner],
     ["an owner and somebody's personal data", realPerson, realOwner],

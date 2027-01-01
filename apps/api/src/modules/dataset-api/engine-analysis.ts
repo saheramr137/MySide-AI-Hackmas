@@ -1,4 +1,6 @@
+import { errorKind } from "../../infrastructure/error-kind.js";
 import type { AgentModel } from "../agent/workflow.js";
+import type { MatchedValue } from "../datasets/disclosure.js";
 import { DatasetError } from "../datasets/dataset.js";
 import { discoverWithProfile, needsUse, NUMBER_USES, type Insight } from "../datasets/discovery.js";
 import { displaysFor } from "../datasets/display.js";
@@ -6,9 +8,11 @@ import { examine, profileFor } from "../datasets/engine.js";
 import { operationOf } from "../datasets/explain.js";
 import { checkPlan, type Plan } from "../datasets/plan.js";
 import type { DatasetProfile, FieldProfile } from "../datasets/profile.js";
-import { runQueryAgent, type QueryAnswer } from "../datasets/query-agent.js";
+import { runQueryAgent } from "../datasets/query-agent.js";
 import type { Result } from "../datasets/result.js";
 import { keepView, openView } from "../datasets/saved-view.js";
+import { answerText, PLAIN_TEXT } from "./answer-text.js";
+import { followUpsOf } from "./follow-ups.js";
 import type {
   Analysed,
   Answered,
@@ -16,6 +20,7 @@ import type {
   DatasetAnalysis,
   Description,
   Discovered,
+  Telling,
 } from "./analysis.js";
 
 /** Null for a dataset that this person cannot use, or that cannot be read at all. */
@@ -51,6 +56,7 @@ function toAnswered(
         isSummary && plan.compare
           ? { current: span(plan.compare.current), previous: span(plan.compare.previous) }
           : null,
+      sortedBy: sortedBy(plan),
       // The route checks it against the contract before it is sent. The types differ only in `readonly`.
       result: structuredClone(result) as Answered["answer"]["result"],
       limitations,
@@ -58,10 +64,50 @@ function toAnswered(
   };
 }
 
-const toAnalysed = (answer: QueryAnswer): Analysed =>
-  answer.kind === "answer"
-    ? toAnswered(answer.plan, answer.result, [...answer.limitations])
-    : answer;
+/** What the lines are sorted by first, if by anything. */
+function sortedBy(plan: Plan): NonNullable<Answered["answer"]["sortedBy"]> | null {
+  const [first] = plan.sort;
+  if (!first) return null;
+  if (!("measure" in first)) return { by: "field", name: first.field, direction: first.direction };
+  const { measure: name, direction, of } = first;
+  return { by: "measure", name, direction, ...(of && { of }) };
+}
+
+/** What only somebody who has just asked can be told. */
+interface Asked {
+  matched: readonly MatchedValue[];
+  previousPlan: Plan | undefined;
+}
+
+function telling(access: DatasetAccess, answered: Answered, today: string, asked?: Asked): Telling {
+  const { answer } = answered;
+  try {
+    const { profile, run } = examine(access);
+    const plan = checkPlan(answered.plan, profile);
+    const isForThisTime = answer.limitations.includes("read_as_you_said");
+    return {
+      told: answerText({ answer, plan, fields: profile.fields, today, ...asked }),
+      // Later nobody knows any more how a column was read for this one answer.
+      followUps: isForThisTime ? [] : followUpsOf(plan, answer.result as Result, profile, run),
+    };
+  } catch (error) {
+    // The result is right, and people can read it. Only the sentences about it are missing.
+    if (!(error instanceof DatasetError)) console.error(`Answer text failed: ${errorKind(error)}`);
+    return { told: PLAIN_TEXT, followUps: [] };
+  }
+}
+
+function toAnalysed(
+  { answer, language, access }: Awaited<ReturnType<typeof runQueryAgent>>,
+  today: string,
+  previousPlan: Plan | undefined,
+): Analysed {
+  if (answer.kind !== "answer") return { ...answer, language };
+  const { plan, result, limitations, matched } = answer;
+  const answered = toAnswered(plan, result, [...limitations]);
+  const asked = { matched, previousPlan };
+  return { ...answered, language, telling: telling(access, answered, today, asked) };
+}
 
 const fromInsight = ({ id, question, title, plan, result }: Insight) => ({
   id,
@@ -153,6 +199,17 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
         throw error;
       }
     },
+    follow: (access, plan) => {
+      try {
+        const { profile, run } = examine(access);
+        const checked = checkPlan(plan, profile);
+        return toAnswered(checked, run(checked));
+      } catch (error) {
+        if (error instanceof DatasetError) return null;
+        throw error;
+      }
+    },
+    tell: (access, answered, today) => telling(access, answered, today),
     open: (access, stored) => {
       const opened = openView(access, stored);
       switch (opened.status) {
@@ -182,18 +239,19 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
     ...(model && {
       ask: async (request, { previousPlan, ...context }, cancelled) => {
         try {
-          const { answer } = await runQueryAgent(
+          const before = (previousPlan ?? undefined) as Plan | undefined;
+          const outcome = await runQueryAgent(
             model,
             request,
             // The agent checks an earlier plan again before it uses it.
-            { ...context, previousPlan: (previousPlan ?? undefined) as Plan | undefined },
+            { ...context, previousPlan: before },
             {
               cancelled,
               // Counts, time and the kind of outcome, without any content.
               report: (metrics) => console.info("Dataset run:", JSON.stringify(metrics)),
             },
           );
-          return toAnalysed(answer);
+          return toAnalysed(outcome, context.today, before);
         } catch (error) {
           return orNull(error);
         }

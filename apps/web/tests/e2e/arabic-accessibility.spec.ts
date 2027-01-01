@@ -82,7 +82,7 @@ for (const [locale, colorScheme] of [
       await expectAccessible(page, "sheet");
     });
 
-    test.describe("sign-in and trays", () => {
+    test.describe("sign-in and batches", () => {
       test.use({ as: null });
 
       test("have no detectable accessibility problems", async ({ page, context }) => {
@@ -98,7 +98,7 @@ for (const [locale, colorScheme] of [
         const trayButton = page.getByRole("listitem").getByRole("button").first();
         await trayButton.click();
         await expect(page.getByRole("group")).toBeVisible();
-        await expectAccessible(page, "recording a tray");
+        await expectAccessible(page, "recording a batch");
 
         await page.goto("/settings");
         await expect(page.getByRole("radio")).toHaveCount(4);

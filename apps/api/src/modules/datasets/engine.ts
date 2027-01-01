@@ -1,6 +1,7 @@
 import { authorize, type Person, type Policy } from "./access.js";
 import type { Dataset } from "./dataset.js";
 import { execute } from "./execute.js";
+import { momentsOf, type Level } from "./levels.js";
 import { checkPlan } from "./plan.js";
 import { describe, readFields, type DatasetProfile } from "./profile.js";
 import type { Result } from "./result.js";
@@ -21,6 +22,13 @@ export function examine({ dataset, policy, person }: Access): {
   const fields = readFields(data);
   const profile = describe(data, fields);
   return { profile, run: (plan) => execute(checkPlan(plan, profile), data, fields) };
+}
+
+/** What a column would be if its values are how much there was at one moment. For somebody who understands its name that way. */
+export function momentsFor({ dataset, policy, person }: Access, name: string): Level | null {
+  const fields = readFields(authorize(dataset, policy, person));
+  const field = fields.find((one) => one.name === name && one.access === "read");
+  return field ? momentsOf(field, fields) : null;
 }
 
 /** What this person can ask about a dataset. The only description that a model may get. */

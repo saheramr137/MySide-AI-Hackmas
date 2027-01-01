@@ -11,8 +11,8 @@ import { hasCode } from "@/lib/api-client";
 import { preferencesQuery } from "@/lib/queries";
 import { useSavePreferences } from "./use-preferences";
 
-/** The confirmed size of the person's oven. Nothing is assumed until they save it here. */
-export function OvenCapacity() {
+/** How many units fit in one batch, as the person confirmed it. Nothing is assumed until they save it here. */
+export function BatchCapacity() {
   const { t } = useI18n();
   const query = useQuery(preferencesQuery);
 
@@ -35,15 +35,15 @@ export function OvenCapacity() {
   }
   if (!query.data) {
     return (
-      <Notice icon={Info} title={t.settings.oven.unavailable}>
-        <p>{t.settings.oven.unavailableHelp}</p>
+      <Notice icon={Info} title={t.settings.capacity.unavailable}>
+        <p>{t.settings.capacity.unavailableHelp}</p>
       </Notice>
     );
   }
-  return <OvenForm confirmed={query.data.preferences.ovenCapacity} />;
+  return <CapacityForm confirmed={query.data.preferences.ovenCapacity} />;
 }
 
-function OvenForm({ confirmed }: { confirmed: number | null }) {
+function CapacityForm({ confirmed }: { confirmed: number | null }) {
   const { t, formatNumber } = useI18n();
   const id = useId();
   const save = useSavePreferences();
@@ -51,7 +51,7 @@ function OvenForm({ confirmed }: { confirmed: number | null }) {
   const [invalid, setInvalid] = useState(false);
 
   const error = invalid
-    ? t.settings.oven.invalid
+    ? t.settings.capacity.invalid
     : save.isError
       ? hasCode(save.error, "STALE_VERSION")
         ? t.settings.changed
@@ -76,7 +76,7 @@ function OvenForm({ confirmed }: { confirmed: number | null }) {
     >
       <div className="min-w-0 flex-1 basis-60">
         <label htmlFor={id} className="heading-section">
-          {t.settings.oven.label}
+          {t.settings.capacity.label}
         </label>
         <div id={`${id}-hint`} aria-live="polite" className="text-sm text-pretty">
           {error ? (
@@ -87,11 +87,11 @@ function OvenForm({ confirmed }: { confirmed: number | null }) {
           ) : save.isSuccess ? (
             <p className="text-safe">
               {confirmed === null
-                ? t.settings.oven.cleared
-                : t.settings.oven.saved(formatNumber(confirmed))}
+                ? t.settings.capacity.cleared
+                : t.settings.capacity.saved(formatNumber(confirmed))}
             </p>
           ) : (
-            <p className="text-muted-foreground">{t.settings.oven.hint}</p>
+            <p className="text-muted-foreground">{t.settings.capacity.hint}</p>
           )}
         </div>
       </div>

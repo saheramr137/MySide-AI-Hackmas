@@ -68,6 +68,10 @@ const WARNINGS: Record<Warning["code"], (warning: Warning) => string> = {
   rounded: ({ measure }) => `${quote(measure)} is rounded.`,
   average_of_percentages: ({ measure }) =>
     `${quote(measure)} is an average of percentages, whatever the size of each record.`,
+  sum_of_unit_values: ({ field }) =>
+    `Each value of ${quote(field)} is for one unit, so their sum is not a total amount.`,
+  sum_over_time: ({ field }) =>
+    `Each value of ${quote(field)} is how much there was at one moment, so a sum over several moments is not a total amount.`,
   spellings_merged: ({ field }) =>
     `Values of ${quote(field)} that differ only in case or spaces were taken together.`,
   value_not_found: ({ field }) => `A value that was asked for does not occur in ${quote(field)}.`,

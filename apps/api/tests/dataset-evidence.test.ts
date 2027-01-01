@@ -260,7 +260,7 @@ test("a hidden value in a question is for the person, and never goes to the mode
     ),
   );
   expect(asked).toEqual({
-    ...{ conversationId: first.conversationId, kind: "question" },
+    ...{ conversationId: first.conversationId, kind: "question", language: "en" },
     ...{ question: "Only for Halima Fathy?", choices: ["Halima Fathy", "Everyone"] },
   });
 

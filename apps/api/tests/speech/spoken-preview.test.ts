@@ -5,7 +5,7 @@ import {
   type Task,
 } from "@myside/contracts";
 import {
-  bakeryOrders,
+  exampleOrders,
   biggestOrdersPreview,
   DEMO_CLOCK,
   fullTraysPreview,
@@ -40,17 +40,17 @@ describe("a preview in both languages", () => {
     ]);
     expect(both(biggestOrdersPreview)).toEqual(both(traysOfFivePreview));
     expect(both(biggestOrdersPreview)).toEqual([
-      "The preview is ready. It would show all 14 cookies. Nothing has changed yet.",
-      "المعاينة جاهزة. هتشوف الـ 14 قطعة كوكيز كلهم. لسه مفيش أي تغيير اتطبق.",
+      "The preview is ready. It would show all 14 units. Nothing has changed yet.",
+      "المعاينة جاهزة. هتشوف الـ 14 وحدة كلهم. لسه مفيش أي تغيير اتطبق.",
     ]);
   });
 
   it("says that a view is blocked, why, and that a safer one was checked", () => {
     expect(both(fullTraysPreview)).toEqual([
-      "This view can't be used, because it would hide work due within 30 minutes or overdue, in 1 order. It would show 12 of 14 cookies. " +
-        "A safer version has been checked and can be used instead. It would show all 14 cookies. Nothing has changed yet.",
-      "العرض ده ماينفعش يتطبق، عشان هيخفي شغل معاده خلال 30 دقيقة أو فات، في طلب واحد. هتشوف 12 من أصل 14 قطعة كوكيز. " +
-        "فيه بديل أكتر أمانًا اتجرّب وتقدر تستخدمه، وساعتها هتشوف الـ 14 قطعة كوكيز كلهم. لسه مفيش أي تغيير اتطبق.",
+      "This view can't be used, because it would hide work due within 30 minutes or overdue, in 1 order. It would show 12 of 14 units. " +
+        "A safer version has been checked and can be used instead. It would show all 14 units. Nothing has changed yet.",
+      "العرض ده ماينفعش يتطبق، عشان هيخفي شغل معاده خلال 30 دقيقة أو فات، في طلب واحد. هتشوف 12 من أصل 14 وحدة. " +
+        "فيه بديل أكتر أمانًا اتجرّب وتقدر تستخدمه، وساعتها هتشوف الـ 14 وحدة كلهم. لسه مفيش أي تغيير اتطبق.",
     ]);
   });
 
@@ -63,7 +63,7 @@ describe("a preview in both languages", () => {
 
   it("says what the real simulation finds: later work, the limit, or both", () => {
     const orders = [
-      ...bakeryOrders,
+      ...exampleOrders,
       { id: "late-1", customer: "Mona", quantity: 5, completed: 0, pickupTime: "20:00" },
     ];
     const propose = (capacity: number, ovenCapacity: number | null, keep?: number) => {
@@ -81,8 +81,8 @@ describe("a preview in both languages", () => {
     expect(later).toMatchObject({ status: "warning", alternative: { risks: [] } });
     const [warned, warnedArabic] = both(later);
     expect(warned).toBe(
-      "Careful: this view would hide work that is due later, in 1 order. It would show 18 of 19 cookies. " +
-        "A safer version has been checked and can be used instead. It would show all 19 cookies. Nothing has changed yet.",
+      "Careful: this view would hide work that is due later, in 1 order. It would show 18 of 19 units. " +
+        "A safer version has been checked and can be used instead. It would show all 19 units. Nothing has changed yet.",
     );
     expect(warnedArabic).toContain("خد بالك: العرض ده هيخفي شغل لسه معاده مجاش، في طلب واحد.");
     expect(warned).not.toContain("can't be used");

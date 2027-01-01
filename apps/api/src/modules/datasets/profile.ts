@@ -1,4 +1,6 @@
 import type { AuthorizedData, AuthorizedField } from "./access.js";
+import { unaddedFields, type Unadded } from "./additive.js";
+import { levelFields, regularPeriod, type Level } from "./levels.js";
 import { isPresent, readColumn, type Ambiguity, type Column, type FieldType } from "./read.js";
 
 /*
@@ -47,6 +49,15 @@ export interface FieldProfile {
   /** "$" stands for itself until somebody confirms which currency it is. Null is an amount without a currency. */
   currencies?: readonly (string | null)[];
   range?: { from: string; to: string };
+  /** Set if a sum of its values says nothing, because each is for one unit. */
+  unadded?: Unadded;
+  /** Set if its values say how much there was at one moment, so that a sum over several of them says nothing. */
+  level?: Level;
+  /**
+   * Set if each thing has one value in every period, and nothing shows whether they are what came in, which adds up, or how much there
+   * was, which does not. Only somebody who understands the name can tell.
+   */
+  repeats?: Level;
   /** The different values of a category. */
   values?: readonly string[];
 }
@@ -59,13 +70,31 @@ export interface DatasetProfile {
 }
 
 /** A field with its values as they were read. It stays inside this folder. */
-export interface ReadField extends AuthorizedField, Column {}
+export interface ReadField extends AuthorizedField, Column {
+  unadded?: Unadded | undefined;
+  level?: Level | undefined;
+  repeats?: Level | undefined;
+}
 
-export const readFields = ({ fields }: AuthorizedData): ReadField[] =>
-  fields.map((field) => ({
+export function readFields({ fields }: AuthorizedData): ReadField[] {
+  const read: ReadField[] = fields.map((field) => ({
     ...field,
     ...readColumn(field.name, field.cells, field.interpretation),
   }));
+  const [unadded, levels] = [unaddedFields(read), levelFields(read)];
+  const isAmount = ({ name, type, access }: ReadField) =>
+    access === "read" &&
+    (type === "money" || type === "number") &&
+    !unadded.has(name) &&
+    !levels.has(name);
+  const period = read.some(isAmount) ? regularPeriod(read) : null;
+  return read.map((field) => ({
+    ...field,
+    unadded: unadded.get(field.name),
+    level: levels.get(field.name),
+    ...(period && isAmount(field) && { repeats: period }),
+  }));
+}
 
 export function describe(data: AuthorizedData, fields: readonly ReadField[]): DatasetProfile {
   return {
@@ -77,13 +106,12 @@ export function describe(data: AuthorizedData, fields: readonly ReadField[]): Da
 }
 
 function describeField(field: ReadField): FieldProfile {
-  const { name, type, access, ambiguities, readings, cells } = field;
+  const { name, type, access, ambiguities, readings, cells, unadded, level, repeats } = field;
   const about = { name, type, can: capabilitiesOf(field) };
   if (access !== "read") return { ...about, ambiguities: [], totalsOnly: { by: access.totalsBy } };
 
   const count = (state: string) => readings.filter((reading) => reading.state === state).length;
-  const days = readings.flatMap((reading) => (reading.state === "day" ? [reading.day] : [])).sort();
-  const [from, to] = [days[0], days.at(-1)];
+  const range = rangeOf(field);
   return {
     ...about,
     ambiguities,
@@ -91,7 +119,10 @@ function describeField(field: ReadField): FieldProfile {
     missing: count("missing"),
     conflicts: count("invalid"),
     ...(type === "money" && { currencies: currenciesOf(field) }),
-    ...(from && to && { range: { from, to } }),
+    ...(range && { range }),
+    ...(unadded && { unadded }),
+    ...(level && { level }),
+    ...(repeats && { repeats }),
     ...(type === "category" && {
       values: [
         ...new Map(
@@ -102,6 +133,13 @@ function describeField(field: ReadField): FieldProfile {
       ].sort(),
     }),
   };
+}
+
+/** The first and the last day. */
+export function rangeOf({ readings }: Column): { from: string; to: string } | undefined {
+  const days = readings.flatMap((reading) => (reading.state === "day" ? [reading.day] : [])).sort();
+  const [from, to] = [days[0], days.at(-1)];
+  return from && to ? { from, to } : undefined;
 }
 
 export const currenciesOf = ({ readings }: Column): (string | null)[] => [

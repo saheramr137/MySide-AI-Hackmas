@@ -156,7 +156,7 @@ export const OrderReportSchema = z.strictObject({
   recordsVersion: VersionSchema,
   rows: z.array(
     ImportedOrderSchema.extend({
-      baked: z.int().nonnegative(),
+      completed: z.int().nonnegative(),
       left: z.int().nonnegative(),
     }).strict(),
   ),

@@ -64,7 +64,7 @@ export function visitorRoutes(demos: VisitorDemos | undefined, secureCookies: bo
       res.json(MeResponseSchema.parse(person));
       return;
     }
-    actAs(req, person, () => Promise.resolve(demos?.find(token) && person));
+    actAs(req, { person }, () => Promise.resolve(demos?.find(token) && { person }));
     void demo.api(req, res, next);
   });
   return router;

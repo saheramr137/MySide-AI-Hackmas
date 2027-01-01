@@ -36,8 +36,8 @@ const landing = {
 };
 const router = createBrowserRouter([
   { path: "/", ...landing },
-  // For now, because the page had this address for a while.
-  { path: "/bakery", ...landing },
+  // The page had this address for a while. The server sends it on as well: apps/api/src/infrastructure/web-app.ts.
+  { path: "/bakery", element: <Navigate to="/" replace /> },
   {
     lazy: async () => ({ Component: (await import("./workspace")).Workspace }),
     hydrateFallbackElement: <></>,

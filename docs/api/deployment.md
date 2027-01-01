@@ -73,7 +73,7 @@ Sprite, so it shows whether they are accepted before anything is exchanged.
 
 1. In the Fly.io dashboard: **Connectors**, **Add connection**, Deepgram, and enter the key there.
 2. Give access to the name prefix `myside`. A new connector refuses every Sprite until this is done.
-3. If you use the connectors API, also limit it to the path `/v1/listen`.
+3. If you use the connectors API, also limit it to the path `/v1/listen`. Reading aloud with `SPEECH_OUTPUT=deepgram` also needs `/v1/speak`. It is off for the contest, and was never tried through a connector.
 4. On the Sprite, find its address, which is `connector.gateway_base_url`:
 
 ```sh
@@ -89,10 +89,40 @@ In the WorkOS dashboard, where `<APP_URL>` is the Sprite's address, such as `htt
 1. **Redirects:** redirect address `<APP_URL>/api/session/callback`, sign-in address `<APP_URL>/api/session/sign-in`,
    default sign-out address `<APP_URL>`.
 2. **Roles:** `owner` and `baker`, and `personal` for people who only work with data of their own, created for the environment and not inside an organization, where WorkOS adds a prefix to the name.
-   Nobody with another role gets in, including the default `member`.
+   Nobody with another role gets in, including the default `member`. The app shows `baker` as "Team operator". The name stays, because real accounts have it: [older names](../contracts.md#older-names).
 3. **Organization:** create one, and add each person to it with one of those roles.
 4. **Sessions:** a short access token duration. A session ended in the dashboard, or a changed role, takes effect
    here when the token expires, as [WorkOS describes](https://workos.com/docs/authkit/sessions).
+
+### Registration for anyone
+
+`WORKOS_SIGN_UP=open` lets people register without an invitation. Each gets an empty workspace that only they can enter, with the role `personal`. **Nobody joins the organization,** and nobody is an owner or a
+team operator by registering. Members sign in as before, with the role that the organization gave them.
+
+In the WorkOS dashboard, besides the four steps above:
+
+1. **Sign-up is enabled** for the environment, with email and password or with the providers of your choice. The waitlist is off, because it takes the place of registering.
+2. **Email verification stays required.** The server refuses an address that is not confirmed.
+3. **No rule adds people to the organization by themselves,** such as a domain policy with automatic membership. Whoever is a member is no individual, and the default role `member` opens nothing.
+4. The redirect and sign-out addresses of this server are listed exactly, with the port. **The sign-in address, "Initiate login URI", exists only once.** WorkOS uses it for links in its emails, such as a forgotten
+   password, so leave it at the deployed app. A second server, such as one on your own machine, works without it.
+
+Nothing has to be done there for each person. To end somebody's access for good, add them to the organization and deactivate that membership: they are then refused, and cannot come back by registering again with the
+same account. Deleting the user at WorkOS ends the access as well, but the same address can register again and starts empty. What the deleted account had stays in the database, where nobody can reach it, until the operator removes it.
+
+| Variable                                     | Meaning                                                                                                                                                                 |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WORKOS_SIGN_UP`                             | Empty or `0`: nobody can register. `1`: people with an invitation. `open`: anyone                                                                                       |
+| `PERSONAL_ACCOUNTS`                          | How many people with the role `personal` there can be, 100 by default. When it is full, somebody new reads that no account is available. Whoever has one still signs in |
+| `DAILY_REQUEST_LIMIT`, `MODEL_CALLS_PER_DAY` | [Limits](../contracts.md#limits) that everybody shares. Choose them for strangers too                                                                                   |
+
+**To close it again,** set `1` or `0` and restart. Individuals are then signed out at their next request. Their data stays, and is there again with `open`. The database needs no migration in either direction.
+
+**A staging environment of WorkOS is not meant for real customers,** as [WorkOS says](https://workos.com/docs/authkit/environments), and its providers use shared demo credentials. For the public, set up the production
+environment: its own key, client ID, organization, roles and redirects over HTTPS, and credentials of your own for each provider.
+
+The rest of the next section holds here too: one origin, a database of its own that starts empty, and what to check before announcing it. How to try it once with the real WorkOS:
+[live verification](live-verification.md#10-registration-without-an-invitation).
 
 ### Optional registration for invited accounts
 
@@ -126,6 +156,7 @@ umask 077 && cp .env.example .env && nano .env
 | `HOST`, `PORT`                                       | `0.0.0.0` and `8080`                                                                       |
 | `DATABASE_PATH`                                      | `/home/sprite/myside-data/myside.db`, outside the code                                     |
 | `APP_URL`, and the four `WORKOS_` variables          | All five, or the server does not start                                                     |
+| `WORKOS_SIGN_UP`, `PERSONAL_ACCOUNTS`                | Optional: [who can register](#registration-for-anyone)                                     |
 | `GEMINI_API_KEY`                                     | `placeholder`. Without it, only set phrases are understood. `GEMINI_MODEL` is optional     |
 | `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_GENAI_API_VERSION` | As above, for the connector                                                                |
 | `DEEPGRAM_CONNECTOR_URL`                             | The address found above. Leave `DEEPGRAM_API_KEY` empty                                    |

@@ -266,6 +266,10 @@ const english: Phrases = {
         return `${field} can be read in more than one way, and the usual one was used`;
       case "average_of_percentages":
         return "this is an average of percentages, whatever the size of each record";
+      case "sum_of_unit_values":
+        return `each ${field} is for one unit, so their sum is not a total amount`;
+      case "sum_over_time":
+        return `each ${field} is how much there was at one moment, so their sum is not a total amount`;
       case "value_not_found":
         return `a value you asked for doesn't occur in ${field}`;
     }
@@ -282,6 +286,10 @@ const english: Phrases = {
         return "a column was read the way you said";
       case "value_matched_by_sound":
         return "a name was matched by its sound, so please check it on the page";
+      case "value_matched_by_meaning":
+        return "a word of yours was matched by its meaning, so please check it on the page";
+      case "average_instead_of_total":
+        return "this is an average, because a total of these values would say nothing";
     }
   },
 };
@@ -462,6 +470,10 @@ const arabic: Phrases = {
         return `${column} ممكن يتقري بأكتر من طريقة، واستخدمنا الطريقة المعتادة`;
       case "average_of_percentages":
         return "ده متوسط نسب، من غير حساب حجم كل سجل";
+      case "sum_of_unit_values":
+        return `كل قيمة في ${column} لوحدة واحدة، فمجموعهم مش إجمالي مبلغ`;
+      case "sum_over_time":
+        return `كل قيمة في ${column} بتقول كان فيه كام في لحظة معيّنة، فمجموعهم مش إجمالي مبلغ`;
       case "value_not_found":
         return `فيه قيمة طلبتها مش موجودة في ${column}`;
     }
@@ -478,6 +490,10 @@ const arabic: Phrases = {
         return "فيه عمود اتقرى بالطريقة اللي قلتها";
       case "value_matched_by_sound":
         return "فيه اسم اتعرف من نطقه، فراجعه على الصفحة";
+      case "value_matched_by_meaning":
+        return "فيه كلمة من كلامك اتعرفت من معناها، فراجعها على الصفحة";
+      case "average_instead_of_total":
+        return "ده متوسط، لأن جمع القيم دي مالوش معنى";
     }
   },
 };

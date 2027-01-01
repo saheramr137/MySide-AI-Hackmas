@@ -4,13 +4,14 @@ import { Notice } from "@/components/ui/notice";
 import { WorkingLight } from "@/components/working-light";
 import { useI18n } from "@/i18n/i18n";
 import { changeVoice } from "./preferences";
-import type { Listening } from "./use-listen";
+import { useIsRecording, type Listening } from "./use-listen";
 import type { Voice } from "./voices";
 
 /** Hear it, or stop. It is one button all along, so whoever uses the keyboard stays where they are. */
 export function ListenButton({ listening }: { listening: Listening }) {
   const { t } = useI18n();
   const { state, isMuted, start, stop } = listening;
+  const isRecording = useIsRecording();
   const words = t.speech;
   if (isMuted) {
     return (
@@ -23,7 +24,7 @@ export function ListenButton({ listening }: { listening: Listening }) {
   }
   const isBusy = state.phase === "preparing" || state.phase === "speaking";
   return (
-    <Button variant="outline" onClick={isBusy ? stop : () => start()}>
+    <Button variant="outline" disabled={isRecording} onClick={isBusy ? stop : () => start()}>
       {isBusy ? (
         <Square aria-hidden className="fill-current" />
       ) : (
@@ -53,7 +54,10 @@ export function Spoken({ listening }: { listening: Listening }) {
       );
     case "silent": {
       const { reason, locale } = state;
-      const why = reason === "no_voice" ? words.silent.no_voice[locale] : words.silent[reason];
+      const why =
+        reason === "no_voice" || reason === "no_own_voice"
+          ? words.silent[reason][locale]
+          : words.silent[reason];
       return (
         <div aria-live="polite">
           <Notice icon={VolumeX} title={why} />

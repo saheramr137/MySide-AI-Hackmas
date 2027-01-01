@@ -4,7 +4,7 @@ import type { AssessedView } from "../assessed-view.js";
 import type { Proposal } from "../preview.js";
 import type { OrderPortion, Tray } from "../trays.js";
 import type { ViewSpec } from "../view-spec.js";
-import { bakeryOrders, DEMO_CLOCK, genericTasks } from "./records.js";
+import { exampleOrders, DEMO_CLOCK, genericTasks } from "./records.js";
 
 const sarah = (quantity: number): OrderPortion => ({
   orderId: "sarah-001",
@@ -23,14 +23,14 @@ const basedOn = { viewVersion: 0, recordsVersion: 1, clock: DEMO_CLOCK };
 
 export const firstTrayOfSix: Tray = { number: 1, capacity: 6, portions: [sarah(4), john(2)] };
 
-/** A1: oven capacity six. */
+/** A1: a capacity of six. */
 export const traysOfSix: Tray[] = [
   firstTrayOfSix,
   { number: 2, capacity: 6, portions: [john(6)] },
   { number: 3, capacity: 6, portions: [john(2)] },
 ];
 
-/** A7: oven capacity five. */
+/** A7: a capacity of five. */
 export const traysOfFive: Tray[] = [
   { number: 1, capacity: 5, portions: [sarah(4), john(1)] },
   { number: 2, capacity: 5, portions: [john(5)] },
@@ -47,13 +47,13 @@ const trayView = (capacity: number, visibility: TrayView["visibility"]): TrayVie
   visibility,
 });
 
-const allCookies = { unit: "cookies" as const, total: 14, shown: 14, hidden: [] };
+const allUnits = { unit: "cookies" as const, total: 14, shown: 14, hidden: [] };
 
 /** A5 */
 export const saferTraysView: AssessedView = {
   view: trayView(6, { rule: "full_trays_only", keepPickupsWithinMinutes: 30 }),
   data: { source: "trays", trays: traysOfSix },
-  simulation: allCookies,
+  simulation: allUnits,
   risks: [],
 };
 
@@ -79,7 +79,7 @@ export const traysOfFivePreview: Proposal = {
   requested: {
     view: trayView(5, { rule: "all" }),
     data: { source: "trays", trays: traysOfFive },
-    simulation: allCookies,
+    simulation: allUnits,
     risks: [],
   },
 };
@@ -92,8 +92,8 @@ const biggestFirst: AssessedView = {
     fields: ["pickup", "baked"],
     sort: { field: "baked", direction: "desc" },
   },
-  data: { source: "orders", orders: bakeryOrders.map((order) => ({ ...order })) },
-  simulation: allCookies,
+  data: { source: "orders", orders: exampleOrders.map((order) => ({ ...order })) },
+  simulation: allUnits,
   risks: [],
 };
 

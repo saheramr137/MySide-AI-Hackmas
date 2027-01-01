@@ -376,6 +376,21 @@ function saidIn(sentence: string, { names, limited }: Columns, percent: boolean)
   });
 }
 
+/** The numbers that say how many lines somebody wants, and those that could mean it because they say nothing else. */
+export function linesSaid(said: readonly Statement[], columns: Columns) {
+  const all = numbersSaid(said, columns, false).filter(({ isDate }) => !isDate);
+  const numbers = (some: typeof all) => new Set(some.flatMap(({ values }) => [...values]));
+  return {
+    certain: numbers(all.filter(({ isCount, isTime }) => isCount && !isTime)),
+    possible: numbers(
+      all.filter(({ isCount, isTime, bounds }) => isCount || (!isTime && bounds.length === 0)),
+    ),
+  };
+}
+/** "The highest", "اكبر". Whoever says it wants to see the first, and not necessarily only that. */
+export const ranksSomething = (text: string) =>
+  whole(`top|best|worst|${SUPERLATIVES}`).test(flat(text));
+
 interface Need {
   value: string | number | boolean;
   /** Null for "exactly this". */

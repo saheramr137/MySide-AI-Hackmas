@@ -1,5 +1,8 @@
 # AI and simulation progress
 
+> **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
+> and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#the-agent-assumes-no-line-of-work).
+
 **Next:** the API area repeats the live tests of PR #39 with the [size of a tray](#the-size-of-a-tray-said-first) corrected, and the project
 owner decides about merging it. Once it is merged and deployed, the project owner tries memory in the deployed interface: part 6 of
 the [live verification](../api/live-verification.md). The agent and its memory are connected and on `main`. Through the API, the
@@ -706,7 +709,7 @@ the code looks at the person's own words (`evidence.ts`, with the vocabulary in 
 **What remains:**
 
 - That a number belongs to its column and direction is checked since 2I.2: [next section](#limits-and-hidden-values).
-- Conditions on dates and categories, the currency of an amount and `limit` are not checked in this way.
+- Conditions on dates and categories, the currency of an amount and `limit` were not checked in this way. They are since [task 2J](#answers-in-words-and-plans-with-a-reason).
 - The words are finite. A way to say it that is not known costs one more question, and never a guess.
 - A reading holds for one answer, so a follow-up about such a column asks again, unless the setting is confirmed in the dataset.
 - Replies of the model were scripted. How often the real one needs the question is not known.
@@ -742,9 +745,193 @@ reason for `Minutes > 50`:
 
 The longest question with 50 columns and eight conditions takes about 0.06 s of server time on one PC.
 
-**What is still not checked against the person's words:** conditions on categories and dates, the currency of an amount, the number of records (`limit`), and a number with no name next to it, which can be put on another
-column of numbers. A value that is not in the table, and a condition that was not stated, can still be confirmed by proposing the plan again. So an answer always shows its conditions. The
+**What was still not checked against the person's words:** conditions on categories and dates, the currency of an amount and the number of records (`limit`), which are since
+[task 2J](#answers-in-words-and-plans-with-a-reason), and a number with no name next to it, which can still be put on another column of numbers. A value that is not in the table, and a condition that was not stated, can still be confirmed by proposing the plan again. So an answer always shows its conditions. The
 more general corrections can cost the model an attempt: only a live check can show how often.
+
+## The agent assumes no line of work
+
+2026-12-31, task 2I.3 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. **Not tried with the real model:** every test uses scripted replies.
+
+| Part                                                                                                  | Evidence                                                                                                   |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Everything that a model is told: rules, guidance, facts, memory, refusals, tool names                 | `neutral-words.test.ts` reads the whole input in each situation, in both languages                         |
+| The model sees plain names (`batches`, `dueTime`, `exceeds_batch_capacity`), stored views keep theirs | `model-names.ts`, both ways in `neutral-words.test.ts`                                                     |
+| Questions, answers to set phrases, errors and spoken previews                                         | `neutral-words.test.ts`, `spoken-preview.test.ts`                                                          |
+| What a person says is passed on as it was said, and older words are still understood                  | `neutral-words.test.ts`, `neutral-accounts.test.ts`                                                        |
+| A size may be said with any noun: "6 candles per box"                                                 | `agent.test.ts`. "6 crackers per tray" used to lead to a question. "6 ginger crackers per tray" still does |
+
+The rules for risks, alternatives, approval and access did not change. They cover the shared orders and tasks. **Questions about any other table have no rule for what is safe to hide,** and nothing says that they do.
+
+Results of all checks: [web progress](../web/progress.md#no-line-of-work-is-the-default). `npm run agent:live` has the new words, and was not run.
+
+## Answers in words, and plans with a reason
+
+2026-12-31, task 2J (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** The pages: [web progress](../web/progress.md#the-answer-itself-instead-of-a-pointer-to-it).
+
+The project owner had asked the real app about a file of 5,000 made-up sales. The numbers were right, but the agent only said "The answer is in your workspace", asked which channel "الموقع الإلكتروني" is, and drew one
+result while the lines were ranked by another.
+
+**An answer in sentences, made by code** (`dataset-api/answer-text.ts`, words in `answer-words.ts`). It says what was asked for, how the values compare, how they went over time, what stands out, how the question was
+understood and what is missing. No model takes part and no result leaves the server. It is there in English and Egyptian Arabic, and shown in the language of the question. Causes, forecasts and advice are never said.
+**Up to three questions to go on with** (`follow-ups.ts`) come from the plan and the columns. Each has been calculated before it is offered, and works without a model.
+
+**"The second one", "those two" and "the month before that"** (`pointing.ts`): the model says "line-2", and the code looks up which one that is in the answer before. The model is not told what the lines are, or how many.
+It is told the days of that answer and of the periods beside them, so that it need not calculate days.
+
+**A word in another language finds its value** without the model seeing any: it gives other names for the word ("Website"), and the code looks for exactly one value with such a name. The answer says what was
+taken. There is no list of translations for any trade. What only spells a person's name in another way, and a word that is a part of a value ("oak" for "Oak bark"), is still for the person to choose. The likeliest
+value stands first.
+
+**A plan needs a reason in the person's words** (`grounding.ts`), and what the answer before had counts as said:
+
+| The model proposes                                    | Without a reason for it                                                                                                                                                           |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A condition on a category or a text                   | It is told once. If it insists, the person is asked, except where only somebody who knows both languages can tell                                                                 |
+| A period, another month or another year than was said | The same                                                                                                                                                                          |
+| One of several currencies                             | The same. Amounts in pounds are never given as an answer about dollars, because nothing here converts                                                                             |
+| A number of lines                                     | It is taken out. A number that was said is put in, and "the top 10" is never `Leads > 10`                                                                                         |
+| "The best" by a column that nobody named              | It is told once, then the person is asked by what                                                                                                                                 |
+| A sum of prices, grades or percentages                | It is told once (`additive.ts` finds such columns by their name and by quantity × price = amount). If the person wants the sum, the answer warns                                  |
+| An average where a total was asked for                | The person is asked if there is a whole amount ([since task 2J.1](#named-amounts-balances-and-the-owners-own-file)). If not, it is shown, and the answer says that it is no total |
+| `Fertile = "fertile"` in a column of yes and no       | It means yes. For "not fertile" the person is asked                                                                                                                               |
+
+**With the real model.** 60 requests to `gemini-3.5-flash-lite` on the free tier, which was the limit of this task, with made-up tables from eight kinds of work and the expected results added up without the
+engine (`npm run agent:conversations` in `apps/api`, `tests/conversations/worlds.ts`). 30 different questions, 16 in English, 9 in Egyptian Arabic and 5 in Arabizi, some of them again after a correction:
+
+| Result                                                      | All 50 attempts | Each question at its last attempt (30) |
+| ----------------------------------------------------------- | --------------- | -------------------------------------- |
+| Correct answer                                              | 37              | 23                                     |
+| Appropriate question back                                   | 2               | 2                                      |
+| Appropriate refusal: a forecast, advice, a conversion       | 3               | 3                                      |
+| A question that was not needed                              | 4               | 1                                      |
+| Wrong answer given with confidence                          | 3               | 1                                      |
+| Stopped by the limit of requests that the test had          | 1               | 0                                      |
+| Error of the provider, or something private in a request    | 0               | 0                                      |
+| A number in a sentence that does not follow from the result | 0               | 0                                      |
+
+- **These tables were made for the evaluation.** None holds anybody's real numbers. A private file of the project owner was only looked at later, see the next section.
+- **The wrong answer that remained:** "the total hourly rate" was answered with invoiced ÷ hours. The sentence says so, but a total of rates does not exist. It is corrected since, and the correction has not met the
+  real model.
+- **The other two** are corrected: "the best candidate" was the one who asks for the highest salary, and the total of the rates was an average without a word about it.
+- **The question that was not needed:** "oak", for "Oak bark". "Fertile" in the same sentence was only understood at the fourth attempt, by a rule in code. An instruction had not helped.
+- **Time for one question:** 1.0 s in the middle, 1.9 s on average, 12.3 s at most, with four requests for one question.
+- **30 questions are few.** They show what works, and no rate for other people's tables.
+
+| Check                                        | Result                                                                                                                                                                                                      |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New tests                                    | `grounding`, `additive`, `pointing`, and `tests/conversations`, which holds the plans of the real model against today's code                                                                                |
+| `npm run check`                              | Passed: 268 contract, 3,271 API and 184 web tests, 1 skipped outside Linux                                                                                                                                  |
+| `npm run test:e2e`, with the pinned Chromium | 434 passed, in both ways of serving, on 2027-01-01. The two halves ran at the same time                                                                                                                     |
+| Rules broken on purpose                      | 26, each made a test fail. Six only after a test was added. Two of these tests found something to correct: an offered comparison without a second value, and a change that was a cent off the one beside it |
+
+**What is still assumed or not found:**
+
+- Words for time, ranking, best and worst, total and average, yes and no, "per" and "unit", and ten currencies are lists in English, Arabic and Arabizi. None is about a trade. A way to say it that is not known
+  costs a question, or a condition that is not checked, and the answer names every condition.
+- A column called only "Price" is not recognized as something that does not add up, unless a quantity times it gives another column.
+- "Recently" and "last week" count as a reason for any period.
+- A condition on a column of true and false is not checked against the words.
+
+## Named amounts, balances, and the owner's own file
+
+2027-01-01, task 2J.1 (MS-D02-11), after an independent review of the section above. **Not merged or deployed.** No request went to a model or a provider.
+
+**What somebody names is what is calculated** (`grounding.ts`, `phrasing.ts`). The hourly rate, its average, what was earned for each hour and the total that was invoiced are four true numbers. A plan with another one
+than the person has named does not become an answer:
+
+| They ask for                         | The plan has                                                     | What happens                                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| "My total hourly rate"               | The average rate, invoiced ÷ hours, invoiced, or the rates added | The person is asked at once, with each of the four as a choice. Whatever they choose is answered            |
+| "My hourly rate", "the unit price"   | Invoiced ÷ hours, or total sales                                 | The model is told once. If it insists, the person is asked                                                  |
+| Any other amount, by its name        | Another column, which they have not named                        | The model is told once and can confirm, because the word can mean something else                            |
+| "Revenue per hour", "total invoiced" | That                                                             | It is calculated. So are the average rate, the highest rate, and a condition such as "with a rate above 30" |
+| A total where no whole amount exists | An average                                                       | It is shown, and the answer says that it is no total                                                        |
+
+**Balances and stock** (`levels.ts`) say how much there was at one moment. The sum of several accounts on one day is real, and the sum of one account over several days is not. A column is known as such by its records:
+each value is the one before plus or minus another column, whatever the columns are called. A word such as "balance", "stock", "on hand" or "رصيد" is a reason only if the same things are there again on several days.
+A list with one line for each account, what is left to pay of each bill, "stock sold" and "balance due" add up as before. The largest period in which nothing is there twice is found too: with one line for each account
+and month, a sum within one month is calculated, and also a sum for each month. Anything longer is asked about: the last period, each period, the average, or everything added up all the same, which then has a warning
+(`sum_over_time`). The last period is a value of the table, so the model sees "known-value-1" in its place unless the column is shared. The overview has no sum of such columns.
+
+**Prices without a currency.** Quantity × price = amount was only looked for in amounts of money. It is now also found among plain numbers, if a name such as "rate" or a fraction shows which of the two is the price.
+
+**How "الموقع الإلكتروني" becomes `Website`:**
+
+1. The model knows that there is a column `Channel` and that its values are withheld (`valuesWithheld`). It sends the person's word and its own guess of what else that is called: `value: "الموقع الإلكتروني"`,
+   `names: ["Website", …]`.
+2. On the server, `namedOtherwise` in `disclosure.ts` compares these names with the values of the column, without case, spaces, hyphens, marks and the Arabic article. **Exactly one** value has to fit as a whole.
+3. If none or several fit, the person chooses from the values. The model is not told which of the two it was. A value that only spells a person's name in another way is chosen by the person as well.
+4. The answer says "فهمت إن الموقع الإلكتروني معناها Website". It now also does so if the model has put its translation directly into the plan.
+
+The translation is the model's. The code has no list of words of any trade: without `names`, the same question leads to a choice, and a test looks through the code for the values of all test tables. The two lists that the
+code does have for finding a value are yes and no, and how Arabic letters sound in Latin ones. If the model proposes a wrong name that fits exactly one value, the code cannot know that. The answer then still says what was understood.
+
+**A mistake that was found on the way:** "real" counted as "ريال", and "dinner" as "دينار", because they sound alike. "The real total" led to a question about riyals. Both are ordinary words now.
+
+**A private file of the project owner** was used as a second check. Neither the file nor any figure of it is in this repository. `npx tsx tests/conversations/own-file.ts <file>` in `apps/api` imports a file from your own
+computer through the real routes, asks the four questions with the plans that Gemini proposed for the made-up table, and compares everything with sums made from the text of the file in whole piasters. All results, record counts and
+sentences were the same, and so were the bars, the table and the evidence in a browser. The model itself was not asked about this file.
+
+**Replay, which is no result of the real model.** `npx tsx tests/live/replay-conversations.ts <folder>` gives recorded replies of Gemini to the code of today:
+
+| Result                       | Live, 2026-12-31, all 50 | Replay, all 50 | Live, last attempt of 30 | Replay, last attempt of 30 |
+| ---------------------------- | ------------------------ | -------------- | ------------------------ | -------------------------- |
+| Correct answer               | 37                       | 37             | 23                       | 23                         |
+| Appropriate question back    | 2                        | 5              | 2                        | 3                          |
+| Appropriate refusal          | 3                        | 3              | 3                        | 3                          |
+| Question that was not needed | 4                        | 5              | 1                        | 1                          |
+| Wrong answer with confidence | 3                        | 0              | 1                        | 0                          |
+| Stopped by a limit           | 1                        | 0              | 0                        | 0                          |
+
+**Checks on this code, 2027-01-01:**
+
+| Check                          | Result                                                                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                | Passed: 268 contract, 3,411 API (1 skipped outside Linux) and 184 web tests, with formatting, lint, types and build. The parts ran at the same time, in a copy |
+| `npm run test:e2e`             | 434 passed, 217 in each way of serving. The first complete run had one failure in both: a scripted model answered a question for leads with the money spent    |
+| Rules broken on purpose        | 32 of 32 made a test fail. One was missed at first, about a statement with the newest line on top, and got two more cases                                      |
+| The owner's file, in a browser | Four questions, on a desktop and a phone size, in both ways of serving: bars, table and evidence have the numbers of the sums made without the engine          |
+
+**What is still open:**
+
+- **The new instructions for the model were not tried with a real one:** which field to take for a rate that is named, and what `atOneMoment` means. The checks in code do not depend on them.
+- A price that is named in another language than the table, and measures such as "followers": corrected in [task 2J.2](#words-in-another-language-and-values-without-a-telling-name).
+- In a table with more than 40 columns of numbers, a balance is only looked for with one column of movements, and not with two.
+
+## Words in another language, and values without a telling name
+
+2027-01-01, task 2J.2 (MS-D02-11). **Not merged or deployed.** No request went to a model or a provider. It closes two gaps that the section above had left open. No code can close them alone: it would need a
+dictionary for every trade and language. The model understands the words, says in one field what it has understood, and the code decides what follows. What the model says can make a sum more doubtful, and never less.
+
+**The new field `asked`** of an amount in a plan (`query-agent.ts`) says what the person's own words mean, in any language: `whole` is all that was sold, paid or worked, `for_one` is what one of something costs, and
+`at_one_moment` is how much there was. It is not part of the plan that is kept or shown.
+
+| They ask                                             | The plan                                        | What happens                                                                                                   |
+| ---------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| "إجمالي سعر الساعة", and the table has English names | Adds up what was invoiced, with `for_one`       | The person is asked at once, with each meaning as a choice                                                     |
+| The same                                             | The same, and `asked` is missing or another one | The model is told once. If it still does not say it, the person is asked. The amount is never simply shown     |
+| "إجمالي السعر", which can mean everything            | Adds up what was paid, with `whole`             | The model is told once and can confirm it, because only a reader of the language can tell                      |
+| "What is my total hourly rate?" in an Arabic table   | As in the first two lines                       | The same, also for Arabic in Latin letters. Words for a price are only a reason to ask the model what is meant |
+
+**A table with one line for each thing in every period** (`regularPeriod` in `levels.ts`), such as a report for each month, holds either what came in, which adds up, or how much there was, which does not. The numbers are the
+same in both, so the column gets the mark `repeats`. A sum over several of its periods needs `asked`. With `at_one_moment` the person is asked as for a balance: the last period, each period, the average, or everything
+added up all the same. Without it, the model is told once and can confirm. If the model says `at_one_moment` about any other column, the records decide: a list with one line for each club still adds up.
+
+**Large tables:** looking for balances took up to 16 seconds for 5,000 lines with 40 columns that hardly ever change, such as the answers of a survey, and the server answered nobody in that time. It now looks first at the lines where
+something has changed, which takes about a quarter of a second, with the same results (`levels.test.ts`). The slowest made-up table still needs one to two seconds.
+
+**What is shown without a question** has no sum over several periods of such a column. It has the sum for each period and the averages, which are right for both. Tables with fewer than eight lines, or with something
+new in every line, are shown as before.
+
+**Checks:** `tests/datasets/other-language.test.ts`, with invented words among the names. 15 of 15 rules that were broken on purpose made a test fail. The replay of the 50 recorded replies gives the same verdicts as in task
+2J.1, without a wrong answer, and all figures of the owner's file are still the same.
+
+**What is still open:**
+
+- **The real model has never seen `asked` and `repeats`.** Until it was tried, two things are unknown: how often it leaves the field out, which costs one more request, and whether it reads the words rightly. If it says `whole`
+  twice for "سعر الساعة", the amount is shown, with the name of the column that was added up.
+- The same words in a third language, such as a German table and an English question, are only found if the model says `for_one` by itself.
 
 ## MS-D02-08 — Spoken answers about tables
 

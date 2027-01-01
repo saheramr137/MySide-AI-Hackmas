@@ -26,8 +26,11 @@ export interface AppOptions {
   visitorDemos: boolean;
   /** Whether real accounts can sign in and Box is connected. Both are stand-ins, and demo accounts then do not exist. */
   hasBox: boolean;
-  /** Whom the stand-in for WorkOS signs in. With "new", people choose on its page, and nothing is there before. */
-  account: "owner" | "personal" | "new";
+  /**
+   * Whom the stand-in for WorkOS signs in. With "new", people choose on its page, and nothing is there before. With "open", they
+   * need no invitation either.
+   */
+  account: "owner" | "personal" | "new" | "open";
 }
 
 export const signIn = (context: BrowserContext, role: DemoRole) =>

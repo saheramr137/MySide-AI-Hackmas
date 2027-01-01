@@ -17,12 +17,21 @@ export const SpeechSubjectSchema = z.discriminatedUnion("kind", [
 ]);
 export type SpeechSubject = z.infer<typeof SpeechSubjectSchema>;
 
-/** POST /api/speech/words. For reading along, and for a voice of the person's own device. */
 export const SpeechRequestSchema = z.strictObject({
   subject: SpeechSubjectSchema,
   locale: SpokenLocaleSchema,
 });
 export type SpeechRequest = z.infer<typeof SpeechRequestSchema>;
+
+/** POST /api/speech/words. For reading along, and for a voice of the person's own device. */
+export const SpeechWordsRequestSchema = SpeechRequestSchema.extend({
+  /**
+   * The person has pressed Listen, and the page has a voice that works on their device without a network. Only then does the answer have
+   * words about data that the person has imported, which no provider may get. Never sent for something that speaks without a press.
+   */
+  onDevice: z.literal(true).optional(),
+});
+export type SpeechWordsRequest = z.infer<typeof SpeechWordsRequestSchema>;
 
 /** POST /api/speech/audio. The answer is the sound itself, or a `SpeechSilence` as JSON. */
 export const SpeechAudioRequestSchema = SpeechRequestSchema.extend({
@@ -52,6 +61,8 @@ export const SpeechWordsSchema = z.discriminatedUnion("kind", [
     kind: z.literal("words"),
     locale: SpokenLocaleSchema,
     text: z.string().min(1).max(1_000),
+    /** These words may hold something private. Only a voice of the device may read them, and they are sent nowhere. */
+    onlyOnDevice: z.literal(true).optional(),
   }),
   SpeechSilenceSchema,
 ]);

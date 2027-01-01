@@ -18,9 +18,9 @@ const sign = "me-1.5 inline size-3.5 align-[-0.125em] opacity-70 @max-md:hidden"
 export function OrderTable<Row extends ImportedOrder>(props: OrderTableProps<Row>) {
   const { caption, rows, numbers, total } = props;
   const { t, formatNumber, formatClockTime } = useI18n();
-  // With several numbers there is no room for the pickup on a phone, so it moves below the customer.
+  // With several numbers there is no room for the deadline on a phone, so it moves below the customer.
   const isWide = numbers.length > 1;
-  const pickup = isWide ? "@max-md:hidden" : "";
+  const due = isWide ? "@max-md:hidden" : "";
   return (
     <div className="@container overflow-x-auto rounded-xl border">
       <table className="w-full">
@@ -37,9 +37,9 @@ export function OrderTable<Row extends ImportedOrder>(props: OrderTableProps<Row
                 {label}
               </th>
             ))}
-            <th scope="col" className={`${cell} py-2.5 font-medium ${pickup}`}>
+            <th scope="col" className={`${cell} py-2.5 font-medium ${due}`}>
               <Clock aria-hidden className={sign} />
-              {t.orders.pickup}
+              {t.orders.due}
             </th>
           </tr>
         </thead>
@@ -62,7 +62,7 @@ export function OrderTable<Row extends ImportedOrder>(props: OrderTableProps<Row
                   {formatNumber(value(row))}
                 </td>
               ))}
-              <td className={`${cell} py-2.5 text-sm tabular-nums ${pickup}`}>
+              <td className={`${cell} py-2.5 text-sm tabular-nums ${due}`}>
                 {formatClockTime(row.pickupTime)}
               </td>
             </tr>
@@ -79,7 +79,7 @@ export function OrderTable<Row extends ImportedOrder>(props: OrderTableProps<Row
                   {formatNumber(rows.reduce((sum, row) => sum + value(row), 0))}
                 </td>
               ))}
-              <td className={pickup} />
+              <td className={due} />
             </tr>
           </tfoot>
         )}

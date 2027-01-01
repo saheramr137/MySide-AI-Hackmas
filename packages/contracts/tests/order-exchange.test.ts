@@ -64,7 +64,7 @@ test("requests name a file by an ID that cannot be a path, and carry no orders",
 });
 
 test("a report has its totals from its rows, and no other field", () => {
-  const row = { ...order, baked: 2, left: 4 };
+  const row = { ...order, completed: 2, left: 4 };
   const report = { recordsVersion: 1, rows: [row], canSend: false };
   expect(OrderReportSchema.safeParse(report).success).toBe(true);
   expect(OrderReportSchema.safeParse({ ...report, rows: [{ ...row, price: 1 }] }).success).toBe(

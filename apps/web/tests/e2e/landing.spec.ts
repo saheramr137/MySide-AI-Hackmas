@@ -38,7 +38,7 @@ test("the page explains the risk with counts, and leads to the workspace", async
   await choose(steps, /^Safer version/);
   await expect(steps.getByRole("radio", { name: /^Safer version/ })).toBeChecked();
   await expect(example.getByText("14 of 14 visible")).toBeVisible();
-  await expect(example.getByRole("listitem").filter({ hasText: "Box 3" })).toContainText("John");
+  await expect(example.getByRole("listitem").filter({ hasText: "Batch 3" })).toContainText("John");
   await expect(example.getByText("Out of sight")).toHaveCount(0);
   await choose(steps, /^Today/);
   await expect(example.getByRole("figure").getByText("Everything is in sight")).toBeVisible();
@@ -52,11 +52,12 @@ test("the page explains the risk with counts, and leads to the workspace", async
   await expect(title(page)).toHaveText("Your workspace");
 });
 
-test("the address that the page had for a while still shows it", async ({ page }) => {
+test("the address that the page had for a while leads to it", async ({ page }) => {
   await page.goto("/");
   await expectWholePage(page);
   const words = await page.locator("main").innerText();
-  await page.goto("/bakery");
+  await page.goto("/bakery?next=https://elsewhere.example");
+  await expect(page).toHaveURL(/^http:\/\/127\.0\.0\.1:\d+\/$/);
   await expectWholePage(page);
   await expect(title(page)).toHaveText(TITLE);
   expect(await page.locator("main").innerText()).toBe(words);

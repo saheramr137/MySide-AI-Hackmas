@@ -65,6 +65,11 @@ const withDeviceVoices = (page: Page) =>
       },
     });
   });
+/** A device without any voice, whatever the computer has on which this runs. */
+const withoutDeviceVoices = (page: Page) =>
+  page.addInitScript(() => {
+    Object.assign(speechSynthesis, { getVoices: () => [] });
+  });
 const saidOnDevice = (page: Page) =>
   page.evaluate(() => (window as unknown as { said: string[] }).said);
 
@@ -137,7 +142,7 @@ test.describe("with voices of providers", () => {
       sort: "original",
       groupSize: null,
     });
-    await ask(page, "Only show full trays");
+    await ask(page, "Only show full batches");
     const proposal = page.getByRole("group", { name: "Proposed view" });
     await expect(proposal).toBeVisible();
     await listen(page).click();
@@ -153,6 +158,131 @@ test.describe("with voices of providers", () => {
     await listen(page).click();
     await expect(page.getByText("Speaking", { exact: true })).toBeVisible();
     await expectAccessible(page);
+  });
+});
+
+test.describe("what somebody has imported", () => {
+  test.use({ voices: "deepgram,gemini" });
+
+  const LESSONS = "Lesson,Subject\n2026-10-05,Physics\n2026-10-12,Music\n2026-11-02,Physics\n";
+  async function bring(page: Page) {
+    await page.goto("/data/import");
+    await page.locator('input[type="file"]').setInputFiles({
+      ...{ name: "Lessons.csv", mimeType: "text/csv", buffer: Buffer.from(LESSONS) },
+    });
+    await page.getByRole("button", { name: "Import this data" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lessons");
+  }
+  const bySubject = {
+    kind: "summary",
+    groupBy: [{ field: "Subject" }],
+    measures: [{ as: "lessons", op: "count" }],
+    sort: [{ by: "lessons", direction: "desc" }],
+  };
+
+  test("is read only after a press, and only by a voice of the device", async ({
+    page,
+    providers,
+  }) => {
+    const asked = soundsAsked(page);
+    await withDeviceVoices(page);
+    await page.goto("/settings");
+    await page.getByRole("switch", { name: "Read new answers aloud" }).click();
+    await bring(page);
+    providers.will("plan_query", bySubject);
+    await ask(page, "Lessons for each subject");
+    await expect(page.getByText("never read aloud on its own")).toBeVisible();
+    expect(await saidOnDevice(page)).toEqual([]);
+
+    await listen(page).click();
+    await expect(page.getByText("Home Henry, a voice of this device")).toBeVisible();
+    await expect(page.getByText("What MySide said")).toBeVisible();
+    expect(await saidOnDevice(page)).toEqual([
+      expect.stringMatching(/^Home Henry.*Physics, 2; Music, 1/),
+    ]);
+    expect(asked).toEqual([]);
+    expect(providers.voices.read).toEqual([]);
+    await expectAccessible(page);
+  });
+
+  test("stays on the page without such a voice, also if providers could read it", async ({
+    page,
+    providers,
+  }) => {
+    const asked = soundsAsked(page);
+    await withoutDeviceVoices(page);
+    await bring(page);
+    providers.will("plan_query", bySubject);
+    await ask(page, "Lessons for each subject");
+    await listen(page).click();
+    await expect(
+      page.getByText("Only a voice of this device may read what you imported"),
+    ).toBeVisible();
+    expect(asked).toEqual([]);
+    expect(providers.voices.read).toEqual([]);
+  });
+});
+
+test.describe("speaking and listening by turns", () => {
+  test.use({ voices: "deepgram,gemini", hasSpeech: true });
+
+  test("a recording ends the sound, and nothing starts before it is over", async ({
+    page,
+    providers,
+  }) => {
+    providers.voices.seconds = 60;
+    await page.goto("/data/example-shipments");
+    providers.will("plan_query", byCarrier);
+    await ask(page, "How many shipments does each carrier have?");
+    await listen(page).click();
+    await expect(page.getByText("Speaking", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Speak", exact: true }).click();
+    await expect(page.getByRole("timer")).toBeVisible();
+    await expect(page.getByText("Speaking", { exact: true })).toHaveCount(0);
+    await expect(listen(page)).toBeDisabled();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(listen(page)).toBeEnabled();
+    expect(providers.speech.recordings).toEqual([]);
+  });
+
+  test("turning a recording into text can be stopped, and nothing is sent", async ({
+    page,
+    providers,
+  }) => {
+    await page.route("**/api/agent/transcribe", () => undefined);
+    await page.goto("/data/example-shipments");
+    await page.getByRole("textbox").fill("How many");
+    await page.getByRole("button", { name: "Speak", exact: true }).click();
+    await expect(page.getByRole("timer")).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText("Turning your recording into text…")).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole("button", { name: "Stop, and forget this recording" }).click();
+    await expect(page.getByRole("textbox")).toHaveValue("How many");
+    await expect(page.getByRole("textbox")).toBeFocused();
+    // A press that ends on the button for sending, which comes into the same place, would have asked by now.
+    await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+    await expect(page.getByRole("log").getByText("How many")).toHaveCount(0);
+    expect(providers.requests).toEqual([]);
+  });
+
+  test("an answer to a question in Arabic is heard in Arabic, also on an English page", async ({
+    page,
+    providers,
+  }) => {
+    await page.goto("/data/example-shipments");
+    providers.will("plan_query", byCarrier);
+    await ask(page, "كام شحنة لكل شركة؟");
+    await listen(page).click();
+    await expect(page.getByText("Advisor, by Google")).toBeVisible();
+    expect(providers.voices.read[0]?.text).toMatch(/\p{Script=Arabic}/u);
+    await page.goto("/settings");
+    await page.getByRole("combobox", { name: "Language of the voice" }).selectOption("English");
+    await page.goto("/data/example-shipments");
+    providers.will("plan_query", byCarrier);
+    await ask(page, "كام شحنة لكل شركة؟");
+    await listen(page).click();
+    await expect(page.getByText("Athena, by Deepgram")).toBeVisible();
   });
 });
 

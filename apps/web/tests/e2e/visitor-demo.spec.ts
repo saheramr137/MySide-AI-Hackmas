@@ -3,7 +3,7 @@ import { expect, signIn, test } from "./app";
 
 test.use({ as: null, visitorDemos: true });
 
-test("one click opens a workspace, where one visitor is the owner and the baker", async ({
+test("one click opens a workspace, where one visitor is the owner and the team operator", async ({
   page,
   context,
 }) => {
@@ -21,30 +21,33 @@ test("one click opens a workspace, where one visitor is the owner and the baker"
 
   // The other person's screen, beside this one.
   const opening = context.waitForEvent("page");
-  await bar.getByRole("link", { name: "Open the baker's screen in a new tab" }).click();
-  const baker = await opening;
-  await expect(baker).toHaveURL(/\/orders$/);
+  await bar.getByRole("link", { name: "Open the team operator's screen in a new tab" }).click();
+  const operator = await opening;
+  await expect(operator).toHaveURL(/\/orders$/);
   await expect(
-    baker
+    operator
       .getByRole("group", { name: "See the workspace as" })
-      .getByRole("button", { name: "Baker" }),
+      .getByRole("button", { name: "Team operator" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await baker.getByRole("textbox").fill("Show trays of 6");
-  await baker.getByRole("textbox").press("Enter");
-  await baker.getByRole("button", { name: "Keep this view" }).click();
-  await baker.getByRole("button", { name: "Mark as baked" }).first().click();
-  await baker.getByRole("button", { name: "Record as baked" }).click();
+  await operator.getByRole("textbox").fill("Show batches of 6");
+  await operator.getByRole("textbox").press("Enter");
+  await operator.getByRole("button", { name: "Keep this view" }).click();
+  await operator.getByRole("button", { name: "Mark as completed" }).first().click();
+  await operator.getByRole("button", { name: "Record as completed" }).click();
 
-  // The owner sees the change of the records, and not the baker's view of them.
+  // The owner sees the change of the records, and not the operator's view of them.
   await expect(page.getByRole("row").filter({ hasText: "Sarah" })).toContainText("4 of 4", {
     timeout: 10_000,
   });
-  await expect(page.getByRole("heading", { name: "Tray 1" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Batch 1" })).toHaveCount(0);
 
-  await bar.getByRole("button", { name: "Baker" }).click();
-  await expect(page.getByRole("heading", { name: "Tray 1" })).toBeVisible();
+  await bar.getByRole("button", { name: "Team operator" }).click();
+  await expect(page.getByRole("heading", { name: "Batch 1" })).toBeVisible();
   await page.reload();
-  await expect(bar.getByRole("button", { name: "Baker" })).toHaveAttribute("aria-pressed", "true");
+  await expect(bar.getByRole("button", { name: "Team operator" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("a tab with a real account stays what it is, and ending the demo ends every tab of it", async ({
@@ -83,9 +86,9 @@ test("a switch that fails leaves the tab as the person it still shows", async ({
 
   await page.route("**/api/me", (route) => route.abort());
   const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/api/me"));
-  await bar.getByRole("button", { name: "Baker" }).click();
+  await bar.getByRole("button", { name: "Team operator" }).click();
   expect((await failed).headers()["x-myside-demo"]).toBe("baker");
-  await expect(bar.getByRole("button", { name: "Baker" })).toBeEnabled();
+  await expect(bar.getByRole("button", { name: "Team operator" })).toBeEnabled();
   await isOwner();
   const next = await page.waitForRequest("**/api/orders");
   expect(next.headers()["x-myside-demo"]).toBe("owner");

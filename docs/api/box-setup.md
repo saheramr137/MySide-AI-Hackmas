@@ -27,6 +27,8 @@ About a quarter of an hour. **Use a private browser window for all of it,** so t
 
 ## 2. Prove it
 
+**First replace `orders-mistakes.csv` in Box** with the one from the project. A word in its notes changed on 2026-12-31, and the first check compares every byte.
+
 On the Sprite, in a directory of its own, with settings of its own. The running app, its settings and its data stay as they are. Not a deployment.
 
 ```sh
@@ -70,12 +72,12 @@ error named `made up`, which it causes itself to see that nothing is stored half
 | Preview                | `orders.csv`          | 6 new orders, Arabic names whole, `notes` not imported, and nothing stored                                |
 | Validation             | `orders-mistakes.csv` | 4 problems: no number, `2.5`, `8:45 PM`, another day. Cannot be confirmed                                 |
 | All or nothing         | `orders.csv`          | A failure that is made to happen at the last order leaves none of the 6                                   |
-| Import                 | `orders.csv`          | 6 orders, 46 cookies. Earlier orders are as they were                                                     |
+| Import                 | `orders.csv`          | 6 orders, 46 units. Earlier orders are as they were                                                       |
 | Duplicates             | `orders.csv` again    | Nothing is added, for the same request and for a new one                                                  |
-| Next file, baking      | `orders-next.csv`     | 1 new, 2 known, 1 line twice. 4 baked cookies are kept, and so are the orders that this file leaves out   |
-| Conflicts              | `orders-conflict.csv` | Order 1043, 12 against 15 cookies, and 1044, 18:45 against 20:00. The new order beside them is not stored |
-| Protection, permission |                       | The reset is refused, and a baker gets 403                                                                |
-| Report to download     |                       | Every order, with what is baked and what is left                                                          |
+| Next file, completing  | `orders-next.csv`     | 1 new, 2 known, 1 line twice. 4 completed units are kept, and so are the orders that this file leaves out |
+| Conflicts              | `orders-conflict.csv` | Order 1043, 12 against 15 units, and 1044, 18:45 against 20:00. The new order beside them is not stored   |
+| Protection, permission |                       | The reset is refused, and a team operator gets 403                                                        |
+| Report to download     |                       | Every order, with what is completed and what is left                                                      |
 | Upload of the report   |                       | One file, also when the request is repeated, with the same content as the download                        |
 
 **Last, the upload.** The connector takes files at `/upload`, without `/2.0`: MySide adds `/files/content`. `$BOX/2.0`, `$BOX/upload/2.0` and `$BOX/upload/api/2.0` are refused with 403.
@@ -115,9 +117,48 @@ curl -s http://127.0.0.1:8080/api/health   # The running app, as before.
 
 The project owner deletes the test files in `MySide reports`.
 
+## 2a. Repeat it with the release candidate
+
+**Not done yet with the real Box.** Since the proof of 2026-12-28, the words in reports changed (`completed` instead of `baked`), and a report counts as sent only if Box confirms it with `201`. All commands below ran on 2027-01-01 against a
+stand-in, with a made-up database in the format of the deployed version, which stayed as it was.
+
+| Before                                                                                                                                  | Who                    |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The release candidate is committed and pushed, and CI has passed. The Sprite can only reach what is on GitHub                           | Project owner approves |
+| `orders-mistakes.csv` in `MySide orders` is replaced by the one of the project, without opening it in Excel. This changes a file in Box | Project owner          |
+| Waking the Sprite is fine now. The running app is not stopped, changed or restarted by any step                                         | Project owner          |
+
+1. On your computer: `fly sprites console -o personal -s myside-api`
+2. On the Sprite, everything of [part 2](#2-prove-it), with two differences. The code comes from the branch of the candidate, and its last commit must be the one that CI has passed:
+
+   ```sh
+   git clone --branch feature/ms-d02-11-release-candidate https://github.com/saheramr137/MySide-AI-Hackmas.git ~/myside-box-trial && cd ~/myside-box-trial
+   git log -1 --format=%H
+   ```
+
+3. `check-files.ts` must say `Works` for listing and downloading, and `box-live.ts` must end with "Everything that was tried works."
+4. Then both again with the two lines for reports. `check-files.ts` leaves the file `myside-connection-check.csv`, and each run of `box-live.ts` one report.
+5. In Box, open the newest report in `MySide reports`. Its first line is `order_id,customer,quantity,completed,left,pickup_time`, and the names in Arabic are whole.
+6. Clean up, as at the end of part 2, and check that the running app still answers.
+
+**One line is expected to look like an error:** `Unexpected error: SQLite constraint …`. The trial causes it, to see that nothing is stored halfway.
+
+**Stop, and change nothing in Box or in its rights,** if a line begins with `FAILS`. Note the line and what stands before it:
+
+| Line                                                        | Meaning                                                                                                  |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Box failed: status 401` or `403`, and `PROVIDER_FORBIDDEN` | The connection has ended, or this Sprite may not use it: part 1, steps 5 and 6                           |
+| `Box failed: status 404`, and `PROVIDER_FORBIDDEN`          | The number of the folder, or the address without `/2.0`                                                  |
+| `Box failed: status 429`                                    | Too many requests. Wait a few minutes                                                                    |
+| `Box failed: TimeoutError`, or status 500 and above         | Box or the gateway. Nothing was changed, and the same command can run again                              |
+| `Box failed: Error` while sending                           | The answer was not `201`. Look whether the file is in `MySide reports`, and write down what came instead |
+| The downloaded files are not as they are in the project     | A file in Box was opened and saved in between. Replace it                                                |
+
+**On your own computer this cannot be tried:** the connector answers only to the Sprite.
+
 ## 3. Switch it on
 
-**Approved and done on 2026-12-28,** with `e00c55a`: [results](progress.md#deployed-version). There the settings were rehearsed on a copy and came with the new version. The project owner did the four steps below on the same day, and a baker was refused: [results](live-verification.md#8-box).
+**Approved and done on 2026-12-28,** with `e00c55a`: [results](progress.md#deployed-version). There the settings were rehearsed on a copy and came with the new version. The project owner did the four steps below on the same day, and a team operator was refused: [results](live-verification.md#8-box).
 
 Needs an approval of its own. [Deploy](deployment.md#update-a-running-sprite) first, without the settings, and check that Box does not appear. Then add those that part 2 proved to `~/myside-data/workos.env`, and restart.
 
@@ -128,7 +169,7 @@ The project owner, signed in as an owner with a real account, in both languages:
 3. Chooses `orders.csv`, sees six orders, **and goes back without importing.**
 4. Opens the report and downloads it. The names in Arabic are whole.
 
-**Do not import into the live records before the recording and the judging.** To show an import, use the [demonstration on made-up records](box-demo.md). An imported order cannot be deleted in the app, it changes the numbers of the [demonstration](../submission.md#demonstration-110-seconds), and the
+**Do not import into the live records before the recording and the judging.** To show an import, use the [demonstration on made-up records](box-demo.md). An imported order cannot be deleted in the app, it changes the numbers of the [demonstration](../submission.md#demonstration-110-seconds-of-the-deployed-version), and the
 reset of the examples is refused from then on. The way back is the backup from before.
 
 **To switch it off:** remove the settings that begin with `BOX_`, and restart. The orders that are there stay.

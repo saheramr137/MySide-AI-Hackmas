@@ -21,12 +21,14 @@ import { workspaceApi } from "./workspace-api.js";
 
 export interface AppOptions {
   db: Database;
-  /** The one organization that this server belongs to. Everyone who can sign in is one of its members. */
+  /** The organization that this server belongs to. Its members work with its records, and people without one with their own. */
   tenantId?: string | undefined;
   /** Allows signing in as a demo account without a password. See `session.routes.ts`. */
   demoSignIn: boolean;
   /** Signs real people in. Without it, only demo accounts can be used, if they are allowed. */
   identity?: IdentityProvider | undefined;
+  /** How many personal accounts there can be, if anyone can register. */
+  personalAccounts?: number | undefined;
   /** The public address of the app, such as "https://myside.example". Cookies are Secure if it is HTTPS. */
   origin?: string | undefined;
   /** Turns requests into views. Without it, only set phrases are understood. */
@@ -50,9 +52,11 @@ export interface AppOptions {
 }
 
 export function createApp(options: AppOptions): Express {
-  const { db, demoSignIn, identity, origin, preferences, visitors, webDistDir } = options;
+  const { db, demoSignIn, identity, personalAccounts, origin } = options;
+  const { preferences, visitors, webDistDir } = options;
   const { tenantId = "demo", interpret, transcribe, dailyLimit, analysis, files, voices } = options;
-  const access = { demoSignIn, identity, exchangesOrders: files !== undefined };
+  const exchangesOrders = files !== undefined;
+  const access = { demoSignIn, identity, exchangesOrders, personalAccounts };
   const secureCookies = origin?.startsWith("https:") ?? false;
   const app = express();
   app.disable("x-powered-by");

@@ -139,7 +139,7 @@ export interface LandingWords {
     today: { name: string; title: string; text: string };
     asked: { name: string; title: string; text: string };
     safer: { name: string; title: string; text: string };
-    box: (number: string) => string;
+    batch: (number: string) => string;
     forCustomer: (customer: string, time: string) => string;
     outOfSight: string;
     rule: string;
@@ -192,7 +192,7 @@ const en: LandingWords = {
   opening: {
     title: ["AI that works", "the way you do."],
     intro:
-      "MySide AI is a workspace that shapes your company's shared data around you. Say how you work, see the change first, and keep it only if it's right.",
+      "MySide AI is a workspace for individuals and teams. It shapes your data around you: say how you work, see the change first, and keep it only if it's right.",
     how: "See how it works",
     stand: "See the page through somebody's eyes",
     you: "You",
@@ -405,15 +405,15 @@ const en: LandingWords = {
     },
     asked: {
       name: "As asked",
-      title: "“Only show full boxes”",
-      text: "It sounds tidy. But John's last 2\u00a0items don't fill a box. They would vanish 20\u00a0minutes before pickup.",
+      title: "“Only show full batches”",
+      text: "It sounds tidy. But John's last 2\u00a0items don't fill a batch. They would vanish 20\u00a0minutes before they are due.",
     },
     safer: {
       name: "Safer version",
       title: "All 14 stay in the light",
-      text: "Boxes that aren't full stay in sight when their pickup is within 30\u00a0minutes. This version can be kept.",
+      text: "Batches that aren't full stay in sight when they are due within 30\u00a0minutes. This version can be kept.",
     },
-    box: (number) => `Box ${number}`,
+    batch: (number) => `Batch ${number}`,
     forCustomer: (customer, time) => `${customer}, ${time}`,
     outOfSight: "Out of sight",
     rule: "A view that hides work due within 30\u00a0minutes can't be kept. By anyone.",
@@ -507,7 +507,7 @@ const ar: LandingWords = {
   opening: {
     title: ["ذكاء اصطناعي", "يعمل بطريقتك."],
     intro:
-      "MySide AI مساحة عمل تشكّل بيانات شركتك المشتركة حولك. قل كيف تعمل، وشاهد التغيير أولًا، ولا تحتفظ به إلا إذا ناسبك.",
+      "MySide AI مساحة عمل للأفراد والفرق تشكّل بياناتك حولك. قل كيف تعمل، وشاهد التغيير أولًا، ولا تحتفظ به إلا إذا ناسبك.",
     how: "شاهد كيف يعمل",
     stand: "شاهد الصفحة بعين شخص آخر",
     you: "أنت",
@@ -712,15 +712,15 @@ const ar: LandingWords = {
     },
     asked: {
       name: "كما طُلب",
-      title: "«اعرض الصناديق الممتلئة فقط»",
-      text: "يبدو الأمر مرتبًا، لكن آخر قطعتين لدى John لا تملآن صندوقًا. ستختفيان قبل الاستلام بعشرين دقيقة.",
+      title: "«اعرض الدفعات الممتلئة فقط»",
+      text: "يبدو الأمر مرتبًا، لكن آخر قطعتين لدى John لا تملآن دفعة. ستختفيان قبل موعدهما بعشرين دقيقة.",
     },
     safer: {
       name: "صيغة أكثر أمانًا",
       title: "القطع الـ١٤ كلها في الضوء",
-      text: "تبقى الصناديق غير الممتلئة ظاهرة إذا كان استلامها خلال ٣٠\u00a0دقيقة. ويمكن الاحتفاظ بهذه الصيغة.",
+      text: "تبقى الدفعات غير الممتلئة ظاهرة إذا كان موعدها خلال ٣٠\u00a0دقيقة. ويمكن الاحتفاظ بهذه الصيغة.",
     },
-    box: (number) => `الصندوق ${number}`,
+    batch: (number) => `الدفعة ${number}`,
     forCustomer: (customer, time) => `${customer}، ${time}`,
     outOfSight: "خارج النظر",
     rule: "العرض الذي يخفي عملًا موعده خلال ٣٠\u00a0دقيقة لا يمكن لأحد الاحتفاظ به.",

@@ -15,8 +15,14 @@ export const speechEn = {
     gemini: (name: string) => `${name}, by Google`,
   },
   silent: {
-    only_on_page:
-      "This can hold something private, so it stays on the page. For now, only public columns of the examples are read aloud.",
+    only_on_page: "This can hold something private, so it stays on the page.",
+    press_listen:
+      "This can hold something private, so it is never read aloud on its own. If you imported it, press Listen, and a voice of this device reads it.",
+    no_own_voice: {
+      en: "This can hold something private, so it stays on the page. Only a voice of this device may read what you imported, and MySide finds no English one here that surely works without the internet.",
+      "ar-EG":
+        "This can hold something private, so it stays on the page. Only a voice of this device may read what you imported, and MySide finds no Arabic one here that surely works without the internet.",
+    },
     other_letters: "This has names in letters that the voice can't read, so it stays on the page.",
     unavailable: "The voice doesn't answer right now. Everything is on the page.",
     no_voice: {
@@ -36,7 +42,7 @@ export const speechEn = {
     automatic: "Read new answers aloud",
     automaticHint: "Only answers that you ask for, and only while you are on the page.",
     language: "Language of the voice",
-    asPage: "Same as MySide",
+    asPage: "Same as the answer",
     languages: { en: "English", "ar-EG": "Egyptian Arabic" },
     voice: { en: "English voice", "ar-EG": "Arabic voice" },
     best: "Best available",
@@ -46,7 +52,7 @@ export const speechEn = {
     provider: "Voices over the internet",
     providerOff: "None are connected on this server, so nothing is sent anywhere.",
     providerOn:
-      "They get MySide's words about example records only. What you import never leaves this server.",
+      "They get MySide's words about example records only. What you import is never sent to them: only a voice of this device reads it, and only when you press Listen.",
   },
 };
 
@@ -65,8 +71,14 @@ export const speechAr: typeof speechEn = {
     gemini: (name) => `${name}، من Google`,
   },
   silent: {
-    only_on_page:
-      "قد يحتوي هذا على شيء خاص، لذلك يبقى على الصفحة. تُقرأ بصوت عالٍ حاليًا الأعمدة العامة في الأمثلة فقط.",
+    only_on_page: "قد يحتوي هذا على شيء خاص، لذلك يبقى على الصفحة.",
+    press_listen:
+      "قد يحتوي هذا على شيء خاص، لذلك لا يُقرأ بصوت عالٍ من تلقاء نفسه. إن كنت قد استوردته بنفسك، فاضغط «استمع» ليقرأه صوت من هذا الجهاز.",
+    no_own_voice: {
+      en: "قد يحتوي هذا على شيء خاص، لذلك يبقى على الصفحة. لا يقرأ ما استوردته إلا صوت من هذا الجهاز، ولا يجد MySide هنا صوتًا إنجليزيًا يعمل بالتأكيد دون إنترنت.",
+      "ar-EG":
+        "قد يحتوي هذا على شيء خاص، لذلك يبقى على الصفحة. لا يقرأ ما استوردته إلا صوت من هذا الجهاز، ولا يجد MySide هنا صوتًا عربيًا يعمل بالتأكيد دون إنترنت.",
+    },
     other_letters: "يحتوي هذا على أسماء بحروف لا يستطيع الصوت قراءتها، لذلك يبقى على الصفحة.",
     unavailable: "الصوت لا يستجيب الآن. كل شيء موجود على الصفحة.",
     no_voice: {
@@ -86,7 +98,7 @@ export const speechAr: typeof speechEn = {
     automatic: "قراءة الإجابات الجديدة بصوت عالٍ",
     automaticHint: "الإجابات التي تطلبها فقط، وأثناء وجودك على الصفحة فقط.",
     language: "لغة الصوت",
-    asPage: "مثل لغة MySide",
+    asPage: "مثل لغة الإجابة",
     languages: { en: "الإنجليزية", "ar-EG": "العربية المصرية" },
     voice: { en: "الصوت الإنجليزي", "ar-EG": "الصوت العربي" },
     best: "أفضل صوت متاح",
@@ -95,6 +107,7 @@ export const speechAr: typeof speechEn = {
     byProvider: { deepgram: "Deepgram، عبر الإنترنت", gemini: "Google، عبر الإنترنت" },
     provider: "أصوات عبر الإنترنت",
     providerOff: "لا يوجد أي منها على هذا الخادم، فلا يُرسل شيء إلى أي مكان.",
-    providerOn: "تصلها كلمات MySide عن سجلات الأمثلة فقط. ما تستورده لا يغادر هذا الخادم أبدًا.",
+    providerOn:
+      "تصلها كلمات MySide عن سجلات الأمثلة فقط. ما تستورده لا يُرسل إليها أبدًا: يقرؤه صوت من هذا الجهاز فقط، وعندما تضغط «استمع» فقط.",
   },
 };

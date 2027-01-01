@@ -25,6 +25,7 @@ describe("example payloads match their contracts", () => {
     ["follow-up", DatasetQueryRequestSchema, fixtures.datasetFollowUp],
     ["choice", DatasetQueryRequestSchema, fixtures.datasetChoice],
     ["suggestion", DatasetQueryRequestSchema, fixtures.datasetSuggestion],
+    ["next step", DatasetQueryRequestSchema, fixtures.datasetNextStep],
     ["breakdown", DatasetQueryResponseSchema, fixtures.datasetBreakdown],
     ["comparison", DatasetQueryResponseSchema, fixtures.datasetComparison],
     ["records", DatasetQueryResponseSchema, fixtures.datasetRecords],
@@ -57,6 +58,14 @@ describe("a question carries only words and IDs", () => {
     }
   });
 
+  test("a next step names the answer that it goes on from, and nothing else", () => {
+    const step = fixtures.datasetNextStep;
+    const extras = [{ text: "All" }, { datasetId: "d1" }, { plan: {} }, { answerId: undefined }];
+    for (const extra of extras) {
+      expect(DatasetQueryRequestSchema.safeParse({ ...step, ...extra }).success).toBe(false);
+    }
+  });
+
   test("an empty or very long text is refused", () => {
     for (const text of ["", "   ", "x".repeat(1_001)]) {
       const request = { ...fixtures.datasetQuestion, text };
@@ -66,6 +75,22 @@ describe("a question carries only words and IDs", () => {
 });
 
 describe("an answer", () => {
+  test("always says something, in both languages, and offers a few next steps at most", () => {
+    const parse = (extra: object) =>
+      DatasetQueryResponseSchema.safeParse({ ...fixtures.datasetBreakdown, ...extra }).success;
+    const text = { en: "Three.", ar: "تلاتة." };
+    const step = (id: number) => ({ id: `f${String(id)}`, text });
+    expect(parse({ told: [{ kind: "answer", text }], followUps: [] })).toBe(true);
+    expect(parse({ told: [] })).toBe(false);
+    expect(parse({ told: undefined })).toBe(false);
+    expect(parse({ told: [{ kind: "answer", text: { en: "Three." } }] })).toBe(false);
+    expect(parse({ told: [{ kind: "advice", text }] })).toBe(false);
+    expect(parse({ followUps: [1, 2, 3, 4].map(step) })).toBe(true);
+    expect(parse({ followUps: [1, 2, 3, 4, 5].map(step) })).toBe(false);
+    // The browser gets the words of a next step and never its plan.
+    expect(parse({ followUps: [{ ...step(1), plan: {} }] })).toBe(false);
+  });
+
   test("cannot leave a value out without a reason, or send it as a number", () => {
     expect(DatasetFigureSchema.safeParse({ value: null, unit: "EUR" }).success).toBe(false);
     expect(DatasetFigureSchema.safeParse({ value: 0.1, unit: "EUR" }).success).toBe(false);
@@ -374,8 +399,8 @@ describe("the periods of an answer", () => {
 
   test("are checked in an answer without a conversation too, and nothing else is let in", () => {
     if (comparison.kind !== "answer") throw new Error("not an answer");
-    const { conversationId, answerId, displays, ...answer } = comparison;
-    expect([conversationId, answerId, displays]).toBeTruthy();
+    const { conversationId, answerId, displays, told, followUps, ...answer } = comparison;
+    expect([conversationId, answerId, displays, told, followUps]).toBeTruthy();
     expect(DatasetAnswerSchema.safeParse(answer).success).toBe(true);
     expect(DatasetAnswerSchema.safeParse({ ...answer, periods: null }).success).toBe(false);
     expect(DatasetAnswerSchema.safeParse(comparison).success).toBe(false);

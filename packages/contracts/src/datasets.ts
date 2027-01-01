@@ -79,6 +79,8 @@ export const DatasetQueryRequestSchema = z.union([
   z.strictObject({ datasetId: Id, suggestionId: Id, conversationId: Id.optional() }),
   /** Goes on from a view that the person has kept: its answer of now begins a new conversation. */
   z.strictObject({ datasetId: Id, viewId: Id }),
+  /** Runs one of the `followUps` of an answer. The server has made it, and knows what the ID stands for. */
+  z.strictObject({ conversationId: Id, answerId: Id, followUpId: Id }),
 ]);
 export type DatasetQueryRequest = z.infer<typeof DatasetQueryRequestSchema>;
 
@@ -183,6 +185,10 @@ export const DatasetWarningSchema = z.strictObject({
     "zero_denominator",
     "rounded",
     "average_of_percentages",
+    /** The values are for one unit each, such as a price, so their sum is no amount that anybody pays. */
+    "sum_of_unit_values",
+    /** The values say how much there was at one moment, such as a balance, and the sum takes several moments. */
+    "sum_over_time",
     "spellings_merged",
     "value_not_found",
     "groups_withheld",
@@ -283,6 +289,17 @@ export const DatasetAnswerSchema = z
     ),
     /** The days that were compared. Which of the two is earlier is up to the question. */
     periods: z.strictObject({ current: PeriodSchema, previous: PeriodSchema }).nullable(),
+    /** What decides about the order of the lines: a result or a field. Null or left out if nothing does. */
+    sortedBy: z
+      .strictObject({
+        by: z.enum(["measure", "field"]),
+        name: Name,
+        direction: z.enum(["asc", "desc"]),
+        /** For two periods. */
+        of: z.enum(["current", "previous", "change"]).optional(),
+      })
+      .nullable()
+      .optional(),
     result: DatasetResultSchema,
     limitations: z.array(
       z.enum([
@@ -290,6 +307,9 @@ export const DatasetAnswerSchema = z
         "current_period_unfinished",
         "read_as_you_said",
         "value_matched_by_sound",
+        /** A word of the person was found under another name, such as in another language. */
+        "value_matched_by_meaning",
+        "average_instead_of_total",
       ]),
     ),
   })
@@ -315,13 +335,48 @@ export const DatasetDisplaySchema = z.enum(["table", "kpi", "bar", "line"]);
 export type DatasetDisplay = z.infer<typeof DatasetDisplaySchema>;
 const Displays = z.array(DatasetDisplaySchema).min(1).refine(isUnique, "a display is repeated");
 
-const conversationId = { conversationId: Id };
+/** Words that the server makes, in both languages, so that changing the language needs no request. */
+export const PhraseSchema = z.strictObject({ en: z.string().min(1), ar: z.string().min(1) });
+export type Phrase = z.infer<typeof PhraseSchema>;
+
+/** The language of a question in the person's own words. Left out for a click, which has none. */
+const AskedIn = z.enum(["en", "ar"]).optional();
+
+/**
+ * What an answer says, in a few sentences. Code makes them from the calculated result alone, so every number in them is one of
+ * the result or follows from it. Names and values stand between U+2068 and U+2069.
+ */
+export const AnswerTextSchema = z.array(
+  z.strictObject({
+    kind: z.enum([
+      /** What was asked for. Always the first. */
+      "answer",
+      /** How the values compare. */
+      "comparison",
+      /** How it went over time. */
+      "trend",
+      /** Something that stands out, such as a value below zero. */
+      "exception",
+      /** How the question was understood. */
+      "understood",
+      /** What is missing or could mislead. */
+      "note",
+    ]),
+    text: PhraseSchema,
+  }),
+);
+export type AnswerText = z.infer<typeof AnswerTextSchema>;
+
+const conversationId = { conversationId: Id, language: AskedIn };
 export const DatasetQueryResponseSchema = z.discriminatedUnion("kind", [
   DatasetAnswerSchema.safeExtend({
     ...conversationId,
     /** Names this answer in the conversation, for keeping it. */
     answerId: Id,
     displays: Displays,
+    told: AnswerTextSchema.min(1),
+    /** Questions that go on from this answer. The server has checked that each has an answer. */
+    followUps: z.array(z.strictObject({ id: Id, text: PhraseSchema })).max(4),
   }),
   /** Written by a model: plain text, and never a link or markup. */
   z.strictObject({
@@ -500,10 +555,6 @@ export const ConfirmReadingsRequestSchema = z.strictObject({
     .refine((columns) => isUnique(columns.map(({ name }) => name)), "a column is used twice"),
 });
 export type ConfirmReadingsRequest = z.infer<typeof ConfirmReadingsRequestSchema>;
-
-/** Words that the server makes, in both languages, so that changing the language needs no request. */
-export const PhraseSchema = z.strictObject({ en: z.string().min(1), ar: z.string().min(1) });
-export type Phrase = z.infer<typeof PhraseSchema>;
 
 /** GET /api/datasets/:id/discovery. Made from the columns by the server, without a model, and for this person only. */
 export const DiscoveryResponseSchema = z.strictObject({

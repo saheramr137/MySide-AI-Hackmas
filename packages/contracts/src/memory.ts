@@ -68,7 +68,7 @@ export const MemoryChangeSchema = z.discriminatedUnion("action", [
       path: ["replaces"],
     }),
   z.strictObject({ action: z.literal("forget"), ...place }).refine(fitsWorkspace, misplaced),
-  /** A setting that has its own contract, such as the oven capacity. */
+  /** A setting that has its own contract, such as the batch capacity. */
   z.strictObject({
     action: z.literal("set"),
     settings: UpdatePreferencesRequestSchema.shape.changes,

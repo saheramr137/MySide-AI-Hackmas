@@ -12,6 +12,88 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | MS-D03-05 | In progress | Opening the address. Box is done                                  |
 | MS-D03-06 | In progress | The remaining checks on the deployed application                  |
 
+> **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
+> and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-in-the-api).
+
+## Words for the person's own device
+
+2027-01-01, task 2K (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.**
+
+- `POST /api/speech/words` takes `onDevice: true` and then has words about what the person imported, marked `onlyOnDevice`. Session, access, version and owner are checked as before. `/api/speech/audio` is unchanged and refuses the new key.
+- **The adapter for speech to text was compared with Deepgram's public documentation** on 2027-01-01, without a request: `nova-3` with `language=multi` still lists English and Arabic, with the codes of Egypt among them. Their
+  voices for reading aloud (Aura-2) have no Arabic, so Arabic stays with Gemini or the device.
+- Kuwaiti and Jordanian dinars, Qatari riyals and Indian rupees are spoken by name.
+
+Evidence: `speech-api.test.ts`, `tests/speech`. No provider was called.
+
+## Box, checked again for the release candidate
+
+2027-01-01, task 2L (MS-D02-11). **Not merged or deployed, and nothing was sent to the real Box.** The last proof with it is of 2026-12-28. [What to do for a new one](box-setup.md#2a-repeat-it-with-the-release-candidate).
+
+- **Corrected:** a page of the gateway with status 200, or an answer that was cut off, counted as a report that had arrived in Box. Now only `201` does.
+- `box-recovery.test.ts` is new: 14 files as people really save them, 10 ways in which a connector fails, each at listing, preview, import and report, with the same requests repeated afterwards, and a personal account at all
+  six endpoints beside an owner who uses Box. Nothing of it reached the records, the log or the stand-in.
+- The commands for the real Box ran against a stand-in, without and with reports, and with the access taken away. 13 rules were broken on purpose, and the tests noticed each.
+
+## What an answer about a table brings with it
+
+2026-12-31, task 2J (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** The schemas: [contracts](../contracts.md#questions-about-datasets).
+
+- An answer has `told`, sentences in both languages, and `followUps`. Both are made on the server from the calculated result. If making them fails, the answer is still given, with a plain sentence, and the log has the kind of the error only.
+- A follow-up is sent as three IDs. Its plan is kept with the answer in the conversation, belongs to one person, needs no model, and is checked against the access and the version of now. It counts as an
+  [overview](../contracts.md#limits) and not as a request to the model.
+- No change of the database, no new dependency, and nothing new in what a provider is sent, except the days of the periods beside those of the answer before.
+
+Evidence: `tests/conversations/{answer-text,follow-ups,plain-text,conversations}.test.ts`.
+
+Task 2J.1, 2027-01-01: `follow-ups-now.test.ts` (conditions, versions, access and newer answers), `hard-results.test.ts` (equal ranks, amounts below zero, gaps, two currencies and no record, in eight made-up tables
+each) and `balances.test.ts`. An answer has the new code `sum_over_time` in its warnings.
+
+## Registration without an invitation
+
+2026-12-31, task 2I.4 (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** How it works: [sessions](../contracts.md#rules). How to turn it on:
+[deployment](deployment.md#registration-for-anyone).
+
+**Why nobody could come in alone:** the address of the sign-in page named our organization, and WorkOS lets nobody through there whom that organization does not know. Such a person never came back to MySide.
+And whoever came back without the organization and one of its three roles was refused here.
+
+| Part                                                                                                                                      | Evidence                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Somebody whom no organization knows registers, imports, asks, keeps a view, signs out and finds it again                                  | `self-service.test.ts`, and `new-account.spec.ts` in English and Arabic    |
+| Always the role `personal`: not the one of a token, of the address, or the default `member`                                               | `self-service.test.ts`                                                     |
+| Two of them, and the organization, share nothing: tables, answers, conversations, views, memories, what a model is told, room for records | `self-service.test.ts`                                                     |
+| Members keep their role and data. Ended access stays ended, also by registering again                                                     | `self-service.test.ts`, and `authkit.test.ts` unchanged                    |
+| The same callback twice, several browsers at once, storage that fails half way, WorkOS that cannot say who is a member                    | `self-service.test.ts`                                                     |
+| Deleted accounts, joining and leaving the organization, closing registration and opening it again                                         | `self-service.test.ts`                                                     |
+| A visitor's demonstration on the same server stays apart, and a file with a demonstration is refused as before                            | `self-service.test.ts`, `registration-start.test.ts` with the real program |
+| No change of the database, and no new dependency                                                                                          | Version 8, as before                                                       |
+
+| Check                                                | Result                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                      | Passed: 265 contract, 3,144 API and 174 web tests, 1 skipped outside Linux                                                                        |
+| `npm run test:e2e`, with the pinned Chromium         | 426 passed, in both ways of serving                                                                                                               |
+| Rules broken on purpose                              | 24, such as another tenant, a role from the token or no question about membership. Each made a test fail, two of them only after a test was added |
+| The same code against WorkOS's own emulator, by hand | 31 steps passed. It found that a member whose access had ended read of an outage instead of being signed out, which is corrected                  |
+
+**With the real WorkOS,** the project owner has tried registration, personal accounts and the separation between accounts on 2026-12-31, on their own computer, and reported that they work. The
+rest of the [steps for that](live-verification.md#10-registration-without-an-invitation) take about 10 minutes and need its settings and a person.
+
+**For the project owner:** strangers share the daily requests to Gemini with everybody. A staging environment of WorkOS is not meant for the public.
+
+## No line of work in the API
+
+2026-12-31, task 2I.3 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. No schema of the database, permission or role changed.
+
+| Part                                                                                             | Evidence                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| A real personal account starts with nothing, also without the examples for data                  | `neutral-accounts.test.ts` asks every list that such an account can open                        |
+| A visitor's demonstration has examples from different kinds of work, and calculated answers      | `neutral-accounts.test.ts` asks every suggested question of each example                        |
+| A database from before, with a view, a capacity and the role `baker`, works as before            | `neutral-accounts.test.ts`: same permissions, the view opens, and older and newer requests work |
+| An imported file is stored and returned byte for byte, whatever its words                        | `neutral-accounts.test.ts`                                                                      |
+| `/bakery` answers with a redirect to `/`, and never to an address from the request               | `neutral-accounts.test.ts`                                                                      |
+| The default role `member` of WorkOS still opens nothing                                          | `authkit.test.ts`, unchanged                                                                    |
+| The report of orders has the column `completed`, which was `baked`. **Files made before differ** | `order-exchange.test.ts`, `order-import.test.ts`                                                |
+
 ## Datasets
 
 2026-12-28, on `feature/ms-d03-07-dataset-api`. Not merged or deployed. How it works, and what must be agreed: [datasets](datasets.md).

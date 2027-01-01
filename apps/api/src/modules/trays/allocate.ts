@@ -2,8 +2,8 @@ import type { Order, OrderPortion, Tray } from "@myside/contracts";
 import { assertUniqueOrders } from "../orders/unique-orders.js";
 
 /**
- * Fills trays with every cookie still to bake, earliest pickup first. Orders due at the same time keep
- * the order they came in, so the same input always gives the same trays.
+ * Fills batches with every unit still to complete, earliest due first. Orders due at the same time keep
+ * the order they came in, so the same input always gives the same batches.
  */
 export function allocateTrays(orders: readonly Readonly<Order>[], capacity: number): Tray[] {
   if (!Number.isInteger(capacity) || capacity < 1) {

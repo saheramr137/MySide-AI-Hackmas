@@ -12,6 +12,7 @@ import { SelectButton } from "@/components/ui/select-button";
 import { AgentSheet } from "@/features/agent/agent-sheet";
 import { useAgentSheet } from "@/features/agent/use-agent-sheet";
 import { AnswerView } from "@/features/datasets/answer-view";
+import { AnswerWords } from "@/features/datasets/answer-words";
 import { ConfirmDelete } from "@/features/datasets/confirm-delete";
 import { DataPanel } from "@/features/datasets/data-panel";
 import { DatasetFields } from "@/features/datasets/dataset-fields";
@@ -240,7 +241,7 @@ function Answer({ shown, version, conversation, announced, liked }: AnswerProps)
     top.current?.scrollIntoView?.({ block: "nearest" });
   }, []);
   const { answer, displays, turnId, conversationId, answerId } = shown;
-  const listening = useListen({ kind: "answer", conversationId, answerId });
+  const listening = useListen({ kind: "answer", conversationId, answerId }, shown.language);
   const announce = useEffectEvent(() => {
     if (announced.current.has(turnId)) return;
     announced.current.add(turnId);
@@ -261,6 +262,13 @@ function Answer({ shown, version, conversation, announced, liked }: AnswerProps)
       <h2 ref={top} id={id} className="heading-lead scroll-mt-48 wrap-anywhere lg:scroll-mt-24">
         <bdi>{shown.question}</bdi>
       </h2>
+      {/* On small screens the agent's sheet closes to show the answer, and on large ones the agent can be put away. */}
+      <AnswerWords
+        told={shown.told}
+        language={shown.language}
+        isShort
+        className="max-w-prose lg:group-data-[agent=beside]/shell:hidden"
+      />
       <div className="flex flex-wrap items-start gap-3">
         <DisplayChoice
           displays={displays}

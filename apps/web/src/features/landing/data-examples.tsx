@@ -100,8 +100,8 @@ export function DataExamples() {
       </div>
       <p className="text-lg font-semibold">{question}</p>
       <div className="min-h-64">
-        {visual.kind === "bars" && <BarChart {...visual} />}
-        {visual.kind === "line" && <LineChart {...visual} />}
+        {visual.kind === "bars" && <BarChart {...visual} name={visual.measure} />}
+        {visual.kind === "line" && <LineChart {...visual} name={visual.measure} />}
       </div>
       <figcaption className="text-sm text-muted-foreground">{words.caption}</figcaption>
     </figure>

@@ -1,14 +1,14 @@
 import { sumQuantity, type OrderPortion, type Tray } from "@myside/contracts";
 import type { Dataset, SlotGroup } from "@/features/renderer/dataset";
 import type { I18n } from "@/i18n/i18n";
-import { pickupField, pickupValue } from "./pickup";
+import { dueField, dueValue } from "./due";
 
 /**
- * Presents trays that the server has already allocated and filtered. It decides nothing itself.
+ * Presents batches that the server has already allocated and filtered. It decides nothing itself.
  * `roster` is the IDs of all orders, finished ones too, so that an order keeps its color as others finish.
  */
-export function traysToDataset(
-  trays: readonly Tray[],
+export function batchesToDataset(
+  batches: readonly Tray[],
   hidden: readonly OrderPortion[],
   roster: readonly string[],
   clock: string,
@@ -17,7 +17,7 @@ export function traysToDataset(
   const orderIds = [
     ...new Set([
       ...roster,
-      ...[...trays.flatMap((tray) => tray.portions), ...hidden].map((p) => p.orderId),
+      ...[...batches.flatMap((batch) => batch.portions), ...hidden].map((p) => p.orderId),
     ]),
   ];
   const group = (portion: OrderPortion): SlotGroup => ({
@@ -30,38 +30,38 @@ export function traysToDataset(
 
   return {
     id: "trays",
-    label: t.trays.label,
-    titleLabel: t.trays.record,
-    emptyMessage: t.trays.empty,
+    label: t.batches.label,
+    titleLabel: t.batches.record,
+    emptyMessage: t.batches.empty,
     fields: [
-      { key: "contents", label: t.trays.contents },
+      { key: "contents", label: t.batches.contents },
       {
         key: "filled",
-        label: t.trays.filled,
-        sortLabels: { asc: t.trays.fullestFirst, desc: t.trays.emptiestFirst },
+        label: t.batches.filled,
+        sortLabels: { asc: t.batches.fullestFirst, desc: t.batches.emptiestFirst },
       },
-      pickupField(t),
+      dueField(t),
     ],
-    records: trays.map(({ number, capacity, portions }) => {
-      const pickup = earliest(portions);
+    records: batches.map(({ number, capacity, portions }) => {
+      const due = earliest(portions);
       return {
         id: String(number),
-        title: t.trays.name(formatNumber(number)),
+        title: t.batches.name(formatNumber(number)),
         emphasized: false,
         values: {
           contents: { kind: "slots", capacity, groups: portions.map(group) },
           filled: { kind: "progress", done: sumQuantity(portions), total: capacity },
-          ...(pickup && { pickup: pickupValue(pickup, clock) }),
+          ...(due && { pickup: dueValue(due, clock) }),
         },
       };
     }),
     omitted: hidden.map((portion) => ({
       id: `hidden-${portion.orderId}`,
-      title: t.trays.portion(portion.customer),
+      title: t.batches.portion(portion.customer),
       emphasized: false,
       values: {
         contents: { kind: "slots", capacity: portion.quantity, groups: [group(portion)] },
-        pickup: pickupValue(portion.pickupTime, clock),
+        pickup: dueValue(portion.pickupTime, clock),
       },
     })),
   };

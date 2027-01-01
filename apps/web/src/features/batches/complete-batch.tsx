@@ -4,7 +4,7 @@ import {
   type CompleteTrayResponse,
 } from "@myside/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, CookingPot } from "lucide-react";
+import { Check, ListChecks } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useActionId } from "@/hooks/use-action-id";
@@ -12,18 +12,18 @@ import { useI18n } from "@/i18n/i18n";
 import { apiPost, hasCode } from "@/lib/api-client";
 import { ordersQuery, viewQuery } from "@/lib/queries";
 
-interface CompleteTrayProps {
-  tray: Omit<CompleteTrayRequest, "actionId">;
-  cookies: number;
+interface CompleteBatchProps {
+  batch: Omit<CompleteTrayRequest, "actionId">;
+  units: number;
   onCompleted: (result: CompleteTrayResponse) => void;
 }
 
 /**
- * Records a baked tray in the shared orders. It cannot be undone, so it asks once more. Unlike anything
+ * Records a finished batch in the shared orders. The address and the contract call it a tray. It cannot be undone, so it asks once more. Unlike anything
  * the agent does, it changes the records and not a view. Key it by records version: when the orders
- * change, a tray with the same number is a different tray.
+ * change, a batch with the same number is a different batch.
  */
-export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) {
+export function CompleteBatch({ batch, units, onCompleted }: CompleteBatchProps) {
   const { t, formatNumber } = useI18n();
   const queryClient = useQueryClient();
   const actionId = useActionId();
@@ -34,7 +34,7 @@ export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) 
     mutationFn: () =>
       apiPost(
         "/api/trays/complete",
-        { actionId: actionId(tray), ...tray },
+        { actionId: actionId(batch), ...batch },
         CompleteTrayResponseSchema,
       ),
     onSuccess: async (result) => {
@@ -61,18 +61,18 @@ export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) 
         autoFocus={declined}
         onClick={() => setConfirming(true)}
       >
-        <CookingPot aria-hidden />
-        {t.trays.markBaked}
+        <ListChecks aria-hidden />
+        {t.batches.markCompleted}
       </Button>
     );
   }
   return (
-    <div role="group" aria-label={t.trays.markBaked} className="flex flex-col gap-2">
-      <p className="text-sm">{t.trays.confirmBaked(t.units.cookies(cookies, formatNumber))}</p>
+    <div role="group" aria-label={t.batches.markCompleted} className="flex flex-col gap-2">
+      <p className="text-sm">{t.batches.confirmCompleted(t.units.units(units, formatNumber))}</p>
       <div className="flex flex-wrap gap-2 *:flex-1">
         <Button autoFocus disabled={complete.isPending} onClick={() => complete.mutate()}>
           <Check aria-hidden />
-          {t.trays.confirm}
+          {t.batches.confirm}
         </Button>
         <Button
           variant="outline"
@@ -82,12 +82,14 @@ export function CompleteTray({ tray, cookies, onCompleted }: CompleteTrayProps) 
             setConfirming(false);
           }}
         >
-          {t.trays.notYet}
+          {t.batches.notYet}
         </Button>
       </div>
       {complete.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {hasCode(complete.error, "STALE_VERSION", "NOT_FOUND") ? t.trays.changed : t.trays.failed}
+          {hasCode(complete.error, "STALE_VERSION", "NOT_FOUND")
+            ? t.batches.changed
+            : t.batches.failed}
         </p>
       )}
     </div>

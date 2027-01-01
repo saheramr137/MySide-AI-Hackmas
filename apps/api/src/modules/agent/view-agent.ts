@@ -13,6 +13,7 @@ import { assessView, type Situation } from "../views/assess.js";
 import { proposeView } from "../views/propose.js";
 import { applyChanges, changesOf, findUngrounded, type Changes } from "./change.js";
 import type { Interpretation, InterpreterContext } from "./interpreter.js";
+import { withPlainNames } from "./model-names.js";
 import {
   CHOICES,
   PERSONAL_INPUT,
@@ -323,7 +324,7 @@ export async function runViewAgent(
   ];
 
   const { result, steps } = await runWorkflow({
-    model,
+    model: withPlainNames(model),
     instructions: [
       INSTRUCTIONS,
       ...(base ? [CHANGE_INSTRUCTIONS] : []),

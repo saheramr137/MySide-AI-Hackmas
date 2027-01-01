@@ -1,13 +1,13 @@
 import { sumQuantity } from "@myside/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ordersToDataset } from "@/adapters/orders";
+import { CompleteBatch } from "@/features/batches/complete-batch";
 import { SimulateOrder } from "@/features/demo/simulate-order";
 import { ExchangeLinks } from "@/features/exchange/exchange-links";
+import { DeadlineBrief } from "@/features/orders/deadline-brief";
 import { NewOrders, useNewOrders } from "@/features/orders/new-orders";
-import { NewlyBaked, useNewlyBaked } from "@/features/orders/newly-baked";
-import { PickupBrief } from "@/features/orders/pickup-brief";
+import { NewlyCompleted, useNewlyCompleted } from "@/features/orders/newly-completed";
 import { useMe } from "@/features/session/session";
-import { CompleteTray } from "@/features/trays/complete-tray";
 import { useI18n } from "@/i18n/i18n";
 import { ordersQuery, viewQuery } from "@/lib/queries";
 import { DatasetPage } from "./dataset-page";
@@ -18,7 +18,7 @@ export function OrdersPage() {
   const { permissions } = useMe();
   const orders = useQuery(ordersQuery);
   const view = useQuery(viewQuery("orders"));
-  const baked = useNewlyBaked(orders.data?.orders);
+  const completed = useNewlyCompleted(orders.data?.orders);
   const arrived = useNewOrders(orders.data?.orders);
 
   if (!orders.data || !view.data) {
@@ -26,20 +26,20 @@ export function OrdersPage() {
   }
 
   const { current, recordsVersion } = view.data;
-  const trays = current?.data.source === "trays" ? current.data.trays : [];
-  const completeTray = (recordId: string) => {
-    const tray = trays.find(({ number }) => String(number) === recordId);
+  const batches = current?.data.source === "trays" ? current.data.trays : [];
+  const completeBatch = (recordId: string) => {
+    const batch = batches.find(({ number }) => String(number) === recordId);
     return (
-      tray && (
-        <CompleteTray
+      batch && (
+        <CompleteBatch
           key={recordsVersion}
-          tray={{
+          batch={{
             expectedRecordsVersion: recordsVersion,
-            capacity: tray.capacity,
-            trayNumber: tray.number,
+            capacity: batch.capacity,
+            trayNumber: batch.number,
           }}
-          cookies={sumQuantity(tray.portions)}
-          // The button that was used goes away with its tray.
+          units={sumQuantity(batch.portions)}
+          // The button that was used goes away with its batch.
           onCompleted={() => document.getElementById("workspace-title")?.focus()}
         />
       )
@@ -52,21 +52,21 @@ export function OrdersPage() {
       dataset={ordersToDataset(orders.data.orders, orders.data.demoClock, i18n)}
       brief={
         <>
-          <PickupBrief orders={orders.data.orders} clock={orders.data.demoClock} />
+          <DeadlineBrief orders={orders.data.orders} clock={orders.data.demoClock} />
           <NewOrders
             arrived={arrived}
             simulation={
               recordsVersion >= orders.data.recordsVersion ? (current?.simulation ?? null) : null
             }
           />
-          <NewlyBaked baked={baked} />
+          <NewlyCompleted completed={completed} />
           <SimulateOrder orders={orders.data.orders} />
         </>
       }
       links={<ExchangeLinks />}
       offline={orders.isError || view.isError}
       renderAction={
-        permissions.includes("trays.complete") && trays.length > 0 ? completeTray : undefined
+        permissions.includes("trays.complete") && batches.length > 0 ? completeBatch : undefined
       }
     />
   );

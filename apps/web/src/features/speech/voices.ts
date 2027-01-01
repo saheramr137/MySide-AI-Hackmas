@@ -26,14 +26,30 @@ const shortName = (name: string) => name.split(/ - | \(/, 1)[0]?.trim() || name;
  */
 function installed(): SpeechSynthesisVoice[] {
   if (typeof speechSynthesis === "undefined") return [];
-  return speechSynthesis.getVoices().filter(({ localService }) => localService);
+  return speechSynthesis
+    .getVoices()
+    .filter(({ localService, name }) => localService && !ONLINE.test(name));
 }
+/** Names of voices that need a network, in case a browser says something else about them. */
+const ONLINE = /\b(?:online|network|cloud|remote|google)\b/i;
+
+/**
+ * Whether what is private may be given to a voice of this device. On Android, a browser calls every voice a local one, also those for
+ * which the system asks a server. Nothing there tells them apart, so none of them gets it.
+ */
+export const canKeepPrivate = () => !/android/i.test(navigator.userAgent);
+
+/** The same voice as it is now, or undefined if it has gone. A browser would take another one in its place, and say nothing. */
+export const stillInstalled = ({ voiceURI }: SpeechSynthesisVoice) =>
+  installed().find((voice) => voice.voiceURI === voiceURI);
 
 /** Browsers find their voices only after the first question for them. */
 const LOOKING_MS = 1500;
+/** Nobody waits again for voices that the browser did not have. If some come later, they are there without waiting. */
+let hasLooked = false;
 export async function deviceVoices(): Promise<SpeechSynthesisVoice[]> {
   const found = installed();
-  if (found.length > 0 || typeof speechSynthesis === "undefined") return found;
+  if (found.length > 0 || hasLooked || typeof speechSynthesis === "undefined") return found;
   await new Promise<void>((resolve) => {
     const done = () => {
       clearTimeout(timer);
@@ -43,6 +59,7 @@ export async function deviceVoices(): Promise<SpeechSynthesisVoice[]> {
     const timer = setTimeout(done, LOOKING_MS);
     speechSynthesis.addEventListener("voiceschanged", done);
   });
+  hasLooked = true;
   return installed();
 }
 

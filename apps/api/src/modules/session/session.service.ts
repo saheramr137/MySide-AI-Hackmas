@@ -4,10 +4,13 @@ import { baker, owner } from "@myside/contracts/fixtures";
 import { transaction, type Database } from "../../infrastructure/database.js";
 import { hasDemoAccounts } from "../../infrastructure/schema.js";
 import { HttpError } from "../../middleware/errors.js";
-import type { Identity, IdentityProvider } from "./identity-provider.js";
+import { SignInRefused, type Identity, type IdentityProvider } from "./identity-provider.js";
 
 export const SESSION_HOURS = 12;
-export const SIGN_IN_MINUTES = 10;
+/** Long enough to register, which can include waiting for an email with a code. */
+export const SIGN_IN_MINUTES = 30;
+/** What people without an organization store has a limit for each, and with this one for all of them. */
+export const DEFAULT_PERSONAL_ACCOUNTS = 100;
 
 /** How people can sign in to this server. With neither, nobody can. */
 export interface Access {
@@ -16,6 +19,15 @@ export interface Access {
   identity?: IdentityProvider | undefined;
   /** Whether a file service is connected. Orders can then be brought in by owners whom `identity` has signed in. */
   exchangesOrders?: boolean;
+  /** How many personal accounts there can be. Those that exist can always come back. */
+  personalAccounts?: number | undefined;
+}
+
+/** Somebody who has signed in, and which records they work with. */
+export interface SignedIn {
+  person: MeResponse;
+  /** The workspace of somebody who belongs to no organization. Everyone else works in the one of the server. */
+  ownTenant?: string;
 }
 
 const PERMISSIONS: Record<MeResponse["role"], Permission[]> = {
@@ -28,15 +40,26 @@ const NOT_FOR_VISITORS: readonly Permission[] = ["datasets.import", "datasets.sh
 /** Real people are in the same table, and must never be offered or accepted without their provider. */
 export const DEMO_IDS: readonly string[] = [owner.user.id, baker.user.id];
 
-interface SessionRow extends Identity {
+interface UserRow {
+  id: string;
+  name: string;
+  role: MeResponse["role"];
+}
+interface SessionRow extends UserRow {
   providerSession: string | null;
 }
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/**
+ * The only place where it is decided whose records somebody without an organization works with. It follows from who they are and
+ * from nothing that a request says, so it is the same at every sign-in. IDs of organizations begin with "org_".
+ */
+const ownTenantOf = (userId: string) => `personal:${userId}`;
+
 /** The only place where permissions are decided. */
 export const toPerson = (
-  { id, name, role }: Identity,
+  { id, name, role }: UserRow,
   demo?: NonNullable<MeResponse["demo"]>,
 ): MeResponse => ({
   user: { id, name },
@@ -49,7 +72,7 @@ export function listDemoUsers(db: Database): SignInOptions["demoUsers"] {
   const rows = db
     .prepare("SELECT id, name, role FROM users WHERE id IN (?, ?) ORDER BY role DESC")
     .all(...DEMO_IDS);
-  return (rows as unknown as (Identity & { role: DemoRole })[]).map(({ id, name, role }) => ({
+  return (rows as unknown as (UserRow & { role: DemoRole })[]).map(({ id, name, role }) => ({
     ...{ id, name, role },
   }));
 }
@@ -60,14 +83,34 @@ export function startDemoSession(db: Database, userId: string): string {
   return transaction(db, () => insertSession(db, userId));
 }
 
-/** Starts a session for someone the provider has just authenticated. */
-export function startProviderSession(db: Database, identity: Identity, session: string): string {
+/**
+ * Starts a session for someone the provider has just authenticated. For somebody new, this is all that creates their account:
+ * everything or nothing is stored, and doing it again changes nothing. Their workspace needs no preparation, because it is empty.
+ */
+export function startProviderSession(
+  db: Database,
+  identity: Identity,
+  session: string,
+  personalAccounts = DEFAULT_PERSONAL_ACCOUNTS,
+): string {
   return transaction(db, () => {
+    const isNew = !db.prepare("SELECT 1 FROM users WHERE id = ?").get(identity.id);
+    if (identity.isIndividual && isNew && !hasRoom(db, personalAccounts)) {
+      throw new SignInRefused("full");
+    }
     saveIdentity(db, identity);
     const token = insertSession(db, identity.id);
     db.prepare("INSERT INTO provider_sessions VALUES (?, ?)").run(hash(token), session);
     return token;
   });
+}
+
+/** Members with a personal account are counted as well. They are few, and nothing else says who has a workspace of their own. */
+export function hasRoom(db: Database, personalAccounts = DEFAULT_PERSONAL_ACCOUNTS): boolean {
+  const { count } = db
+    .prepare("SELECT count(*) AS count FROM users WHERE role = 'personal'")
+    .get() as { count: number };
+  return count < personalAccounts;
 }
 
 function insertSession(db: Database, userId: string): string {
@@ -109,13 +152,13 @@ export async function findPerson(
   db: Database,
   access: Access,
   token: string,
-): Promise<MeResponse | undefined> {
+): Promise<SignedIn | undefined> {
   const { demoSignIn, identity: provider } = access;
   const row = findSession(db, token);
   if (!row) return undefined;
   if (row.providerSession === null) {
     // Only the example accounts have the role that is stored. Nobody else can have such a session.
-    return demoSignIn && DEMO_IDS.includes(row.id) ? toPerson(row) : undefined;
+    return demoSignIn && DEMO_IDS.includes(row.id) ? { person: toPerson(row) } : undefined;
   }
   if (!provider) return undefined;
 
@@ -138,12 +181,13 @@ export async function findPerson(
     });
   }
   const person = toPerson(identity);
+  if (identity.isIndividual) return { person, ownTenant: ownTenantOf(identity.id) };
   if (person.role === "owner" && !hasDemoAccounts(db)) {
     person.permissions = person.permissions.filter((one) => one !== "demo.reset");
   }
   // Never in `toPerson`: demo accounts and visitors are owners too, and anyone can be one of those.
   if (access.exchangesOrders && person.role === "owner") person.permissions.push("orders.exchange");
-  return person;
+  return { person };
 }
 
 const deleteSession = (db: Database, token: string) =>

@@ -59,7 +59,7 @@ function Report() {
         total={words.total}
         numbers={[
           { label: t.exchange.importing.fields.quantity, value: ({ quantity }) => quantity },
-          { label: t.orders.baked, value: ({ baked }) => baked },
+          { label: t.orders.completed, value: ({ completed }) => completed },
           { label: words.left, value: ({ left }) => left },
         ]}
       />

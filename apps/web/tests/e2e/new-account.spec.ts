@@ -3,8 +3,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
 
 /*
- * An installation that has just been set up, where people register by invitation. The real integration with its SDK runs against a
- * stand-in for WorkOS, on which a person is chosen in place of proving who they are. It is no proof that WorkOS agrees.
+ * An installation that has just been set up, where people register: by invitation, or without one. The real integration with its
+ * SDK runs against a stand-in for WorkOS, on which a person is chosen in place of proving who they are. It is no proof that WorkOS
+ * agrees.
  */
 
 const LESSONS = [
@@ -19,8 +20,15 @@ const WORDS = {
   en: {
     signIn: "Continue to sign in",
     create: "Create an account",
-    invited: /^Access is by invitation\./,
+    open: "Open workspace",
+    who: {
+      new: /^Access is by invitation\./,
+      open: /^Anyone can register, without an invitation\./,
+    },
+    both: /for individuals and teams/,
     denied: "This account has no access to MySide.",
+    unverified: "Your email address isn't confirmed yet.",
+    full: "New accounts aren't available right now.",
     workspace: "Your workspace",
     nothing: "Nothing of your own here yet.",
     importFile: "Import a CSV file",
@@ -36,8 +44,12 @@ const WORDS = {
   ar: {
     signIn: "المتابعة إلى تسجيل الدخول",
     create: "إنشاء حساب",
-    invited: /^الدخول متاح بدعوة\./,
+    open: "افتح مساحة العمل",
+    who: { new: /^الدخول متاح بدعوة\./, open: /^التسجيل متاح للجميع دون دعوة\./ },
+    both: /للأفراد والفرق/,
     denied: "لا يملك هذا الحساب صلاحية الدخول إلى MySide.",
+    unverified: "لم يتأكد بريدك الإلكتروني بعد.",
+    full: "لا تتوفر حسابات جديدة الآن.",
     workspace: "مساحة عملك",
     nothing: "لا توجد بيانات خاصة بك هنا بعد.",
     importFile: "استيراد ملف CSV",
@@ -53,7 +65,7 @@ const WORDS = {
 } as const;
 type Words = (typeof WORDS)["en" | "ar"];
 
-test.use({ as: null, hasBox: true, account: "new" });
+test.use({ as: null, hasBox: true });
 
 /** Leaves for the page of the service, chooses a person there, and comes back. */
 async function enter(page: Page, link: string, person: string) {
@@ -80,18 +92,23 @@ const expectWellMade = async (page: Page) => {
 const records = async (page: Page, path: string) =>
   (await page.request.get(path)).json() as Promise<Record<string, unknown>>;
 
-for (const [locale, words] of [
-  ["en-US", WORDS.en],
-  ["ar-EG", WORDS.ar],
+for (const [locale, words, account] of [
+  ["en-US", WORDS.en, "new"],
+  ["ar-EG", WORDS.ar, "new"],
+  ["en-US", WORDS.en, "open"],
+  ["ar-EG", WORDS.ar, "open"],
 ] as const) {
-  test.describe(locale, () => {
-    test.use({ locale, contextOptions: { reducedMotion: "reduce" } });
+  test.describe(`${locale}, ${account === "open" ? "anyone" : "by invitation"}`, () => {
+    test.use({ locale, account, contextOptions: { reducedMotion: "reduce" } });
 
     test("somebody registers, starts with nothing, and finds their own work again", async ({
       page,
     }) => {
-      await page.goto("/data");
-      await expect(page.getByText(words.invited)).toBeVisible();
+      await page.goto("/");
+      await expect(page.locator("#top")).toContainText(words.both);
+      await page.getByRole("link", { name: words.open }).first().click();
+      await expect(page.getByText(words.who[account])).toBeVisible();
+      await expect(page).toHaveURL(/\/data$/);
       await expectWellMade(page);
       await page.getByRole("link", { name: words.create }).click();
       expect(new URL(page.url()).searchParams.get("screen_hint")).toBe("sign-up");
@@ -154,6 +171,33 @@ for (const [locale, words] of [
         await enter(page, words.create, person);
         await expect(page.getByRole("alert")).toContainText(words.denied);
         expect((await page.request.get("/api/me")).status()).toBe(401);
+      });
+    }
+
+    if (account === "open") {
+      test("somebody who can't come in reads why, and others are not kept from it", async ({
+        page,
+      }) => {
+        await page.goto("/data");
+        await enter(page, words.create, "Adam");
+        await expect(page.getByRole("alert")).toContainText(words.unverified);
+        await expectWellMade(page);
+        for (const person of ["Salma", "Omar"]) {
+          await enter(page, words.create, person);
+          await expect(page.getByText(words.nothing)).toBeVisible();
+          await signOut(page, words);
+        }
+        // This installation has room for two. People read it before they register for nothing, and after.
+        await page.goto("/data");
+        await page.getByRole("link", { name: words.create }).click();
+        await expect(page.getByRole("alert")).toContainText(words.full);
+        await expect(page.getByRole("link", { name: words.create })).toHaveCount(0);
+        await enter(page, words.signIn, "Yara");
+        await expect(page.getByRole("alert")).toContainText(words.full);
+        expect((await page.request.get("/api/me")).status()).toBe(401);
+        await expectWellMade(page);
+        await enter(page, words.signIn, "Omar");
+        await expect(page.getByText(words.nothing)).toBeVisible();
       });
     }
 

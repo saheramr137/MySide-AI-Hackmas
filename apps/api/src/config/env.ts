@@ -8,8 +8,16 @@ const DEFAULT_DATABASE = join(import.meta.dirname, "../../data/myside.db");
 const emptyAsUnset = (value: unknown) => (value === "" ? undefined : value);
 
 const EnvSchema = z.object({
-  /** Offer the hosted registration screen to invited people. It grants no membership. */
-  WORKOS_SIGN_UP: z.preprocess(emptyAsUnset, z.enum(["0", "1"]).default("0")),
+  /**
+   * Who may register on the page of WorkOS. "0" is nobody, and "1" is people whom the organization has invited. "open" is anyone:
+   * each gets an empty workspace of their own, and nobody becomes a member of the organization.
+   */
+  WORKOS_SIGN_UP: z.preprocess(emptyAsUnset, z.enum(["0", "1", "open"]).default("0")),
+  /** How many personal accounts there can be, because anyone can store data then. At 0, nobody new comes in. */
+  PERSONAL_ACCOUNTS: z.preprocess(
+    emptyAsUnset,
+    z.coerce.number().int().min(0).max(10_000).optional(),
+  ),
   /** A secret. Without it, the agent has no model. */
   GEMINI_API_KEY: z.preprocess(emptyAsUnset, z.string().trim().min(1).optional()),
   GEMINI_MODEL: z.preprocess(emptyAsUnset, z.string().trim().min(1).optional()),
@@ -199,7 +207,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Only real accounts may use it, so without them it would be connected for nobody.
   if (wantsBox && !wantsSignIn) throw new Error("Box needs sign-in with WorkOS");
   const env = parse(EnvSchema, source);
-  if (env.WORKOS_SIGN_UP === "1" && (!wantsSignIn || !source.DATABASE_PATH?.trim())) {
+  if (env.WORKOS_SIGN_UP !== "0" && (!wantsSignIn || !source.DATABASE_PATH?.trim())) {
     throw new Error("WORKOS_SIGN_UP requires WorkOS and an explicit DATABASE_PATH");
   }
   // A stand-in for tests, which only a server for this machine alone may ask.

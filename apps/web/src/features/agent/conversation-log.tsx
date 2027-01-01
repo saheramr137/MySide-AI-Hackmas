@@ -11,6 +11,7 @@ import {
   Undo2,
   WifiOff,
 } from "lucide-react";
+import { countedIn } from "@/adapters/assessed-view";
 import { Coverage } from "@/components/coverage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -257,7 +258,7 @@ function Outcomes({ outcome }: { outcome: Outcome | undefined }) {
 function useFinding(proposal: Proposal): string {
   const { t, formatNumber } = useI18n();
   const { simulation } = proposal.requested;
-  const amount = (count: number) => t.units[simulation.unit](count, formatNumber);
+  const amount = (count: number) => countedIn(simulation, t)(count, formatNumber);
   const hidden = sumQuantity(simulation.hidden);
   if (hidden === 0) return t.agent.findsAll(amount(simulation.shown));
   const finding = t.agent.findsHidden(amount(hidden));

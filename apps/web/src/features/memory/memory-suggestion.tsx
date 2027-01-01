@@ -75,7 +75,7 @@ function Change({ change }: { change: MemoryChange }) {
     return (
       <>
         {ovenCapacity !== undefined && (
-          <p>{t.memory.oven(ovenCapacity === null ? null : formatNumber(ovenCapacity))}</p>
+          <p>{t.memory.capacity(ovenCapacity === null ? null : formatNumber(ovenCapacity))}</p>
         )}
         {locale !== undefined && <p>{t.memory.language(locale)}</p>}
       </>

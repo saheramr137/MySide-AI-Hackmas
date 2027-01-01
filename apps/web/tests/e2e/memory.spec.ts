@@ -44,12 +44,12 @@ test("a preference is confirmed, shown in settings, private, and can be forgotte
 
   await page.goto("/settings");
   await expect(remembered(page)).toContainText("Prefer cards");
-  const bakerContext = await browser.newContext({ baseURL });
-  await signIn(bakerContext, "baker");
-  const baker = await bakerContext.newPage();
-  await baker.goto("/settings");
-  await expect(baker.getByText(/^Nothing yet\./)).toBeVisible();
-  await bakerContext.close();
+  const operatorContext = await browser.newContext({ baseURL });
+  await signIn(operatorContext, "baker");
+  const operator = await operatorContext.newPage();
+  await operator.goto("/settings");
+  await expect(operator.getByText(/^Nothing yet\./)).toBeVisible();
+  await operatorContext.close();
 
   await page.getByRole("button", { name: "Forget: Prefer cards" }).click();
   await expect(page.getByText(/^Nothing yet\./)).toBeVisible();
@@ -99,21 +99,21 @@ test("a view for now leaves the saved one behind it", async ({ page, providers }
 
 test("a typed answer continues the question", async ({ page, providers }) => {
   await page.goto("/orders");
-  providers.will("ask_question", { question: "How many cookies fit in your oven?", choices: [] });
-  await ask(page, "Arrange my trays");
-  await expect(log(page)).toContainText("How many cookies fit in your oven?");
+  providers.will("ask_question", { question: "How many units fit in one batch?", choices: [] });
+  await ask(page, "Arrange my batches");
+  await expect(log(page)).toContainText("How many units fit in one batch?");
   providers.will("propose_view", {
     view: {
-      ...{ schemaVersion: 1, source: "trays", layout: "cards", fields: ["contents", "pickup"] },
+      ...{ schemaVersion: 1, source: "batches", layout: "cards", fields: ["contents", "due"] },
       ...{ capacity: 6, visibility: { rule: "all" } },
     },
     asked: [],
   });
   await ask(page, "6");
   await page.getByRole("button", { name: "Keep this view" }).click();
-  await expect(page.getByRole("list", { name: "Trays" }).getByRole("heading")).toHaveCount(3);
+  await expect(page.getByRole("list", { name: "Batches" }).getByRole("heading")).toHaveCount(3);
   // The model was given the whole conversation, and no customer's name.
-  expect(providers.requests.at(-1)).toContain("Arrange my trays");
+  expect(providers.requests.at(-1)).toContain("Arrange my batches");
   expect(providers.requests.join()).not.toMatch(/Sarah|John/);
 });
 

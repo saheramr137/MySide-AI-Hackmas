@@ -29,7 +29,7 @@ test("a view can be asked for from the search, and it is a preview first", async
   await page.goto("/orders");
   await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
   await page.keyboard.press("Control+k");
-  await page.getByRole("combobox", { name: "Search and commands" }).fill("trays of 6");
+  await page.getByRole("combobox", { name: "Search and commands" }).fill("batches of 6");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: "Proposed view" })).toBeFocused();
   await expect(page.getByText(/^Previewing:/)).toBeVisible();

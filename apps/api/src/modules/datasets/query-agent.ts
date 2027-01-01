@@ -10,7 +10,7 @@ import {
   type Step,
   type StepTrace,
 } from "../agent/workflow.js";
-import { periodsAround, resolveDay } from "./calendar.js";
+import { periodsAround, resolveDay, wholePeriod } from "./calendar.js";
 import { DatasetError, type DatasetErrorCode } from "./dataset.js";
 import {
   classOf,
@@ -20,8 +20,9 @@ import {
   planForModel,
   resolveValues,
   type ChosenValue,
+  type MatchedValue,
 } from "./disclosure.js";
-import { profileFor, runPlan, type Access } from "./engine.js";
+import { momentsFor, profileFor, runPlan, type Access } from "./engine.js";
 import {
   isArabic,
   openExchange,
@@ -32,9 +33,44 @@ import {
   type Turn,
 } from "./evidence.js";
 import { explain, operationOf, type Operation } from "./explain.js";
-import { askNumber, askReading, type Asking } from "./phrasing.js";
-import { checkPlan, PLAN_LIMITS, type Plan } from "./plan.js";
-import type { DatasetProfile } from "./profile.js";
+import {
+  ASKED,
+  averagesInstead,
+  couldBeTranslated,
+  isNamed,
+  otherAmount,
+  otherCurrency,
+  priceLeftOut,
+  summedIn,
+  sumOverTime,
+  totalReplaced,
+  unsaidCurrency,
+  unsaidMerit,
+  unsaidPeriod,
+  unsaidValue,
+  wantsTotal,
+  withLinesSaid,
+  type Asked,
+  type Grounds,
+} from "./grounding.js";
+import {
+  askCondition,
+  askCurrency,
+  askLevel,
+  askLine,
+  askMerit,
+  askNumber,
+  askOther,
+  askOtherCurrency,
+  askPeriod,
+  askReading,
+  askSum,
+  type Asking,
+} from "./phrasing.js";
+import { lastPeriod, type Level } from "./levels.js";
+import { checkPlan, PLAN_LIMITS, type Plan, type SummaryPlan } from "./plan.js";
+import { isPointer, NoSuchLine, pointedAt, shownPeriod } from "./pointing.js";
+import type { DatasetProfile, FieldProfile } from "./profile.js";
 import { keyOf, type Interpretation } from "./read.js";
 import type { Result } from "./result.js";
 import { findRival } from "./said.js";
@@ -68,7 +104,11 @@ export type Limitation =
   /** A column was read as the person said, for this answer only. */
   | "read_as_you_said"
   /** A name was found by its sound in another script, such as "Maadi". The plan has the value that was used. */
-  | "value_matched_by_sound";
+  | "value_matched_by_sound"
+  /** A word was found under another name, such as "Website" for "الموقع الإلكتروني". The answer says which. */
+  | "value_matched_by_meaning"
+  /** They asked for a total of what does not add up, such as prices, and got the average. */
+  | "average_instead_of_total";
 
 export type QueryAnswer =
   | {
@@ -80,6 +120,8 @@ export type QueryAnswer =
       /** Made from the evidence in `result`, not by the model. */
       explanation: readonly string[];
       limitations: readonly Limitation[];
+      /** The values that were found under another name than the person's own. */
+      matched: readonly MatchedValue[];
     }
   /** Written by the model, or by the code if it is about how to read a column or about a number that nobody said. */
   | {
@@ -151,16 +193,32 @@ The plan
 - Leaving something out is "not_equals". Someone who corrects themselves means only what they said last.
 - Something not yet finished, closed, returned or paid is often a record in which the date or the field for that is missing or false.
   "Overdue" means: the day it was due is before today, and it is not settled.
+- "adds": false means that each value is for one unit, such as a price, or a grade. Never sum it: for everything that was paid take the field in
+  "wholeAmount", or else the field that holds the whole amount, and "avg" for what one unit costs. If the person names such a field itself, such
+  as the hourly rate, take exactly that field, and never the whole amount for each unit in its place.
+- "atOneMoment" means that each value is how much there was at one moment, such as a balance or a stock. Never sum it over several of its
+  periods: take the one that the person names, or group by it. If they name none, ask.
+- "repeats" means that the same things have one value of the field in every period. If each is what came in then, such as hours or a payment, they
+  add up. If each is how much there was then, such as members, treat the field like "atOneMoment".
+- "asked" says what the person's own words for an amount mean, in any language, and not what the field holds: "whole" for all that was sold,
+  paid or worked, "for_one" for what one of something costs, such as a price or a rate, also if they want the total of it, and
+  "at_one_moment" for how much there was, such as members or a debt.
 - Do not filter missing values away unless the person asks. The code leaves them out of calculations and says so.
 - If a category has "values", a filter on it needs one of them, also if the person uses another language or word for it.
-- "valuesWithheld" means that you may not see them. Filter with the person's own word as they wrote it, not translated, without words like "the"
-  or "area". Code finds the value or asks the person. Do not ask or decline for this reason.
+- "said" is the reason for a condition on a category or a text: the person's exact words for it, copied. If they said nothing like it, there is
+  no such condition.
+- "valuesWithheld" means that you may not see them. "value" is then the person's own word as they wrote it, without words like "the" or "area", and
+  "names" is what that same thing is usually called in a table: its translation into English and into Arabic, its short form and its
+  spellings. If the name of the field is a question, such as "Paid" or "Came back", "names" is the answer that they want, "yes" or "no".
+  Never something else of the same kind. Code finds the value or asks the person. Do not ask or decline for this reason.
 - A text such as "known-value-1" stands for something that you may not see. Use it like any other value, exactly as it is.
 
 Days
 - Write days as "2026-01-31", or relative to today as "today", "today-30" or "today+7". Never calculate a day yourself.
   "periods" has the months, quarters and years around today. "More than 30 days ago" is less_than "today-30".
+- A whole month, quarter or year can be written as "2026-11", "2026-Q4" or "2026": {"op":"equals","value":"2026-11"} is all of November.
 - Without a year, take the latest such period that has begun. For all days of a period use "between" on the date.
+- A period only if the person speaks of one. "How much was it?" is about all days.
 - To compare two periods, use "compare" with "current" for the later one, and no filter on that date. Otherwise leave "compare" out.
   Someone who names one period, also in "the same for last month", wants only that period: a filter, not a comparison.
 
@@ -179,7 +237,17 @@ When to decline
   Never answer another question instead.
 
 After a refusal, correct exactly what the message says, keep every condition, and call again. If that is impossible, ask or decline.
-"previousPlan" is the answer that the person sees now. If they build on it, take it over and change only what they say.`;
+
+Going on from an answer
+- "previousPlan" is the answer that the person sees now. If they build on it, with words such as "the same", "and", "instead", "only", "without", take
+  all of it over, with its conditions, "sort" and "limit", and change only what they say. A new condition on the same field takes the place of
+  the old one. "Bring X back" takes away the condition that left it out. A question about something else begins anew.
+- "line-1" is what stands on the first line of that answer, "line-2" on the second, and "lines" on all of them. Use them as the value of a filter on
+  the field of "groupBy", or on the first field of "select", for "the second one", "the top one", "them" or "those two". You do not know what
+  stands there, and need not. "Them" needs no filter if that answer had no limit.
+- "shownPeriod" is the period of that answer. For "the month before" or "the previous month", said about it, take its "before" and not the month
+  before today, for "the next one" its "after", and for "a year earlier" its "yearBefore".
+- If the person says that you misunderstood, look at their first words again and make another plan. Never the same one.`;
 
 /** What the model may say. The engine's own schema is stricter and has the last word. */
 function planInput() {
@@ -214,6 +282,17 @@ function planInput() {
           from: value.optional().describe('Only for "between", which includes both ends.'),
           to: value.optional().describe('Only for "between".'),
           currency: z.string().max(3).optional().describe("Only if the person names one."),
+          said: z
+            .string()
+            .max(200)
+            .optional()
+            .describe("For a category or a text: the person's exact words for this, copied."),
+          names: z
+            .array(z.string().max(200))
+            .optional()
+            .describe(
+              'Only for "valuesWithheld": other names for the same thing, in English and in Arabic. For "in" one entry for each value, with "|" between its names.',
+            ),
         }),
       )
       .optional()
@@ -242,6 +321,10 @@ function planInput() {
           field: field.optional().describe('Leave out to count records, and for "ratio".'),
           of: part.optional().describe('Only for "ratio": what is divided.'),
           per: part.optional().describe('Only for "ratio": what it is divided by.'),
+          asked: z
+            .enum(ASKED)
+            .optional()
+            .describe('Always for "sum": what the person\'s words for this amount mean.'),
         }),
       )
       .optional()
@@ -280,7 +363,12 @@ export async function runQueryAgent(
   request: string,
   context: QueryContext,
   options: QueryOptions = {},
-): Promise<{ answer: QueryAnswer; steps: Step[] }> {
+): Promise<{
+  answer: QueryAnswer;
+  steps: Step[];
+  /** Of the question. */ language: "en" | "ar";
+  access: Access;
+}> {
   const { access, today, timeZone, earlier = [], previousPlan, chosen = [] } = context;
   const { budget = QUERY_BUDGET, cancelled, report, trace, traceFailure } = options;
   const profile = profileFor(access);
@@ -289,6 +377,30 @@ export async function runQueryAgent(
   const shownPlan =
     previousPlan && isStillAllowed(previousPlan, profile) ? previousPlan : undefined;
   const language = isArabic(conversation, profile) ? "ar" : "en";
+
+  const isShared = (field: FieldProfile) => isSharedWithModel(field, access.policy);
+  const grounds: Grounds = {
+    ...{ profile, turns: conversation, previousPlan: shownPlan, today },
+    isShared,
+  };
+  /** The answer that the person sees, calculated again. It is only for looking up what they point at, and never sent. */
+  const shown = once(() => {
+    if (!shownPlan) return null;
+    try {
+      return { plan: shownPlan, result: runPlan(access, shownPlan) };
+    } catch (error) {
+      if (error instanceof DatasetError) return null;
+      throw error;
+    }
+  });
+  /** "line-2" can also be the name of something. Then the person has written it. */
+  const isPointing = (value: unknown) =>
+    isPointer(value) &&
+    shownPlan !== undefined &&
+    !said.some((text) => keyOf(text).includes(value));
+
+  /** With what the person has said about the columns, for this answer only. */
+  let readWith = access;
 
   const veil = createVeil();
   const doubted: unknown[] = [];
@@ -300,12 +412,25 @@ export async function runQueryAgent(
    * The model can correct itself once. A second time the code asks the person, because repeating a plan says nothing about
    * what they want, and costs no further call.
    */
-  const lacks = (what: string, asking: Asking | null, observe: Record<string, string>) => {
+  const lacksAll = (all: readonly Lack[]) => {
+    const [first, ...others] = all.filter(
+      ({ what, isConfirmed }) => !(isConfirmed && missing.has(what)),
+    );
+    if (!first) return null;
+    const lacking = [first, ...others];
+    const again = lacking.find(
+      ({ what, asking, isTheirs }) => asking && (isTheirs || missing.has(what)),
+    );
+    const asking = (again ?? first).asking;
     lastResort = asking && { kind: "question", ...asking };
-    if (lastResort && missing.has(what)) return { finish: lastResort };
-    missing.add(what);
-    return { observe };
+    if (again && lastResort) return { finish: lastResort };
+    for (const { what } of lacking) missing.add(what);
+    // Everything at once, because each correction costs a request.
+    const also = others.map(({ observe }) => observe);
+    return { observe: also.length === 0 ? first.observe : { ...first.observe, also } };
   };
+  const lacks = (what: string, asking: Asking | null, observe: Record<string, string>) =>
+    lacksAll([{ what, asking, observe }]) ?? { observe };
   const askHowToRead = (name: string): Asking | null => {
     const field = profile.fields.find((one) => one.name === name);
     const open = field && openReading(field);
@@ -329,10 +454,13 @@ export async function runQueryAgent(
         lastResort = null;
         try {
           const reading = applyReadings(access, profile, readAs, conversation);
-          const wanted = checkPlan(
-            toPlan(input, profile, today),
-            readAs.length > 0 ? profileFor(reading) : profile,
+          const { draft, asides, asked } = toPlan(input, profile, today, (filter) =>
+            [filter.value, ...(filter.values ?? [])].some(isPointing)
+              ? pointedAt(filter, profile, shown())
+              : null,
           );
+          const checked = checkPlan(draft, readAs.length > 0 ? profileFor(reading) : profile);
+          const wanted = withLinesSaid(checked, grounds);
           if (wanted.where.length < refusedConditions) {
             return {
               observe: {
@@ -342,29 +470,25 @@ export async function runQueryAgent(
               },
             };
           }
-          const resolved = resolveValues(wanted, profile, access.policy, chosen);
+          // Before any hidden value is looked at, so that nothing about them can be learned from what is said here.
+          // Without a number that could be a hidden value, which the model has put in the wrong place.
+          const isHidden = !isDeepStrictEqual(proposed.where, input.where);
+          const lacking = lacksAll([
+            ...lackingIn(wanted, asides, grounds, language, isHidden),
+            ...notReal(wanted, asked, grounds, language, (name) => momentsFor(reading, name)),
+          ]);
+          if (lacking) return lacking;
+          const resolved = resolveValues(wanted, profile, access.policy, chosen, asides);
           if ("unknown" in resolved)
             return { finish: { kind: "value_question", ...resolved.unknown } };
-          const { plan, isBySound } = resolved;
-          const unsaid = unsaidNumber(plan, profile, conversation, shownPlan, today);
-          if (unsaid) {
-            // Without the number, which could be a hidden value that the model has put in the wrong place.
-            const isHidden = !isDeepStrictEqual(proposed.where, input.where);
-            return lacks(
-              "number",
-              isHidden ? null : askNumber(unsaid.filter, language, unsaid.isElsewhere),
-              {
-                confirm: "number_not_stated",
-                message: `The person did not say the number in the condition on ${JSON.stringify(unsaid.filter.field)} as a limit of this column in this direction. Repeating this call does not confirm it. Leave the condition out, take what they said, or ask them. How many records to show is the limit of the plan, and no condition.`,
-              },
-            );
-          }
+          const { plan, matched } = resolved;
           const doubt = findDoubt(plan, profile, access, said);
           if (doubt && !doubted.some((one) => isDeepStrictEqual(one, plan))) {
             doubted.push(plan);
             return { observe: doubt };
           }
           const result = runPlan(reading, plan);
+          readWith = reading;
           return {
             finish: {
               kind: "answer",
@@ -374,11 +498,16 @@ export async function runQueryAgent(
               explanation: explain(plan, result),
               limitations: [
                 ...limitationsOf(plan, today, readAs.length > 0),
-                ...(isBySound ? ["value_matched_by_sound" as const] : []),
+                ...(averagesInstead(plan, grounds) ? ["average_instead_of_total" as const] : []),
+                ...new Set(matched.map(({ by }) => `value_matched_by_${by}` as const)),
               ],
+              matched,
             },
           };
         } catch (error) {
+          if (error instanceof NoSuchLine) {
+            return { finish: { kind: "question", ...askLine(error.line, language) } };
+          }
           if (!(error instanceof DatasetError)) throw error;
           if (error.code === "totals_only" || error.code === "unknown_field")
             refusedConditions = input.where?.length ?? 0;
@@ -439,6 +568,8 @@ export async function runQueryAgent(
   const hidden = conversation.flatMap((turn) => turn.hidden ?? []);
   const forModel = (text: string) => veil.hideContacts(veil.hideValues(text, hidden));
 
+  const period = shownPlan && shownPeriod(shownPlan, profile);
+
   const { result, steps } = await runWorkflow({
     model: cancelled ? cancellable(model, cancelled) : model,
     instructions: INSTRUCTIONS,
@@ -455,6 +586,7 @@ export async function runQueryAgent(
       ...(shownPlan && {
         previousPlan: planForModel(shownPlan, profile, access.policy, veil),
       }),
+      ...(period && { shownPeriod: period }),
     },
     tools,
     budget,
@@ -462,7 +594,270 @@ export async function runQueryAgent(
     ...(trace && { trace }),
     ...(traceFailure && { traceFailure }),
   });
-  return { answer: result ?? lastResort ?? { kind: "declined", reason: "not_understood" }, steps };
+  const answer = result ?? lastResort ?? { kind: "declined", reason: "not_understood" };
+  return { answer, steps, language, access: readWith };
+}
+
+/** Something that a plan takes for granted, with what to tell the model, and what to ask the person if that does not help. */
+interface Lack {
+  what: string;
+  asking: Asking | null;
+  observe: Record<string, string>;
+  /** Whether the model can confirm it by saying it again. Only for what no code can tell. */
+  isConfirmed?: boolean;
+  /** Whether only the person can say what they want, so that telling the model first helps nobody. */
+  isTheirs?: boolean;
+}
+
+/** Everything in a plan that nobody has said. */
+function lackingIn(
+  plan: Plan,
+  asides: readonly Aside[],
+  grounds: Grounds,
+  language: "en" | "ar",
+  isHidden: boolean,
+): Lack[] {
+  const { profile, turns, previousPlan, today } = grounds;
+  const lacking: Lack[] = [];
+  const quoted = JSON.stringify;
+  // What somebody has pointed at, they have said.
+  const own = plan.where.filter((_, index) => !asides[index]?.isPointed);
+  const quotes = asides.filter(({ isPointed }) => !isPointed).map((aside) => aside.said);
+  const value = unsaidValue({ ...plan, where: own }, quotes, grounds);
+  if (value) {
+    lacking.push({
+      what: `condition ${quoted(value)}`,
+      isConfirmed: couldBeTranslated(value, language),
+      asking: askCondition(value, language),
+      observe: {
+        confirm: "value_not_stated",
+        field: value.field,
+        message: `The person did not say what the condition on ${quoted(value.field)} wants. If they said it in another word or language, call again with their exact words in "said". If not, leave the condition out.`,
+      },
+    });
+  }
+  const number = unsaidNumber(plan, profile, turns, previousPlan, today);
+  if (number) {
+    lacking.push({
+      what: "number",
+      asking: isHidden ? null : askNumber(number.filter, language, number.isElsewhere),
+      observe: {
+        confirm: "number_not_stated",
+        message: `The person did not say the number in the condition on ${quoted(number.filter.field)} as a limit of this column in this direction. Repeating this call does not confirm it. Leave the condition out, take what they said, or ask them. How many records to show is the limit of the plan, and no condition.`,
+      },
+    });
+  }
+  const isPointedDay = asides.some(
+    ({ isPointed }, index) =>
+      isPointed &&
+      profile.fields.some(({ name, type }) => name === plan.where[index]?.field && type === "date"),
+  );
+  const period = isPointedDay ? null : unsaidPeriod(plan, grounds);
+  if (period) {
+    lacking.push({
+      what: "period",
+      asking: askPeriod(period, language),
+      observe: {
+        confirm: "period_not_stated",
+        field: period.field,
+        message: `The person did not say ${period.isCompared ? 'the periods in "compare"' : `the days in the condition on ${quoted(period.field)}`}. If they named a day, month or year, take exactly that one. If they named none, leave it out.`,
+      },
+    });
+  }
+  const unnamed = unsaidCurrency(plan, grounds);
+  if (unnamed) {
+    lacking.push({
+      what: `currency of ${unnamed.field}`,
+      asking: askCurrency(
+        unnamed.field,
+        profile.fields.find(({ name }) => name === unnamed.field)?.currencies ?? [],
+        language,
+      ),
+      observe: {
+        confirm: "currency_not_stated",
+        field: unnamed.field,
+        message: "The person did not say which currency they mean. Ask them.",
+      },
+    });
+  }
+  const other = otherCurrency(plan, grounds);
+  if (other) {
+    lacking.push({
+      what: `amounts in ${other.wants}`,
+      asking: askOtherCurrency(other, language),
+      observe: {
+        confirm: "other_currency",
+        field: other.field,
+        message: `The person speaks of ${other.wants}, and ${quoted(other.field)} is in ${other.has.join(", ")}. Nothing can be converted. Use a field in ${other.wants} if there is one, or call again to have the person asked.`,
+      },
+    });
+  }
+  const merit = unsaidMerit(plan, grounds, language);
+  if (merit) {
+    lacking.push({
+      what: "merit",
+      isConfirmed: merit.isOpen,
+      asking: askMerit(merit.isWorst, merit.fields, language),
+      observe: {
+        confirm: "rank_not_stated",
+        ...(merit.field !== null && { field: merit.field }),
+        message: `The person wants the ${merit.isWorst ? "worst" : "best"}, and this ranks by ${merit.field === null ? "the number of records" : quoted(merit.field)}. If they said that this is what counts, in any language, call again with the same plan. If not, what is good is not yours to decide: ask them, with the possible fields as choices.`,
+      },
+    });
+  }
+  return lacking;
+}
+
+/** A total of what does not add up, or something else in the place of what the person has named. */
+function notReal(
+  plan: Plan,
+  asked: readonly (Asked | undefined)[],
+  grounds: Grounds,
+  language: "en" | "ar",
+  momentsOf: (name: string) => Level | null,
+): Lack[] {
+  if (plan.kind !== "summary") return [];
+  const found = notAdded(plan, asked, grounds, language, momentsOf);
+  if (found) return [found];
+  const explained = plan.measures.flatMap((measure, index) =>
+    asked[index] === undefined ? [] : summedIn([measure]),
+  );
+  const open = sumOverTime(plan, grounds.profile, ({ name, repeats }) =>
+    explained.includes(name) ? null : repeats,
+  );
+  if (!open) return [];
+  const { field, level } = open;
+  return [
+    {
+      what: `meaning of ${field.name}`,
+      isConfirmed: true,
+      asking: null,
+      observe: {
+        confirm: "may_be_one_moment",
+        field: field.name,
+        message: `The same things have one value of ${JSON.stringify(field.name)} in every ${level.every ?? "period"}, and this adds up several. If each value is what came in during that time, call again with the same plan and "asked": "whole". If it is how much there was then, call again with "asked": "at_one_moment".`,
+      },
+    },
+  ];
+}
+
+function notAdded(
+  plan: SummaryPlan,
+  asked: readonly (Asked | undefined)[],
+  grounds: Grounds,
+  language: "en" | "ar",
+  momentsOf: (name: string) => Level | null,
+): Lack | null {
+  const { profile, turns } = grounds;
+  const quoted = JSON.stringify;
+  const isTotal = wantsTotal(turns);
+  const other = otherAmount(plan, grounds);
+  // Asked once, they can still want it. The answer then says what it is.
+  const isAsked = (asking: Asking | null) =>
+    openExchange(turns).some(({ from, text }) => from === "you" && text === asking?.question);
+
+  const replaced = totalReplaced(plan, grounds);
+  const moments = plan.measures.flatMap((measure, index) =>
+    asked[index] === "at_one_moment" ? summedIn([measure]) : [],
+  );
+  const overTime =
+    // What the model says can make a sum more doubtful, and never less.
+    sumOverTime(
+      plan,
+      profile,
+      ({ name, level }) => level ?? (moments.includes(name) ? momentsOf(name) : null),
+    ) ?? (replaced?.level ? { field: replaced, level: replaced.level } : null);
+  if (overTime) {
+    const { name } = overTime.field;
+    const { date, every } = overTime.level;
+    const when = profile.fields.find((field) => field.name === date);
+    const last = lastPeriod(plan.where, overTime.level, when?.range);
+    const isShared = when !== undefined && grounds.isShared(when);
+    const asking = askLevel(name, overTime.level, last, isShared, language);
+    if (!isAsked(asking)) {
+      return {
+        what: `sum of ${name}`,
+        asking,
+        isTheirs: isTotal,
+        observe: {
+          confirm: "sum_over_time",
+          field: name,
+          message: `Each value of ${quoted(name)} is how much there was at one moment, so a sum over several moments says nothing. ${every && date ? `Only within one ${every} of ${quoted(date)}, or grouped by it with that bucket, is a sum real. Take the ${every} that the person named` : 'List the records with the latest first, take "avg"'}. If they named none, call again with the same plan to have them asked.`,
+        },
+      };
+    }
+  }
+
+  const summed = profile.fields.find(
+    ({ name, unadded }) => unadded && summedIn(plan.measures).includes(name),
+  );
+  const single =
+    summed ?? (replaced?.unadded ? replaced : null) ?? (isTotal && other?.unadded ? other : null);
+  if (single?.unadded) {
+    const { name, unadded } = single;
+    const asking = askSum(name, unadded, language);
+    if (!isAsked(asking)) {
+      const { whole } = unadded;
+      return {
+        what: `sum of ${name}`,
+        asking,
+        // They have named the price itself and want a total: the whole amount and the average are both something else.
+        isTheirs: isTotal && whole !== null && (single !== summed || isNamed(name, turns)),
+        observe: {
+          confirm: "sum_of_unit_values",
+          field: name,
+          message: `Each value of ${quoted(name)} is for one unit, so a sum of them says nothing. ${whole === null ? 'Take the field that holds the whole amount, or "avg" if the person wants to know what one costs.' : `Take ${quoted(whole)} if the person wants everything that was paid, or "avg" if they want to know what one costs. If they want a total of ${quoted(name)} itself, call again with the same plan to have them asked.`}`,
+        },
+      };
+    }
+  }
+
+  const price = priceLeftOut(plan, grounds);
+  if (price?.field.unadded) {
+    const { name, unadded } = price.field;
+    const isSaid = plan.measures.some(
+      (measure, index) => measure.op === "sum" && asked[index] === "for_one",
+    );
+    const asking = isTotal
+      ? askSum(name, unadded, language)
+      : askOther(name, plan.measures, language);
+    if ((isSaid || price.isSpokenOf(language)) && !isAsked(asking)) {
+      return {
+        what: `price ${name}`,
+        asking,
+        isTheirs: isSaid && isTotal,
+        // After it was told, it can say that the words mean the whole amount, as in "the total price of the order".
+        isConfirmed: !isSaid && asked.some((one) => one === "whole"),
+        observe: {
+          confirm: "price_or_whole",
+          field: name,
+          message: `The person speaks of a price or a rate, and this adds up something else than ${quoted(name)}. If their words mean what one of something costs, take ${quoted(name)} with "avg", or call again with "asked": "for_one" if they want a total of it. If their words mean everything that was paid, call again with the same plan and "asked": "whole".`,
+        },
+      };
+    }
+  }
+
+  if (!other) return null;
+  const asking =
+    other.unadded || other.level ? askOther(other.name, plan.measures, language) : null;
+  if (isAsked(asking)) return null;
+  return {
+    what: `amount ${other.name}`,
+    // Any other name can also be a word that the person uses for something else.
+    isConfirmed: asking === null,
+    asking,
+    observe: {
+      confirm: "other_field",
+      field: other.name,
+      message: `The person speaks of ${quoted(other.name)}, and this calculates with other fields. Use ${quoted(other.name)}${other.unadded || other.level ? ', with "avg" for what is usual, and never something else in its place' : ". If they meant something else by that word, call again with the same plan"}.`,
+    },
+  };
+}
+
+/** Calculated when it is needed for the first time. */
+function once<Value>(make: () => Value): () => Value {
+  let made: { value: Value } | null = null;
+  return () => (made ??= { value: make() }).value;
 }
 
 function cancellable(model: AgentModel, cancelled: AbortSignal): AgentModel {
@@ -494,36 +889,74 @@ function revealIn(value: unknown, reveal: (text: string) => string): unknown {
   );
 }
 
-/** The engine's form of what the model said. Nothing is added but the dataset and the days. */
+/** What the model says about a condition, and what is no part of a plan. */
+interface Aside {
+  said?: string | undefined;
+  names?: readonly string[] | undefined;
+  /** It came from a line of the answer that the person sees. */
+  isPointed: boolean;
+}
+type DraftFilter = Omit<NonNullable<Input["where"]>[number], "said" | "names">;
+
+/**
+ * The engine's form of what the model said, with what it said about each condition beside it. Nothing is added but the dataset, the days and what
+ * stands on the lines that somebody points at.
+ */
 function toPlan(
   { sort = [], ...input }: Omit<Input, "readAs">,
   profile: DatasetProfile,
   today: string,
-) {
+  /** The conditions that this one stands for, if it points at a line. */
+  lookUp: (filter: DraftFilter) => object[] | null,
+): { draft: object; asides: Aside[]; asked: (Asked | undefined)[] } {
   const typeOf = (name: string) => profile.fields.find((field) => field.name === name)?.type;
   const resolve = (value: unknown) =>
     typeof value === "string" ? resolveDay(value, today) : value;
+  /** The first or last day of "2026-11", or the day itself. */
+  const edge = (value: unknown, end: "from" | "to") =>
+    (typeof value === "string" ? wholePeriod(value)?.[end] : undefined) ?? resolve(value);
   const span = ({ from, to }: { from: string; to: string }) => ({
-    from: resolve(from),
-    to: resolve(to),
+    from: edge(from, "from"),
+    to: edge(to, "to"),
   });
+  const withDays = (filter: DraftFilter): object => {
+    const { op, value, from, to, values } = filter;
+    const [only, ...more] = values ?? [value];
+    const isOne = op === "equals" || op === "between" || (op === "in" && more.length === 0);
+    // All of a month is a period, however it was written.
+    const whole =
+      isOne && from === undefined && typeof only === "string" ? wholePeriod(only) : null;
+    if (whole) return { field: filter.field, op: "between", ...whole };
+    return {
+      ...filter,
+      ...(values !== undefined && { values: values.map(resolve) }),
+      ...(value !== undefined && {
+        value: edge(value, op === "more_than" || op === "at_most" ? "to" : "from"),
+      }),
+      ...(from !== undefined && { from: edge(from, "from") }),
+      ...(to !== undefined && { to: edge(to, "to") }),
+    };
+  };
   const { compare, where = [] } = input;
   // Models like to send empty lists for what does not belong to a kind.
   const filled = Object.entries(input).filter(
     ([, value]) => !Array.isArray(value) || value.length > 0,
   );
-  return {
+  const conditions = where.flatMap(({ said, names, ...proposed }) => {
+    const filter = inOneForm(proposed);
+    const pointed = lookUp(filter);
+    const own = typeOf(filter.field) === "date" ? withDays(filter) : filter;
+    return (pointed ?? [own]).map((one) => ({
+      one,
+      aside: { said, names, isPointed: pointed !== null },
+    }));
+  });
+  const amounts = (input.measures ?? []).map(({ asked, ...measure }) => ({ asked, measure }));
+  const draft = {
     ...Object.fromEntries(filled),
+    ...(amounts.length > 0 && { measures: amounts.map(({ measure }) => measure) }),
     dataset: profile.dataset,
-    where: where.map((filter) => {
-      if (typeOf(filter.field) !== "date") return filter;
-      return Object.fromEntries(
-        Object.entries(filter).map(([key, value]) => {
-          if (key === "values") return [key, filter.values?.map(resolve)];
-          return [key, ["value", "from", "to"].includes(key) ? resolve(value) : value];
-        }),
-      );
-    }),
+    where: conditions.map(({ one }) => one),
     ...(compare && {
       compare: {
         field: compare.field,
@@ -537,6 +970,32 @@ function toPlan(
         : { field: by, direction },
     ),
   };
+  return {
+    draft,
+    asides: conditions.map(({ aside }) => aside),
+    asked: amounts.map(({ asked }) => asked),
+  };
+}
+
+/**
+ * The same condition in the form that the engine knows. Models like to give one value also as a list of one, or the start of a period as
+ * its value. Where two parts say different things, it stays as it is and is refused.
+ */
+function inOneForm({ values: given, ...proposed }: DraftFilter): DraftFilter {
+  const values = given?.length ? given : undefined;
+  const filter: DraftFilter = { ...proposed, ...(values && { values }) };
+  const { value, from, ...rest } = proposed;
+  if (rest.op === "in") {
+    return value !== undefined && values === undefined ? { ...rest, values: [value] } : filter;
+  }
+  if (rest.op === "between") {
+    const isStart = value !== undefined && from === undefined && rest.to !== undefined;
+    return isStart && values === undefined && typeof value === "string"
+      ? { ...rest, from: value }
+      : filter;
+  }
+  if (values?.length !== 1 || from !== undefined || rest.to !== undefined) return filter;
+  return { ...rest, value: value ?? values[0] };
 }
 
 /** Reads a column as the person said, for this answer only. It decides about meaning, never about access. */
@@ -581,7 +1040,7 @@ function applyReadings(
 const READINGS: Readonly<Record<string, Interpretation>> = {
   day_first: { type: "date", order: "day_first" },
   month_first: { type: "date", order: "month_first" },
-  quantity: { type: "number" },
+  quantity: { type: "number", adds: true },
   identifier: { type: "text" },
 };
 

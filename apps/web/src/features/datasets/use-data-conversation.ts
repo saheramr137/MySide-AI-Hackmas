@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError, apiPost, hasCode } from "@/lib/api-client";
 import {
   DatasetQueryResponseSchema,
+  type AnswerText,
   type DatasetAnswer,
   type DatasetDisplay,
   type DatasetQueryRequest,
@@ -23,10 +24,17 @@ type Ask =
   | { text: string }
   | { suggestionId: string }
   | { questionId: string; choiceId: string }
+  /** Goes on from an answer with a question that the server has offered with it. */
+  | { answerId: string; followUpId: string }
   /** Where the conversation begins. */
   | { viewId: string };
 /** Everything but a choice, which belongs to an earlier question. */
 export const isWholeQuestion = (ask: Ask) => !("choiceId" in ask);
+/** Whether asking the same again could help. What belongs to an old answer stays old, so the question is needed in words. */
+export const canRepeat = (ask: Ask, { kind }: Problem) =>
+  "followUpId" in ask
+    ? kind !== "stale" && kind !== "ended"
+    : kind !== "stale" || isWholeQuestion(ask);
 
 export interface DataTurn {
   id: number;
@@ -88,7 +96,7 @@ export function useDataConversation(datasetId: string, start: KeptStart | null =
     active.current = controller;
     const known = conversationId.current;
     const request: DatasetQueryRequest =
-      "choiceId" in ask
+      "choiceId" in ask || "followUpId" in ask
         ? { conversationId: known ?? "", ...ask }
         : "viewId" in ask
           ? { datasetId, ...ask }
@@ -139,6 +147,10 @@ export function useDataConversation(datasetId: string, start: KeptStart | null =
     pick: (questionId: string, choice: { id: string; label: string }) => {
       if (!isThinking) add(choice.label, { questionId, choiceId: choice.id });
     },
+    /** Goes on from an answer. Only IDs are sent, and no model is asked. */
+    follow: (answerId: string, { id, text }: { id: string; text: string }) => {
+      if (!isThinking) add(text, { answerId, followUpId: id });
+    },
     retry: (turn: DataTurn) => {
       update(turn.id, { phase: "thinking" });
       void run(turn);
@@ -173,6 +185,9 @@ export interface ShownAnswer {
   /** The words that it answers. After a choice, those before it. */
   question: string;
   answer: DatasetAnswer;
+  /** The same in sentences, in both languages, and the language of the question. */
+  told: AnswerText;
+  language: "en" | "ar" | undefined;
   displays: DatasetDisplay[];
   /** For keeping it. The server knows what these stand for. */
   conversationId: string;
@@ -189,7 +204,11 @@ function shownAnswer(turns: readonly DataTurn[], selected: number | null): Shown
   const turn = turns[index];
   if (turn?.reply.phase !== "answered" || turn.reply.response.kind !== "answer") return null;
   const asked = turns.slice(0, index + 1).findLast(({ ask }) => isWholeQuestion(ask));
-  const { conversationId, answerId, displays, ...answer } = turn.reply.response;
+  const { conversationId, answerId, displays, told, language, followUps, ...answer } =
+    turn.reply.response;
+  void followUps;
   const question = asked?.text ?? turn.text;
-  return { turnId: turn.id, question, answer, displays, conversationId, answerId };
+  return {
+    ...{ turnId: turn.id, question, answer, told, language, displays, conversationId, answerId },
+  };
 }

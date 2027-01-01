@@ -23,14 +23,33 @@ page: { conversationId, answerId } | { viewId, datasetVersion } | { previewId } 
 | `integrations/gemini/speak.ts`   | Speech of Gemini, Egyptian Arabic and English. It counts against the same daily and per-minute budget as questions                              |
 | `features/speech` (web)          | "Listen" and "Stop", the words with whose voice it is, and the settings: sound on or off, reading new answers aloud, language, a voice for each |
 
-- **One rule for every voice.** What `maySendOut` refuses is not given to a provider and not to a voice of the device either: then the page says that it stays
-  on the page. So made-up records with public columns can be heard, and nothing that anybody has imported.
+- **What may leave the server** is decided by `maySendOut` alone: made-up records with public columns. Nothing that anybody has imported ever goes to a provider, and no setting changes that.
+- **What somebody has imported can be read by their own device** since task 2K, if all of this is true: they pressed "Listen", the browser has a voice for the language that says it works there, and the
+  server has checked their session, access and version, as for the page. [Why this is no new disclosure, and what is left out](#imported-data-read-by-the-device).
 - **Voices of providers are off** until `SPEECH_OUTPUT` names them (`deepgram`, `gemini`), because they cost quota. A key alone does not switch them on.
 - **Voices of the device** are used only if the browser says that they work without a network (`localService`). If there is none for the language, the page says
   so and shows the words. A person who picks one is never passed on to a provider.
 - If a provider fails, a voice of the device reads the same words, and the page says whose voice it is. There is no second try with another provider.
-- Nothing sounds by itself: reading new answers aloud is off until a person switches it on. Only one thing speaks at a time. Sound is not stored anywhere.
+- Nothing sounds by itself: reading new answers aloud is off until a person switches it on. Only one thing speaks at a time. Sound is not stored anywhere, so hearing an answer of a provider again asks for it again.
+- **Speaking and listening take turns:** a recording ends what is being read, and nothing starts before it is over.
+- An answer is read in the language of the question, also if the page is in the other one, unless a language is chosen in the settings.
+- A voice of the device that does not begin within ten seconds is given up, and the page says so.
 - What the person prefers stays in their browser, because `Preferences` has no place for it yet.
+
+### Imported data, read by the device
+
+Until task 2K, imported data was silent everywhere. The server had refused the words for it, also to a voice that sends nothing. This is what was weighed:
+
+| Question                                | Answer                                                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Does the browser get anything new?      | No. The same person has the same answer on the page, after the same checks. The words are made from it, and sent only for `onDevice: true`, marked `onlyOnDevice`              |
+| Can it reach a provider by mistake?     | `/api/speech/audio` does not know `onDevice`, refuses a request with it, and still applies `maySendOut`. The page gives marked words only to a voice of the device             |
+| Which voices count as "on the device"?  | Only those that the browser calls local (`localService`), whose name does not say "Online", "Cloud", "Network" or "Google". Just before speaking, the voice is looked up again |
+| Android?                                | Left out. Browsers there call every voice local, also those for which the system asks a server                                                                                 |
+| Who else in the room hears it?          | Nobody can know, so it is never read on its own, also if new answers are. Each time takes a press                                                                              |
+| Shared records of a team, and examples? | As before. Previews of real shared records, and private columns of the examples, stay on the page                                                                              |
+
+**What this relies on:** the word of the browser and the operating system that a local voice is local. MySide cannot prove that. Whoever wants certainty presses "Listen" with the network off, or mutes the voice.
 
 ## How it works
 
@@ -42,7 +61,7 @@ validated result --> spokenPreview / spokenOutcome --> text + what can be heard 
 | File                | What it does                                                                                             |
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
 | `spoken-outcome.ts` | Says what a tested change would do. It knows no kind of work: the caller brings the word for its records |
-| `spoken-preview.ts` | Takes the answer of `POST /api/agent/preview`. The only file that knows tasks, orders and cookies        |
+| `spoken-preview.ts` | Takes the answer of `POST /api/agent/preview`. The only file that knows tasks, orders and units          |
 | `disclosure.ts`     | `maySendOut`: whether a text may go to a provider                                                        |
 | `voices.ts`         | The voices, what was tried with each, the preferences of a person, and the choice                        |
 | `speak.ts`          | The interface for providers, failures, waiting, cancelling, and the way back to the text                 |
@@ -55,10 +74,10 @@ const result = await speak(spoken, { clearance, preferences, trigger: "click", p
 
 A blocked view, from the fixtures:
 
-> This view can't be used, because it would hide work due within 30 minutes or overdue, in 1 order. It would show 12 of 14 cookies. A safer version has been
-> checked and can be used instead. It would show all 14 cookies. Nothing has changed yet.
+> This view can't be used, because it would hide work due within 30 minutes or overdue, in 1 order. It would show 12 of 14 units. A safer version has been
+> checked and can be used instead. It would show all 14 units. Nothing has changed yet.
 
-> العرض ده ماينفعش يتطبق، عشان هيخفي شغل معاده خلال 30 دقيقة أو فات، في طلب واحد. هتشوف 12 من أصل 14 قطعة كوكيز. فيه بديل أكتر أمانًا اتجرّب وتقدر تستخدمه، وساعتها هتشوف الـ 14 قطعة كوكيز كلهم. لسه مفيش أي تغيير اتطبق.
+> العرض ده ماينفعش يتطبق، عشان هيخفي شغل معاده خلال 30 دقيقة أو فات، في طلب واحد. هتشوف 12 من أصل 14 وحدة. فيه بديل أكتر أمانًا اتجرّب وتقدر تستخدمه، وساعتها هتشوف الـ 14 وحدة كلهم. لسه مفيش أي تغيير اتطبق.
 
 ## What it says
 
@@ -157,7 +176,7 @@ have different names, and a `SpokenSummary` of #60 can be passed to `speak` as i
 
 ## Limits
 
-- Only the answer to a request is covered. A kept view that becomes unsafe, a finished tray and an import are not.
+- Only the answer to a request is covered. A kept view that becomes unsafe, a completed batch and an import are not.
 - A question of the agent is not read aloud, because a model wrote it.
 - The arrangement of a view, such as "as cards, urgent first", is only on the page.
 - The Arabic is Egyptian, while the interface is in standard Arabic. The caller chooses the language of the voice.

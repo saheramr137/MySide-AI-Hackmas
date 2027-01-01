@@ -121,7 +121,7 @@ function meaningOf({ reading, currency, decimal }: ConfirmedReading): Interpreta
     default:
       // Always said, so that a later answer takes back an earlier one.
       return {
-        ...{ type: "number", adds: reading === "quantity" || undefined },
+        ...{ type: "number", adds: reading === "quantity" },
         ...(decimal && { decimal }),
       };
   }

@@ -86,6 +86,8 @@ const SAID: Readonly<Record<SpokenWarningCode, true>> = {
   conflicting_values: true,
   assumed_interpretation: true,
   average_of_percentages: true,
+  sum_of_unit_values: true,
+  sum_over_time: true,
   value_not_found: true,
 };
 const isSaid = (code: string): code is SpokenWarningCode => Object.hasOwn(SAID, code);

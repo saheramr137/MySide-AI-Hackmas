@@ -18,7 +18,7 @@ function Ready({ preview }: { preview: Preview<"ready"> }) {
   const words = t.exchange.importing;
   const { orders, known, repeated, day, ignoredColumns } = preview;
   const amount = (count: number) => t.exchange.orders(count, formatNumber);
-  const cookies = orders.reduce((sum, { quantity }) => sum + quantity, 0);
+  const units = orders.reduce((sum, { quantity }) => sum + quantity, 0);
   const facts = [
     known > 0 && words.known(amount(known)),
     repeated > 0 && words.repeated(amount(repeated)),
@@ -38,7 +38,7 @@ function Ready({ preview }: { preview: Preview<"ready"> }) {
         <div>
           <p className="heading-lead">{words.ready(amount(orders.length))}</p>
           <p className="mt-0.5 text-pretty text-muted-foreground">
-            {words.readyHelp(t.units.cookies(cookies, formatNumber))}
+            {words.readyHelp(t.units.units(units, formatNumber))}
           </p>
         </div>
       )}

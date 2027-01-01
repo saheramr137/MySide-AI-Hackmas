@@ -27,14 +27,10 @@ const UNITS: Readonly<Record<AssessedView["simulation"]["unit"], Noun>> = {
     en: { one: "task", many: "tasks" },
     "ar-EG": { one: "مهمة واحدة", two: "مهمتين", few: "مهام", many: "مهمة" },
   },
+  // The contract's older name for a unit of an order, whatever is ordered.
   cookies: {
-    en: { one: "cookie", many: "cookies" },
-    "ar-EG": {
-      one: "قطعة كوكيز واحدة",
-      two: "قطعتين كوكيز",
-      few: "قطع كوكيز",
-      many: "قطعة كوكيز",
-    },
+    en: { one: "unit", many: "units" },
+    "ar-EG": { one: "وحدة واحدة", two: "وحدتين", few: "وحدات", many: "وحدة" },
   },
 };
 const ORDERS: Noun = {

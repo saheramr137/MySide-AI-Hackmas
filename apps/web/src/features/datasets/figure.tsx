@@ -1,16 +1,47 @@
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
-import type { DatasetCell, DatasetFigure } from "@myside/contracts";
+import type { DatasetCell, DatasetEvidence, DatasetFigure } from "@myside/contracts";
+
+type Calculations = DatasetEvidence["calculations"];
+const METHODS = {
+  sum: "total",
+  sum_divided_by_count: "average",
+  count_of_values: "values",
+  lowest: "lowest",
+  highest: "highest",
+} as const;
+/** A column that is called "Total cost" already says so. */
+const SAYS_ITSELF: Partial<Record<Calculations[number]["method"], RegExp>> = {
+  sum: /(?<!\p{L})(?:total|sum|إجمالي|اجمالي|مجموع)(?!\p{L})/iu,
+  sum_divided_by_count: /(?<!\p{L})(?:average|avg|mean|متوسط)(?!\p{L})/iu,
+};
 
 /**
- * The name of a result. Those that suggestions use are words of the page. Any other one is by the model, such as "total_cost", and
- * is only text.
+ * The name of a result, such as "Total Cost", from how the server calculated it. The names in a plan are by the model, such as
+ * "total_cost", in one language only. They are used if nothing better is known, and are only text.
  */
-export function useMeasureName(): (name: string) => string {
-  const { t } = useI18n();
-  const known: Record<string, string> = t.data.measures;
-  return (name) =>
-    (Object.hasOwn(known, name) ? known[name] : undefined) ?? name.replaceAll("_", " ");
+export function useMeasureName(calculations: Calculations): (name: string) => string {
+  const { t, locale } = useI18n();
+  const { measures, measureOf } = t.data;
+  /** A name in other letters than the page is kept together, so that the words around it stay in their order. */
+  const own = (field: string) =>
+    /\p{Script=Arabic}/u.test(field) === (locale === "ar") ? field : `\u2068${field}\u2069`;
+  return (name) => {
+    const known: Record<string, string> = measures;
+    const plain =
+      (Object.hasOwn(known, name) ? known[name] : undefined) ?? name.replaceAll("_", " ");
+    const calculation = calculations.find(({ measure }) => measure === name);
+    if (!calculation) return plain;
+    const { method, fields } = calculation;
+    const [first, second] = fields;
+    if (method === "count_of_records") return measures.records;
+    if (first === undefined) return plain;
+    if (method === "total_divided_by_total") {
+      // With one name it could be either part.
+      return second === undefined ? plain : measureOf.ratio(own(first), own(second));
+    }
+    return SAYS_ITSELF[method]?.test(first) ? first : measureOf[METHODS[method]](own(first));
+  };
 }
 
 /** An exact value with its unit. A missing one says why, and is never shown as zero. */

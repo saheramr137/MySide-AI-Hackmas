@@ -3,6 +3,9 @@
 For the person who tests the deployed app with real accounts. Nothing here can be shown by an automated test: those use stand-ins for
 WorkOS, Gemini and Deepgram. It takes about 40 minutes. Use synthetic data only.
 
+> **Older words.** The steps below quote what was asked on the versions that were tried, up to `cf7b08f`. On a version with the change of 2026-12-31, read "Team operator" for baker, "batch" for tray (دفعة for
+> صينية), "unit" for cookie, "batch capacity" for oven, and "Mark as completed" for "Mark as baked". The older requests are still understood. **No step has been repeated on such a version.**
+
 **Needed:** the version you want to submit, [running on the Sprite](deployment.md#update-a-running-sprite); an owner, a baker, and an account
 without a role; two browser profiles; a phone with a microphone. Keep `sprite-env service logs http` open in a console.
 
@@ -87,6 +90,22 @@ On the phone, over HTTPS. Repeat a failed line once before noting it.
 | Nothing, for three seconds                           | "That recording didn't work", and typing still works           | Copy                                                              |
 | Deny the microphone                                  | An explanation, and typing still works                         |                                                                   |
 
+**With a key of your own, on your computer.** Give `DEEPGRAM_API_KEY` to the server's process alone, from a prompt that does not show it or from the private `.env`. Never write it into a command, which the
+console remembers. `SPEECH_OUTPUT=deepgram` also lets it read examples aloud.
+
+Use an example, such as Shipments. Each recording and each line that Deepgram reads costs a little of your account.
+
+| Do                                                                                         | Expected                                                                                           | Result |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------ |
+| Speak: "How many shipments does each carrier have?", then "Done"                           | The text in the box. Nothing is asked before you press "Send"                                      |        |
+| The same in Egyptian Arabic: "كام شحنة لكل شركة؟"                                          | Arabic letters, and after "Send" an answer in Arabic                                               |        |
+| Speak, press "Done", and at once "Stop, and forget this recording"                         | What was in the box before, and nothing is sent                                                    |        |
+| Press "Listen" under an answer, and "Speak" while it reads                                 | It falls silent, and "Listen" cannot be pressed until the recording is over                        |        |
+| Start with `SPEECH_OUTPUT=deepgram` as well, and press "Listen" under an answer in English | "Athena, by Deepgram", and figures, dates and currencies said as words                             |        |
+| Import a file of your own, ask, and press "Listen"                                         | "a voice of this device", or the reason why none may read it. The usage at Deepgram does not go up |        |
+| Switch "Read new answers aloud" on, and ask about your own file                            | Silence, and the sentence that it is never read on its own                                         |        |
+| Turn Wi-Fi off, and press "Listen" under the answer about your own file                    | It is read all the same: MySide runs on this computer, and the voice needs no internet             |        |
+
 ## 6. Memory and temporary views
 
 As the baker, in Tasks.
@@ -134,3 +153,29 @@ The AI area's own [live cases](../ai/progress.md#live-check-of-memory): 8 of 13 
 **Live,** 2026-12-28, after the checks by hand: starts of the server and `Agent run` lines with counts. Nothing else.
 
 `sprite-env service logs http` has no key, token, cookie, email address, customer's name, request or transcript.
+
+## 10. Registration without an invitation
+
+About 10 minutes, for a server with `WORKOS_SIGN_UP=open` ([how to set it up](deployment.md#registration-for-anyone)). On 2026-12-31 the project owner tried registration, personal accounts
+and the separation between accounts with the real WorkOS, and reported that they work. The steps below have not been recorded one by one. All tests use a stand-in.
+
+**Needed:** two email addresses that you can read and that have never been used in this environment of WorkOS, called A and B here. Two private browser windows. One small CSV file with made-up records.
+In the dashboard, look only: before the test, neither address is in **Users**.
+
+| Step                                                                                            | Expected                                                                                                               | Result |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
+| `curl -s <APP_URL>/api/session/options`                                                         | `"workos":true`, `"signUp":true`, `"openSignUp":true`, `"demoUsers":[]`                                                |        |
+| Window 1: open the address, "Open workspace"                                                    | "Create an account", and that no invitation is needed                                                                  |        |
+| "Create an account" with address A and a password                                               | The page of WorkOS asks for a code from an email. With the code: "Your workspace", and "Nothing of your own here yet." |        |
+| Look at A in the dashboard, under **Users**                                                     | The user exists, **without any organization**                                                                          |        |
+| Open `<APP_URL>/api/me`, then `<APP_URL>/api/orders`                                            | The role is `personal`, with one permission, `datasets.import`. The orders are `FORBIDDEN`                             |        |
+| Import the file, choose a suggested question, "Keep this view"                                  | An answer from your records, and the view in the workspace                                                             |        |
+| With a Gemini key only: ask a question of your own                                              | An answer, or a reason why there is none                                                                               |        |
+| Window 2: "Create an account" with address B, or with Google                                    | A workspace of its own, empty. The address of the table from window 1 opens nothing                                    |        |
+| Window 1: sign out in the settings, then "Continue to sign in" as A                             | WorkOS asks who you are, and the table and the view are there again                                                    |        |
+| Window 2: sign out, then sign in as the owner                                                   | "Owner", with the same orders, tables and views as before                                                              |        |
+| In the settings: Arabic, then sign out and in again                                             | From right to left, and still Arabic afterwards                                                                        |        |
+| In the dashboard: revoke the session of A. Wait until the access token has expired, then reload | Sign-in, not the workspace                                                                                             |        |
+
+**If WorkOS stops with an error on its own page** instead of coming back, the server is still set to `1`, or a redirect address differs by a character. If MySide says "Signing in didn't work.", look for `WorkOS failed:`
+in its log. It names the kind of failure only.

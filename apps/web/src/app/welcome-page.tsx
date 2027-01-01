@@ -98,12 +98,6 @@ export function WelcomePage() {
             {words.team.title}
           </h2>
           <p className="max-w-xl text-lg text-pretty text-muted-foreground">{words.team.text}</p>
-          <Link
-            to="/bakery"
-            className="focus-ring flex min-h-11 items-center rounded-sm font-medium underline decoration-input underline-offset-8 transition-colors hover:decoration-primary"
-          >
-            {words.team.example}
-          </Link>
         </section>
       </div>
       <footer className="mx-auto max-w-7xl px-5 pb-10 text-sm text-muted-foreground sm:px-8">

@@ -50,9 +50,8 @@ export interface DatasetMessages {
     label: string;
     placeholder: string;
     thinking: string;
-    ready: string;
     show: string;
-    shown: string;
+    goOn: string;
     again: string;
     whichValue: (field: string, said: string) => string;
     noValues: string;
@@ -95,6 +94,13 @@ export interface DatasetMessages {
     groups: (count: string) => string;
   };
   measures: Record<"total" | "average" | "records" | "lowest" | "highest", string>;
+  /** Names of results, made from how they were calculated and the names of the columns. */
+  measureOf: Record<
+    "total" | "average" | "values" | "lowest" | "highest",
+    (field: string) => string
+  > & {
+    ratio: (of: string, per: string) => string;
+  };
   displays: Record<DatasetDisplay | "label", string>;
   keep: Record<
     | "action"
@@ -170,6 +176,13 @@ export interface DatasetMessages {
     lines: (shown: string, total: string) => string;
     rounded: string;
     chart: (measure: string) => string;
+    /** Chooses which result the chart shows. */
+    inChart: string;
+    /** Marks the column that the chart shows. */
+    charted: string;
+    rankedBy: (measure: string, isDescending: boolean) => string;
+    /** The chart shows one result, and the lines are in the order of another. */
+    orderStays: (measure: string) => string;
     updated: string;
     noCurrency: string;
   };
@@ -294,9 +307,8 @@ export const datasetsEn: DatasetMessages = {
     label: "Your question",
     placeholder: "Ask a question",
     thinking: "Working on your question…",
-    ready: "The answer is in your workspace.",
     show: "Show this answer",
-    shown: "You are looking at this answer.",
+    goOn: "Go on from here",
     again: "Start over",
     whichValue: (field, said) => `Which ${field} do you mean by ${said}?`,
     noValues: "There are no values to choose from. Ask in another way.",
@@ -337,9 +349,8 @@ export const datasetsEn: DatasetMessages = {
     examples: "Made-up examples",
     examplesHelp: "To try MySide without a file. No person or company in them is real.",
     more: "Working with others",
-    moreHelp:
-      "Optional. Shared lists from an example bakery, where each person has a view of their own.",
-    orders: "Orders, pickups and trays",
+    moreHelp: "Optional. Lists that a team shares, where each person has a view of their own.",
+    orders: "Orders, deadlines and batches",
     tasks: "A shared list of tasks",
   },
   overview: {
@@ -358,6 +369,14 @@ export const datasetsEn: DatasetMessages = {
     records: "Records",
     lowest: "Lowest",
     highest: "Highest",
+  },
+  measureOf: {
+    total: (field) => `Total ${field}`,
+    average: (field) => `Average ${field}`,
+    values: (field) => `Records with ${field}`,
+    lowest: (field) => `Lowest ${field}`,
+    highest: (field) => `Highest ${field}`,
+    ratio: (of, per) => `${of} per ${per}`,
   },
   displays: {
     label: "Show as",
@@ -475,6 +494,11 @@ export const datasetsEn: DatasetMessages = {
     lines: (shown, total) => `Showing ${shown} of ${total} lines`,
     rounded: "rounded",
     chart: (measure) => `Chart of ${measure}. The table below has the same values.`,
+    inChart: "Show in the chart",
+    charted: "shown in the chart",
+    rankedBy: (measure, isDescending) =>
+      `Ranked by ${measure}, ${isDescending ? "highest" : "lowest"} first`,
+    orderStays: (measure) => `The order is still by ${measure}.`,
     updated: "The answer has been updated.",
     noCurrency: "no currency given",
   },
@@ -521,6 +545,10 @@ export const datasetsEn: DatasetMessages = {
       read_as_you_said: "A column was read the way you said, for this answer only.",
       value_matched_by_sound:
         "A name was matched across Arabic and Latin letters. Check the conditions below.",
+      value_matched_by_meaning:
+        "A word of yours was matched with a value in the data. Check the conditions below.",
+      average_instead_of_total:
+        "You asked for a total. Each value is for one unit, so this is the average instead.",
     },
     warnings: "Good to know",
   },
@@ -537,6 +565,10 @@ export const datasetsEn: DatasetMessages = {
     rounded: ({ name }) => `${name} is rounded.`,
     average_of_percentages: ({ name }) =>
       `${name} is an average of percentages, whatever the size of each record.`,
+    sum_of_unit_values: ({ name }) =>
+      `Each value in ${name} is for one unit, so adding them up gives no real total.`,
+    sum_over_time: ({ name }) =>
+      `Each value in ${name} is how much there was at one moment, so adding up several moments gives no real total.`,
     spellings_merged: ({ name }) =>
       `Values of ${name} that differ only in case or spaces were taken together.`,
     value_not_found: ({ name }) => `A value that you asked for doesn't occur in ${name}.`,
@@ -681,9 +713,8 @@ export const datasetsAr: DatasetMessages = {
     label: "سؤالك",
     placeholder: "اكتب سؤالًا",
     thinking: "جارٍ العمل على سؤالك…",
-    ready: "الإجابة في مساحة عملك.",
     show: "اعرض هذه الإجابة",
-    shown: "أنت ترى هذه الإجابة الآن.",
+    goOn: "أكمل من هنا",
     again: "ابدأ من جديد",
     whichValue: (field, said) => `أي ${field} تقصد بقولك ${said}؟`,
     noValues: "لا توجد قيم للاختيار منها. اسأل بطريقة أخرى.",
@@ -718,8 +749,8 @@ export const datasetsAr: DatasetMessages = {
     examples: "أمثلة غير حقيقية",
     examplesHelp: "لتجربة MySide دون ملف. لا يوجد فيها شخص حقيقي ولا شركة حقيقية.",
     more: "العمل مع آخرين",
-    moreHelp: "اختياري. قوائم مشتركة من مخبز نموذجي، ولكل شخص فيها عرضه الخاص.",
-    orders: "الطلبات ومواعيد الاستلام والصواني",
+    moreHelp: "اختياري. قوائم يشترك فيها الفريق، ولكل شخص فيها عرضه الخاص.",
+    orders: "الطلبات والمواعيد والدفعات",
     tasks: "قائمة مهام مشتركة",
   },
   overview: {
@@ -738,6 +769,14 @@ export const datasetsAr: DatasetMessages = {
     records: "السجلات",
     lowest: "الأقل",
     highest: "الأعلى",
+  },
+  measureOf: {
+    total: (field) => `إجمالي ${field}`,
+    average: (field) => `متوسط ${field}`,
+    values: (field) => `سجلات فيها ${field}`,
+    lowest: (field) => `أقل ${field}`,
+    highest: (field) => `أعلى ${field}`,
+    ratio: (of, per) => `${of} لكل ${per}`,
   },
   displays: {
     label: "طريقة العرض",
@@ -859,6 +898,11 @@ export const datasetsAr: DatasetMessages = {
     lines: (shown, total) => `يظهر ${shown} من ${total} سطرًا`,
     rounded: "مقرّب",
     chart: (measure) => `رسم بياني لقيمة ${measure}. يحتوي الجدول أدناه على القيم نفسها.`,
+    inChart: "اعرض في الرسم",
+    charted: "معروض في الرسم",
+    rankedBy: (measure, isDescending) =>
+      `الترتيب حسب ${measure}، ${isDescending ? "الأعلى" : "الأقل"} أولًا`,
+    orderStays: (measure) => `ما زال الترتيب حسب ${measure}.`,
     updated: "تم تحديث الإجابة.",
     noCurrency: "بلا عملة",
   },
@@ -904,6 +948,8 @@ export const datasetsAr: DatasetMessages = {
       current_period_unfinished: "لم تنتهِ الفترة الأحدث بعد، لذلك لا تتساوى الفترتان في الطول.",
       read_as_you_said: "قُرئ أحد الأعمدة كما قلت، لهذه الإجابة فقط.",
       value_matched_by_sound: "طوبق اسم بين الحروف العربية واللاتينية. راجع الشروط أدناه.",
+      value_matched_by_meaning: "طوبقت كلمة من كلامك مع قيمة في البيانات. راجع الشروط أدناه.",
+      average_instead_of_total: "طلبت إجماليًا، لكن كل قيمة تخص وحدة واحدة، لذلك هذا هو المتوسط.",
     },
     warnings: "من المفيد أن تعرف",
   },
@@ -917,6 +963,10 @@ export const datasetsAr: DatasetMessages = {
     zero_denominator: ({ name }) => `لا قيمة في ${name} حيث تكون القسمة على صفر.`,
     rounded: ({ name }) => `${name} قيمة مقرّبة.`,
     average_of_percentages: ({ name }) => `${name} متوسط نسب مئوية، بغض النظر عن حجم كل سجل.`,
+    sum_of_unit_values: ({ name }) =>
+      `كل قيمة في ${name} تخص وحدة واحدة، لذلك لا يعطي جمعها إجماليًا حقيقيًا.`,
+    sum_over_time: ({ name }) =>
+      `كل قيمة في ${name} هي ما كان موجودًا في لحظة معينة، لذلك لا يعطي جمع عدة لحظات إجماليًا حقيقيًا.`,
     spellings_merged: ({ name }) => `جُمعت قيم ${name} التي تختلف في حالة الأحرف أو المسافات فقط.`,
     value_not_found: ({ name }) => `قيمة سألت عنها غير موجودة في ${name}.`,
     groups_withheld: ({ name, count }) =>

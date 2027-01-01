@@ -24,6 +24,6 @@ test("the page about one person's own data keeps its examples and its ways on", 
   fireEvent.click(screen.getByRole("button", { name: "Clients" }));
   expect(screen.getByText("Orion Labs")).toBeTruthy();
   const leadsTo = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
-  expect(leadsTo("See how a bakery works like this")).toBe("/bakery");
+  expect(screen.queryByRole("link", { name: /bakery/i })).toBeNull();
   expect(leadsTo("Open the workspace")).toBe("/data");
 });

@@ -4,7 +4,7 @@ import type { PreviewRequest, PreviewResponse } from "../preview.js";
 import type { ApplyViewRequest, ViewResponse } from "../saved-view.js";
 import type { CompleteTrayRequest, CompleteTrayResponse } from "../trays.js";
 import { firstTrayOfSix, fullTraysPreview, saferTraysView } from "./previews.js";
-import { bakeryOrders, DEMO_CLOCK } from "./records.js";
+import { exampleOrders, DEMO_CLOCK } from "./records.js";
 
 export const owner: MeResponse = {
   user: { id: "user-owner", name: "Mona" },
@@ -27,7 +27,7 @@ export const personal: MeResponse = {
 
 export const previewRequest: PreviewRequest = {
   workspace: "orders",
-  request: "Only show full trays",
+  request: "Only show full batches",
   locale: "en",
 };
 
@@ -35,7 +35,7 @@ export const questionResponse: PreviewResponse = {
   status: "question",
   previewId: "preview-question",
   question: "What would help most right now?",
-  choices: ["Show the biggest orders first", "Only show full trays"],
+  choices: ["Show the biggest orders first", "Only show full batches"],
 };
 
 export const failureResponse: PreviewResponse = { status: "failure", reason: "not_supported" };
@@ -87,7 +87,7 @@ export const firstTrayCompleted: CompleteTrayResponse = {
   orders: {
     demoClock: DEMO_CLOCK,
     recordsVersion: 2,
-    orders: bakeryOrders.map((order) => ({
+    orders: exampleOrders.map((order) => ({
       ...order,
       completed: order.id === "sarah-001" ? 4 : 2,
     })),

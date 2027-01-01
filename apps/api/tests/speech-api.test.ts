@@ -200,6 +200,63 @@ describe("the words", () => {
     expect(given).toEqual([]);
   });
 
+  describe("for a voice of the person's own device", () => {
+    const count = { kind: "summary", measures: [{ as: "n", op: "count" }] };
+    const onDevice = async (person: Client, subject: unknown, more: object = {}) => {
+      const request = { subject, locale: "en", onDevice: true, ...more };
+      const { status, body } = await person.post("/api/speech/words", request);
+      return status === 200 ? SpeechWordsSchema.parse(body) : codeOf({ status, body });
+    };
+
+    test("can be about what somebody imported, and no provider ever gets them", async () => {
+      await start(real());
+      const owner = signIn(realOwner);
+      const subject = await ask(owner, (await bring(owner)).id, count);
+      const own = await onDevice(owner, subject);
+      expect(own).toMatchObject({ kind: "words", locale: "en", onlyOnDevice: true });
+      expect(JSON.stringify(own)).toContain("2");
+      const view = await keep(owner, subject);
+      expect(
+        await onDevice(owner, { kind: "view", viewId: view.id, datasetVersion: 1 }),
+      ).toMatchObject({ kind: "words", onlyOnDevice: true });
+      // Asking for the sound of the same answer changes nothing, and neither does saying so there.
+      expect(await heard(await listen(owner, subject))).toEqual(ONLY_ON_PAGE);
+      expect(await heard(await listen(owner, subject, { onDevice: true }))).toEqual(REFUSED);
+      expect(await onDevice(owner, subject, { onDevice: false })).toEqual(REFUSED);
+      expect(given).toEqual([]);
+    });
+
+    test("say that they must stay there only if they must", async () => {
+      await start();
+      const owner = await server.signIn("owner");
+      const open = await ask(owner, "example-shipments", byDestination);
+      expect(await onDevice(owner, open)).not.toHaveProperty("onlyOnDevice");
+      const invoices = await ask(owner, "example-invoices", byClient);
+      // The private columns of an example show what stays on the page, whoever asks and however.
+      expect(await onDevice(owner, invoices)).toEqual(ONLY_ON_PAGE);
+      expect(await words(owner, invoices)).toEqual(ONLY_ON_PAGE);
+      expect(given).toEqual([]);
+    });
+
+    test("are refused like the page: to others, after a change, and without a session", async () => {
+      await start(real());
+      const owner = signIn(realOwner);
+      const subject = await ask(owner, (await bring(owner)).id, count);
+      expect(await onDevice(signIn(realBaker), subject)).toEqual(NOT_FOUND);
+      expect(await onDevice(signIn(realPerson), subject)).toEqual(NOT_FOUND);
+      server.db.exec("UPDATE datasets SET policy_version = policy_version + 1");
+      expect(await onDevice(owner, subject)).toEqual(CHANGED);
+      await owner.delete("/api/session");
+      expect(await onDevice(owner, subject)).toEqual(SIGNED_OUT);
+    });
+
+    test("are not given for the shared records of a team, whose limits nobody may hear", async () => {
+      await start(real());
+      const someone = signIn(realOwner);
+      expect(await onDevice(someone, await preview(someone))).toEqual(ONLY_ON_PAGE);
+    });
+  });
+
   test("of a kept view are about the version that the page shows", async () => {
     await start();
     const owner = await server.signIn("owner");

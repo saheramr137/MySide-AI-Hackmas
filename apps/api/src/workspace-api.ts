@@ -1,9 +1,12 @@
 import { Router } from "express";
 import type { Database } from "./infrastructure/database.js";
+import { hasDemoAccounts } from "./infrastructure/schema.js";
 import { notFound } from "./middleware/errors.js";
+import { tenantIn } from "./middleware/session.js";
 import { agentRoutes, type AgentServices } from "./modules/agent/agent.routes.js";
 import type { DatasetAnalysis } from "./modules/dataset-api/analysis.js";
 import { datasetsRoutes } from "./modules/dataset-api/datasets.routes.js";
+import { addExamples } from "./modules/dataset-api/examples.js";
 import {
   countOverview,
   countRequest,
@@ -22,6 +25,7 @@ import { viewsRoutes } from "./modules/views/views.routes.js";
 
 export interface WorkspaceOptions {
   db: Database;
+  /** The workspace of everyone who does not have one of their own. */
   tenantId: string;
   agent: AgentServices;
   preferences?: PreferenceStore | undefined;
@@ -46,11 +50,14 @@ export function workspaceApi({
   voices = {},
   hasMadeUpRecords = false,
 }: WorkspaceOptions): Router {
+  // Only here, and only for the shared workspace of a demonstration: one that belongs to a person starts empty.
+  if (hasDemoAccounts(db)) addExamples(db, tenantId);
+  const tenantOf = tenantIn(tenantId);
   const api = Router();
-  api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db, tenantId), traysRoutes(db));
-  api.use(memoryRoutes(db, tenantId), demoRoutes(db));
+  api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db, tenantOf), traysRoutes(db));
+  api.use(memoryRoutes(db, tenantOf), demoRoutes(db));
   api.use(
-    datasetsRoutes(db, tenantId, {
+    datasetsRoutes(db, tenantOf, {
       analysis,
       count: ({ user }) =>
         countRequest(db, user.id, "model", agent.dailyLimit ?? DEFAULT_DAILY_LIMIT),
@@ -59,7 +66,7 @@ export function workspaceApi({
   );
   api.use(
     speechRoutes(
-      { db, tenantId, analysis, hasMadeUpRecords },
+      { db, tenantOf, analysis, hasMadeUpRecords },
       {
         providers: voices,
         count: ({ user }) =>
@@ -68,6 +75,6 @@ export function workspaceApi({
     ),
   );
   if (preferences) api.use(preferencesRoutes(preferences));
-  api.use(agentRoutes(db, tenantId, agent), notFound);
+  api.use(agentRoutes(db, tenantOf, agent), notFound);
   return api;
 }

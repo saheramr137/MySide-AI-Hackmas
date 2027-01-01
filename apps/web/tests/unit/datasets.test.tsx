@@ -1,6 +1,15 @@
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AnswerView } from "@/features/datasets/answer-view";
+import { AnswerWords } from "@/features/datasets/answer-words";
 import {
   DatasetQueryResponseSchema,
   type DatasetAnswer,
@@ -8,8 +17,8 @@ import {
   type DatasetEvidence,
   type DatasetFigure,
 } from "@myside/contracts";
-import { useDataConversation } from "@/features/datasets/use-data-conversation";
-import { chooseVisual, placeOf } from "@/features/datasets/visual";
+import { canRepeat, useDataConversation } from "@/features/datasets/use-data-conversation";
+import { chartsOf, chooseVisual, placeOf } from "@/features/datasets/visual";
 import { I18nProvider, useI18n } from "@/i18n/i18n";
 
 /* Typed fixtures. They stand for what the server could answer, and show nothing about the engine or a model. */
@@ -126,6 +135,178 @@ describe("the choice of a chart", () => {
   });
 });
 
+/** Two results for each line. The lines are ranked by the second. */
+function salesAnswer(parts: Partial<Omit<DatasetAnswer, "result">> = {}): DatasetAnswer {
+  const lines = [
+    ["Store", "120", "50"],
+    ["App", "90", "30"],
+    ["Website", "200", "10"],
+  ];
+  return {
+    kind: "answer",
+    operation: "breakdown",
+    groupedBy: [{ field: "Channel", bucket: null }],
+    periods: null,
+    limitations: ["only_records_you_may_see"],
+    sortedBy: { by: "measure", name: "p", direction: "desc" },
+    ...parts,
+    result: {
+      kind: "summary",
+      groups: lines.map(([name = "", sales = "", profit = ""]) => ({
+        by: [name],
+        figures: { total_net_sales: figure(sales), p: figure(profit) },
+      })),
+      total: lines.length,
+      evidence: {
+        ...evidence,
+        calculations: [
+          { measure: "total_net_sales", method: "sum", fields: ["Net Sales"] },
+          { measure: "p", method: "sum", fields: ["Profit"] },
+        ],
+      },
+    },
+  };
+}
+
+describe("several results in one answer", () => {
+  beforeEach(() => {
+    document.documentElement.lang = "en";
+  });
+
+  test("the chart shows what the lines are ranked by, or what the person chooses", () => {
+    const answer = salesAnswer();
+    expect(chartsOf(answer).map(({ measure }) => measure)).toEqual(["total_net_sales", "p"]);
+    expect(chooseVisual(answer)).toMatchObject({ kind: "bars", measure: "p" });
+    expect(chooseVisual(answer, "bar", "total_net_sales")).toMatchObject({
+      measure: "total_net_sales",
+      // Whatever is shown, the lines stay in the order of the answer.
+      bars: [{ label: "Store" }, { label: "App" }, { label: "Website" }],
+    });
+    expect(chooseVisual(answer, "bar", "gone")).toMatchObject({ measure: "p" });
+    expect(chooseVisual(answer, "table", "p")).toEqual({ kind: "table" });
+    // Nothing decides about the order: the first result, as before.
+    expect(chooseVisual(salesAnswer({ sortedBy: null }))).toMatchObject({
+      measure: "total_net_sales",
+    });
+  });
+
+  test("the page says what the order is by, in the table and beside the chart", () => {
+    show(salesAnswer());
+    expect(screen.getByRole("img", { name: /^Chart of Total Profit/ })).toBeTruthy();
+    expect(screen.getByText("Ranked by Total Profit, highest first")).toBeTruthy();
+    const heads = screen.getAllByRole("columnheader");
+    expect(heads.map((head) => head.textContent)).toEqual([
+      "Channel",
+      "Total Net Sales",
+      "Total Profit, shown in the chart",
+    ]);
+    expect(heads.map((head) => head.getAttribute("aria-sort"))).toEqual([null, null, "descending"]);
+    expect(screen.queryByText(/order is still/)).toBeNull();
+
+    const choice = within(screen.getByRole("group", { name: "Show in the chart" }));
+    fireEvent.click(choice.getByRole("button", { name: "Total Net Sales", pressed: false }));
+    expect(screen.getByRole("img", { name: /^Chart of Total Net Sales/ })).toBeTruthy();
+    expect(screen.getByText("The order is still by Total Profit.")).toBeTruthy();
+    // The table and its order are the same as before.
+    expect(screen.getByRole("columnheader", { name: /Profit/ }).getAttribute("aria-sort")).toBe(
+      "descending",
+    );
+    expect(screen.getAllByRole("rowheader").map((row) => row.textContent)).toEqual([
+      "Store",
+      "App",
+      "Website",
+    ]);
+  });
+
+  test("one result needs no choice, and an order by a column is marked there", () => {
+    show(
+      answerOf(
+        [
+          ["A", figure("2")],
+          ["B", figure("3")],
+        ],
+        { sortedBy: { by: "field", name: "Area", direction: "asc" } },
+      ),
+    );
+    expect(screen.queryByRole("group", { name: "Show in the chart" })).toBeNull();
+    expect(screen.queryByText(/Ranked by/)).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Area" }).getAttribute("aria-sort")).toBe(
+      "ascending",
+    );
+  });
+
+  test("two periods say by which of their parts they are ranked", () => {
+    const both = (now: string, before: string, change: string) => ({
+      ...{ current: figure(now), previous: figure(before), change: figure(change) },
+      changePercent: figure("10", "%"),
+    });
+    const answer = answerOf([]);
+    show({
+      ...answer,
+      sortedBy: { by: "measure", name: "total_cost", direction: "asc", of: "change" },
+      result: {
+        ...answer.result,
+        kind: "summary",
+        total: 2,
+        groups: [
+          { by: ["A"], figures: { total_cost: both("5", "9", "-4") } },
+          { by: ["B"], figures: { total_cost: both("8", "6", "2") } },
+        ],
+      },
+    });
+    expect(screen.getByText("Ranked by Total Cost, Change, lowest first")).toBeTruthy();
+    // The bars show the two periods, and not the change.
+    expect(screen.getByText("The order is still by Total Cost, Change.")).toBeTruthy();
+    const sorted = screen
+      .getAllByRole("columnheader")
+      .filter((head) => head.hasAttribute("aria-sort"));
+    expect(sorted.map((head) => head.textContent)).toEqual(["Total Cost, Change"]);
+  });
+
+  test("results have names of the page's language and not those of a model", () => {
+    document.documentElement.lang = "ar";
+    show(salesAnswer());
+    expect(screen.queryByText(/total net sales/i)).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /إجمالي \u2068Net Sales\u2069/ })).toBeTruthy();
+    expect(screen.getByText(/الترتيب حسب إجمالي \u2068Profit\u2069، الأعلى أولًا/)).toBeTruthy();
+  });
+});
+
+describe("an answer in words", () => {
+  const told = [
+    {
+      kind: "answer" as const,
+      text: { en: "Store has 1,234.50 EUR.", ar: "في \u2068Store 24\u2069 المبلغ 1,234.50 يورو." },
+    },
+    { kind: "note" as const, text: { en: "2 records are missing.", ar: "سجلين ناقصين." } },
+  ];
+  const say = (parts: { language?: "en" | "ar"; isShort?: boolean } = {}) =>
+    render(<AnswerWords told={told} language={parts.language} isShort={parts.isShort ?? false} />, {
+      wrapper: I18nProvider,
+    });
+
+  test("is in the language of the question, whatever the page is in", () => {
+    document.documentElement.lang = "en";
+    const { container } = say({ language: "ar" });
+    expect(container.firstElementChild?.getAttribute("dir")).toBe("rtl");
+    expect(container.firstElementChild?.getAttribute("lang")).toBe("ar");
+    expect(container.textContent).toContain("1,234.50");
+  });
+
+  test("an Arabic page has its own digits, but names from the table stay as they are", () => {
+    document.documentElement.lang = "ar";
+    const { container } = say();
+    expect(container.textContent).toContain("١٬٢٣٤٫٥٠ يورو");
+    expect(container.textContent).toContain("\u2068Store 24\u2069");
+  });
+
+  test("the page leaves out what it says in another place", () => {
+    document.documentElement.lang = "en";
+    expect(say().container.textContent).toContain("2 records are missing.");
+    expect(say({ isShort: true }).container.textContent).toBe("Store has 1,234.50 EUR.");
+  });
+});
+
 const show = (answer: DatasetAnswer) =>
   render(<AnswerView answer={answer} />, { wrapper: I18nProvider });
 
@@ -208,6 +389,8 @@ describe("a conversation", () => {
       conversationId,
       answerId: "a1",
       displays: ["table"],
+      told: [{ kind: "answer", text: { en: "A has 2 EUR.", ar: "في A 2 يورو." } }],
+      followUps: [{ id: "f1", text: { en: "Split by Day", ar: "قسّمها حسب Day" } }],
     });
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -282,6 +465,30 @@ describe("a conversation", () => {
       { datasetId: "d1", text: "Only Maadi", conversationId: "c1" },
       { datasetId: "d1", suggestionId: "s2", conversationId: "c1" },
     ]);
+  });
+
+  test("going on from an answer sends only IDs, and is not tried again once that answer is old", async () => {
+    const { result, sent, settled } = setup(
+      reply(200, answered("c1")),
+      reply(200, answered("c1")),
+      refusal(409, "STALE_VERSION"),
+    );
+    act(() => result.current.send("Cost by area"));
+    await settled();
+    act(() => result.current.follow("a1", { id: "f1", text: "Split by Day" }));
+    await settled();
+    expect(result.current.shown?.question).toBe("Split by Day");
+    act(() => result.current.follow("a1", { id: "f1", text: "Split by Day" }));
+    await settled();
+    expect(sent().slice(1)).toEqual([
+      { conversationId: "c1", answerId: "a1", followUpId: "f1" },
+      { conversationId: "c1", answerId: "a1", followUpId: "f1" },
+    ]);
+    const last = result.current.turns.at(-1);
+    expect(last?.reply).toEqual({ phase: "failed", problem: { kind: "stale" } });
+    expect(last && canRepeat(last.ask, { kind: "stale" })).toBe(false);
+    expect(last && canRepeat(last.ask, { kind: "unreachable" })).toBe(true);
+    expect(canRepeat({ text: "One" }, { kind: "stale" })).toBe(true);
   });
 
   test("a conversation that has ended is not used again", async () => {

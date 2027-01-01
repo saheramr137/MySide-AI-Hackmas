@@ -1,5 +1,5 @@
 import type { Order } from "@myside/contracts";
-import { bakeryOrders, DEMO_CLOCK } from "@myside/contracts/fixtures";
+import { exampleOrders, DEMO_CLOCK } from "@myside/contracts/fixtures";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 test("with only made-up orders, it is offered and works", async () => {
-  const resets = start(bakeryOrders, () => ordersAnswer(bakeryOrders));
+  const resets = start(exampleOrders, () => ordersAnswer(exampleOrders));
   fireEvent.click(await screen.findByRole("button", { name: "Reset the example records" }));
   fireEvent.click(screen.getByRole("button", { name: "Reset for everyone" }));
   expect(await screen.findByText(/^Done\./)).toBeTruthy();
@@ -55,14 +55,14 @@ test.each([
   ["ar", "الطلبات المستوردة محمية"],
 ])("with an imported order it is explained instead of offered, in %s", async (locale, title) => {
   document.documentElement.lang = locale;
-  const resets = start([...bakeryOrders, imported], () => ordersAnswer(bakeryOrders));
+  const resets = start([...exampleOrders, imported], () => ordersAnswer(exampleOrders));
   expect(await screen.findByText(title)).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
   expect(resets).not.toHaveBeenCalled();
 });
 
 test("an order that arrived at the last moment is explained as well, and offers no retry", async () => {
-  start(bakeryOrders, () =>
+  start(exampleOrders, () =>
     answer(409, { error: { code: "RECORDS_PROTECTED", message: "Refused" } }),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Reset the example records" }));

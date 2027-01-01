@@ -1,4 +1,4 @@
-import { bakeryOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
 import { describe, expect, test } from "vitest";
 import { ordersToDataset } from "@/adapters/orders";
 import { tasksToDataset } from "@/adapters/tasks";
@@ -14,7 +14,7 @@ import {
 } from "@/features/renderer/render-plan";
 
 const tasks = tasksToDataset(genericTasks, { t: en });
-const orders = ordersToDataset(bakeryOrders, DEMO_CLOCK, { t: en });
+const orders = ordersToDataset(exampleOrders, DEMO_CLOCK, { t: en });
 const titles = (dataset: Dataset, plan: RenderPlan) =>
   arrangeRecords(dataset, plan).map((record) => record.title);
 const sorted = (field: string, direction: "asc" | "desc"): RenderPlan => ({

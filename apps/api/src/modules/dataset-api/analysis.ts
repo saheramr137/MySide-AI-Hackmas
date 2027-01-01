@@ -1,4 +1,5 @@
 import type {
+  AnswerText,
   DatasetAnswer,
   DatasetDisplay,
   DatasetFieldClass,
@@ -102,9 +103,18 @@ export interface Answered {
   displays: readonly DatasetDisplay[];
   /** Stays on the server. */
   plan: unknown;
+  /** Left out where `tell` can still make it. */
+  telling?: Telling | undefined;
 }
 
-export type Analysed =
+/** What an answer says in words, and what somebody could ask next. */
+export interface Telling {
+  told: AnswerText;
+  /** The plans stay on the server. */
+  followUps: readonly { text: Phrase; plan: unknown }[];
+}
+
+export type Analysed = (
   | Answered
   | {
       kind: "question";
@@ -114,7 +124,11 @@ export type Analysed =
       hidden?: readonly string[] | undefined;
     }
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
-  | { kind: "declined"; reason: "not_available" | "not_supported" | "not_understood" };
+  | { kind: "declined"; reason: "not_available" | "not_supported" | "not_understood" }
+) & {
+  /** Of the question. Arabic in Latin letters is Arabic. */
+  language?: "en" | "ar" | undefined;
+};
 
 /** A question that follows from the columns alone, with its answer. */
 export interface Suggestion extends Answered {
@@ -147,6 +161,10 @@ export interface DatasetAnalysis {
   ) => object | null;
   /** Calculates an answer again from the server's own copy of its plan. Null if this person cannot get it any more. */
   repeat: (access: DatasetAccess, plan: unknown) => DatasetAnswer | null;
+  /** The same with its plan, for a question that `tell` has offered. */
+  follow: (access: DatasetAccess, plan: unknown) => Answered | null;
+  /** Puts an answer into words. It never fails: at worst it says where the answer is. */
+  tell: (access: DatasetAccess, answered: Answered, today: string) => Telling;
   /** Calculates a kept view again. `stored` is not trusted either. */
   open: (access: DatasetAccess, stored: unknown) => ReopenedView;
   /** The same with its plan, so that a conversation can go on from it. Null if it gives no answer now. */

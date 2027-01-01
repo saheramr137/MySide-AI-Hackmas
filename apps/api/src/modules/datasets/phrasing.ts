@@ -1,5 +1,8 @@
+import { periodWords } from "../speech/wording.js";
 import { isContact } from "./disclosure.js";
-import type { Plan } from "./plan.js";
+import type { OtherCurrency, UnsaidPeriod } from "./grounding.js";
+import type { Level } from "./levels.js";
+import type { Measure, Plan } from "./plan.js";
 import type { DateBucket } from "./profile.js";
 import type { Ambiguity } from "./read.js";
 
@@ -104,6 +107,8 @@ export function phrase(subject: Subject): { question: Phrase; title: Phrase } {
 export interface Asking {
   question: string;
   choices: readonly string[];
+  /** What the model may not see in it. */
+  hidden?: readonly string[];
 }
 type Language = keyof Phrase;
 
@@ -197,3 +202,238 @@ export function askNumber(
         choices: [`أيوه، ${said.ar}`, "لأ، من غير الشرط ده"],
       };
 }
+
+const YES_NO = {
+  en: { yes: "Yes", no: "No, leave that out" },
+  ar: { yes: "أيوه", no: "لأ، من غير الشرط ده" },
+} as const;
+const list = (parts: readonly string[], comma: string, last: string) =>
+  parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(comma)}${last}${parts.at(-1)}`;
+
+/** Asks whether a condition on a category or a text is meant that nobody has stated. Its values are the model's own. */
+export function askCondition(filter: Plan["where"][number], language: Language): Asking | null {
+  if (filter.op === "is_missing" || filter.op === "is_present" || filter.op === "between")
+    return null;
+  const values = ("values" in filter ? filter.values : [filter.value]).map(String);
+  if (!isNameable(filter.field) || !values.every(isNameable) || values.length > 5) return null;
+  const isWithout = filter.op === "not_equals";
+  const { yes, no } = YES_NO[language];
+  const question =
+    language === "en"
+      ? `Should I ${isWithout ? "leave out" : "use only"} records where ${en(filter.field)} ${filter.op === "contains" ? "contains" : values.length > 1 ? "is one of" : "is"} ${values.map(en).join(", ")}? You did not say that.`
+      : `${isWithout ? "أشيل" : "آخد بس"} السجلات اللي ${ar(filter.field)} فيها ${values.length > 1 ? "واحد من دول: " : ""}${values.map(ar).join("، ")}؟ إنت ما قلتش كده.`;
+  return { question, choices: [yes, no] };
+}
+
+/** Asks whether a period is meant that nobody has stated. */
+export function askPeriod(
+  { field, from, to, isCompared }: UnsaidPeriod,
+  language: Language,
+): Asking | null {
+  if (!isNameable(field)) return null;
+  if (isCompared) {
+    return language === "en"
+      ? {
+          question: "Which two periods should I compare?",
+          choices: ["This month and last month", "This year and last year"],
+        }
+      : {
+          question: "أقارن بين أنهي فترتين؟",
+          choices: ["الشهر ده والشهر اللي فات", "السنة دي والسنة اللي فاتت"],
+        };
+  }
+  const { yes, no } = YES_NO[language];
+  const locale = language === "en" ? "en" : "ar-EG";
+  const day = (one: string) => periodWords({ from: one, to: one }, locale);
+  if (language === "en") {
+    const when =
+      from && to
+        ? `in ${periodWords({ from, to }, locale)}`
+        : from
+          ? `from ${day(from)} on`
+          : to
+            ? `up to ${day(to)}`
+            : null;
+    return when === null
+      ? null
+      : {
+          question: `Should I use only records where ${en(field)} is ${when}? You did not say that.`,
+          choices: [yes, no],
+        };
+  }
+  const when =
+    from && to
+      ? `في ${periodWords({ from, to }, locale)}`
+      : from
+        ? `من أول ${day(from)}`
+        : to
+          ? `لحد ${day(to)}`
+          : null;
+  return when === null
+    ? null
+    : {
+        question: `آخد بس السجلات اللي ${ar(field)} فيها ${when}؟ إنت ما قلتش كده.`,
+        choices: [yes, no],
+      };
+}
+
+/** Asks which of the currencies of a column is meant. */
+export function askCurrency(
+  name: string,
+  currencies: readonly (string | null)[],
+  language: Language,
+): Asking | null {
+  const codes = currencies.filter((code) => code !== null);
+  if (!isNameable(name) || codes.length < 2) return null;
+  return {
+    question:
+      language === "en"
+        ? `${en(name)} has amounts in several currencies. Which one do you mean?`
+        : `${ar(name)} فيه مبالغ بأكتر من عملة. تقصد أنهي واحدة؟`,
+    choices: codes.slice(0, 4),
+  };
+}
+
+/** Says that amounts are not in the currency that somebody asks for, and offers them as they are. */
+export function askOtherCurrency(
+  { field, has, wants }: OtherCurrency,
+  language: Language,
+): Asking | null {
+  if (!isNameable(field)) return null;
+  const codes = has.slice(0, 3);
+  return language === "en"
+    ? {
+        question: `${en(field)} is in ${list(codes, ", ", " and ")}, not in ${wants}, and I can't convert currencies. Should I show it in ${list(codes, ", ", " and ")}?`,
+        choices: [`Yes, in ${codes.join(", ")}`, "No, never mind"],
+      }
+    : {
+        question: `${ar(field)} بالـ ${list(codes, "، ", " و")} مش بالـ ${wants}، وأنا مابحوّلش عملات. أعرضه بالـ ${list(codes, "، ", " و")}؟`,
+        choices: [`أيوه، بالـ ${codes.join("، ")}`, "لأ، خلاص"],
+      };
+}
+
+/** Says that the values of a column are for one unit each, and asks what is wanted in place of their sum. */
+export function askSum(
+  name: string,
+  { whole, count }: { whole: string | null; count?: string },
+  language: Language,
+): Asking | null {
+  if (!isNameable(name)) return null;
+  const isWhole = whole !== null && isNameable(whole);
+  const divided = isWhole && count !== undefined && isNameable(count);
+  return language === "en"
+    ? {
+        question: `Each value of ${en(name)} is for one unit, so adding them up gives no real total. What would you like to see?`,
+        choices: [
+          ...(isWhole ? [`The total of ${isolated(whole)}`] : []),
+          `The average ${isolated(name)}`,
+          ...(divided ? [`${isolated(whole)} divided by ${isolated(count)}`] : []),
+          "Add them up anyway",
+        ],
+      }
+    : {
+        question: `كل قيمة في ${ar(name)} لوحدة واحدة، فجمعهم مش هيطلع إجمالي حقيقي. تحب تشوف إيه؟`,
+        choices: [
+          ...(isWhole ? [`إجمالي ${isolated(whole)}`] : []),
+          `متوسط ${isolated(name)}`,
+          ...(divided ? [`${isolated(whole)} على ${isolated(count)}`] : []),
+          "اجمعهم برضه",
+        ],
+      };
+}
+
+/**
+ * Says that the values of a column are how much there was at one moment, and asks what is wanted in place of their sum. `last` is the
+ * last period that has some, such as "2026-12".
+ */
+export function askLevel(
+  name: string,
+  { every }: Level,
+  last: string | null,
+  isLastShared: boolean,
+  language: Language,
+): Asking | null {
+  if (!isNameable(name)) return null;
+  const [it, add] = [isolated(name), language === "en" ? "Add them up anyway" : "اجمعهم برضه"];
+  const choices =
+    language === "en"
+      ? every
+        ? [
+            ...(last ? [`The total of ${it} in ${last}`] : []),
+            `The total of ${it} for each ${EVERY[every].en}`,
+            `The average ${it}`,
+          ]
+        : [`The latest ${it}`, `The average ${it}`, `The lowest and highest ${it}`]
+      : every
+        ? [
+            ...(last ? [`إجمالي ${it} في ${last}`] : []),
+            `إجمالي ${it} في كل ${EVERY[every].ar}`,
+            `متوسط ${it}`,
+          ]
+        : [`آخر ${it}`, `متوسط ${it}`, `أقل وأعلى ${it}`];
+  return {
+    question:
+      language === "en"
+        ? `Each value of ${en(name)} is how much there was at one moment, so adding up several moments gives no real total. What would you like to see?`
+        : `كل قيمة في ${ar(name)} بتقول كان فيه كام في لحظة معيّنة، فجمع كذا لحظة مش هيطلع إجمالي حقيقي. تحب تشوف إيه؟`,
+    choices: [...choices, add],
+    ...(last && every && !isLastShared && { hidden: [last] }),
+  };
+}
+
+/** Says that the person has named another column than the one that would be calculated with, and offers both. */
+export function askOther(
+  name: string,
+  instead: readonly Measure[],
+  language: Language,
+): Asking | null {
+  const used = instead.flatMap((measure) =>
+    measure.op === "ratio" ? (measure.of.field ?? []) : (measure.field ?? []),
+  );
+  if (![name, ...used].every(isNameable)) return null;
+  const others = [...new Set(used)];
+  const choices = instead.flatMap((measure) => {
+    if (measure.op === "ratio") {
+      const [of, per] = [measure.of.field, measure.per.field];
+      if (of === undefined || per === undefined || !isNameable(per)) return [];
+      const [one, other] = [isolated(of), isolated(per)];
+      return [language === "en" ? `${one} divided by ${other}` : `${one} على ${other}`];
+    }
+    if (measure.op !== "sum" || measure.field === undefined) return [];
+    const it = isolated(measure.field);
+    return [language === "en" ? `The total of ${it}` : `إجمالي ${it}`];
+  });
+  const it = isolated(name);
+  return language === "en"
+    ? {
+        question: `You asked about ${en(name)}, and ${list(others.map(en), ", ", " and ")} ${others.length > 1 ? "are" : "is"} something else. What would you like to see?`,
+        choices: [`The average ${it}`, `The lowest and highest ${it}`, ...choices].slice(0, 4),
+      }
+    : {
+        question: `إنت سألت عن ${ar(name)}، و${list(others.map(ar), "، ", " و")} حاجة تانية. تحب تشوف إيه؟`,
+        choices: [`متوسط ${it}`, `أقل وأعلى ${it}`, ...choices].slice(0, 4),
+      };
+}
+
+/** "Best" can mean many things. The person says which, and the names of the columns are what there is to choose from. */
+export function askMerit(isWorst: boolean, fields: readonly string[], language: Language): Asking {
+  const choices = fields.filter(isNameable).slice(0, 4);
+  return language === "en"
+    ? {
+        question: `${isWorst ? "Worst" : "Best"} by what? Nothing in this data says what counts as ${isWorst ? "bad" : "good"}, so I need you to choose.`,
+        choices: choices.map((name) => `By ${isolated(name)}`),
+      }
+    : {
+        question: `${isWorst ? "الأسوأ" : "الأحسن"} من ناحية إيه؟ البيانات مش بتقول إيه اللي يعتبر ${isWorst ? "وحش" : "كويس"}، فمحتاجك تختار.`,
+        choices: choices.map((name) => `حسب ${isolated(name)}`),
+      };
+}
+
+/** Somebody points at a line that the answer does not have. */
+export const askLine = (line: number, language: Language): Asking => ({
+  question:
+    language === "en"
+      ? `There is no line ${line} in the answer you see. Which one do you mean?`
+      : `مفيش سطر رقم ${line} في الإجابة اللي قدامك. تقصد أنهي واحد؟`,
+  choices: [],
+});

@@ -7,10 +7,11 @@ import { transcribe } from "@/features/agent/api-agent";
 import { Composer } from "@/features/agent/composer";
 import { Request } from "@/features/agent/request";
 import { Suggestions } from "@/features/agent/suggestions";
-import { useI18n } from "@/i18n/i18n";
+import { inLanguage, useI18n } from "@/i18n/i18n";
 import type { DiscoveryResponse } from "@myside/contracts";
 import { agentStatusQuery } from "@/lib/queries";
-import { isWholeQuestion, type DataConversation, type DataTurn } from "./use-data-conversation";
+import { AnswerWords } from "./answer-words";
+import { canRepeat, type DataConversation, type DataTurn } from "./use-data-conversation";
 
 interface DataPanelProps {
   /** Made by the server from the columns that this person can use. */
@@ -27,8 +28,10 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
   const { turns, isThinking, suggest, restart } = conversation;
   const canHear = useQuery(agentStatusQuery).data?.speech;
   const scroller = useRef<HTMLDivElement>(null);
+  const newest = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (turns.length > 0) scroller.current?.scrollTo?.({ top: scroller.current.scrollHeight });
+    // As far down as there is something, but never past the beginning of the newest question.
+    if (newest.current) scroller.current?.scrollTo?.({ top: newest.current.offsetTop - 12 });
   }, [turns]);
   const items = suggestions.map(({ id, text }) => ({ id, text: text[locale] }));
   const offered = (
@@ -80,6 +83,7 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
               {turns.map((turn, index) => (
                 <article
                   key={turn.id}
+                  ref={index === turns.length - 1 ? newest : null}
                   className="flex animate-arrive flex-col gap-4 motion-reduce:animate-none"
                 >
                   <Request>{turn.text}</Request>
@@ -115,7 +119,7 @@ interface ReplyProps {
 }
 
 function Reply({ turn, conversation, disabled }: ReplyProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const words = t.data.ask;
   const { reply } = turn;
   if (reply.phase === "thinking") {
@@ -129,15 +133,13 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
   if (reply.phase === "failed") {
     const { problem } = reply;
     const Icon = problem.kind === "limited" ? Hourglass : CloudOff;
-    // An old choice stays old, so the whole question is needed again.
-    const canRetry = problem.kind !== "stale" || isWholeQuestion(turn.ask);
     return (
       <>
         <p className="flex items-start gap-2">
           <Icon aria-hidden className="mt-1 size-4 shrink-0 text-destructive" />
           {problem.kind === "limited" ? words.limited(problem.isLong) : words[problem.kind]}
         </p>
-        {canRetry && (
+        {canRepeat(turn.ask, problem) && (
           <Button
             variant="outline"
             className="w-fit"
@@ -152,19 +154,37 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
     );
   }
   const { response } = reply;
+  // In the language of the question, also if the page is in the other one.
+  const language = response.language ?? locale;
+  const { t: own, dir } = inLanguage(language);
   switch (response.kind) {
     case "answer": {
+      const { told, answerId, followUps } = response;
       const isShown = conversation.shown?.turnId === turn.id;
-      return isShown ? (
+      const next = followUps.map(({ id, text }) => ({ id, text: text[language] }));
+      return (
         <>
-          <p>{words.ready}</p>
-          <p className="text-sm text-muted-foreground">{words.shown}</p>
+          <AnswerWords told={told} language={response.language} />
+          {!isShown && (
+            <Button variant="outline" className="w-fit" onClick={() => conversation.show(turn.id)}>
+              <TableProperties aria-hidden />
+              {words.show}
+            </Button>
+          )}
+          {!disabled && next.length > 0 && (
+            <div className="mt-2">
+              <Suggestions
+                label={words.goOn}
+                items={next.map(({ text }) => text)}
+                disabled={disabled}
+                onChoose={(text) => {
+                  const chosen = next.find((one) => one.text === text);
+                  if (chosen) conversation.follow(answerId, chosen);
+                }}
+              />
+            </div>
+          )}
         </>
-      ) : (
-        <Button variant="outline" className="w-fit" onClick={() => conversation.show(turn.id)}>
-          <TableProperties aria-hidden />
-          {words.show}
-        </Button>
       );
     }
     case "question":
@@ -185,10 +205,14 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
       const { field, said, choices, questionId } = response;
       const isolate = (text: string) => `\u2068${text}\u2069`;
       return choices.length === 0 ? (
-        <p>{words.noValues}</p>
+        <p lang={language} dir={dir}>
+          {own.data.ask.noValues}
+        </p>
       ) : (
         <>
-          <p>{words.whichValue(isolate(field), isolate(said))}</p>
+          <p lang={language} dir={dir}>
+            {own.data.ask.whichValue(isolate(field), isolate(said))}
+          </p>
           <Suggestions
             label={t.agent.answers}
             items={choices.map(({ label }) => label)}
@@ -202,6 +226,10 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
       );
     }
     case "declined":
-      return <p>{words.declined[response.reason]}</p>;
+      return (
+        <p lang={language} dir={dir}>
+          {own.data.ask.declined[response.reason]}
+        </p>
+      );
   }
 }

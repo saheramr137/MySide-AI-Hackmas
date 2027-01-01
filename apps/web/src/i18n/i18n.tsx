@@ -9,6 +9,12 @@ const LOCALES = {
 
 export type Locale = keyof typeof LOCALES;
 
+/** The words of one language, whatever the page is in: a reply is in the language of its question. */
+export const inLanguage = (locale: Locale): { t: Messages; dir: "ltr" | "rtl" } => ({
+  t: LOCALES[locale].messages,
+  dir: LOCALES[locale].dir,
+});
+
 export interface I18n {
   locale: Locale;
   t: Messages;

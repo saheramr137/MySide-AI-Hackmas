@@ -7,7 +7,7 @@ import {
   type ViewSpec,
 } from "@myside/contracts";
 import {
-  bakeryOrders,
+  exampleOrders,
   DEMO_CLOCK,
   fullTraysPreview,
   genericTasks,
@@ -18,6 +18,7 @@ import { createGeminiModel } from "../src/integrations/gemini/gemini-model.js";
 import { DEFAULT_BUDGET } from "../src/modules/agent/view-agent.js";
 import { modelAssistant } from "../src/modules/agent/model-assistant.js";
 import { resetDemonstration } from "../src/modules/demo/reset.js";
+import { bakeryWordsIn } from "./bakery-words.js";
 import { startServer, type Client, type TestServer } from "./server.js";
 
 /*
@@ -187,7 +188,7 @@ describe("a request", () => {
     expect(
       trays.map(({ portions }) => portions.reduce((sum, { quantity }) => sum + quantity, 0)),
     ).toEqual([5, 5, 4]);
-    expect(sent[0]?.body).toContain('\\"confirmedOvenCapacity\\":5');
+    expect(sent[0]?.body).toContain('\\"confirmedBatchCapacity\\":5');
 
     const larger = await get("warning", "My oven fits 8", [propose(all(8)), propose(all(5))]);
     expect(larger.requested.risks).toMatchObject([{ kind: "exceeds_oven_capacity" }]);
@@ -204,13 +205,15 @@ describe("what leaves the server", () => {
       propose(fullTrays(6, 30)),
     ]);
     const everything = sent.map(({ body }) => body).join();
-    for (const { id, customer } of bakeryOrders) {
+    for (const { id, customer } of exampleOrders) {
       expect(everything).not.toContain(id);
       expect(everything).not.toContain(customer);
     }
+    // Later requests repeat what the model itself has said, so only the first one is all ours.
+    expect(bakeryWordsIn(sent[0]?.body.replaceAll("Only show full trays", ""))).toEqual([]);
     expect(everything).not.toMatch(/user-baker|price|payment|revenue|paid/i);
     expect(everything).not.toContain(KEY);
-    expect(everything).toContain('"leftToBake":10');
+    expect(everything).toContain('"leftToComplete":10');
 
     expect(Object.keys(proposal).sort()).toEqual(
       ["alternative", "basedOn", "previewId", "requested", "status"].sort(),

@@ -11,6 +11,9 @@ import { demoHasEnded } from "@/lib/demo";
 import { signInOptionsQuery } from "@/lib/queries";
 import { useSignIn, useStartDemo } from "./session";
 
+/** What the server says in the address when a sign-in did not work. */
+const OUTCOMES = ["failed", "denied", "unverified", "full"] as const;
+
 interface SignInProps {
   /** An account is pointed at or focused, before it is chosen. */
   onConsider: (role: DemoRole) => void;
@@ -24,8 +27,8 @@ export function SignIn({ onConsider }: SignInProps) {
   const hasDemo = options.data?.visitorDemo === true;
   const users = options.data?.demoUsers;
   const hasRealSignIn = options.data?.workos === true;
-  // The server leads back here when a sign-in did not work. Anything but "denied" can be tried again.
-  const outcome = useSearchParams()[0].get("signin");
+  const said = useSearchParams()[0].get("signin");
+  const outcome = said && (OUTCOMES.find((known) => known === said) ?? "failed");
   // Until the server answers, nothing claims that this is a demonstration.
   const text = users && users.length > 0 ? t.session : t.session.signIn;
 
@@ -56,14 +59,8 @@ export function SignIn({ onConsider }: SignInProps) {
       )}
       {outcome && (
         <div role="alert">
-          <Notice
-            tone="error"
-            icon={CircleAlert}
-            title={outcome === "denied" ? t.session.signIn.denied : t.session.signIn.failed}
-          >
-            <p>
-              {outcome === "denied" ? t.session.signIn.deniedHelp : t.session.signIn.failedHelp}
-            </p>
+          <Notice tone="error" icon={CircleAlert} title={t.session.signIn[outcome]}>
+            <p>{t.session.signIn[`${outcome}Help`]}</p>
           </Notice>
         </div>
       )}
@@ -111,12 +108,15 @@ export function SignIn({ onConsider }: SignInProps) {
           </a>
         </Button>
       )}
-      {hasRealSignIn && options.data?.signUp && (
+      {/* Not beside the news that there is no room for a new account. */}
+      {hasRealSignIn && options.data?.signUp && outcome !== "full" && (
         <div className="flex flex-col items-start gap-2">
           <Button asChild variant="outline">
             <a href="/api/session/sign-up">{t.session.signIn.create}</a>
           </Button>
-          <p className="text-sm text-pretty text-muted-foreground">{t.session.signIn.invitation}</p>
+          <p className="text-sm text-pretty text-muted-foreground">
+            {options.data.openSignUp ? t.session.signIn.open : t.session.signIn.invitation}
+          </p>
         </div>
       )}
       {users?.length === 0 && !hasRealSignIn && !hasDemo && (

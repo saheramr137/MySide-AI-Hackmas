@@ -12,6 +12,8 @@ export type SpokenWarningCode =
   | "conflicting_values"
   | "assumed_interpretation"
   | "average_of_percentages"
+  | "sum_of_unit_values"
+  | "sum_over_time"
   | "value_not_found";
 
 const MONTHS: Readonly<Record<SpokenLocale, readonly string[]>> = {
@@ -28,6 +30,10 @@ const CURRENCIES: Readonly<Record<string, { one: string; many: string; ar: strin
   GBP: { one: "British pound", many: "British pounds", ar: "جنيه إسترليني" },
   SAR: { one: "Saudi riyal", many: "Saudi riyals", ar: "ريال سعودي" },
   AED: { one: "UAE dirham", many: "UAE dirhams", ar: "درهم إماراتي" },
+  KWD: { one: "Kuwaiti dinar", many: "Kuwaiti dinars", ar: "دينار كويتي" },
+  QAR: { one: "Qatari riyal", many: "Qatari riyals", ar: "ريال قطري" },
+  JOD: { one: "Jordanian dinar", many: "Jordanian dinars", ar: "دينار أردني" },
+  INR: { one: "Indian rupee", many: "Indian rupees", ar: "روبية هندية" },
 };
 
 /** Digits after the point that a listener can follow. Smaller numbers keep two digits that are not zero. */

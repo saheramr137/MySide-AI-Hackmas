@@ -69,3 +69,11 @@ export function toText({ units, scale }: Decimal): string {
   const fraction = digits.slice(digits.length - scale).replace(/0+$/, "");
   return `${units < 0n ? "-" : ""}${whole}${fraction && `.${fraction}`}`;
 }
+
+/** With fewer digits after the point. Halves go away from zero. */
+export function roundTo({ units, scale }: Decimal, places: number): Decimal {
+  if (scale <= places) return { units, scale };
+  const divisor = power(scale - places);
+  const whole = (absolute(units) + divisor / 2n) / divisor;
+  return { units: units < 0n ? -whole : whole, scale: places };
+}

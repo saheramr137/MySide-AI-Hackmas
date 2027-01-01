@@ -2,8 +2,8 @@ import { minutesUntil, URGENT_PICKUP_MINUTES } from "@myside/contracts";
 import type { FieldDefinition, FieldValue } from "@/features/renderer/dataset";
 import type { Messages } from "@/i18n/en";
 
-/** Pickups are urgent by the same rule that decides whether hiding them is allowed. */
-export function pickupValue(pickupTime: string, clock: string): FieldValue {
+/** A deadline is urgent by the same rule that decides whether hiding it is allowed. */
+export function dueValue(pickupTime: string, clock: string): FieldValue {
   const minutesLeft = minutesUntil(pickupTime, clock);
   return {
     kind: "time",
@@ -13,8 +13,8 @@ export function pickupValue(pickupTime: string, clock: string): FieldValue {
   };
 }
 
-export const pickupField = ({ orders: t }: Messages): FieldDefinition => ({
+export const dueField = ({ orders: t }: Messages): FieldDefinition => ({
   key: "pickup",
-  label: t.pickup,
+  label: t.due,
   sortLabels: { asc: t.earliestFirst, desc: t.latestFirst },
 });

@@ -1,3 +1,5 @@
+import { stillInstalled } from "./voices";
+
 /*
  * Making something heard. Each function ends when the sound has ended or `signal` is aborted, and throws only if there was no sound.
  */
@@ -28,7 +30,10 @@ export async function playSound(sound: ArrayBuffer, signal: AbortSignal): Promis
   source.disconnect();
 }
 
-/** A voice of the device. The caller has made sure that it is one: see `deviceVoices`. */
+/** A voice that has not begun by then will not begin any more, for example because its files are gone. */
+const BEGINNING_MS = 10_000;
+
+/** A voice of the device: see `deviceVoices`. */
 export async function speakOnDevice(
   text: string,
   voice: SpeechSynthesisVoice,
@@ -36,10 +41,18 @@ export async function speakOnDevice(
 ): Promise<void> {
   // Something can still be in line there, also from before.
   speechSynthesis.cancel();
+  const present = stillInstalled(voice);
+  if (!present) throw new Error("This voice is not on the device any more");
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.voice = voice;
-  utterance.lang = voice.lang;
+  utterance.voice = present;
+  utterance.lang = present.lang;
+  let isLate: ReturnType<typeof setTimeout> | undefined;
   await new Promise<void>((resolve, reject) => {
+    isLate = setTimeout(() => {
+      reject(new Error("The voice of the device did not begin"));
+      speechSynthesis.cancel();
+    }, BEGINNING_MS);
+    utterance.onstart = () => clearTimeout(isLate);
     utterance.onend = () => resolve();
     utterance.onerror = ({ error }) => {
       if (signal.aborted || error === "canceled" || error === "interrupted") resolve();
@@ -54,5 +67,5 @@ export async function speakOnDevice(
       { once: true },
     );
     speechSynthesis.speak(utterance);
-  });
+  }).finally(() => clearTimeout(isLate));
 }

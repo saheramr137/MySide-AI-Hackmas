@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -7,15 +5,15 @@ import {
   type Server,
 } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { inspect } from "node:util";
 import type { PreviewRequest } from "@myside/contracts";
-import { bakeryOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createGeminiModel, type GeminiOptions } from "../src/integrations/gemini/gemini-model.js";
 import { runViewAgent } from "../src/modules/agent/view-agent.js";
 import type { FailureTrace } from "../src/modules/agent/workflow.js";
+import { startProgram as start } from "./program.js";
 
 /*
  * Where the real SDK really sends a request, with the key and what a person has asked. `env.test.ts` says which addresses are
@@ -80,7 +78,7 @@ async function ask(options: Partial<GeminiOptions>) {
     {
       role: "baker",
       currentView: null,
-      situation: { tasks: genericTasks, orders: bakeryOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
+      situation: { tasks: genericTasks, orders: exampleOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
     },
     {
       budget: { modelCalls: 6, toolCalls: 10, timeoutMs: 5_000 },
@@ -185,55 +183,6 @@ describe("a redirect", () => {
 });
 
 describe("the server", () => {
-  /** Loaded before the server, which would otherwise call Google if the address were lost on the way. */
-  const ONLY_LOCAL = `data:text/javascript,${encodeURIComponent(`
-    const { fetch } = globalThis;
-    globalThis.fetch = (url, init) => {
-      if (new URL(url).hostname === "127.0.0.1") return fetch(url, init);
-      console.error("LEFT THIS MACHINE");
-      throw new Error("refused");
-    };`)}`;
-
-  /** The program as it is started, with these settings and none of the developer's own. */
-  async function start(settings: Record<string, string>) {
-    const free = createServer().listen(0, "127.0.0.1");
-    await once(free, "listening");
-    const port = (free.address() as AddressInfo).port;
-    await new Promise((resolve) => free.close(resolve));
-    const { PATH, SystemRoot, TEMP, TMPDIR } = process.env;
-    const server = spawn(
-      process.execPath,
-      ["--import", ONLY_LOCAL, "--import", "tsx", "src/server.ts"],
-      {
-        cwd: join(import.meta.dirname, ".."),
-        env: {
-          ...{ PATH, SystemRoot, TEMP, TMPDIR },
-          ...{ HOST: "127.0.0.1", PORT: String(port), DATABASE_PATH: ":memory:" },
-          ...settings,
-        },
-      },
-    );
-    let said = "";
-    const exited = once(server, "close").then(([code]) => code as number | null);
-    const listening = new Promise<"listening">((resolve) => {
-      for (const stream of [server.stdout, server.stderr]) {
-        stream.on("data", (part: Buffer) => {
-          said += part.toString();
-          if (said.includes("listening on")) resolve("listening");
-        });
-      }
-    });
-    const outcome = await Promise.race([exited, listening]);
-    return {
-      outcome,
-      url: `http://127.0.0.1:${port}`,
-      said: () => said,
-      stop: async () => {
-        server.kill();
-        await exited;
-      },
-    };
-  }
   /** As a signed-in baker of the demonstration. */
   async function preview(url: string) {
     const headers = { "content-type": "application/json" };

@@ -15,7 +15,7 @@ Airtable and Raycast set the quality bar; do not copy their interfaces.
 - **The orange point** (`point`, `you`) stands for the person: the option they have chosen, their own words, the step that waits for them. It never warns
   and never decorates. It is never the only sign of a state either: on white its contrast is 2.9:1, so there is always a shape, a word or an attribute too.
 
-**One mark per unit.** Every real unit of work is one dot (`Units`). The same dots count what is baked, fill a tray, and show what a view would hide.
+**One mark per unit.** Every real unit of work is one dot (`Units`). The same dots count what is completed, fill a batch, and show what a view would hide.
 Quantities come from data, always; a dot that stands for nothing is a defect. An order keeps its colour while others finish.
 
 ## Four states that must never look alike
@@ -116,15 +116,16 @@ says what was saved, in place of the hint. Settings that belong to shared record
 
 **Feedback:** loading keeps the final layout. Empty says what will appear. Failure offers the next step. A page that fails as a whole becomes `ErrorPage`:
 what happened, two ways on, and no technical details. Confirm by showing the changed thing, not with a toast. A change to shared records is also named for
-everyone who has them open (`NewlyBaked`), for 20 seconds.
+everyone who has them open (`NewlyCompleted`), for 20 seconds.
 
 **Charts:** one axis, thin bars with the number beside them, the unit said once, and the same figures as a table below. The colours are `unit-1` to `unit-4`,
-checked for colour blindness and contrast in both themes. A chart is a link to nothing and an image with a name; the table is what a screen reader reads.
+checked for colour blindness and contrast in both themes. A chart is a link to nothing and its drawing an image with a name; the table is what a screen reader reads.
+It shows the result that the lines are ranked by, and says so below. If somebody chooses another one (`ResultChoice`), it says by what they are still ranked.
 
 ## Public pages
 
 The landing page (`/`, `app/landing-page.tsx`, `features/landing`) is a film, not a screen of the workspace. It has its own palette, type sizes and
-buttons: what all chapters share is in `landing.css`, and each chapter has a file of its own. It leads to `/data`. For now `/bakery` shows it too.
+buttons: what all chapters share is in `landing.css`, and each chapter has a file of its own. It leads to `/data`. The older address `/bakery` leads to `/`.
 `app/welcome-page.tsx`, about one person's own data, has no address and is kept for its examples (`DataExamples`).
 
 **The idea is light.** Everyone stands on the same ground, each with a shadow of their own. Violet light comes from one side and pink from the

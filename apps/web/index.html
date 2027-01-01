@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="A personal AI workspace for any table: bring your data, ask, and keep the views that help."
+      content="An AI workspace for individuals and teams: bring your data, ask, and keep the views that help."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
@@ -25,7 +25,7 @@
       // Each page asks for its own files now, with the main script. A build fills in the names: vite-preload.ts.
       var landingFiles = [];
       var workspaceFiles = [];
-      var isLanding = location.pathname === "/" || location.pathname === "/bakery";
+      var isLanding = location.pathname === "/";
       (isLanding ? landingFiles : workspaceFiles).forEach(function ask(file) {
         if (file.hreflang && file.hreflang !== document.documentElement.lang) return;
         var link = Object.assign(document.createElement("link"), file);

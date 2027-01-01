@@ -1,4 +1,4 @@
-import { bakeryOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
 import { render as renderBare, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { expect, test, vi } from "vitest";
@@ -14,13 +14,13 @@ import { I18nProvider } from "@/i18n/i18n";
 const render = (ui: ReactElement) => renderBare(ui, { wrapper: I18nProvider });
 const t = { t: en };
 const tasks = tasksToDataset(genericTasks, t);
-const orders = ordersToDataset(bakeryOrders, DEMO_CLOCK, t);
+const orders = ordersToDataset(exampleOrders, DEMO_CLOCK, t);
 
 const show = (dataset: Dataset, plan: unknown) =>
   render(<DataView dataset={dataset} resolved={resolvePlan(plan, dataset)} />);
 const rowHeaders = () => screen.getAllByRole("rowheader").map((cell) => cell.textContent);
 
-test("one renderer shows tasks and bakery orders, with only the fields asked for", () => {
+test("one renderer shows tasks and orders, with only the fields asked for", () => {
   show(tasks, { component: "table", fields: ["priority"] });
   expect(rowHeaders()).toEqual(["Prepare notes", "Review proposal", "Update tracker"]);
 
@@ -28,7 +28,7 @@ test("one renderer shows tasks and bakery orders, with only the fields asked for
   const cards = within(screen.getByRole("list", { name: "Orders" }));
   expect(cards.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Sarah", "John"]);
   expect(cards.getByText("4:55 PM")).toBeTruthy();
-  expect(cards.queryByText("Baked")).toBeNull();
+  expect(cards.queryByText("Completed")).toBeNull();
 });
 
 test("an unknown component keeps every record visible and says what happened", () => {

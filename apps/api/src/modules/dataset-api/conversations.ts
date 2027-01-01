@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { DatasetAnswer, DatasetQueryResponse } from "@myside/contracts";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import type { Answered, ChosenValue, DatasetPerson } from "./analysis.js";
+import type { Answered, ChosenValue, DatasetPerson, Telling } from "./analysis.js";
 
 /*
  * What was said about a dataset. The browser has only the ID. Nothing here gives access: that is decided again
@@ -38,6 +38,8 @@ export interface GivenAnswer {
     policyVersion: number;
     limitations: DatasetAnswer["limitations"];
   };
+  /** The questions that it offers. Missing in what was stored before there were any. */
+  followUps?: { id: string; plan: unknown }[];
 }
 
 export interface ConversationState {
@@ -48,6 +50,8 @@ export interface ConversationState {
   answers: GivenAnswer[];
   chosen: ChosenValue[];
   open: OpenChoice | null;
+  /** Of the last question in the person's own words. */
+  language?: "en" | "ar" | undefined;
 }
 
 export interface Conversation extends ConversationState {
@@ -94,13 +98,15 @@ export function saveConversation(
   person: DatasetPerson,
   conversation: Conversation,
 ): Conversation {
-  const { id, datasetId, revision, turns, previousPlan, answers, chosen, open } = conversation;
+  const { id, datasetId, revision, turns, previousPlan, answers, chosen, open, language } =
+    conversation;
   const kept = {
     turns: turns.slice(-MAX_TURNS),
     previousPlan,
     answers: answers.slice(-MAX_ANSWERS),
     chosen,
     open,
+    language,
   };
   const state = JSON.stringify(kept);
   const expiresAt = Date.now() + KEEP_MS;
@@ -132,18 +138,27 @@ export function saveAnswer(
   person: DatasetPerson,
   conversation: Conversation,
   { answer, plan, displays }: Answered,
+  { told, followUps }: Telling,
   policyVersion: number,
 ): Extract<DatasetQueryResponse, { kind: "answer" }> {
   const answerId = randomUUID();
   const canKeep = !answer.limitations.includes("read_as_you_said");
   const { limitations, result } = answer;
   const given = { datasetVersion: result.evidence.dataset.version, policyVersion, limitations };
+  const next = followUps.map((one) => ({ ...one, id: randomUUID() }));
+  const kept = next.map(({ id, plan: nextPlan }) => ({ id, plan: nextPlan }));
   saveConversation(db, person, {
     ...conversation,
     previousPlan: plan,
-    answers: [...conversation.answers, { id: answerId, plan, canKeep, given }],
+    answers: [...conversation.answers, { id: answerId, plan, canKeep, given, followUps: kept }],
   });
-  return { ...answer, conversationId: conversation.id, answerId, displays: [...displays] };
+  const { id: conversationId, language } = conversation;
+  return {
+    ...answer,
+    ...{ conversationId, answerId, displays: [...displays], told },
+    ...(language && { language }),
+    followUps: next.map(({ id, text }) => ({ id, text })),
+  };
 }
 
 export const openChoice = (

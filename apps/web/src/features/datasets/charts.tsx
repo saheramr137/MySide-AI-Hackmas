@@ -1,16 +1,22 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useI18n } from "@/i18n/i18n";
 import type { DatasetFigure } from "@myside/contracts";
-import { FigureText, GroupText, useMeasureName } from "./figure";
+import { FigureText, GroupText } from "./figure";
 import type { Visual } from "./visual";
 
 /** For a length on the screen only. What people read is always the exact text. */
 const lengthOf = ({ value }: DatasetFigure) => Number(value ?? 0);
 
+interface ChartProps {
+  /** What the values are, in the words of the page. */
+  name: string;
+  /** In place of the name, where the person can choose another result. */
+  title?: ReactNode;
+}
+
 /** One bar for each group, with its value beside it. */
-export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
+export function BarChart({ name, title, bars }: Extract<Visual, { kind: "bars" }> & ChartProps) {
   const { t } = useI18n();
-  const measureName = useMeasureName();
   const { current: now, previous: before, chart } = t.data.answer;
   const figures = bars.flatMap(({ current, previous }) =>
     previous ? [current, previous] : [current],
@@ -32,10 +38,9 @@ export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
     </span>
   );
   return (
-    // The table has the same values, and is easier to read aloud.
-    <div role="img" aria-label={chart(measureName(measure))} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-        <bdi className="font-semibold">{measureName(measure)}</bdi>
+        {title ?? <bdi className="font-semibold">{name}</bdi>}
         {isComparison && (
           <span className="flex gap-4 text-muted-foreground">
             <span className="flex items-center gap-1.5">
@@ -49,22 +54,25 @@ export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
           </span>
         )}
       </div>
-      <ul className="-mx-2.5 flex flex-col">
-        {bars.map(({ label, current, previous }, index) => (
-          <li
-            key={index}
-            className="grid items-center gap-x-4 gap-y-1 rounded-md px-2.5 py-1.5 transition-colors hover:bg-subtle @md:grid-cols-[9rem_1fr]"
-          >
-            <span className="text-sm wrap-anywhere text-muted-foreground">
-              <GroupText value={label} />
-            </span>
-            <span className="flex flex-col gap-1">
-              {bar(current)}
-              {previous && bar(previous, true)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {/* The table has the same values, and is easier to read aloud. */}
+      <div role="img" aria-label={chart(name)}>
+        <ul className="-mx-2.5 flex flex-col">
+          {bars.map(({ label, current, previous }, index) => (
+            <li
+              key={index}
+              className="grid items-center gap-x-4 gap-y-1 rounded-md px-2.5 py-1.5 transition-colors hover:bg-subtle @md:grid-cols-[9rem_1fr]"
+            >
+              <span className="text-sm wrap-anywhere text-muted-foreground">
+                <GroupText value={label} />
+              </span>
+              <span className="flex flex-col gap-1">
+                {bar(current)}
+                {previous && bar(previous, true)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -72,9 +80,8 @@ export function BarChart({ measure, bars }: Extract<Visual, { kind: "bars" }>) {
 const HEIGHT = 100;
 
 /** Values over time, from zero. A period without a value leaves a gap. */
-export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>) {
+export function LineChart({ name, title, points }: Extract<Visual, { kind: "line" }> & ChartProps) {
   const { t, locale } = useI18n();
-  const measureName = useMeasureName();
   const id = useId();
   const [pointed, setPointed] = useState<number | null>(null);
   const first = points[0]?.at ?? 0;
@@ -109,14 +116,9 @@ export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>
   const shown = placed[pointed ?? placed.length - 1];
 
   return (
-    <div
-      role="img"
-      aria-label={t.data.answer.chart(measureName(measure))}
-      className="flex flex-col gap-4"
-      onPointerLeave={() => setPointed(null)}
-    >
+    <div className="flex flex-col gap-4" onPointerLeave={() => setPointed(null)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-        <bdi className="font-semibold">{measureName(measure)}</bdi>
+        {title ?? <bdi className="font-semibold">{name}</bdi>}
         {shown && (
           <span className="flex gap-2">
             <span className="text-muted-foreground">
@@ -128,7 +130,11 @@ export function LineChart({ measure, points }: Extract<Visual, { kind: "line" }>
           </span>
         )}
       </div>
-      <div className="relative mx-1.5 h-40 border-b">
+      <div
+        role="img"
+        aria-label={t.data.answer.chart(name)}
+        className="relative mx-1.5 h-40 border-b"
+      >
         <svg
           aria-hidden
           viewBox={`0 0 100 ${HEIGHT}`}

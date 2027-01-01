@@ -30,7 +30,8 @@ import { workspaceApi } from "./workspace-api.js";
 
 const env = loadEnv();
 const { HOST, PORT, DATABASE_PATH, signIn } = env;
-const initial = env.WORKOS_SIGN_UP === "1" ? "accounts" : signIn ? "empty" : "demo";
+const offersSignUp = env.WORKOS_SIGN_UP !== "0";
+const initial = offersSignUp ? "accounts" : signIn ? "empty" : "demo";
 const db = openDatabase(DATABASE_PATH, undefined, initial);
 
 // Resolves to apps/web/dist from both src/ (tsx) and dist/ (node).
@@ -46,7 +47,8 @@ const identity =
     cookiePassword: signIn.WORKOS_COOKIE_PASSWORD,
     organizationId: signIn.WORKOS_ORGANIZATION_ID,
     redirectUri: signIn.APP_URL + CALLBACK_PATH,
-    offersSignUp: env.WORKOS_SIGN_UP === "1",
+    offersSignUp,
+    acceptsIndividuals: env.WORKOS_SIGN_UP === "open",
   });
 if (!identity && !demoSignIn) console.warn("Nobody can sign in: WorkOS is not configured");
 
@@ -137,6 +139,7 @@ const app = createApp({
   demoSignIn,
   tenantId: signIn?.WORKOS_ORGANIZATION_ID,
   identity: identity ?? undefined,
+  personalAccounts: env.PERSONAL_ACCOUNTS,
   origin: signIn?.APP_URL,
   interpret,
   transcribe,

@@ -11,7 +11,8 @@ import {
   type Decimal,
 } from "./decimal.js";
 import { fieldsOf, type Measure, type Plan, type RecordsPlan, type SummaryPlan } from "./plan.js";
-import type { ReadField } from "./profile.js";
+import { isRealSum } from "./levels.js";
+import { rangeOf, type ReadField } from "./profile.js";
 import { isPresent, type Reading } from "./read.js";
 import type {
   Comparison,
@@ -150,7 +151,7 @@ export function execute(plan: Plan, data: AuthorizedData, fields: readonly ReadF
     };
   }
 
-  function summarize({ groupBy, measures, compare, sort, limit }: SummaryPlan) {
+  function summarize({ where, groupBy, measures, compare, sort, limit }: SummaryPlan) {
     const divisions = groupBy.map(({ field, bucket }) => ({ field: demandRead(field), bucket }));
     const period = compare && {
       current: within(demandRead(compare.field), compare.current),
@@ -193,6 +194,14 @@ export function execute(plan: Plan, data: AuthorizedData, fields: readonly ReadF
       for (const field of fieldsOf(measure).map(find)) warnAboutGaps(field, chosen);
       if (measure.op === "avg" && find(measure.field).type === "percent") {
         warn({ code: "average_of_percentages", measure: measure.as });
+      }
+      if (measure.op === "sum" && find(measure.field).unadded) {
+        warn({ code: "sum_of_unit_values", field: measure.field, measure: measure.as });
+      }
+      const level = measure.op === "sum" ? find(measure.field).level : undefined;
+      const range = level?.date ? rangeOf(find(level.date)) : undefined;
+      if (measure.op === "sum" && level && !isRealSum({ where, groupBy, compare }, level, range)) {
+        warn({ code: "sum_over_time", field: measure.field, measure: measure.as });
       }
     }
 

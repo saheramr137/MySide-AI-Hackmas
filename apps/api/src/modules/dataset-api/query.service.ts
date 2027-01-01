@@ -12,7 +12,7 @@ import {
   type Conversation,
 } from "./conversations.js";
 import type { Overviews } from "./overviews.js";
-import { findDataset, openDataset } from "./store.js";
+import { accessTo, findDataset, openDataset } from "./store.js";
 
 /** The day of the people who use it. The server is elsewhere, and a browser could say anything. */
 const TIME_ZONE = "Africa/Cairo";
@@ -30,12 +30,16 @@ export const dayIn = (timeZone: string, now: Date): string => {
 
 type SuggestionRequest = Extract<DatasetQueryRequest, { suggestionId: string }>;
 export type ViewRequest = Extract<DatasetQueryRequest, { viewId: string }>;
-type Question = Exclude<DatasetQueryRequest, SuggestionRequest | ViewRequest>;
+type FollowUpRequest = Extract<DatasetQueryRequest, { followUpId: string }>;
+type Question = Exclude<DatasetQueryRequest, SuggestionRequest | ViewRequest | FollowUpRequest>;
 
 export const isSuggestion = (request: DatasetQueryRequest): request is SuggestionRequest =>
   "suggestionId" in request;
 export const isKeptView = (request: DatasetQueryRequest): request is ViewRequest =>
   "viewId" in request;
+export const isFollowUp = (request: DatasetQueryRequest): request is FollowUpRequest =>
+  "followUpId" in request;
+export const today = () => dayIn(TIME_ZONE, new Date());
 
 /** The conversation that a question about this dataset goes on, or a new one. */
 function conversationFor(db: Database, person: DatasetPerson, datasetId: string, id?: string) {
@@ -53,6 +57,7 @@ function conversationFor(db: Database, person: DatasetPerson, datasetId: string,
 export function answerSuggestion(
   db: Database,
   overviews: Overviews,
+  analysis: DatasetAnalysis,
   person: DatasetPerson,
   { datasetId, suggestionId, conversationId }: SuggestionRequest,
 ): DatasetQueryResponse {
@@ -62,16 +67,45 @@ export function answerSuggestion(
   const isMeant = ({ id }: Suggestion) => id === suggestionId;
   const suggestion = questions.find(isMeant) ?? overview?.find(isMeant);
   if (!suggestion) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
-  // A question that was open is given up. A word that comes later is no answer to it.
-  const { turns } = conversation;
-  const answered = turns.at(-1)?.from === "you" ? turns.slice(0, -1) : turns;
   return saveAnswer(
     db,
     person,
-    { ...conversation, turns: answered, open: null },
+    withoutOpen(conversation),
     suggestion,
+    analysis.tell(accessTo(db, found), suggestion, today()),
     found.policyVersion,
   );
+}
+
+/** A question that was open is given up. A word that comes later is no answer to it. */
+function withoutOpen(conversation: Conversation): Conversation {
+  const { turns } = conversation;
+  const answered = turns.at(-1)?.from === "you" ? turns.slice(0, -1) : turns;
+  return { ...conversation, turns: answered, open: null };
+}
+
+/**
+ * Runs a question that an answer has offered, from the server's own copy of its plan. As with a suggestion, no words reach a model,
+ * and none are added to the conversation. Access is decided again.
+ */
+export function answerFollowUp(
+  db: Database,
+  analysis: DatasetAnalysis,
+  person: DatasetPerson,
+  { conversationId, answerId, followUpId }: FollowUpRequest,
+  /** Called before the table is read. */
+  count: () => void,
+): DatasetQueryResponse {
+  const conversation = findConversation(db, person, conversationId);
+  const { followUps = [] } = conversation.answers.find(({ id }) => id === answerId) ?? {};
+  const followUp = followUps.find(({ id }) => id === followUpId);
+  if (!followUp) throw new HttpError("NOT_FOUND", "There is no such question");
+  count();
+  const { access, policyVersion } = openDataset(db, person, conversation.datasetId);
+  const answered = analysis.follow(access, followUp.plan);
+  if (!answered) throw new HttpError("STALE_VERSION", "This question has no answer any more");
+  const telling = analysis.tell(access, answered, today());
+  return saveAnswer(db, person, withoutOpen(conversation), answered, telling, policyVersion);
 }
 
 /**
@@ -80,7 +114,7 @@ export function answerSuggestion(
  */
 export async function answerQuery(
   db: Database,
-  ask: NonNullable<DatasetAnalysis["ask"]>,
+  { ask, tell }: Pick<DatasetAnalysis, "tell"> & Required<Pick<DatasetAnalysis, "ask">>,
   person: DatasetPerson,
   /** The same person after the provider has answered. */
   personNow: () => Promise<DatasetPerson>,
@@ -128,7 +162,7 @@ export async function answerQuery(
 
   const context: AnalysisContext = {
     access,
-    today: dayIn(TIME_ZONE, new Date()),
+    today: today(),
     timeZone: TIME_ZONE,
     earlier: conversation.turns,
     previousPlan: conversation.previousPlan,
@@ -156,11 +190,15 @@ export async function answerQuery(
     throw new HttpError("STALE_VERSION", "The access to this dataset has changed");
   }
 
+  const { language } = analysed;
+  conversation = { ...conversation, language };
   const { id: conversationId } = conversation;
+  const spoken = { conversationId, ...(language && { language }) };
   const said = { from: "person" as const, text };
   if ("answer" in analysed) {
     const turns = [...conversation.turns, said];
-    return saveAnswer(db, person, { ...conversation, turns }, analysed, policyVersion);
+    const telling = analysed.telling ?? tell(access, analysed, context.today);
+    return saveAnswer(db, person, { ...conversation, turns }, analysed, telling, policyVersion);
   }
   switch (analysed.kind) {
     case "question": {
@@ -168,14 +206,14 @@ export async function answerQuery(
       const asked = { from: "you" as const, text: question, ...(hidden && { hidden }) };
       const turns = [...conversation.turns, said, asked];
       saveConversation(db, person, { ...conversation, turns });
-      return { conversationId, kind: "question", question, choices: [...choices] };
+      return { ...spoken, kind: "question", question, choices: [...choices] };
     }
     case "value_question": {
       const { field, choices } = analysed;
       const open = openChoice({ request: text, field, said: analysed.said, choices }, versions);
       saveConversation(db, person, { ...conversation, open });
       return {
-        conversationId,
+        ...spoken,
         kind: "value_question",
         questionId: open.questionId,
         field,
@@ -185,6 +223,6 @@ export async function answerQuery(
     }
     case "declined":
       saveConversation(db, person, conversation);
-      return { conversationId, kind: "declined", reason: analysed.reason };
+      return { ...spoken, kind: "declined", reason: analysed.reason };
   }
 }

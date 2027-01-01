@@ -13,6 +13,72 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+> **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
+> and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-is-the-default).
+
+## Speaking and listening, completed
+
+2027-01-01, task 2K (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** What may be heard, and by which voice: [voice intelligence](../ai/voice-intelligence.md#in-the-app).
+
+- **"Stop" stops.** With a real click, it did not: the button became "Send" under the pointer, and the browser pressed that. So stopping a question asked it a second time, and that had been so since the two buttons share a
+  place. Found by a new browser test. They are two buttons now.
+- **Turning a recording into text can be stopped,** and what was typed stays. Before, one had to wait.
+- **A recording ends what is being read,** and "Listen" waits until it is over. MySide would otherwise hear itself.
+- **An answer is heard in its own language,** not in that of the page. In the settings this is "Same as the answer".
+- **What somebody has imported** can be read by a voice of their device after a press. If there is none, the page says why.
+- A microphone from which the browser cannot record is released, a voice that never begins is given up, and a voice that has gone is not replaced by whichever the browser likes.
+
+Evidence: `speech.test.tsx`, `agent.test.tsx`, `speech.spec.ts` and `data-questions.spec.ts`, with stand-ins for the providers, and 20 rules broken on purpose. **Not tested:** a real microphone, a real provider, and how anything sounds.
+
+## The answer itself, instead of a pointer to it
+
+2026-12-31, task 2J (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** What the agent says and checks: [AI progress](../ai/progress.md#answers-in-words-and-plans-with-a-reason).
+
+- **The agent answers in sentences** (`AnswerWords`), in the language of the question, also if the page is in the other one. It no longer says "The answer is in your workspace." Notes about what is missing stand apart
+  with their own sign. Where the agent is out of sight, on a phone or put away, the first sentences stand above the answer on the page.
+- **"Go on from here"** offers up to three questions that follow from the answer. The first suggestions stay below them.
+- **A chart shows what the lines are ranked by.** Before, it drew the first result, whatever decided about the order. "Show in the chart" chooses another one, and then a line says by what the lines are still ranked. The table
+  marks the ranked column with an arrow and `aria-sort`, and the column that is drawn with a sign.
+- **Results have names of the data:** "Total Profit" instead of the name that a model had given it (`total_profit`).
+- An older answer in the conversation can be shown again, and the panel stops at the beginning of the newest question.
+
+Evidence: `data-answers.spec.ts` (four tests, in both ways of serving), `datasets.test.tsx`, `data-page.test.tsx`. One line of an existing browser test had to change: it looked for "5,435.70 EUR" anywhere on the page, and the
+agent now says this as well, so it looks for the figure alone.
+
+Task 2J.1, 2027-01-01: a warning in both languages for amounts that were added up over several moments, such as a balance. In `data-questions.spec.ts` the scripted model had answered "Leads for each channel" with the
+sum of the money spent. The server now refuses that ([why](../ai/progress.md#named-amounts-balances-and-the-owners-own-file)), so the script adds up the leads, and the test also checks the number.
+
+## An account for anyone
+
+2026-12-31, task 2I.4 (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** The server's side: [registration without an invitation](../api/progress.md#registration-without-an-invitation).
+
+- The sign-in page says whether an invitation is needed, as the server tells it, and that the new workspace is empty and private. It explains two more reasons why somebody cannot come in: an address
+  that is not confirmed, and no room for new accounts. In English and Arabic.
+- The introduction of the landing page says that MySide is for individuals and teams. Its design, its animations and the price have not changed.
+
+Evidence: `account-entry.test.tsx`, and `new-account.spec.ts` with and without an invitation, in both languages, from the landing page to a kept view, with the check for accessibility and widths from 320 to 1280.
+
+## No line of work is the default
+
+2026-12-31, task 2I.3 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. The project owner decided that the bakery is no example any more, anywhere: [product](../product.md).
+
+| Part                                                                                   | Evidence                                                                         |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Every text in English and Arabic: units, batches, capacity, deadlines, "Team operator" | `neutral-words.test.ts` reads all of them, and the older words fail it           |
+| Every suggested request is understood, also without a model                            | `neutral-words.test.ts` asks the server's own rules                              |
+| Landing page, accounts, demonstration and orders, in both languages                    | `neutral-words.spec.ts`: words, names for screen readers, direction, no overflow |
+| A new account has nothing: no example, person, order, view, memory or preference       | `neutral-words.spec.ts`, `new-account.spec.ts`                                   |
+| What a person imports keeps its words, also if they are about baking                   | `neutral-words.spec.ts`, and `neutral-accounts.test.ts` for the stored file      |
+| `/bakery` leads to `/`, and nothing behind it in the address is used                   | `landing.spec.ts`, `neutral-accounts.test.ts`                                    |
+| The pot in two places of the workspace became a checked parcel and a checked list      | By eye, in both themes. No photograph or drawing showed anything of a bakery     |
+
+Names in the code, the API and stored data that stay as they were: [older names](../contracts.md#older-names). **For the project owner:** the pilot price is still "per location, per month",
+which fits shops better than people. The words of the price were not changed.
+
+`npm run check` passed (contracts 265, API 3,093 with 1 skipped outside Linux, web 164), and the browser tests in both ways of serving (406), with the pinned Chromium. Ten rules broken on purpose, such as an old word in a text, a
+missing redirect or a role that gets more: each made a test fail. By eye: every page before and after in both languages, on a phone and in the dark theme.
+**Not tested:** a real model or voice with the new words, a screen reader, Safari and Firefox.
+
 ## Creating an account
 
 2026-12-31, task 2I.2 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. Where the server offers it, the sign-in page has "Create an account", which leads to the hosted

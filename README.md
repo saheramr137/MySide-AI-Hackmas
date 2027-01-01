@@ -1,13 +1,14 @@
 # MySide AI
 
-**Same data. Different worlds.** MySide lets each employee describe, by voice or text, how they want
-to work. It proposes a personal workspace view, rehearses it against shared data, explains the risks,
-and applies it only when approved. Built for Fly.io Hack-mas 2026.
+**Same data. Different worlds.** MySide AI is a personal and team AI workspace that adapts to people's own data,
+responsibilities and workflows, in any kind of work. Bring a table and ask about it, by voice or text: answers are
+calculated from the records. In a team, each person describes how they want to work; MySide proposes a view,
+rehearses it against the shared data, explains the risks, and applies it only when approved. Built for Fly.io Hack-mas 2026.
 
 **Current stage:** complete, and tested locally and in CI. People sign in, describe a view by voice or text in English or Arabic,
 compare the calculated result with a safer version, and keep or cancel it. The agent uses Gemini, speech uses Deepgram and sign-in uses
 WorkOS. Owners can bring in orders from Box and send a report back.
-What a person confirms is remembered for them alone. Orders are shared, and the data is synthetic. It runs on a
+What a person confirms is remembered for them alone. A new personal account starts empty; the demonstration has made-up records, and says so. It runs on a
 private Sprite. Some checks still need a person: see [what is left](docs/INTEGRATION.md#what-is-left).
 
 Without any account or key the app still runs on your own machine, with demo accounts and an agent that understands set phrases.

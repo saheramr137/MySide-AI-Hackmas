@@ -26,7 +26,7 @@ export function NewOrders({ arrived, simulation }: NewOrdersProps) {
   const { t, formatNumber, formatClockTime, formatList } = useI18n();
   const what = arrived.map(({ customer, quantity, pickupTime }) =>
     t.orders.arrivedFor(
-      t.units.cookies(quantity, formatNumber),
+      t.units.units(quantity, formatNumber),
       customer,
       formatClockTime(pickupTime),
     ),

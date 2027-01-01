@@ -10,7 +10,7 @@ Depends on: MS-00.
 - Current contest rules and the Sprites, Deepgram, WorkOS, Pinecone and Box requirements are read from
   official sources and recorded with links. This includes how Sprites, persistent SQLite and one
   application deployment fit together.
-- SQLite schema and repeatable seed data hold the bakery fixture. Tests use a separate database.
+- SQLite schema and repeatable seed data hold the example records. Tests use a separate database.
 - `GET /api/orders` reads the database through a shared order service and keeps its current response.
 - `recordsVersion` increases in the same transaction as any order change.
 
@@ -20,14 +20,14 @@ Depends on: MS-D03-01.
 
 - WorkOS AuthKit sign-in and server-side sessions work, with a safe approach for local development and tests.
 - Every endpoint except health requires a session.
-- Owner and baker permissions are enforced on the server. A baker never receives financial data (A9).
+- The permissions of the owner and the team operator are enforced on the server. An operator never receives financial data (A9).
 - Services for the current user, view storage and preference storage are ready for the Web area.
 
-## MS-D03-03 — Tray completion and view changes
+## MS-D03-03 — Batch completion and view changes
 
 Depends on: MS-D03-02, MS-D02-02. Applying a view also needs MS-D02-03. Rules: [contracts](../contracts.md#rules).
 
-- `POST /api/trays/complete` is atomic: the first tray makes Sarah 4/4 and John 2/10 (A2).
+- `POST /api/trays/complete` is atomic: the first batch makes Sarah 4/4 and John 2/10 (A2).
 - Repeating an action ID, including at the same time, changes nothing further (A3).
 - `POST /api/view/apply` saves only the current user's view (A8), from a stored preview, and refuses one
   that `canApply` rejects.

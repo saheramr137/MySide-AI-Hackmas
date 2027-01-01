@@ -116,11 +116,11 @@ test("when orders cannot load, the page explains it and recovers on retry", asyn
   await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
 });
 
-test("with 150% text beside the agent, pickup labels stay apart", async ({ page }) => {
+test("with 150% text beside the agent, deadline labels stay apart", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto("/orders");
   await page.addStyleTag({ content: "html { font-size: 150% }" });
-  const names = page.getByRole("list", { name: "Upcoming pickups" }).getByRole("paragraph");
+  const names = page.getByRole("list", { name: "Upcoming deadlines" }).getByRole("paragraph");
   await expect(names.first()).toBeVisible();
   const overlaps = await names.evaluateAll((labels) => {
     const boxes = labels.map((label) => {

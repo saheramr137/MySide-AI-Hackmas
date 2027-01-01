@@ -8,7 +8,7 @@ import small from "./near-840.webp";
 import "./sign-in-scene.css";
 
 /** The view each account works with. */
-const WORLD_OF = { owner: "pickup", baker: "trays" } as const;
+const WORLD_OF = { owner: "due", baker: "batches" } as const;
 
 interface SignInSceneProps {
   /** The demo account being considered. Without one, the light is on whoever is about to sign in. */
@@ -64,12 +64,12 @@ export function SignInScene({ role }: SignInSceneProps) {
   );
 }
 
-/** Fourteen cookies of two customers, where the view of one account puts them. */
+/** Fourteen units of two customers, where the view of one account puts them. */
 function Arrangement({ world }: { world: (typeof WORLD_OF)[DemoRole] }) {
   const { t, formatClockTime, formatNumber } = useI18n();
   const captions: Record<Exclude<World, "largest">, string[]> = {
-    pickup: ["16:55", "17:00"].map(formatClockTime),
-    trays: [1, 2, 3].map((tray) => t.trays.name(formatNumber(tray))),
+    due: ["16:55", "17:00"].map(formatClockTime),
+    batches: [1, 2, 3].map((batch) => t.batches.name(formatNumber(batch))),
   };
   return (
     <figure className="w-full max-w-91 animate-fade motion-reduce:animate-none">

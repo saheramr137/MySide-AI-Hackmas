@@ -28,6 +28,13 @@ const MAX_LENGTH = 1000;
 /** Markup, directions for a voice such as "[whispering]", and characters that nobody can see. */
 const NOT_SPOKEN = /[<>[\]{}\p{Cc}\p{Cf}\p{Co}\p{Cn}]/u;
 
+/** Whether a voice can read this at all, also one on the person's own device: not too long, and without markup or directions. */
+export const isReadable = (text: unknown): text is string =>
+  typeof text === "string" &&
+  text.trim() !== "" &&
+  text.length <= MAX_LENGTH &&
+  !NOT_SPOKEN.test(text);
+
 /**
  * Whether a provider outside this server may get this text: only made-up records, and only public fields. Anything that cannot be
  * verified is a no. It answers with nothing else, because a reason could name a hidden field.
@@ -35,8 +42,7 @@ const NOT_SPOKEN = /[<>[\]{}\p{Cc}\p{Cf}\p{Co}\p{Cn}]/u;
 export function maySendOut(speech: Speech, clearance: Clearance): boolean {
   const { text, discloses } = speech as Partial<Speech>;
   const { records, classes } = clearance as Partial<Clearance>;
-  if (typeof text !== "string" || text.trim() === "" || text.length > MAX_LENGTH) return false;
-  if (NOT_SPOKEN.test(text) || records !== "synthetic" || !classes || !discloses) return false;
+  if (!isReadable(text) || records !== "synthetic" || !classes || !discloses) return false;
   const lists: unknown[] = [discloses.values, discloses.totals, discloses.names];
   return lists.every(
     (fields) =>

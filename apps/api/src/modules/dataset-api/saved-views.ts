@@ -14,7 +14,7 @@ import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { DatasetAnalysis, DatasetPerson } from "./analysis.js";
 import { findConversation, newConversation, saveAnswer } from "./conversations.js";
-import type { ViewRequest } from "./query.service.js";
+import { today, type ViewRequest } from "./query.service.js";
 import { listDatasets, openDataset } from "./store.js";
 
 /*
@@ -139,7 +139,8 @@ export function continueView(
   const { access, policyVersion } = openDataset(db, person, datasetId);
   const answered = analysis.resume(access, storedOf(row, view));
   if (!answered) throw new HttpError("STALE_VERSION", "This view gives no answer now");
-  return saveAnswer(db, person, newConversation(datasetId), answered, policyVersion);
+  const telling = analysis.tell(access, answered, today());
+  return saveAnswer(db, person, newConversation(datasetId), answered, telling, policyVersion);
 }
 
 export function changeView(

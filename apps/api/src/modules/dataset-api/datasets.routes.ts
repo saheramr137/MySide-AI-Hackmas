@@ -1,9 +1,8 @@
 import type { MeResponse } from "@myside/contracts";
-import express, { Router } from "express";
+import express, { Router, type Request } from "express";
 import type { Database } from "../../infrastructure/database.js";
-import { hasDemoAccounts } from "../../infrastructure/schema.js";
 import { HttpError } from "../../middleware/errors.js";
-import { personNow, personOf } from "../../middleware/session.js";
+import { personNow, personOf, type TenantOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { whileWaiting } from "../agent/agent.routes.js";
 import type { DatasetAnalysis, Description } from "./analysis.js";
@@ -21,10 +20,16 @@ import {
   KeepViewRequestSchema,
   SavedViewListSchema,
 } from "@myside/contracts";
-import { addExamples } from "./examples.js";
 import { canImport, cancelImport, confirmImport, confirmReadings, startImport } from "./imports.js";
 import { keepOverviews } from "./overviews.js";
-import { answerQuery, answerSuggestion, isKeptView, isSuggestion } from "./query.service.js";
+import {
+  answerFollowUp,
+  answerQuery,
+  answerSuggestion,
+  isFollowUp,
+  isKeptView,
+  isSuggestion,
+} from "./query.service.js";
 import {
   changeView,
   continueView,
@@ -46,11 +51,12 @@ export interface DatasetServices {
 
 export function datasetsRoutes(
   db: Database,
-  tenantId: string,
+  tenantOf: TenantOf,
   { analysis, count, countOverview }: DatasetServices,
 ): Router {
-  if (hasDemoAccounts(db)) addExamples(db, tenantId);
   const router = Router();
+  /** Who asks, and in which workspace. Every query is made for both. */
+  const readerOf = (req: Request) => personFor(tenantOf(req), personOf(req));
   const engine = (): DatasetAnalysis => {
     if (!analysis) throw new HttpError("NOT_FOUND", "This server cannot read datasets");
     return analysis;
@@ -75,7 +81,7 @@ export function datasetsRoutes(
     const person = personOf(req);
     res.json(
       DatasetListResponseSchema.parse({
-        datasets: listDatasets(db, personFor(tenantId, person)),
+        datasets: listDatasets(db, readerOf(req)),
         canImport: canImport(person),
         canAsk: analysis?.ask !== undefined,
       }),
@@ -85,24 +91,36 @@ export function datasetsRoutes(
   router.post("/datasets/query", async (req, res) => {
     const request = parseInput(DatasetQueryRequestSchema, req.body);
     const person = personOf(req);
+    const reader = readerOf(req);
     if (isSuggestion(request)) {
-      const answer = answerSuggestion(db, overviews, personFor(tenantId, person), request);
+      const answer = answerSuggestion(db, overviews, engine(), reader, request);
       res.json(DatasetQueryResponseSchema.parse(answer));
       return;
     }
     if (isKeptView(request)) {
-      const answer = continueView(db, engine(), personFor(tenantId, person), request);
+      const answer = continueView(db, engine(), reader, request);
       res.json(DatasetQueryResponseSchema.parse(answer));
       return;
     }
-    if (!analysis?.ask) {
+    if (isFollowUp(request)) {
+      // It costs time as an overview does, and no request to a model.
+      const read = () => countOverview(reader.userId);
+      const answer = answerFollowUp(db, engine(), reader, request, read);
+      res.json(DatasetQueryResponseSchema.parse(answer));
+      return;
+    }
+    const { ask } = analysis ?? {};
+    if (!analysis || !ask) {
       throw new HttpError("PROVIDER_UNAVAILABLE", "This server cannot answer questions about data");
     }
     const answer = await answerQuery(
       db,
-      analysis.ask,
-      personFor(tenantId, person),
-      async () => personFor(tenantId, await personNow(req)),
+      { ...analysis, ask },
+      reader,
+      async () => {
+        await personNow(req);
+        return readerOf(req);
+      },
       request,
       whileWaiting(res),
       () => count(person),
@@ -116,22 +134,22 @@ export function datasetsRoutes(
     const file: unknown = req.body;
     if (!Buffer.isBuffer(file)) throw new HttpError("BAD_REQUEST", "Send a CSV file");
     const person = await personNow(req);
-    res.json(ImportPreviewSchema.parse(startImport(db, tenantId, person, file, analysis)));
+    res.json(ImportPreviewSchema.parse(startImport(db, tenantOf(req), person, file, analysis)));
   });
   router.post("/datasets/imports/:id/confirm", (req, res) => {
     const request = parseInput(ConfirmImportRequestSchema, req.body);
-    const summary = confirmImport(db, tenantId, personOf(req), req.params.id, request, analysis);
+    const { id } = req.params;
+    const summary = confirmImport(db, tenantOf(req), personOf(req), id, request, analysis);
     overviews.forget(summary.id);
     res.json(summary);
   });
   router.delete("/datasets/imports/:id", (req, res) => {
-    cancelImport(db, tenantId, personOf(req), req.params.id);
+    cancelImport(db, tenantOf(req), personOf(req), req.params.id);
     res.status(204).end();
   });
 
   router.get("/datasets/:id", (req, res) => {
-    const person = personFor(tenantId, personOf(req));
-    const found = findDataset(db, person, req.params.id);
+    const found = findDataset(db, readerOf(req), req.params.id);
     const { summary, grant, columns, policy } = found;
     const described = descriptionOf(found);
     // As in `authorize`: a column that this person cannot read is not named, and totals are not divided by it.
@@ -155,8 +173,7 @@ export function datasetsRoutes(
   });
 
   router.get("/datasets/:id/discovery", (req, res) => {
-    const person = personFor(tenantId, personOf(req));
-    const found = findDataset(db, person, req.params.id);
+    const found = findDataset(db, readerOf(req), req.params.id);
     const { summary } = found;
     const { questions = [], overview = null, toConfirm = [] } = overviews.of(found) ?? {};
     res.json(
@@ -178,33 +195,34 @@ export function datasetsRoutes(
   });
   router.post("/datasets/:id/readings", (req, res) => {
     const request = parseInput(ConfirmReadingsRequestSchema, req.body);
-    const summary = confirmReadings(db, tenantId, personOf(req), req.params.id, request, analysis);
+    const { id } = req.params;
+    const summary = confirmReadings(db, tenantOf(req), personOf(req), id, request, analysis);
     overviews.forget(summary.id);
     res.json(summary);
   });
   router.delete("/datasets/:id", (req, res) => {
-    deleteDataset(db, personFor(tenantId, personOf(req)), req.params.id);
+    deleteDataset(db, readerOf(req), req.params.id);
     overviews.forget(req.params.id);
     res.status(204).end();
   });
 
   router.get("/saved-views", (req, res) => {
-    const views = listViews(db, personFor(tenantId, personOf(req)));
+    const views = listViews(db, readerOf(req));
     res.json(SavedViewListSchema.parse({ views }));
   });
   router.post("/saved-views", (req, res) => {
     const request = parseInput(KeepViewRequestSchema, req.body);
-    res.json(keepAnswer(db, engine(), personFor(tenantId, personOf(req)), request));
+    res.json(keepAnswer(db, engine(), readerOf(req), request));
   });
   router.get("/saved-views/:id", (req, res) => {
-    res.json(openKept(db, engine(), personFor(tenantId, personOf(req)), req.params.id));
+    res.json(openKept(db, engine(), readerOf(req), req.params.id));
   });
   router.patch("/saved-views/:id", (req, res) => {
     const request = parseInput(ChangeViewRequestSchema, req.body);
-    res.json(changeView(db, personFor(tenantId, personOf(req)), req.params.id, request));
+    res.json(changeView(db, readerOf(req), req.params.id, request));
   });
   router.delete("/saved-views/:id", (req, res) => {
-    removeView(db, personFor(tenantId, personOf(req)), req.params.id);
+    removeView(db, readerOf(req), req.params.id);
     res.status(204).end();
   });
   return router;

@@ -152,7 +152,7 @@ const AROUND_NOW: readonly (readonly [number, string])[] = [
   [-1, "last|previous|past|اللي فاتت?|الماضيه?|elly fat(?:et)?"],
   [1, "next|coming|(?:اللي |ال)جايه?|القادمه?|(?:elly |el )gaya?"],
 ];
-const monthOf = (word: string) => MONTHS.get(word) ?? MONTHS.get(word.replace(/^[ولب]/, ""));
+export const monthOf = (word: string) => MONTHS.get(word) ?? MONTHS.get(word.replace(/^[ولب]/, ""));
 export const isMonthName = (word: string) => monthOf(word) !== undefined;
 const counts = (column: string, unit: string) => whole(unit).test(flat(column).replace(/_/g, " "));
 /** Whether the numbers in a column are days, months or years of the calendar, by its name. */
@@ -223,7 +223,7 @@ const CURRENCY_NAMES = ["en", "ar"].map(
 /** "Canadian Dollar" and "دولار كندي", as words. */
 const nameOf = (code: string) =>
   CURRENCY_NAMES.map((names) => wordsIn(flat(names.of(code) ?? code)));
-const isSameWord = (name: string, word: string) =>
+export const isSameWord = (name: string, word: string) =>
   word === name ||
   word === `${name}s` ||
   word.replace(/^(?:[وبل]?ال|لل)/, "") === name ||

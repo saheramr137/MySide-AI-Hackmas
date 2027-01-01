@@ -1,12 +1,12 @@
 # Box
 
 **Built, and proved with the real Box on 2026-12-28,** in a [trial on the Sprite](box-setup.md#2-prove-it) with a copy of the records: [results](progress.md#box). **It runs in the private app** since `e00c55a`,
-where a real owner and a real baker checked it, and no order has been imported. To show it, use the [demonstration on made-up records](box-demo.md). It follows the approved [rules for importing orders](../contracts.md#importing-orders).
+where a real owner and a real operator checked it, and no order has been imported. To show it, use the [demonstration on made-up records](box-demo.md). It follows the approved [rules for importing orders](../contracts.md#importing-orders).
 
 **What it does for a person:** an owner picks a file with orders from a folder in Box, sees what would change, and confirms. Every kept view is tested against the new orders, and whoever has a view
 that would now hide urgent work is warned, as in the demonstration. The owner can also see a report of all orders, download it, and send it to Box.
 
-**Who can use it:** only an owner whom WorkOS has signed in. This person has the permission `orders.exchange`, which the server gives and checks again on every request. Demo accounts, bakers and visitors
+**Who can use it:** only an owner whom WorkOS has signed in. This person has the permission `orders.exchange`, which the server gives and checks again on every request. Demo accounts, team operators and visitors
 do not have it, and the app that serves visitors has none of these endpoints.
 
 ## Connecting the account
@@ -47,7 +47,7 @@ order_id,customer,quantity,pickup_time
 | `pickup_date` | Optional, `YYYY-MM-DD`, the same day in every line. It is shown and not stored, because MySide knows one day only | Two different days, because tomorrow's orders would look like today's |
 | Any other     | Nothing. Its name is shown as not imported. A price or a phone number therefore never reaches the database        |                                                                       |
 
-Nothing is ever baked in a new order. **Limits:** 1 MB, 200 lines, and 2,000 cookies for all orders together, with those that are there already. Everything that is wrong is reported at once, up to 20 places, each with line, column and reason.
+Nothing is ever completed in a new order. **Limits:** 1 MB, 200 lines, and 2,000 units for all orders together, with those that are there already. Everything that is wrong is reported at once, up to 20 places, each with line, column and reason.
 
 **The ID** of an order is `box-`, a fingerprint, `-` and the number from the file. The fingerprint is the first 16 hexadecimal digits of the SHA-256 of `[organization, "box", folder]`. Its length is fixed, so the parts cannot run into each
 other. The folder is the source, and not the file, because tomorrow's file repeats today's orders. **Another folder or organization therefore makes other orders of the same numbers.** The number stays readable, so that a report names an order as its source does.
@@ -61,7 +61,7 @@ Without the settings for Box, they do not exist (404). Schemas: `packages/contra
 | `GET /api/imports/orders/files`    | The CSV files in the one folder for orders. No other folder can be named                  |
 | `POST /api/imports/orders/preview` | Downloads and judges a file, and stores nothing: `ready`, `conflict` or `invalid`         |
 | `POST /api/imports/orders/confirm` | Downloads the same version again, judges it again and stores it, once for each `actionId` |
-| `GET /api/reports/orders`, `.csv`  | Every order with what is baked and what is left, to look at or to download                |
+| `GET /api/reports/orders`, `.csv`  | Every order with what is `completed` and what is `left`, to look at or to download        |
 | `POST /api/reports/orders/send`    | Sends the report that the person has seen. Refused if the orders have changed since       |
 
 **Why it is downloaded twice:** nothing with names of customers is kept for a decision that may never come, and the database needs no new table. The version and checksum prove that the person
@@ -76,6 +76,9 @@ repeated, Box refuses the second file with that name, and the same checksum show
 | 429                                      | `RATE_LIMITED`, with a time | How long to wait                     |
 | Too slow, 5xx, or an unexpected answer   | `PROVIDER_UNAVAILABLE`      | Nothing was changed, try again       |
 | The file is not in the folder (any more) | `NOT_FOUND`                 | Choose another one                   |
+| A web page, or an answer that is cut off | `PROVIDER_UNAVAILABLE`      | Nothing was changed, try again       |
+
+A report counts as sent only if Box confirms it with `201`. Until 2027-01-01, a page of the gateway with status 200 was taken for a confirmation.
 
 The log has only the kind of failure: never a name, a file or an address.
 
@@ -99,6 +102,7 @@ The log has only the kind of failure: never a name, a file or an address.
 - **An imported order cannot be deleted or changed in the app,** and the [reset is refused](../contracts.md#rules) while there is one. The way back is a backup. A conflict is settled in the file.
 - **Sarah and John stay beside imported orders,** because the made-up orders are part of every new database.
 - **MySide shows one day.** Tomorrow's file would be added to today's orders.
+- **A report is not made for coming back.** What came from Box is recognised and adds nothing. The example orders, which every new database has, would be added as new ones, and the preview shows that before.
 - Rights in Box are those of the connected account. MySide only limits itself to the two folders.
 
 [download]: https://developer.box.com/reference/get-files-id-content

@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEMO_ROLE_HEADER, type Order } from "@myside/contracts";
-import { bakeryOrders, incomingOrder, isExampleOrder } from "@myside/contracts/fixtures";
+import { exampleOrders, incomingOrder, isExampleOrder } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { openDatabase, transaction, type Database } from "../src/infrastructure/database.js";
 import { openOperations } from "../src/infrastructure/operations.js";
@@ -56,7 +56,7 @@ describe("resetting the example records", () => {
     server.db.exec("UPDATE orders SET completed = 4 WHERE id = 'sarah-001'");
     const answer = await owner.post("/api/demo/reset", { actionId: randomUUID() });
     expect(answer.status).toBe(200);
-    expect(answer.body).toMatchObject({ orders: bakeryOrders });
+    expect(answer.body).toMatchObject({ orders: exampleOrders });
   });
 
   test("a repeated reset gets its first answer and deletes nothing that has arrived since", async () => {
@@ -68,13 +68,13 @@ describe("resetting the example records", () => {
       ...{ status: 200, body: first.body },
     });
     expect((await owner.get("/api/orders")).body).toMatchObject({
-      orders: [...bakeryOrders, imported],
+      orders: [...exampleOrders, imported],
     });
   });
 });
 
 test("only orders that MySide made up count as examples", () => {
-  expect([...bakeryOrders, incomingOrder].every(isExampleOrder)).toBe(true);
+  expect([...exampleOrders, incomingOrder].every(isExampleOrder)).toBe(true);
   for (const id of ["from-outside-1042", "sarah-002", "SARAH-001", "sarah-001 ", ""]) {
     expect(isExampleOrder({ id }), id).toBe(false);
   }
@@ -103,11 +103,11 @@ test("a visitor's demonstration resets and ends as before, while the real record
   const before = contents(server.db);
 
   expect(await (await send("POST", "/api/demo/order")).json()).toMatchObject({
-    orders: [...bakeryOrders, incomingOrder],
+    orders: [...exampleOrders, incomingOrder],
   });
   const reset = await send("POST", "/api/demo/reset");
   expect(reset.status).toBe(200);
-  expect(await reset.json()).toMatchObject({ orders: bakeryOrders });
+  expect(await reset.json()).toMatchObject({ orders: exampleOrders });
   expect((await send("DELETE", "/api/session")).status).toBe(204);
   expect((await send("GET", "/api/orders")).status).toBe(401);
   expect(contents(server.db)).toEqual(before);

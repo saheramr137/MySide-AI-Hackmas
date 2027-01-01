@@ -20,7 +20,8 @@
     "agent:evaluate": "tsx --env-file-if-exists=../../.env tests/live/evaluation-live.ts",
     "agent:evaluate:trace": "npm run agent:evaluate -- --trace",
     "agent:datasets": "tsx --env-file-if-exists=../../.env tests/live/dataset-live.ts",
-    "agent:unseen": "tsx --env-file-if-exists=../../.env tests/live/unseen-live.ts"
+    "agent:unseen": "tsx --env-file-if-exists=../../.env tests/live/unseen-live.ts",
+    "agent:conversations": "tsx --env-file-if-exists=../../.env tests/live/conversations-live.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

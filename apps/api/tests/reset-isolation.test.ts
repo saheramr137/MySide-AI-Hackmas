@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ImportPreview, MeResponse, ViewSpec } from "@myside/contracts";
-import { bakeryOrders } from "@myside/contracts/fixtures";
+import { exampleOrders } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Database } from "../src/infrastructure/database.js";
 import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
@@ -109,7 +109,7 @@ describe("a reset of the examples", () => {
     const before = [ownedBy("nadia"), ownedBy("karim")];
     db.exec("UPDATE orders SET completed = 1");
     const { status, body } = await reset(demo.owner);
-    expect([status, body]).toMatchObject([200, { orders: bakeryOrders }]);
+    expect([status, body]).toMatchObject([200, { orders: exampleOrders }]);
     expect([ownedBy("nadia"), ownedBy("karim")]).toEqual(before);
   });
 

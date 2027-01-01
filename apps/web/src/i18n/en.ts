@@ -21,13 +21,13 @@ export const en = {
     /** Whoever is about to sign in, as the public page says it. */
     you: "You",
     intro:
-      "Each account has data and views of its own. The orders and tasks of the example bakery are shared. These demo accounts need no password.",
+      "Each account has data and views of its own. The example orders and tasks are made up and shared. These demo accounts need no password.",
     loading: "Loading accounts…",
     accounts: "Demo accounts",
-    roles: { owner: "Owner", baker: "Baker", personal: "Personal account" },
+    roles: { owner: "Owner", baker: "Team operator", personal: "Personal account" },
     duties: {
-      owner: "Can import data, and follows the example bakery's orders",
-      baker: "Sees examples and what is shared, and plans the example bakery's trays",
+      owner: "Can import data, and follows the shared example orders",
+      baker: "Sees examples and what is shared, and plans the example orders in batches",
     },
     failed: "Signing in didn't work. Try again.",
     unavailable: "Sign-in isn't connected on this server.",
@@ -41,10 +41,15 @@ export const en = {
       action: "Continue to sign in",
       create: "Create an account",
       invitation: "Access is by invitation. Use the email address your invitation was sent to.",
+      open: "Anyone can register, without an invitation. You start with an empty workspace that only you can see.",
       failed: "Signing in didn't work.",
       failedHelp: "Nothing was changed. You can try again.",
       denied: "This account has no access to MySide.",
       deniedHelp: "Ask the owner to add you, or sign in with another account.",
+      unverified: "Your email address isn't confirmed yet.",
+      unverifiedHelp: "Sign in again and enter the code that was sent to you.",
+      full: "New accounts aren't available right now.",
+      fullHelp: "All places are taken. If you already have an account, you can still sign in.",
     },
   },
   demo: {
@@ -55,7 +60,7 @@ export const en = {
     seeAs: "See the workspace as",
     beside: {
       owner: "Open the owner's screen in a new tab",
-      baker: "Open the baker's screen in a new tab",
+      baker: "Open the team operator's screen in a new tab",
     },
     start: "Try the live demo",
     starting: "Preparing your workspace…",
@@ -88,13 +93,13 @@ export const en = {
     save: "Save",
     notSaved: "That couldn't be saved. Try again.",
     changed: "Your settings changed somewhere else. Check the number, then save again.",
-    oven: {
-      label: "How many cookies fit in your oven at once?",
-      hint: "From 1 to 48. Views that need larger trays can't be kept. Leave it empty if it doesn't apply.",
+    capacity: {
+      label: "How many units fit in one batch?",
+      hint: "From 1 to 48. Views that need larger batches can't be kept. Leave it empty if it doesn't apply.",
       invalid: "Enter a whole number from 1 to 48, or leave it empty.",
-      saved: (count: string) => `Saved. Your oven fits ${count}.`,
-      cleared: "Saved. No oven size is set.",
-      unavailable: "Your oven size can't be saved yet.",
+      saved: (count: string) => `Saved. A batch fits ${count}.`,
+      cleared: "Saved. No batch capacity is set.",
+      unavailable: "Your batch capacity can't be saved yet.",
       unavailableHelp: "This server doesn't store personal preferences.",
     },
     reset: {
@@ -107,7 +112,7 @@ export const en = {
       failed: "That didn't work. Try again.",
       protected: "Imported orders are protected",
       protectedHelp:
-        "The reset is off while there are orders from outside MySide. It would delete them and what is already baked.",
+        "The reset is off while there are orders from outside MySide. It would delete them and what is already completed.",
     },
   },
   welcome: {
@@ -168,7 +173,6 @@ export const en = {
     team: {
       title: "On your own, or with others.",
       text: "You need no team to use MySide. If you have one, everybody can share the same records and still see them in their own way.",
-      example: "See how a bakery works like this",
     },
     status:
       "MySide is an early prototype. Use made-up data only. On a server without an AI model, you can't type or speak questions, and everything else still works.",
@@ -183,12 +187,11 @@ export const en = {
     worlds: {
       shared: "One set of records, shared by everyone",
       whose: {
-        pickup: "What the owner promises customers",
-        trays: "What the baker puts in the oven",
+        due: "What the owner promises customers",
+        batches: "What the team operator completes next",
         largest: "What needs the most work",
       },
-      caption:
-        "Illustration: 14 cookies for two customers. Only the view changes, never the orders.",
+      caption: "Illustration: 14 units for two customers. Only the view changes, never the orders.",
     },
   },
   memory: {
@@ -217,7 +220,7 @@ export const en = {
     everywhere: "In every workspace",
     inWorkspace: (name: string) => `In ${name}`,
     onlyWhen: "Only for:",
-    oven: (count: string | null) => (count ? `Oven size: ${count}` : "No oven size"),
+    capacity: (count: string | null) => (count ? `Batch capacity: ${count}` : "No batch capacity"),
     language: (locale: "en" | "ar" | null) =>
       locale === null
         ? "No language of your own"
@@ -239,8 +242,8 @@ export const en = {
     },
     requests: {
       orders: [
-        "Only show full trays",
-        "My oven only fits five at a time",
+        "Only show full batches",
+        "My capacity is five at a time",
         "Help me focus",
         "Show the biggest orders first, as cards",
       ],
@@ -259,7 +262,7 @@ export const en = {
       title: "The AI is unavailable right now",
       matched:
         "No AI answered this. MySide matched a set phrase, and calculated the result from your live records.",
-      unanswered: "Your request is saved here. Orders, views and trays still work.",
+      unanswered: "Your request is saved here. Orders, views and batches still work.",
       examples: "These set phrases work without AI",
       retry: "Ask the AI again",
     },
@@ -295,6 +298,7 @@ export const en = {
     discard: "Discard",
     done: "Done",
     transcribing: "Turning your recording into text…",
+    stopTranscribing: "Stop, and forget this recording",
     check: "Check the text, then send it.",
     denied:
       "Your browser is blocking the microphone. Allow it in the site settings, or type your request.",
@@ -332,20 +336,20 @@ export const en = {
     title: "Ready-made views",
     help: "You see a preview first. Nothing changes until you keep it.",
     orders: [
-      { name: "Cards, earliest pickup first", request: "Show the earliest pickups first" },
+      { name: "Cards, earliest deadline first", request: "Show the earliest deadlines first" },
       { name: "Cards, biggest orders first", request: "Show the biggest orders first, as cards" },
-      { name: "Every tray", request: "Show all the trays" },
-      { name: "Full trays only", request: "Only show full trays" },
+      { name: "Every batch", request: "Show all the batches" },
+      { name: "Full batches only", request: "Only show full batches" },
       {
-        name: "Full trays, and what is due within 30 minutes",
-        request: "Show full trays and anything due within 30 minutes",
+        name: "Full batches, and what is due within 30 minutes",
+        request: "Show full batches and anything due within 30 minutes",
       },
     ],
     tasks: [{ name: "Cards, urgent first", request: "Show my tasks as cards, urgent ones first" }],
   },
   units: {
     tasks: count("task", "tasks"),
-    cookies: count("cookie", "cookies"),
+    units: count("unit", "units"),
     minutes,
   },
   proposal: {
@@ -366,9 +370,9 @@ export const en = {
     blockedTitle: "This view can't be kept. It hides urgent work.",
     warningTitle: "This view hides work that is due later.",
     outOfSight: (amount: string, customer: string, time: string) =>
-      `${amount} for ${customer} would be out of sight, with pickup at ${time}.`,
-    ovenTooSmall: (capacity: string) =>
-      `These trays are larger than the ${capacity} you confirmed for your oven.`,
+      `${amount} for ${customer} would be out of sight, due at ${time}.`,
+    overCapacity: (capacity: string) =>
+      `These batches are larger than the ${capacity} you confirmed as your capacity.`,
     outdatedTitle: "Something changed since this preview.",
     outdatedHelp: "Preview it again to see the effect on the records as they are now.",
     repeat: "Preview again",
@@ -385,9 +389,9 @@ export const en = {
   },
   savedRisk: {
     hidesUrgent: "Your view now hides urgent work.",
-    ovenTooSmall: "Your view no longer fits your oven.",
+    overCapacity: "Your view no longer fits your batch capacity.",
     outOfSight: (amount: string, customer: string, time: string) =>
-      `Out of sight: ${amount} for ${customer}, pickup at ${time}.`,
+      `Out of sight: ${amount} for ${customer}, due at ${time}.`,
     elsewhere: "Your view of the orders can't be used safely any more.",
     open: "Open the orders",
     saferTitle: "MySide has tested a safer version of it",
@@ -419,21 +423,22 @@ export const en = {
   },
   orders: {
     label: "Orders",
-    brief: (cookies: string, left: number, format: Format) =>
-      `${cookies} left to bake. ${
+    brief: (units: string, left: number, format: Format) =>
+      `${units} left to complete. ${
         left < 0
-          ? "A pickup is overdue."
+          ? "A deadline has passed."
           : left === 0
-            ? "The next pickup is now."
-            : `Next pickup in ${minutes(left, format)}.`
+            ? "The next deadline is now."
+            : `Next deadline in ${minutes(left, format)}.`
       }`,
-    allBaked: "Everything is baked.",
+    allCompleted: "Everything is completed.",
     noneYet: "No orders yet.",
-    cookiesFor: (cookies: string, customer: string) => `${cookies} for ${customer}`,
-    justBaked: (what: string) => `Just baked: ${what}.`,
-    justBakedHelp: "The shared orders are updated for everyone. Each person keeps their own view.",
-    arrivedFor: (cookies: string, customer: string, time: string) =>
-      `${cookies} for ${customer}, pickup at ${time}`,
+    unitsFor: (units: string, customer: string) => `${units} for ${customer}`,
+    justCompleted: (what: string) => `Just completed: ${what}.`,
+    justCompletedHelp:
+      "The shared orders are updated for everyone. Each person keeps their own view.",
+    arrivedFor: (units: string, customer: string, time: string) =>
+      `${units} for ${customer}, due at ${time}`,
     justArrived: (what: string) => `New order: ${what}.`,
     /** More than can be named one by one, such as after an import. */
     manyArrived: (orders: string) => `${orders} have just arrived.`,
@@ -443,39 +448,39 @@ export const en = {
     manyVisible: "Your view keeps them all in sight.",
     manyHidden: "Your view leaves some of them out.",
     arrivedHidden: "Your view leaves it out.",
-    schedule: "Upcoming pickups",
+    schedule: "Upcoming deadlines",
     now: "Now",
     alsoDue: (what: string) => `Also due: ${what}.`,
     record: "Customer",
     empty: "There are no open orders.",
     loading: "Loading your orders…",
     failed: "Your orders could not be loaded.",
-    pickup: "Pickup",
-    earliestFirst: "earliest pickup first",
-    latestFirst: "latest pickup first",
-    baked: "Baked",
-    fewestLeftFirst: "fewest left to bake first",
-    mostLeftFirst: "most left to bake first",
+    due: "Due",
+    earliestFirst: "earliest deadline first",
+    latestFirst: "latest deadline first",
+    completed: "Completed",
+    fewestLeftFirst: "fewest left first",
+    mostLeftFirst: "most left first",
   },
-  trays: {
-    label: "Trays",
-    record: "Tray",
-    empty: "There are no trays to bake.",
-    name: (number: string) => `Tray ${number}`,
-    portion: (customer: string) => `Cookies for ${customer}`,
+  batches: {
+    label: "Batches",
+    record: "Batch",
+    empty: "There are no batches to complete.",
+    name: (number: string) => `Batch ${number}`,
+    portion: (customer: string) => `Units for ${customer}`,
     contents: "Contents",
     filled: "Filled",
     fullestFirst: "fullest first",
     emptiestFirst: "emptiest first",
-    all: (capacity: string) => `trays of ${capacity}`,
-    fullOnly: "full trays only",
-    fullPlusSoon: (left: string) => `Show partial trays when pickup is within ${left} min`,
-    markBaked: "Mark as baked",
-    confirmBaked: (cookies: string) =>
-      `Record ${cookies} as baked for everyone? This can't be undone.`,
-    confirm: "Record as baked",
+    all: (capacity: string) => `batches of ${capacity}`,
+    fullOnly: "full batches only",
+    fullPlusSoon: (left: string) => `Show partial batches when the deadline is within ${left} min`,
+    markCompleted: "Mark as completed",
+    confirmCompleted: (units: string) =>
+      `Record ${units} as completed for everyone? This can't be undone.`,
+    confirm: "Record as completed",
     notYet: "Not yet",
-    changed: "The orders changed. Check the trays, then try again.",
+    changed: "The orders changed. Check the batches, then try again.",
     failed: "MySide couldn't confirm that. Trying again won't count it twice.",
   },
 };

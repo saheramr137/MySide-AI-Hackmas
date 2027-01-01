@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { OrderSchema, TaskSchema } from "../src/index.js";
-import { bakeryOrders, genericTasks } from "../src/fixtures/index.js";
+import { exampleOrders, genericTasks } from "../src/fixtures/index.js";
 
 const order = { id: "o-1", customer: "Sarah", quantity: 4, completed: 0, pickupTime: "16:55" };
 
@@ -21,7 +21,7 @@ describe("OrderSchema", () => {
 
 describe("fixtures", () => {
   test("bakery orders are valid and total fourteen open cookies", () => {
-    const orders = OrderSchema.array().parse(bakeryOrders);
+    const orders = OrderSchema.array().parse(exampleOrders);
     expect(orders.reduce((sum, o) => sum + o.quantity - o.completed, 0)).toBe(14);
   });
 

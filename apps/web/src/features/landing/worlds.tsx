@@ -29,8 +29,8 @@ export function WorldsScene({ world, isMoving }: { world: World; isMoving: boole
   }, [isMoving]);
 
   const captions: Record<World, string[]> = {
-    pickup: ["16:55", "17:00"].map(formatClockTime),
-    trays: [1, 2, 3].map((tray) => t.trays.name(formatNumber(tray))),
+    due: ["16:55", "17:00"].map(formatClockTime),
+    batches: [1, 2, 3].map((batch) => t.batches.name(formatNumber(batch))),
     largest: ["John", "Sarah"],
   };
 

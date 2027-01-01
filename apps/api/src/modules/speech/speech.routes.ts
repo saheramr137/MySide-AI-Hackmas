@@ -3,20 +3,20 @@ import { pipeline } from "node:stream/promises";
 import { isDeepStrictEqual } from "node:util";
 import {
   SpeechAudioRequestSchema,
-  SpeechRequestSchema,
   SpeechSilenceSchema,
   SpeechVoicesSchema,
+  SpeechWordsRequestSchema,
   SpeechWordsSchema,
   type MeResponse,
   type SpeechSilence,
   type SpeechWords,
 } from "@myside/contracts";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { HttpError } from "../../middleware/errors.js";
-import { personNow, personOf } from "../../middleware/session.js";
+import { personNow, personOf, type TenantOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { whileWaiting } from "../agent/agent.routes.js";
-import { maySendOut } from "./disclosure.js";
+import { isReadable, maySendOut } from "./disclosure.js";
 import { speak, type SpeakOptions } from "./speak.js";
 import { utteranceOf, type SpeechSources, type Utterance } from "./subjects.js";
 import {
@@ -37,15 +37,30 @@ export interface SpeechServices {
 const silence = (reason: SpeechSilence["reason"]) =>
   SpeechSilenceSchema.parse({ kind: "silent", reason });
 
-/** The same rule for every voice, also for one on the person's device: made-up records and public columns only. */
-function wordsOf({ speech, clearance }: Utterance, locale: SpokenLocale): SpeechWords {
-  if (!speech || !maySendOut(speech, clearance)) return silence("only_on_page");
+/**
+ * What a voice may read. Whatever leaves this server for a provider is about made-up records and public columns only. What somebody has
+ * imported themselves is given to nobody but the page that shows it to them already, and only if they have asked for a voice of their
+ * own device. The private columns of an example stay silent everywhere.
+ */
+function wordsOf(
+  { speech, clearance }: Utterance,
+  locale: SpokenLocale,
+  isForDevice = false,
+): SpeechWords {
+  if (!speech) return silence("only_on_page");
+  const mayLeave = maySendOut(speech, clearance);
+  const mayStay = isForDevice && clearance.records === "real" && isReadable(speech.text);
+  if (!mayLeave && !mayStay) return silence("only_on_page");
   if (!canRead(speech.text, locale)) return silence("other_letters");
-  return { kind: "words", locale, text: speech.text };
+  return { kind: "words", locale, text: speech.text, ...(!mayLeave && { onlyOnDevice: true }) };
 }
 
-export function speechRoutes(sources: SpeechSources, { providers, count }: SpeechServices): Router {
+export function speechRoutes(
+  { tenantOf, ...shared }: Omit<SpeechSources, "tenantId"> & { tenantOf: TenantOf },
+  { providers, count }: SpeechServices,
+): Router {
   const router = Router();
+  const sourcesFor = (req: Request): SpeechSources => ({ ...shared, tenantId: tenantOf(req) });
 
   router.get("/speech/voices", (_req, res) => {
     const of = (locale: SpokenLocale) =>
@@ -56,9 +71,11 @@ export function speechRoutes(sources: SpeechSources, { providers, count }: Speec
   });
 
   router.post("/speech/words", (req, res) => {
-    const request = parseInput(SpeechRequestSchema, req.body);
-    const utterance = utteranceOf(sources, personOf(req), request);
-    res.json(SpeechWordsSchema.parse(wordsOf(utterance, request.locale)));
+    const { onDevice, ...request } = parseInput(SpeechWordsRequestSchema, req.body);
+    const utterance = utteranceOf(sourcesFor(req), personOf(req), request);
+    // The shared records of a team keep their own, stricter rule: see `subjects.ts`.
+    const isForDevice = onDevice === true && request.subject.kind !== "preview";
+    res.json(SpeechWordsSchema.parse(wordsOf(utterance, request.locale, isForDevice)));
   });
 
   router.post("/speech/audio", async (req, res) => {
@@ -69,7 +86,7 @@ export function speechRoutes(sources: SpeechSources, { providers, count }: Speec
       voices: voice ? { [locale]: voice } : {},
     });
     if (!preferences) throw new HttpError("BAD_REQUEST", "There is no such voice");
-    const utterance = utteranceOf(sources, personOf(req), request);
+    const utterance = utteranceOf(sourcesFor(req), personOf(req), request);
     const { speech, clearance } = utterance;
     const words = wordsOf(utterance, locale);
     if (words.kind === "silent" || !speech) {
@@ -94,7 +111,7 @@ export function speechRoutes(sources: SpeechSources, { providers, count }: Speec
     const sound = Readable.from(chunks, { objectMode: false });
     try {
       // While the provider was working, the session can have ended and the data, its columns or who may see them can have changed.
-      const now = utteranceOf(sources, await personNow(req), request);
+      const now = utteranceOf(sourcesFor(req), await personNow(req), request);
       if (!isDeepStrictEqual(now, utterance)) {
         throw new HttpError("STALE_VERSION", "This has changed since");
       }

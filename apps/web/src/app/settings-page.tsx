@@ -7,7 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import { useMe, useSignOut } from "@/features/session/session";
 import { Choices } from "@/features/settings/choices";
 import { Remembered } from "@/features/memory/remembered";
-import { OvenCapacity } from "@/features/settings/oven-capacity";
+import { BatchCapacity } from "@/features/settings/batch-capacity";
 import { ResetDemo } from "@/features/settings/reset-demo";
 import { useLanguage } from "@/features/settings/use-preferences";
 import { useTheme } from "@/hooks/use-theme";
@@ -75,7 +75,7 @@ export function SettingsPage() {
           </Setting>
           {permissions.includes("orders.read") && (
             <Setting>
-              <OvenCapacity />
+              <BatchCapacity />
             </Setting>
           )}
           <Setting>

@@ -112,7 +112,7 @@ export const needsUse = (access: Access, { name, type, totalsOnly }: FieldProfil
 const isOpen = ({ kind }: Ambiguity) => kind !== "time_of_day";
 
 /** Null if the answer would say nothing, for example because every total is withheld. */
-function answerOf(run: (plan: unknown) => Result, plan: Plan): Result | null {
+export function answerOf(run: (plan: unknown) => Result, plan: Plan): Result | null {
   let result;
   try {
     result = run(plan);
@@ -121,8 +121,10 @@ function answerOf(run: (plan: unknown) => Result, plan: Plan): Result | null {
     throw error;
   }
   if (result.kind === "records") return result.total > 0 ? result : null;
-  const isKnown = (figure: Figure | Comparison) =>
-    "value" in figure && (figure.value !== null || figure.byCurrency !== undefined);
+  const isKnown = (figure: Figure | Comparison): boolean =>
+    "current" in figure
+      ? isKnown(figure.current) || isKnown(figure.previous)
+      : figure.value !== null || figure.byCurrency !== undefined;
   const known = result.groups.filter(({ figures }) => Object.values(figures).some(isKnown));
   const isDivided = plan.kind === "summary" && plan.groupBy.length > 0;
   return known.length >= (isDivided ? 2 : 1) ? result : null;
@@ -142,10 +144,19 @@ function candidates(
     field.can.measure.includes(op);
 
   // Only money says by its unit that it can be added. Whether 3 rooms and 2 rooms are 5 is for the person to say.
-  const money = readable.filter((field) => field.type === "money" && measures(field, "sum"));
+  // The price of one piece is money too, but a total of prices is nothing.
+  const money = readable.filter(
+    (field) => field.type === "money" && measures(field, "sum") && !field.unadded && !field.level,
+  );
   const quantities = readable.filter((field) => {
     const said = confirmed(field.name);
-    return measures(field, "sum") && said?.type === "number" && said.adds;
+    return (
+      measures(field, "sum") &&
+      said?.type === "number" &&
+      said.adds &&
+      !field.unadded &&
+      !field.level
+    );
   });
   /** What the overview is about: an amount that can be compared from group to group. */
   const main = money.find(({ currencies = [] }) => currencies.length === 1) ?? quantities[0];
@@ -172,6 +183,13 @@ function candidates(
   );
   const date = readable.find(({ type, can, range }) => type === "date" && can.group && range);
   const every = date?.range && { field: date.name, bucket: bucketFor(date.range) };
+  /**
+   * A table with one line for each thing in every month holds what came in, or how much there was. A sum within one of these periods
+   * and an average are right for both. A sum of all of them is right only for the first, and nobody has said yet which it is.
+   */
+  const isEither = (field: FieldProfile) => field.repeats !== undefined;
+  const everyFor = ({ repeats }: FieldProfile) =>
+    repeats?.date && repeats.every ? { field: repeats.date, bucket: repeats.every } : every;
   const incomplete = named
     .filter(({ present = 0, missing = 0 }) => present > 0 && missing > 0)
     .sort((one, other) => (other.missing ?? 0) - (one.missing ?? 0))[0];
@@ -196,6 +214,14 @@ function candidates(
   const [category, second] = categories;
   for (const field of new Set([main, quantities.find((one) => one !== main)])) {
     if (!category || !field) continue;
+    if (isEither(field)) {
+      add(
+        { about: "average", field: field.name, by: category.name },
+        summary(average(field.name), [{ field: category.name }], highestFirst("average")),
+        true,
+      );
+      continue;
+    }
     add(
       { about: "total", field: field.name, by: category.name },
       summary(sum(field.name), [{ field: category.name }], highestFirst("total")),
@@ -206,10 +232,14 @@ function candidates(
     const [subject, measure] = main
       ? [{ about: "total" as const, field: main.name }, sum(main.name)]
       : [{ about: "records" as const }, count];
-    add({ ...subject, every }, summary(measure, [every], whole), true);
+    const period = (main && everyFor(main)) ?? every;
+    add({ ...subject, every: period }, summary(measure, [period], whole), true);
   }
-  for (const { name } of [...money.slice(0, 2), ...quantities.slice(0, 2)])
-    add({ about: "total", field: name }, summary(sum(name)), true);
+  for (const field of [...money.slice(0, 2), ...quantities.slice(0, 2)]) {
+    const { name } = field;
+    if (isEither(field)) add({ about: "average", field: name }, summary(average(name)), true);
+    else add({ about: "total", field: name }, summary(sum(name)), true);
+  }
   for (const { name, totalsOnly } of totals.slice(0, 1)) {
     const by = totalsOnly?.by;
     if (by && isNameable(by)) {

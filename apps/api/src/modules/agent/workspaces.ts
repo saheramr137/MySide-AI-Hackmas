@@ -91,21 +91,24 @@ A view of tasks always shows every task: hiding the priority is possible, hiding
     findInventedSetting: () => null,
   },
   orders: {
-    guide: `The records are bakery orders: a number of cookies to bake and a pickup time.
-Source "orders" lists all orders; it cannot be filtered. Source "trays" groups the cookies still to bake
-into oven trays, earliest pickup first; "capacity" is how many cookies fit in the oven at a time.
-Sorting: pickup "asc" is earliest first, "desc" latest first; baked "asc" is fewest remaining first,
+    guide: `The records are orders: each has a number of units to complete and the time when it is due.
+What the units are is not recorded. Never assume a product, a trade or a kind of business, in a question either:
+say units, orders and batches, or use the person's own words for them.
+Source "orders" lists all orders; it cannot be filtered. Source "batches" groups the units still to complete
+into batches, earliest due first; "capacity" is how many units fit in one batch.
+People name a batch in the words of their work, such as a box, a pallet or what a machine holds at a time.
+Sorting: due "asc" is earliest first, "desc" latest first; completed "asc" is fewest remaining first,
 "desc" most remaining first; filled "asc" is fullest first, "desc" emptiest first.
-Visibility "full_trays_only" hides trays that are not full. With "keepPickupsWithinMinutes" it still
-shows a tray holding an order due within that time or overdue: "never hide anything due within the hour"
-is 60. This concerns what is shown, not how long baking takes.
-A view of trays needs a capacity: one that the person states for their oven or trays, or else
-confirmedOvenCapacity, or else the current view's. A duration, a time or a number of orders is never a
+Visibility "full_batches_only" hides batches that are not full. With "keepDueWithinMinutes" it still
+shows a batch holding an order due within that time or overdue: "never hide anything due within the hour"
+is 60. This concerns what is shown, not how long the work takes.
+A view of batches needs a capacity: one that the person states, or else confirmedBatchCapacity, or else
+the current view's. A duration, a time or a number of orders is never a
 capacity. If there is none, ask how many fit. The records never hold a capacity: when the facts say that
-it is unknown and the request needs trays, call ask_question first, not read_records.
+it is unknown and the request needs batches, call ask_question first, not read_records.
 statedCapacity and statedMinutes were found in the person's words. Use them unless the words clearly mean
 something else, and do not ask for them again.
-Baking times are not recorded, so nobody can tell from these records whether an order will be ready.`,
+How long the work takes is not recorded, so nobody can tell from these records whether an order will be ready.`,
     facts: (sources) => {
       const { clock, ovenCapacity } = sources.situation;
       const [capacity, ...others] = statedCapacities(sources).certain;
@@ -113,7 +116,7 @@ Baking times are not recorded, so nobody can tell from these records whether an 
       const [duration, ...more] = statedDurations(sources).filter((said) => said.aboutPickup);
       return {
         clock,
-        confirmedOvenCapacity: ovenCapacity,
+        confirmedBatchCapacity: ovenCapacity,
         ...(isUnknown && { capacity: "unknown, only the person can tell" }),
         ...(capacity !== undefined && others.length === 0 && { statedCapacity: capacity }),
         ...(duration?.minutes && more.length === 0 && { statedMinutes: duration.minutes }),
@@ -124,9 +127,9 @@ Baking times are not recorded, so nobody can tell from these records whether an 
       openOrders: orders
         .filter((order) => order.completed < order.quantity)
         .map(({ quantity, completed, pickupTime }) => ({
-          leftToBake: quantity - completed,
-          pickupTime,
-          minutesUntilPickup: minutesUntil(pickupTime, clock),
+          leftToComplete: quantity - completed,
+          dueTime: pickupTime,
+          minutesUntilDue: minutesUntil(pickupTime, clock),
         })),
     }),
     findInvented: (view, sources) => {
@@ -137,7 +140,7 @@ Baking times are not recorded, so nobody can tell from these records whether an 
         ? differentCapacity(certain)
         : {
             error: "capacity_not_stated",
-            message: `The person has not said that ${view.capacity} fit in the oven or on a tray. Use a capacity they stated or a known one. If there is none, ask how many fit.`,
+            message: `The person has not said that ${view.capacity} fit in one batch. Use a capacity they stated or a known one. If there is none, ask how many fit.`,
           };
     },
     findMisread: (view, sources) => {
@@ -177,7 +180,8 @@ Baking times are not recorded, so nobody can tell from these records whether an 
         (exceptionOf(revised) ?? 0) < (exceptionOf(requested) ?? 0)
         ? {
             error: "hides_more",
-            message: "This would hide more than the person asked for. Keep their pickup exception.",
+            message:
+              "This would hide more than the person asked for. Keep their exception for what is due.",
           }
         : null;
     },
@@ -204,7 +208,7 @@ Baking times are not recorded, so nobody can tell from these records whether an 
       typeof ovenCapacity === "number" && !statedCapacities(sources).possible.includes(ovenCapacity)
         ? {
             error: "capacity_not_stated",
-            message: `The person has not said that ${ovenCapacity} fit in the oven. Ask how many fit.`,
+            message: `The person has not said that ${ovenCapacity} fit in one batch. Ask how many fit.`,
           }
         : null,
   },
@@ -215,7 +219,7 @@ const differentCapacity = (stated: readonly number[]): Rejection => ({
   message: `The person said a capacity of ${stated.join(" or ")}. Use it.`,
 });
 
-/** The pickup exception in minutes, or null if the view has none. */
+/** The exception for what is due, in minutes, or null if the view has none. */
 function exceptionOf(view: ViewSpec): number | null {
   return view.source === "trays" && view.visibility.rule === "full_trays_only"
     ? (view.visibility.keepPickupsWithinMinutes ?? null)
@@ -266,7 +270,7 @@ function statedDurations({ request, followUp }: Sources): Duration[] {
     : [{ minutes: unit === "hours" ? answer * 60 : answer, aboutPickup: true }];
 }
 
-/** Compares a pickup exception with the times that the person mentioned. */
+/** Compares the exception for what is due with the times that the person mentioned. */
 function findMisreadTime(view: ViewSpec, sources: Sources): Rejection | Doubt | null {
   const { request, followUp, currentView } = sources;
   const minutes = exceptionOf(view);
@@ -287,7 +291,7 @@ function findMisreadTime(view: ViewSpec, sources: Sources): Rejection | Doubt | 
       : {
           error: "exception_not_stated",
           message:
-            "The person did not ask for a pickup exception. Leave it out of their request, even if that is risky; a safer version can follow.",
+            "The person did not ask for an exception for what is due. Leave it out of their request, even if that is risky; a safer version can follow.",
         };
   }
 
@@ -297,8 +301,8 @@ function findMisreadTime(view: ViewSpec, sources: Sources): Rejection | Doubt | 
     return {
       error: "time_ignored",
       message: isFullTrays
-        ? `The person set a time limit${condition.minutes ? ` of ${condition.minutes} minutes` : ""}. Set keepPickupsWithinMinutes to it.`
-        : "Orders cannot be filtered by time. Use trays if that answers the request; otherwise ask or decline.",
+        ? `The person set a time limit${condition.minutes ? ` of ${condition.minutes} minutes` : ""}. Set keepDueWithinMinutes to it.`
+        : "Orders cannot be filtered by time. Use batches if that answers the request; otherwise ask or decline.",
     };
   }
   return durations.length > 0

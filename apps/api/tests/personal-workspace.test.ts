@@ -462,10 +462,15 @@ describe("a view that is kept", () => {
     const view = await kept(owner, id);
     const goOn = (client: Client, viewId: string, datasetId: string) =>
       client.post("/api/datasets/query", { datasetId, viewId });
+    /** All of an answer except the time, which can be a second later. */
+    const told = ({ status, headers, body }: Awaited<ReturnType<typeof goOn>>) => ({
+      ...{ status, body },
+      headers: [...headers].filter(([name]) => name !== "date"),
+    });
     const missing = await goOn(second, "no-such-view", id);
     expect(missing.status).toBe(404);
     // Somebody else's looks like one that never was.
-    expect(await goOn(second, view.id, id)).toEqual(missing);
+    expect(told(await goOn(second, view.id, id))).toEqual(told(missing));
     expect((await goOn(owner, view.id, "example-expenses")).status).toBe(404);
 
     const settle = { columns: [{ name: "Amount", ...dollars, currency: "CAD" }] };
@@ -478,7 +483,7 @@ describe("a view that is kept", () => {
     server.db.exec(
       `UPDATE datasets SET policy_version = 2, policy = '{"grants":[]}' WHERE id = 'example-expenses'`,
     );
-    expect(await goOn(baker, lost.id, "example-expenses")).toEqual(missing);
+    expect(told(await goOn(baker, lost.id, "example-expenses"))).toEqual(told(missing));
   });
 
   test("cannot be made from a plan of the browser, or from an answer that needed a promise", async () => {

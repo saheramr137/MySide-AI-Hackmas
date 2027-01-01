@@ -25,7 +25,7 @@ export function useSavePreferences() {
     },
     onSuccess: async (saved, changes) => {
       queryClient.setQueryData(preferencesQuery.queryKey, saved);
-      // The oven decides which trays are safe, so the view is assessed again.
+      // The capacity decides which batches are safe, so the view is assessed again.
       if (changes.ovenCapacity !== undefined) {
         await queryClient.invalidateQueries({ queryKey: viewQuery("orders").queryKey });
       }

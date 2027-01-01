@@ -139,7 +139,10 @@ export function applyView(
       throw new HttpError("STALE_VERSION", "Your view has changed since this was prepared");
     }
     if (chosen && !canApply(assessView(chosen.view, readSituation(db, userId)))) {
-      throw new HttpError("UNSAFE_VIEW", "This view would hide urgent work or overfill the oven");
+      throw new HttpError(
+        "UNSAFE_VIEW",
+        "This view would hide urgent work or go over your batch capacity",
+      );
     }
     // The saved view is in use already, so there is nothing to return to.
     if (request.target === "saved" && !before.temporary) return viewResponse(db, person, workspace);

@@ -18,7 +18,7 @@ Every endpoint below exists and is used by the web app. "Approved" marks those t
 | `GET /api/orders`            | `OrdersResponse`, `Order`                         | API   | Approved |
 | Every error                  | `ApiErrorResponse`, `ERROR_STATUS`                | API   | Approved |
 | View configuration           | `ViewSpec`                                        | AI    | Approved |
-| Trays                        | `Tray`, `OrderPortion`                            | AI    | Approved |
+| Batches                      | `Tray`, `OrderPortion`                            | AI    | Approved |
 | Simulation and risks         | `AssessedView`, `Simulation`, `Risk`, `canApply`  | AI    | Approved |
 | `POST /api/agent/preview`    | `PreviewRequest`, `PersonalPreviewResponse`       | AI    | Approved |
 | `POST /api/agent/transcribe` | Audio body, `TranscribeResponse`                  | API   | Approved |
@@ -64,33 +64,53 @@ request --> preview --> question | failure
 version that may be used, tested on the same records. It is absent if there is none. `target: "safer"` uses it. The request carries no view: the server works it out again, and answers `STALE_VERSION` if
 `expectedViewVersion` or `expectedRecordsVersion` is old. A view for now stays for now, and nothing is learned from the choice. The view never changes by itself.
 
+## Older names
+
+Some names are older than the words that people read. They are stored in databases that exist, or part of the API, so they stay. **None of them may reach a person or a model,** except the columns of a file that a person prepares:
+the web app has words of its own for them, and `modules/agent/model-names.ts` translates them for the model in both directions.
+
+| Name                                                                                         | What people read             | Why it stays                                                                                   |
+| -------------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| Role `baker`, its permission `trays.complete`, demo account `user-baker`, `?demo=baker`      | Team operator                | Roles in WorkOS and in stored accounts. A new name would need new roles there, for real people |
+| `trays`, `full_trays_only`, `keepPickupsWithinMinutes`, `pickup` and `baked` in a `ViewSpec` | Batches, deadline, completed | Kept views, previews and memories are stored with them                                         |
+| Unit `cookies` in a simulation                                                               | Units                        | Stored with previews                                                                           |
+| `ovenCapacity`, column `oven_capacity`, risk `exceeds_oven_capacity`                         | Batch capacity               | Stored preferences and previews                                                                |
+| `POST /api/trays/complete`, `trayNumber`                                                     | Completing a batch           | The address and body of a request that both sides agree on                                     |
+| `pickup_time` and `pickup_date` in a file with orders                                        | Due                          | Files that people have already prepared for the import                                         |
+
+The report of orders has the column `completed` since 2026-12-31. It was `baked` before, in the file, in the reports in Box and in `rows` of `GET /api/reports/orders`:
+
+- **Nothing in MySide needs the older name.** The import of orders leaves out both, so an older report can still come back as orders. The column is where it was, between `quantity` and `left`.
+- **What reads the file by this name breaks,** such as a formula or a program of somebody's own. Reports that are already in Box keep `baked`, so one folder has both.
+- **A page from before,** still open while the server is replaced, cannot show the report until it is loaded again.
+
 ## Rules
 
 **Views**
 
 - `source` limits which fields a view can name. Adding a field to a source is the authorization decision,
-  so a financial field must never be added to one that a baker can use.
+  so a financial field must never be added to one that a team operator can use.
 - `WORKSPACE_SOURCES` lists what each workspace may show. Model output outside it is rejected.
-- A pickup exception is a visibility rule. It says nothing about baking time.
+- A deadline exception is a visibility rule. It says nothing about how long the work takes.
 
 **Risks**
 
-| Kind                    | When                                                   | Severity |
-| ----------------------- | ------------------------------------------------------ | -------- |
-| `hides_urgent_orders`   | Hides open work due within 30 minutes, or overdue      | Blocking |
-| `hides_later_orders`    | Hides other open work                                  | Warning  |
-| `exceeds_oven_capacity` | Capacity is above the person's confirmed oven capacity | Blocking |
+| Kind                    | When                                                      | Severity |
+| ----------------------- | --------------------------------------------------------- | -------- |
+| `hides_urgent_orders`   | Hides open work due within 30 minutes, or overdue         | Blocking |
+| `hides_later_orders`    | Hides other open work                                     | Warning  |
+| `exceeds_oven_capacity` | Capacity is above the batch capacity the person confirmed | Blocking |
 
 - A blocking risk cannot be overridden. A warning can be accepted by the person.
 - Every hidden order is reported by exactly one risk, and the counts must match the records. The schemas
   check both, so parse a result before returning it.
-- An oven that has really changed is a preference change, confirmed first. It is not a way around a risk.
+- A capacity that has really changed is a preference change, confirmed first. It is not a way around a risk.
 - Time passes: `GET /api/view` assesses the saved view on every read and may report a new risk.
 
 **Operational actions**
 
 - `POST /api/trays/complete` changes orders and never a view. Preview and apply never change an order.
-- The client names a tray, not quantities. The server repeats the allocation at that capacity and records
+- The client names a batch (`trayNumber`), not quantities. The server repeats the allocation at that capacity and records
   version, then updates every portion in one transaction.
 
 - New orders have one way in, `receiveOrders` in `modules/orders/intake.ts`. It is called in a transaction, raises `recordsVersion` once, and refuses an ID that exists.
@@ -116,10 +136,21 @@ version that may be used, tested on the same records. It is absent if there is n
   session. No request has a user ID, and one is never accepted.
 - `POST /api/session` signs in a synthetic demo account without a password, and `DELETE` signs
   out. It works only while the server listens on its own machine, so it can never be reached from outside. Real people open
-  `/api/session/sign-in`. When the optional `signUp: true` appears in `GET /api/session/options`, invited users
-  can open `GET /api/session/sign-up` to register through AuthKit. Both routes use the same callback, membership check
-  and one-time state. Success leads to `/data`. A failure returns to `/data?signin=failed`, or `?signin=denied` if access is refused.
-  The extra option requires matching web and API versions. A workspace without demo accounts omits `demo.reset`.
+  `/api/session/sign-in`. When the optional `signUp: true` appears in `GET /api/session/options`, they
+  can open `GET /api/session/sign-up` to register through AuthKit: only with an invitation, or anyone if `openSignUp: true` is there too. Both routes use the same callback, the same checks
+  and one-time state. Success leads to `/data`, and anything else to `/data?signin=` with one of these: `denied` (no access), `unverified` (the email address is not confirmed), `full` (no room for a
+  new account) or `failed` (anything that can be tried again).
+  The extra options require matching web and API versions. A workspace without demo accounts omits `demo.reset`.
+- **A real person is one of two kinds,** which the server finds out at WorkOS at each sign-in. No request can choose it, and a session never changes from one to the other:
+
+  | Kind       | Who                                                                                                               | Role                                                               | Records                                                       |
+  | ---------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
+  | Member     | Has an active membership in the organization of this server                                                       | The one that the organization gave: any but these three is refused | The organization's, and within it their own                   |
+  | Individual | Only with `openSignUp`: a confirmed email address, not in the organization, and nobody who acts for somebody else | Always `personal`, whatever a token or an address says             | A workspace of their own (`personal:<user ID>` as the tenant) |
+
+  Whoever had a membership that was ended is refused, and is not let in as an individual. An individual who joins the organization is a member from the next sign-in on. What they had alone is kept, and is
+  there again if they leave.
+
 - `permissions` tells the interface what to offer. The server checks its own copy on every request. The role of a real person comes from the
   session that WorkOS signed, which is checked each time, and never from the database. With a role that is not in this table nobody can sign in, or go on.
 - The server looks again when a model, the speech service or the file service has answered, or an upload has arrived, before it shows or stores anything (`personNow` in `middleware/session.ts`). Whoever has signed out by then gets
@@ -127,18 +158,20 @@ version that may be used, tested on the same records. It is absent if there is n
   **How soon a change at WorkOS is known depends on its access token:** until it expires, the server reads the role from it and asks nobody. Each session has a token of its own.
   The role `personal` and the two permissions for datasets are **proposed** since 2026-12-29 (MS-D02-11). An older web app refuses an answer that has them, so both are deployed together.
 
-  | Permission        | `owner`                                  | `baker` | `personal` | Allows                                                                   |
-  | ----------------- | ---------------------------------------- | ------- | ---------- | ------------------------------------------------------------------------ |
-  | `orders.read`     | Yes                                      | Yes     |            | The shared orders and tasks, and views of them                           |
-  | `trays.complete`  |                                          | Yes     |            | Recording a baked tray                                                   |
-  | `finance.read`    | Yes                                      |         |            | Nothing yet                                                              |
-  | `demo.reset`      | Yes                                      |         |            | Returning the shared examples to their start                             |
-  | `orders.exchange` | With a real account, if Box is connected |         |            | Orders from Box, and reports to it                                       |
-  | `datasets.import` | Not a visitor                            |         | Yes        | Bringing in data of one's own, and settling how it is read               |
-  | `datasets.share`  | Not a visitor                            |         |            | Giving bakers the columns of one's own data that are not marked personal |
+  | Permission        | `owner`                                  | `baker` | `personal` | Allows                                                                           |
+  | ----------------- | ---------------------------------------- | ------- | ---------- | -------------------------------------------------------------------------------- |
+  | `orders.read`     | Yes                                      | Yes     |            | The shared orders and tasks, and views of them                                   |
+  | `trays.complete`  |                                          | Yes     |            | Recording a completed batch                                                      |
+  | `finance.read`    | Yes                                      |         |            | Nothing yet                                                                      |
+  | `demo.reset`      | Yes                                      |         |            | Returning the shared examples to their start                                     |
+  | `orders.exchange` | With a real account, if Box is connected |         |            | Orders from Box, and reports to it                                               |
+  | `datasets.import` | Not a visitor                            |         | Yes        | Bringing in data of one's own, and settling how it is read                       |
+  | `datasets.share`  | Not a visitor                            |         |            | Giving team operators the columns of one's own data that are not marked personal |
 
 - Everything else belongs to the person, whatever the role: opening and deleting one's own data, questions about it, kept views, conversations, memories and settings.
   No role is a way to those of somebody else. There is no demo account with the role `personal`.
+- Each workspace of an individual has room of its own: 30 tables and 8 million characters, as the organization has for all of its members together. How many personal accounts there can be:
+  `PERSONAL_ACCOUNTS`, 100 by default.
 - Another person's preview, or an unknown one, is `NOT_FOUND`.
 
 **Demonstrations for visitors**
@@ -169,7 +202,7 @@ An unclear, unsupported or forbidden _request_ is a normal `PreviewResponse`, no
 
 ### Limits
 
-Requests to a model (`POST /api/agent/preview`, and a question to `POST /api/datasets/query` that is not a suggestion) and to
+Requests to a model (`POST /api/agent/preview`, and a question to `POST /api/datasets/query` that is neither a suggestion nor a follow-up) and to
 `POST /api/agent/transcribe` cost money or use up a quota. Each of the two services is counted on its own, before
 the provider is asked, so a failed or cancelled request counts too:
 
@@ -177,6 +210,8 @@ the provider is asked, so a failed or cancelled request counts too:
 | ---------------------- | ------------------------------------------------------- |
 | One person             | 10 in a minute, and 150 in 24 hours                     |
 | Everyone on the server | 500 in 24 hours, or `DAILY_REQUEST_LIMIT`. 0 stops both |
+
+**These limits are shared** between members and individuals. Where anyone can register, strangers can use up the requests of a day for everybody. Each of them gets at most 150.
 
 One request makes one to six calls to the model, and a provider counts calls. So calls are counted too, with every retry, and kept below Gemini's
 free tier: 14 in a minute (`MODEL_CALLS_PER_MINUTE`) and 450 in 24 hours (`MODEL_CALLS_PER_DAY`). When Google itself says that the quota is used up or
@@ -199,7 +234,7 @@ The limit of calls in a minute is shared with real accounts.
 **Overviews of datasets** cost no money, but the server answers nobody else while it reads a table. One person can have 30 calculated in a minute, with a real account or in a
 demonstration. This is counted apart from the services above, and before the table is read, so one that fails counts too. What is [kept](api/datasets.md#what-is-kept-of-an-overview) does not count.
 
-- `GET /api/datasets/:id/discovery`, and a suggestion sent to `POST /api/datasets/query`, then answer `RATE_LIMITED`.
+- `GET /api/datasets/:id/discovery`, and a suggestion or a follow-up sent to `POST /api/datasets/query`, then answer `RATE_LIMITED`.
 - `GET /api/datasets/:id` still answers, also when the calculation fails. It says what is certain without the records: `recordCount`, `type` and `unclear` are null.
 
 Set phrases, and everything else in the app, are not limited. Who asked and when is kept
@@ -216,19 +251,19 @@ Approved by the project owner on 2026-12-28, for Box and any later source. Built
 - **One order, one ID,** from three parts: the organization, the source, and the identifier that the source gives. The same number from another source or organization is another order. The ID never comes from a name, a time or a place in the file, which change.
 - **Repeating is safe.** The same request happens once (`actionId`), and importing the same file again adds nothing.
 - **Nothing that exists is overwritten.** Conflicts are shown and never settled silently.
-- **Work that has been done stays.** What is baked belongs to MySide: an import never changes it, and never compares it.
+- **Work that has been done stays.** What is completed belongs to MySide: an import never changes it, and never compares it.
 - **The person is told** what was new, what was known already and what conflicts.
 - **Only an owner with a real account may import.** The server checks this for every request, also for reading a list of files. A visitor of the demonstration has an owner too, who could be anybody, and can neither upload a file nor reach data outside of the demonstration.
 
 **How each record is judged**
 
-| The record                                                      | Is        | Then                                                                                     |
-| --------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
-| Has an unknown ID                                               | New       | Handed to `receiveOrders`, all new ones in one call, with nothing baked                  |
-| Has a known ID, and the same customer, quantity and pickup time | Duplicate | Left out and counted. If there is nothing else, `recordsVersion` does not change         |
-| Has a known ID, and another customer, quantity or pickup time   | Conflict  | **The whole import is refused.** The answer names each order and field, with both values |
-| Is there twice in one file                                      | As above  | Compared with the other: the same counts once, a different one is a conflict             |
-| Has no identifier, or does not fit `OrderSchema`                | Invalid   | The whole import is refused, with the place in the file                                  |
+| The record                                                   | Is        | Then                                                                                     |
+| ------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------- |
+| Has an unknown ID                                            | New       | Handed to `receiveOrders`, all new ones in one call, nothing completed                   |
+| Has a known ID, and the same customer, quantity and due time | Duplicate | Left out and counted. If there is nothing else, `recordsVersion` does not change         |
+| Has a known ID, and another customer, quantity or due time   | Conflict  | **The whole import is refused.** The answer names each order and field, with both values |
+| Is there twice in one file                                   | As above  | Compared with the other: the same counts once, a different one is a conflict             |
+| Has no identifier, or does not fit `OrderSchema`             | Invalid   | The whole import is refused, with the place in the file                                  |
 
 An order that is missing from a later file stays as it is. Names of customers are shown to the person who imports, and never logged.
 
@@ -291,7 +326,7 @@ answers with `{ id, version }`. The AI area implements it.
 - An answer is a hint. `recall` reads the content from SQLite, and drops an ID that is unknown there or has another version. So a late deletion
   can never bring a forgotten preference back, and an answer can never grant access.
 - Without Pinecone, or after a second without an answer, the newest preferences are used. Confirming and forgetting never wait for it.
-- It knows workspaces and scopes, and nothing about bakeries. A visitor of the demonstration has nothing copied. In the code of #43
+- It knows workspaces and scopes, and nothing about any line of work. A visitor of the demonstration has nothing copied. In the code of #43
   each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.
 - The key is held by the Sprites connector and never reaches the browser, a log or the repository.
 
@@ -306,12 +341,22 @@ Agreed with the AI area on 2026-12-28. The routes, the pages and the engine come
 | `POST /api/datasets/imports`                 | CSV body, `ImportPreview`, `IMPORT_LIMITS`     | API     | Proposed |
 | `POST /api/datasets/imports/:id/confirm`     | `ConfirmImportRequest`, `DatasetSummary`       | API     | Proposed |
 | `GET /api/speech/voices`                     | `SpeechVoices`                                 | API, AI | Proposed |
-| `POST /api/speech/words`                     | `SpeechRequest`, `SpeechWords`                 | API, AI | Proposed |
+| `POST /api/speech/words`                     | `SpeechWordsRequest`, `SpeechWords`            | API, AI | Proposed |
 | `POST /api/speech/audio`                     | `SpeechAudioRequest`, sound or `SpeechSilence` | API, AI | Proposed |
 
 - A speech request names something that the server has calculated and still holds. It never has a text, and any other key is refused. What may not be heard is a `silent` answer with
   status 200, and what is not there or not theirs is `NOT_FOUND`, as everywhere.
+- `onDevice: true` asks for words about what the person has imported, and only `/words` knows it. Send it only after a press on "Listen", and only if the browser has a voice of its own for the language. Words marked
+  `onlyOnDevice` go to such a voice and nowhere else. `/audio` never has them: [why](ai/voice-intelligence.md#imported-data-read-by-the-device).
 - `DatasetQueryRequest` with a `viewId` goes on from a view that the person has kept. Its answer of now begins a new conversation, and no model is asked for it.
+- `told` says what an answer shows, in English and Arabic. The server's code makes it from the calculated result, and no model does. Every number in it is one of the result or follows from it. Names and
+  values stand between U+2068 and U+2069: show them as text, and leave their digits as they are.
+- `followUps` are up to four questions that go on from an answer. The server has calculated each before it offers it. Asking one sends its ID with those of the conversation and the answer, and no model is asked.
+  One of somebody else, or of an answer that the conversation no longer keeps, is `NOT_FOUND`. One that has no answer any more is `STALE_VERSION`.
+- `sortedBy` names what decides about the order of the lines: a result or a column. It is null if nothing does. A chart of something else has to say so.
+- `language` is that of the question, and is left out after a click. `value_matched_by_meaning` says that a word of the person was found under another name, and `average_instead_of_total` that a total was asked
+  for and the average is shown, because the values do not add up. `sum_of_unit_values` warns of a sum of prices for one unit,
+  and `sum_over_time` of a sum of balances or stock over several moments.
 - `quantity` in `ColumnReading` says that plain numbers can be added up. `number_use` in `OpenReading` asks for that: nothing in the values can tell hours from room numbers.
 - A request holds words and IDs. Person, organization, role, policy, version, plan, earlier messages, the meaning of a choice and the day are the server's own, and are refused if they
   are sent. Access is checked again for every request.

@@ -3,7 +3,7 @@ import type { Interpretation, Interpreter } from "./interpreter.js";
 
 /**
  * NOT AI. Understands a small, fixed set of phrasings in English and Arabic, and says so when it does
- * not understand. A phrase must match from start to end, so "don't show full trays" is never taken for
+ * not understand. A phrase must match from start to end, so "don't show full batches" is never taken for
  * its opposite. The views it returns are still calculated and tested on live records.
  */
 export const interpretPhrases: Interpreter = ({ request, workspace, locale }, context) => {
@@ -18,7 +18,7 @@ export const interpretPhrases: Interpreter = ({ request, workspace, locale }, co
 
 const DEFAULT_CAPACITY = 6;
 const MONEY =
-  /\b(prices?|payments?|paid|revenue|cost|money)\b|سعر|أسعار|اسعار|دفع|مدفوع|إيراد|ايراد|فلوس/;
+  /\b(prices?|payments?|paid|revenue|cost|money)\b|سعر|أسعار|اسعار|دفع(?![ةه]|ات|تين)|مدفوع|إيراد|ايراد|فلوس/;
 
 export const WORDS: Record<string, number> = {
   ...{ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 },
@@ -40,31 +40,40 @@ export function normalize(request: string): string {
 
 const phrase = (...alternatives: string[]) => new RegExp(`^(?:${alternatives.join("|")})$`);
 
-const FULL_TRAYS = phrase(
-  "(?:please )?(?:only show|show(?: me)? only|show(?: me)?) (?:the )?full trays(?: only)?",
-  "full trays only",
-  "(?:اعرض |اظهر )?الصواني الممتلئة فقط",
+/** What people call a batch, and the units in it. The page says "batches". The others are words that people may use for it. */
+const BATCHES = "(?:batches|boxes|trays)";
+const BATCHES_AR = "(?:دفعات|صناديق|صواني)";
+const UNITS = "(?: (?:units|items|pieces|cookies))?";
+const FULL_BATCHES = phrase(
+  `(?:please )?(?:only show|show(?: me)? only|show(?: me)?) (?:the )?full ${BATCHES}(?: only)?`,
+  `full ${BATCHES} only`,
+  `(?:اعرض |اظهر )?ال${BATCHES_AR} الممتلئة فقط`,
 );
-const FULL_TRAYS_AND_SOON = phrase(
-  `(?:only )?show (?:only )?full trays (?:and|plus) (?:anything due|pickups|orders due) (?:in|within) ${NUMBER} min(?:ute)?s?`,
-  `(?:اعرض )?الصواني الممتلئة وما يستلم خلال ${NUMBER} دقيقة`,
+const FULL_BATCHES_AND_SOON = phrase(
+  `(?:only )?show (?:only )?full ${BATCHES} (?:and|plus) (?:anything due|pickups|orders due) (?:in|within) ${NUMBER} min(?:ute)?s?`,
+  `(?:اعرض )?ال${BATCHES_AR} الممتلئة وما (?:يستلم|يحل موعده) خلال ${NUMBER} دقيقة`,
 );
-const TRAYS_OF = phrase(
-  `my oven (?:only )?(?:fits|holds|takes)(?: only)? ${NUMBER}(?: cookies)?(?: at a time)?`,
-  `(?:show(?: me)? )?trays of ${NUMBER}`,
-  `فرني يتسع ل ?${NUMBER} قطع فقط في المرة`,
-  `(?:اعرض )?صوان سعتها ${NUMBER}`,
+const BATCHES_OF = phrase(
+  `my capacity is (?:only )?${NUMBER}${UNITS}(?: at a time)?`,
+  `my (?:machine|oven|box|batch) (?:only )?(?:fits|holds|takes)(?: only)? ${NUMBER}${UNITS}(?: at a time)?`,
+  `(?:show(?: me)? )?${BATCHES} of ${NUMBER}`,
+  `سعتي ${NUMBER} (?:وحدات|وحدة|قطع|قطعة)(?: فقط)?(?: في المرة)?`,
+  `(?:فرني|مكنتي|ماكينتي) يتسع ل ?${NUMBER} (?:قطع|وحدات) فقط في المرة`,
+  `(?:اعرض )?(?:دفعات|صناديق|صوان|صواني) سعتها ${NUMBER}`,
 );
-const ALL_TRAYS = phrase("(?:show(?: me)? )?(?:all (?:the )?)?trays", "(?:اعرض )?(?:كل )?الصواني");
+const ALL_BATCHES = phrase(
+  `(?:show(?: me)? )?(?:all (?:the )?)?${BATCHES}`,
+  `(?:اعرض )?(?:كل )?ال${BATCHES_AR}`,
+);
 const BIGGEST = phrase(
   "show(?: me)? the biggest orders first(?: as cards)?",
   "biggest orders first",
   "اعرض اكبر الطلبات اولا(?: كبطاقات)?",
 );
 const EARLIEST = phrase(
-  "show(?: me)? the (?:earliest|next) pickups? first(?: as cards)?",
-  "earliest pickups? first",
-  "اعرض الاقرب استلاما اولا(?: كبطاقات)?",
+  "show(?: me)? the (?:earliest|next) (?:deadlines?|pickups?) first(?: as cards)?",
+  "earliest (?:deadlines?|pickups?) first",
+  "اعرض الاقرب (?:موعدا|استلاما) اولا(?: كبطاقات)?",
 );
 const FOCUS = phrase("help me focus", "what should i do(?: next)?", "ساعدني على التركيز");
 const URGENT_TASKS = phrase(
@@ -80,19 +89,19 @@ function readOrderRequest(
 ): Interpretation | null {
   const usual = currentView?.source === "trays" ? currentView.capacity : DEFAULT_CAPACITY;
 
-  if (FULL_TRAYS.test(text)) return trays(usual, { rule: "full_trays_only" });
-  const soon = lastGroup(FULL_TRAYS_AND_SOON.exec(text));
+  if (FULL_BATCHES.test(text)) return batches(usual, { rule: "full_trays_only" });
+  const soon = lastGroup(FULL_BATCHES_AND_SOON.exec(text));
   if (soon) {
     const minutes = toNumber(soon);
     if (minutes < 1 || minutes > 240) return null;
-    return trays(usual, { rule: "full_trays_only", keepPickupsWithinMinutes: minutes });
+    return batches(usual, { rule: "full_trays_only", keepPickupsWithinMinutes: minutes });
   }
-  const size = lastGroup(TRAYS_OF.exec(text));
+  const size = lastGroup(BATCHES_OF.exec(text));
   if (size) {
     const capacity = toNumber(size);
-    return capacity >= 1 && capacity <= 48 ? trays(capacity, { rule: "all" }) : null;
+    return capacity >= 1 && capacity <= 48 ? batches(capacity, { rule: "all" }) : null;
   }
-  if (ALL_TRAYS.test(text)) return trays(usual, { rule: "all" });
+  if (ALL_BATCHES.test(text)) return batches(usual, { rule: "all" });
   if (BIGGEST.test(text)) return orders({ field: "baked", direction: "desc" });
   if (EARLIEST.test(text)) return orders({ field: "pickup", direction: "asc" });
   if (FOCUS.test(text)) return { kind: "question", ...FOCUS_QUESTION[locale] };
@@ -119,7 +128,7 @@ const lastGroup = (match: RegExpExecArray | null) => match?.slice(1).find(Boolea
 type TrayView = Extract<ViewSpec, { source: "trays" }>;
 type OrderView = Extract<ViewSpec, { source: "orders" }>;
 
-const trays = (capacity: number, visibility: TrayView["visibility"]): Interpretation => ({
+const batches = (capacity: number, visibility: TrayView["visibility"]): Interpretation => ({
   kind: "view",
   view: {
     schemaVersion: 1,
@@ -140,10 +149,10 @@ const orders = (sort: NonNullable<OrderView["sort"]>): Interpretation => ({
 const FOCUS_QUESTION: Record<Locale, { question: string; choices: string[] }> = {
   en: {
     question: "What would help most right now?",
-    choices: ["Show the earliest pickups first", "Show the biggest orders first, as cards"],
+    choices: ["Show the earliest deadlines first", "Show the biggest orders first, as cards"],
   },
   ar: {
     question: "ما الذي يساعدك أكثر الآن؟",
-    choices: ["اعرض الأقرب استلامًا أولًا", "اعرض أكبر الطلبات أولًا كبطاقات"],
+    choices: ["اعرض الأقرب موعدًا أولًا", "اعرض أكبر الطلبات أولًا كبطاقات"],
   },
 };

@@ -3,7 +3,7 @@ import type { Task } from "../tasks.js";
 
 export const DEMO_CLOCK = "16:40";
 
-export const bakeryOrders: readonly Readonly<Order>[] = [
+export const exampleOrders: readonly Readonly<Order>[] = [
   { id: "sarah-001", customer: "Sarah", quantity: 4, completed: 0, pickupTime: "16:55" },
   { id: "john-001", customer: "John", quantity: 10, completed: 0, pickupTime: "17:00" },
 ];
@@ -13,7 +13,7 @@ export const incomingOrder: Readonly<Order> = {
   ...{ id: "layla-001", customer: "Layla", quantity: 3, completed: 0, pickupTime: "17:05" },
 };
 
-const madeUp = new Set([...bakeryOrders, incomingOrder].map(({ id }) => id));
+const madeUp = new Set([...exampleOrders, incomingOrder].map(({ id }) => id));
 /** Whether MySide made this order up. Every other one came from outside, and only its source could bring it back. */
 export const isExampleOrder = ({ id }: Pick<Order, "id">): boolean => madeUp.has(id);
 

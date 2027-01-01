@@ -7,10 +7,10 @@ import { useMeasureName } from "./figure";
 /** How the server calculated an answer. Every word comes from the evidence, and none from a model. */
 export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
   const { t, formatNumber } = useI18n();
-  const measureName = useMeasureName();
   const words = t.data.evidence;
   const { evidence } = answer.result;
   const { rows, filters, calculations } = evidence;
+  const measureName = useMeasureName(calculations);
   const undecided = filters.reduce((sum, filter) => sum + filter.undecided, 0);
   return (
     <details open className="group @container rounded-xl bg-subtle">

@@ -78,7 +78,7 @@ export function Light() {
                 <p>
                   {isDark && <EyeOff aria-hidden />}
                   <strong>
-                    {isDark ? words.outOfSight : words.box(formatNumber(number))}
+                    {isDark ? words.outOfSight : words.batch(formatNumber(number))}
                     <span className="sr-only">. </span>
                   </strong>{" "}
                   {portions.map((portion) => (

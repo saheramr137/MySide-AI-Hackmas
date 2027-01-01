@@ -7,7 +7,7 @@ import {
 import express, { Router, type Response } from "express";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import { personNow, personOf } from "../../middleware/session.js";
+import { personNow, personOf, type TenantOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { assertWorkspaceAccess } from "../views/views.service.js";
 import { preview } from "./agent.service.js";
@@ -28,7 +28,7 @@ export interface AgentServices {
   dailyLimit?: number | undefined;
 }
 
-export function agentRoutes(db: Database, tenantId: string, services: AgentServices): Router {
+export function agentRoutes(db: Database, tenantOf: TenantOf, services: AgentServices): Router {
   const { interpret, hasModel, transcribe, dailyLimit = DEFAULT_DAILY_LIMIT } = services;
   const count = (person: MeResponse, service: PaidService) =>
     countRequest(db, person.user.id, service, dailyLimit);
@@ -45,6 +45,7 @@ export function agentRoutes(db: Database, tenantId: string, services: AgentServi
     const cancelled = whileWaiting(res);
     const setPhrases = hasModel ? interpretPhrases : undefined;
     const now = () => personNow(req);
+    const tenantId = tenantOf(req);
     res.json(
       await preview(db, interpret, personOf(req), now, request, tenantId, cancelled, setPhrases),
     );

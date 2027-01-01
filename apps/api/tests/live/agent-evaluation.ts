@@ -5,7 +5,7 @@
  */
 import { isDeepStrictEqual } from "node:util";
 import { canApply, type PreferencesResponse, type ViewSpec } from "@myside/contracts";
-import { bakeryOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
 import { HttpError } from "../../src/middleware/errors.js";
 import {
   runViewAgent,
@@ -116,7 +116,7 @@ export async function play(
         {
           ...{ role: "baker", currentView, followUp },
           situation: {
-            ...{ tasks: genericTasks, orders: bakeryOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
+            ...{ tasks: genericTasks, orders: exampleOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
           },
           personal: { memories, settings },
         },

@@ -57,7 +57,11 @@ export function AppShell(props: AppShellProps) {
 
   const parts = { hasSharedRecords, onSearch: () => setSearched("") };
   return (
-    <div className="mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row">
+    <div
+      // For what the page says only while the agent, who says it too, is out of sight.
+      data-agent={isAgentShown ? "beside" : undefined}
+      className="group/shell mx-auto flex min-h-dvh max-w-480 flex-col lg:h-dvh lg:flex-row"
+    >
       <title>{`${title} | MySide AI`}</title>
       <a
         href="#content"

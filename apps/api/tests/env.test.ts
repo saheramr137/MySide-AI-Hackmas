@@ -301,3 +301,23 @@ test("hosted registration needs real sign-in and a deliberately chosen database"
   expect(() => loadEnv({ ...registration, DATABASE_PATH: "" })).toThrow("DATABASE_PATH");
   expect(() => loadEnv({ ...registration, WORKOS_SIGN_UP: "maybe" })).toThrow("WORKOS_SIGN_UP");
 });
+
+test("registration without an invitation is chosen in so many words, and has a limit", () => {
+  const open = { ...SIGN_IN, WORKOS_SIGN_UP: "open", DATABASE_PATH: "real.db" };
+  expect(loadEnv(open).WORKOS_SIGN_UP).toBe("open");
+  expect(loadEnv(open).PERSONAL_ACCOUNTS).toBeUndefined();
+  expect(loadEnv({ ...open, PERSONAL_ACCOUNTS: "0" }).PERSONAL_ACCOUNTS).toBe(0);
+  expect(loadEnv({ ...open, PERSONAL_ACCOUNTS: "250" }).PERSONAL_ACCOUNTS).toBe(250);
+  expect(loadEnv({ ...open, PERSONAL_ACCOUNTS: "" }).PERSONAL_ACCOUNTS).toBeUndefined();
+  // As with an invitation: only with real accounts, and never in the database that is there anyway.
+  expect(() => loadEnv({ WORKOS_SIGN_UP: "open" })).toThrow("WORKOS_SIGN_UP");
+  expect(() => loadEnv({ ...open, DATABASE_PATH: " " })).toThrow("DATABASE_PATH");
+  for (const wrong of ["-1", "1.5", "10001", "many"]) {
+    expect(() => loadEnv({ ...open, PERSONAL_ACCOUNTS: wrong }), wrong).toThrow(
+      "Invalid environment variables: PERSONAL_ACCOUNTS",
+    );
+  }
+  for (const wrong of ["OPEN", "true", "2"]) {
+    expect(() => loadEnv({ ...open, WORKOS_SIGN_UP: wrong }), wrong).toThrow("WORKOS_SIGN_UP");
+  }
+});

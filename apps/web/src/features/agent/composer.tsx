@@ -2,6 +2,7 @@ import { ArrowUp, Check, Mic, Square, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Point } from "@/components/ui/button";
 import { WorkingLight } from "@/components/working-light";
+import { setRecording } from "@/features/speech/use-listen";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
 import { VoiceUnavailableError, type AgentPort } from "./agent-port";
@@ -35,6 +36,8 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
   useEffect(() => {
     if (phase === "idle" && wasRecording.current) textRef.current?.focus();
     wasRecording.current = phase !== "idle";
+    setRecording(phase !== "idle");
+    return () => setRecording(false);
   }, [phase]);
 
   const { draft, setDraft, isThinking } = conversation;
@@ -54,6 +57,13 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
       if (error instanceof VoiceUnavailableError) setTranscription("unavailable");
       else setTranscription(hasCode(error, "RATE_LIMITED") ? "limited" : "failed");
     }
+  }
+
+  /** Ends the request, too, and what is in the box stays as it was. */
+  function stopTranscribing() {
+    active.current?.abort();
+    setTranscription("idle");
+    textRef.current?.focus();
   }
 
   function sendOnEnter(event: KeyboardEvent) {
@@ -137,25 +147,28 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
             <Mic aria-hidden />
             {t.voice.start}
           </Button>
-          {isThinking ? (
+          {/* Two buttons, and not one that changes: a press on "Stop" would otherwise end on what has become "Send". */}
+          {isThinking || isTranscribing ? (
             <Button
+              key="stop"
               type="button"
               variant="outline"
               size="icon"
-              aria-label={t.agent.stop}
-              title={t.agent.stop}
-              onClick={conversation.stop}
+              aria-label={isTranscribing ? t.voice.stopTranscribing : t.agent.stop}
+              title={isTranscribing ? t.voice.stopTranscribing : t.agent.stop}
+              onClick={isTranscribing ? stopTranscribing : conversation.stop}
             >
               <Square aria-hidden className="fill-current" />
             </Button>
           ) : (
             <Button
+              key="send"
               type="submit"
               size="icon"
               aria-label={t.agent.send}
               title={t.agent.send}
               className="disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100"
-              disabled={!draft.trim() || isTranscribing}
+              disabled={!draft.trim()}
             >
               <ArrowUp aria-hidden />
             </Button>

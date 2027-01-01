@@ -29,8 +29,8 @@ type FullTraysOnly = Extract<
   { rule: "full_trays_only" }
 >;
 
-/** Keeps urgent pickups in sight, and a longer exception that the person asked for. */
-const keepUrgentPickups = ({ keepPickupsWithinMinutes = 0 }: FullTraysOnly): FullTraysOnly => ({
+/** Keeps urgent work in sight, and a longer exception that the person asked for. */
+const keepUrgentWork = ({ keepPickupsWithinMinutes = 0 }: FullTraysOnly): FullTraysOnly => ({
   rule: "full_trays_only",
   keepPickupsWithinMinutes: Math.max(keepPickupsWithinMinutes, URGENT_PICKUP_MINUTES),
 });
@@ -46,7 +46,7 @@ function saferVersion({ view, risks }: AssessedView, { ovenCapacity }: Situation
     if (kind === "hides_urgent_orders" && safer.visibility.rule === "full_trays_only") {
       safer = {
         ...safer,
-        visibility: keepUrgentPickups(safer.visibility),
+        visibility: keepUrgentWork(safer.visibility),
       };
     }
     // Hidden work that is not urgent has no exception that fits it, so nothing is hidden.
@@ -57,11 +57,11 @@ function saferVersion({ view, risks }: AssessedView, { ovenCapacity }: Situation
       safer = { ...safer, visibility: { rule: "all" } };
     }
   }
-  // A smaller capacity moves cookies between trays and can hide urgent work that was in sight.
+  // A smaller capacity moves units between batches and can hide urgent work that was in sight.
   if (safer.capacity !== view.capacity && safer.visibility.rule === "full_trays_only") {
     safer = {
       ...safer,
-      visibility: keepUrgentPickups(safer.visibility),
+      visibility: keepUrgentWork(safer.visibility),
     };
   }
   return safer;

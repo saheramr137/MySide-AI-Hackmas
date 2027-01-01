@@ -129,7 +129,7 @@ test.describe("on a server that cannot answer questions", () => {
   });
 });
 
-test.describe("a baker", () => {
+test.describe("a team operator", () => {
   test.use({ as: "baker" });
 
   test("cannot import, or find what is only for the owner", async ({ page }) => {

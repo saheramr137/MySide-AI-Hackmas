@@ -432,7 +432,13 @@ describe("corrections and doubts", () => {
     const run = async (filter: Record<string, unknown>) => {
       const { model } = scripted(compared(filter), compared());
       return errorsOf(
-        (await runQueryAgent(model, "February and January", contextOf(open(sales)))).steps,
+        (
+          await runQueryAgent(
+            model,
+            "February without the 14th, and January",
+            contextOf(open(sales)),
+          )
+        ).steps,
       );
     };
     for (const filter of [
@@ -513,7 +519,8 @@ describe("the answer", () => {
         ],
       }),
     );
-    const { answer } = await runQueryAgent(model, "cost per lead", contextOf(open(campaigns)));
+    const request = "cost per lead since 10 January";
+    const { answer } = await runQueryAgent(model, request, contextOf(open(campaigns)));
     expect(answer).toMatchObject({ kind: "answer", operation: "breakdown" });
     expect(answer.kind === "answer" && answer.explanation).toEqual([
       "5 of the 6 records that you may see were used.",

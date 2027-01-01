@@ -1,5 +1,5 @@
-import { Info, TriangleAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowDown, ArrowUp, ChartColumn, Info, TriangleAlert } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import { BarChart, LineChart } from "./charts";
@@ -12,7 +12,8 @@ import type {
 } from "@myside/contracts";
 import { EvidencePanel } from "./evidence-panel";
 import { CellText, FigureText, GroupText, useMeasureName } from "./figure";
-import { chooseVisual, isComparison } from "./visual";
+import { ResultChoice } from "./result-choice";
+import { chartsOf, chooseVisual, isComparison } from "./visual";
 
 interface AnswerViewProps {
   answer: DatasetAnswer;
@@ -23,9 +24,29 @@ interface AnswerViewProps {
 /** An answer: what was calculated, what to know about it, and how it came about. */
 export function AnswerView({ answer, display }: AnswerViewProps) {
   const { t, formatNumber } = useI18n();
-  const { result } = answer;
-  const visual = chooseVisual(answer, display);
+  const { result, sortedBy } = answer;
+  const measureName = useMeasureName(result.evidence.calculations);
+  const words = t.data.answer;
+  /** The result that the person wants to see in the chart. */
+  const [chosen, setChosen] = useState<string>();
+  const visual = chooseVisual(answer, display, chosen);
+  const measures = chartsOf(answer, display).map(({ measure }) => measure);
   const lines = result.kind === "records" ? result.rows.length : result.groups.length;
+  const charted = "measure" in visual ? visual.measure : null;
+  const name = charted === null ? "" : measureName(charted);
+  const title = charted !== null && measures.length > 1 && (
+    <ResultChoice measures={measures} value={charted} nameOf={measureName} onChoose={setChosen} />
+  );
+  const chart = { name, ...(title && { title }) };
+  /** What the lines are ranked by, if there is something to rank. */
+  const ranked =
+    sortedBy?.by === "measure" && lines > 1
+      ? sortedBy.of && sortedBy.of !== "current"
+        ? `${measureName(sortedBy.name)}, ${words[sortedBy.of]}`
+        : measureName(sortedBy.name)
+      : null;
+  const isOtherOrder =
+    ranked !== null && (sortedBy?.name !== charted || (sortedBy?.of ?? "current") !== "current");
   return (
     <div className="@container flex flex-col gap-6">
       {lines === 0 ? (
@@ -33,19 +54,30 @@ export function AnswerView({ answer, display }: AnswerViewProps) {
       ) : (
         <>
           {visual.kind === "bars" && (
-            <div className="rounded-xl border p-5 @lg:p-6">
-              <BarChart {...visual} />
+            <div className="flex flex-col gap-4 rounded-xl border p-5 @lg:p-6">
+              <BarChart {...visual} {...chart} />
+              {isOtherOrder && (
+                <p className="text-sm text-muted-foreground">{words.orderStays(ranked)}</p>
+              )}
             </div>
           )}
           {visual.kind === "line" && (
             <div className="rounded-xl border p-5 @lg:p-6">
-              <LineChart {...visual} />
+              <LineChart {...visual} {...chart} />
             </div>
           )}
           {visual.kind === "cards" && result.kind === "summary" ? (
             <Cards result={result} />
           ) : (
-            <ResultTable answer={answer} />
+            <div className="flex flex-col gap-2.5">
+              {ranked !== null && (
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Direction of={sortedBy?.direction} />
+                  {words.rankedBy(ranked, sortedBy?.direction === "desc")}
+                </p>
+              )}
+              <ResultTable answer={answer} charted={measures.length > 1 ? charted : null} />
+            </div>
           )}
           {result.total > lines && (
             <p className="text-sm text-muted-foreground">
@@ -60,9 +92,14 @@ export function AnswerView({ answer, display }: AnswerViewProps) {
   );
 }
 
+const Direction = ({ of }: { of: "asc" | "desc" | undefined }) => {
+  const Icon = of === "asc" ? ArrowUp : ArrowDown;
+  return <Icon aria-hidden className="size-3.5 shrink-0" />;
+};
+
 function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }> }) {
   const { t } = useI18n();
-  const measureName = useMeasureName();
+  const measureName = useMeasureName(result.evidence.calculations);
   const words = t.data.answer;
   const figures = Object.entries(result.groups[0]?.figures ?? {});
   return (
@@ -98,14 +135,26 @@ function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }>
 
 const cell = "px-3 text-start align-top first:ps-4 last:pe-4 @md:first:ps-5 @md:last:pe-5";
 
-function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer }) {
+interface ResultTableProps {
+  answer: DatasetAnswer;
+  /** The result that the chart shows, if it shows one of several. */
+  charted: string | null;
+}
+
+function ResultTable({ answer: { result, groupedBy, sortedBy }, charted }: ResultTableProps) {
   const { t } = useI18n();
-  const measureName = useMeasureName();
+  const measureName = useMeasureName(result.evidence.calculations);
   const words = t.data.answer;
-  let head: ReactNode[];
+  /** Whether the lines are in the order of this column. */
+  const isOrder = (by: "field" | "measure", name: string, part = "current") =>
+    sortedBy?.by === by && sortedBy.name === name && (sortedBy.of ?? "current") === part;
+  let head: { name: ReactNode; isOrder: boolean; isCharted?: boolean }[];
   let rows: ReactNode[][];
   if (result.kind === "records") {
-    head = result.columns.map((name) => <bdi key={name}>{name}</bdi>);
+    head = result.columns.map((name) => ({
+      name: <bdi>{name}</bdi>,
+      isOrder: isOrder("field", name),
+    }));
     rows = result.rows.map((row) =>
       row.map((value, index) => <CellText key={index} value={value} />),
     );
@@ -117,15 +166,28 @@ function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer 
     });
     const parts = ["current", "previous", "change", "changePercent"] as const;
     head = [
-      ...groupedBy.map(({ field }) => <bdi key={field}>{field}</bdi>),
+      ...groupedBy.map(({ field }) => ({
+        name: <bdi>{field}</bdi>,
+        isOrder: isOrder("field", field),
+      })),
       ...names.flatMap((name) =>
         compared.includes(name)
-          ? parts.map((part) => (
-              <span key={name + part}>
-                <bdi>{measureName(name)}</bdi>, {words[part]}
-              </span>
-            ))
-          : [<bdi key={name}>{measureName(name)}</bdi>],
+          ? parts.map((part) => ({
+              name: (
+                <>
+                  <bdi>{measureName(name)}</bdi>, {words[part]}
+                </>
+              ),
+              isOrder: isOrder("measure", name, part),
+              isCharted: name === charted && part === "current",
+            }))
+          : [
+              {
+                name: <bdi>{measureName(name)}</bdi>,
+                isOrder: isOrder("measure", name),
+                isCharted: name === charted,
+              },
+            ],
       ),
     ];
     const cells = (figure: DatasetFigure | DatasetComparison): DatasetFigure[] =>
@@ -155,9 +217,25 @@ function ResultTable({ answer: { result, groupedBy } }: { answer: DatasetAnswer 
         <caption className="sr-only">{words.title}</caption>
         <thead>
           <tr className="bg-subtle text-sm text-muted-foreground">
-            {head.map((name, index) => (
-              <th key={index} scope="col" className={`${cell} py-2.5 font-medium`}>
-                {name}
+            {head.map(({ name, isOrder: isOrdered, isCharted }, index) => (
+              <th
+                key={index}
+                scope="col"
+                className={`${cell} py-2.5 ${isOrdered ? "font-semibold text-foreground" : "font-medium"}`}
+                {...(isOrdered && {
+                  "aria-sort": sortedBy?.direction === "asc" ? "ascending" : "descending",
+                })}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span>{name}</span>
+                  {isOrdered && <Direction of={sortedBy?.direction} />}
+                  {isCharted && (
+                    <>
+                      <ChartColumn aria-hidden className="size-3.5 shrink-0" />
+                      <span className="sr-only">, {words.charted}</span>
+                    </>
+                  )}
+                </span>
               </th>
             ))}
           </tr>
@@ -194,7 +272,7 @@ interface AnswerWarningsProps {
 export function AnswerWarnings({ answer, isQuiet = false }: AnswerWarningsProps) {
   const { result, limitations } = answer;
   const { t, formatNumber } = useI18n();
-  const measureName = useMeasureName();
+  const measureName = useMeasureName(result.evidence.calculations);
   const texts = [
     ...limitations
       .filter((limit) => limit !== "only_records_you_may_see")

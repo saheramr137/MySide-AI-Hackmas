@@ -58,24 +58,43 @@ function isDrawable(figures: readonly DatasetFigure[]): boolean {
   );
 }
 
-/** `wanted` is one of the displays that the server allows for this answer. Without it, the best one is chosen. */
+/**
+ * `wanted` is one of the displays that the server allows for this answer. Without it, the best one is chosen. A chart shows one
+ * result: `measure` if the person has chosen it, or else the one that the lines are ranked by, so that both say the same.
+ */
 export function chooseVisual(
-  { groupedBy, result }: DatasetAnswer,
+  answer: DatasetAnswer,
   wanted?: DatasetDisplay,
+  measure?: string,
 ): Visual {
+  const { groupedBy, result, sortedBy } = answer;
   if (result.kind === "records" || wanted === "table") return { kind: "table" };
-  const { groups } = result;
   if (groupedBy.length === 0) return { kind: "cards" };
-  const [grouping] = groupedBy;
-  if (!grouping || groupedBy.length > 1 || groups.length < 2) return { kind: "table" };
+  const charts = chartsOf(answer, wanted);
+  const ranked = sortedBy?.by === "measure" ? sortedBy.name : undefined;
+  return (
+    charts.find((one) => one.measure === measure) ??
+    charts.find((one) => one.measure === ranked) ??
+    charts[0] ?? { kind: "table" }
+  );
+}
 
-  for (const measure of Object.keys(groups[0]?.figures ?? {})) {
+export type Chart = Extract<Visual, { measure: string }>;
+
+/** A chart for each result that can be drawn. */
+export function chartsOf({ groupedBy, result }: DatasetAnswer, wanted?: DatasetDisplay): Chart[] {
+  if (result.kind === "records" || wanted === "table") return [];
+  const { groups } = result;
+  const [grouping] = groupedBy;
+  if (!grouping || groupedBy.length > 1 || groups.length < 2) return [];
+
+  return Object.keys(groups[0]?.figures ?? {}).flatMap((measure): Chart[] => {
     const figures = groups.flatMap(({ figures: all }) => all[measure] ?? []);
-    if (figures.length !== groups.length) continue;
+    if (figures.length !== groups.length) return [];
     const simple = figures.flatMap((one) =>
       isComparison(one) ? [one.current, one.previous] : [one],
     );
-    if (!isDrawable(simple)) continue;
+    if (!isDrawable(simple)) return [];
 
     if (grouping.bucket && wanted !== "bar") {
       const { bucket } = grouping;
@@ -88,25 +107,21 @@ export function chooseVisual(
           : [];
       });
       // Records without a date, or lines that are missing from the answer, would make the line wrong.
-      if (points.length < groups.length || result.total > groups.length) continue;
-      if (points.length < MIN_POINTS) continue;
-      return { kind: "line", measure, points: points.sort((a, b) => a.at - b.at) };
+      if (points.length < groups.length || result.total > groups.length) return [];
+      if (points.length < MIN_POINTS) return [];
+      return [{ kind: "line", measure, points: points.sort((a, b) => a.at - b.at) }];
     }
-    if (groups.length > MAX_BARS) continue;
-    return {
-      kind: "bars",
-      measure,
-      bars: groups.map(({ by }, index) => {
-        const figure = figures[index] as DatasetFigure | DatasetComparison;
-        const label = by[0] ?? null;
-        return {
-          label: label === null ? null : String(label),
-          ...(isComparison(figure)
-            ? { current: figure.current, previous: figure.previous }
-            : { current: figure, previous: null }),
-        };
-      }),
-    };
-  }
-  return { kind: "table" };
+    if (groups.length > MAX_BARS) return [];
+    const bars = groups.map(({ by }, index) => {
+      const figure = figures[index] as DatasetFigure | DatasetComparison;
+      const label = by[0] ?? null;
+      return {
+        label: label === null ? null : String(label),
+        ...(isComparison(figure)
+          ? { current: figure.current, previous: figure.previous }
+          : { current: figure, previous: null }),
+      };
+    });
+    return [{ kind: "bars", measure, bars }];
+  });
 }

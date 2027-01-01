@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { baker, bakeryOrders, genericTasks, owner } from "@myside/contracts/fixtures";
+import { baker, exampleOrders, genericTasks, owner } from "@myside/contracts/fixtures";
 import { z } from "zod";
 
 // What JavaScript's trim() removes. SQLite's own trim() removes only spaces.
@@ -409,7 +409,7 @@ function seed(db: DatabaseSync): void {
 /** Adds the synthetic orders and tasks to empty tables. */
 export function seedRecords(db: DatabaseSync): void {
   const addOrder = db.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)");
-  bakeryOrders.forEach((order, position) =>
+  exampleOrders.forEach((order, position) =>
     addOrder.run(
       position,
       order.id,

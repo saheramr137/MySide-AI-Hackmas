@@ -30,7 +30,7 @@ export function ordersResponse(db: Database): OrdersResponse {
   };
 }
 
-/** Marks a tray's cookies as baked. Call it in a transaction, so that no part can happen alone. */
+/** Marks a batch's units as completed. Call it in a transaction, so that no part can happen alone. */
 export function completePortions(db: Database, { portions }: Tray): void {
   const update = db.prepare("UPDATE orders SET completed = completed + ? WHERE id = ?");
   for (const portion of portions) update.run(portion.quantity, portion.orderId);

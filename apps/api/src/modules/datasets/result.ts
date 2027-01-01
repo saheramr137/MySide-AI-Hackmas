@@ -44,6 +44,8 @@ export interface Warning {
     | "zero_denominator"
     | "rounded"
     | "average_of_percentages"
+    | "sum_of_unit_values"
+    | "sum_over_time"
     | "spellings_merged"
     | "value_not_found"
     | "groups_withheld"

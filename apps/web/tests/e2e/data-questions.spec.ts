@@ -37,6 +37,21 @@ const expectAccessible = async (page: Page) => {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`)).toEqual([]);
 };
 
+test("a question that is stopped comes back into the box, and is not asked again", async ({
+  page,
+}) => {
+  let asked = 0;
+  // The agent never answers.
+  await page.route("**/api/datasets/query", () => void asked++);
+  await page.goto("/data/example-campaigns");
+  await ask(page, "How much did we spend?");
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+  await expect(page.getByRole("textbox")).toHaveValue("How much did we spend?");
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  expect(asked).toBe(1);
+});
+
 test("choose data, ask, see how it was calculated, and go on from there", async ({
   page,
   providers,
@@ -118,7 +133,8 @@ test("a word that could be several values is settled by a choice", async ({ page
   await expect(choice).toBeVisible();
   providers.will("plan_query", plan);
   await choice.click();
-  await expect(page.getByText("5,435.70 EUR")).toBeVisible();
+  // Alone, as the figure. The agent says it in a sentence as well.
+  await expect(page.getByText("5,435.70 EUR", { exact: true })).toBeVisible();
 });
 
 test("what a person may not see looks as if it did not exist", async ({ page, providers }) => {
@@ -142,9 +158,14 @@ test("a failing model is reported, and the question can be sent again", async ({
   const again = page.getByRole("button", { name: "Try again" });
   await expect(again).toBeVisible();
   await expect(page.getByRole("region", { name: "Answer" })).toHaveCount(0);
-  providers.will("plan_query", byChannel);
+  providers.will("plan_query", {
+    kind: "summary",
+    groupBy: [{ field: "Channel" }],
+    measures: [{ as: "leads", op: "sum", field: "Leads" }],
+  });
   await again.click();
-  await expect(page.getByRole("region", { name: "Answer" })).toBeVisible();
+  const result = page.getByRole("region", { name: "Answer" });
+  await expect(result.getByRole("row", { name: /Search/ })).toContainText("551");
 });
 
 test.describe("with a microphone", () => {

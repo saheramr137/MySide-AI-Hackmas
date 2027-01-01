@@ -193,18 +193,34 @@ describe("judging against the orders that are here", () => {
   });
 });
 
-test("the report has every order as its source names it, what is baked and what is left", () => {
+test("the report has every order as its source names it, what is completed and what is left", () => {
   const orders: Order[] = [
     { id: "sarah-001", customer: "Sarah", quantity: 4, completed: 4, pickupTime: "16:55" },
     { id: toId("0042"), customer: "=1+1", quantity: 6, completed: 1, pickupTime: "18:00" },
   ];
-  expect(reportRows(orders)[1]).toMatchObject({ number: "0042", baked: 1, left: 5 });
+  expect(reportRows(orders)[1]).toMatchObject({ number: "0042", completed: 1, left: 5 });
   expect(new TextDecoder().decode(reportFile(orders))).toBe(
     [
-      "order_id,customer,quantity,baked,left,pickup_time",
+      "order_id,customer,quantity,completed,left,pickup_time",
       "sarah-001,Sarah,4,4,0,16:55",
       "0042,'=1+1,6,1,5,18:00",
       "",
     ].join("\r\n"),
   );
 });
+
+test.each(["completed", "baked"])(
+  "a report can come back as orders, also with the name %s for what is done",
+  (done) => {
+    // "baked" was the name in reports before. A file in Box keeps it, and only the name differs: every column is where it was.
+    const orders: Order[] = [
+      { id: toId("0042"), customer: "Mona", quantity: 6, completed: 1, pickupTime: "18:00" },
+      { id: toId("0043"), customer: "عمر", quantity: 2, completed: 0, pickupTime: "18:30" },
+    ];
+    const text = new TextDecoder().decode(reportFile(orders)).replace("completed", done);
+    const file = read(text);
+    expect(file).toMatchObject({ ignoredColumns: [done, "left"] });
+    expect(judged(text, orders)).toMatchObject({ status: "ready", added: [], known: 2 });
+    expect(judged(text)).toMatchObject({ status: "ready", added: [{}, {}], known: 0 });
+  },
+);

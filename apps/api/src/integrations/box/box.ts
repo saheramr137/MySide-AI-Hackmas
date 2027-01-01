@@ -160,6 +160,8 @@ export function box(options: BoxOptions): FileStore {
               if (response.status === 409 && (await isThere(response, sha1Of(bytes)))) return;
               if (!response.ok) throw await failure(response);
               await response.body?.cancel();
+              // Anything else can be a page of the gateway. Saying that the report is there would then be wrong, and asking again is safe.
+              if (response.status !== 201) throw new Error("Box has not confirmed the file");
             })
         : undefined,
   };

@@ -76,6 +76,12 @@ export const datasetChoice: DatasetQueryRequest = {
   questionId: "question-1",
   choiceId: "choice-1",
 };
+/** One of the questions that an answer offers. */
+export const datasetNextStep: DatasetQueryRequest = {
+  conversationId,
+  answerId: "answer-1",
+  followUpId: "follow-up-1",
+};
 
 export const datasetSuggestion: DatasetQueryRequest = {
   datasetId: "example-campaigns",
@@ -104,7 +110,30 @@ const evidence: DatasetEvidence = {
 export const datasetBreakdown: DatasetQueryResponse = {
   conversationId,
   answerId: "answer-1",
+  language: "en",
   displays: ["table"],
+  told: [
+    {
+      kind: "answer",
+      text: {
+        en: "For \u2068Search\u2069, the total \u2068Cost\u2069: October 2026 1,250.10 EUR.",
+        ar: "بالنسبة لـ \u2068Search\u2069، إجمالي \u2068Cost\u2069: أكتوبر 2026 1,250.10 يورو.",
+      },
+    },
+    {
+      kind: "note",
+      text: {
+        en: "1 record has no \u2068Cost\u2069 and is not counted.",
+        ar: "سجل واحد من غير \u2068Cost\u2069، ومش محسوبين.",
+      },
+    },
+  ],
+  followUps: [
+    {
+      id: "follow-up-1",
+      text: { en: "The same by \u2068Channel\u2069", ar: "نفس الحاجة حسب \u2068Channel\u2069" },
+    },
+  ],
   kind: "answer",
   operation: "breakdown",
   groupedBy: [{ field: "Started", bucket: "month" }],
@@ -142,6 +171,16 @@ export const datasetComparison: DatasetQueryResponse = {
   conversationId,
   answerId: "answer-1",
   displays: ["kpi", "table"],
+  told: [
+    {
+      kind: "answer",
+      text: {
+        en: "The total \u2068Cost\u2069 is 20 EUR in November 2026, against 15 EUR in October 2026: up 5 EUR (33.3%).",
+        ar: "إجمالي \u2068Cost\u2069 20 يورو في نوفمبر 2026، مقابل 15 يورو في أكتوبر 2026: زيادة 5 يورو (33.3%).",
+      },
+    },
+  ],
+  followUps: [],
   kind: "answer",
   operation: "comparison",
   groupedBy: [],
@@ -174,6 +213,13 @@ export const datasetRecords: DatasetQueryResponse = {
   conversationId,
   answerId: "answer-1",
   displays: ["table"],
+  told: [
+    {
+      kind: "answer",
+      text: { en: "Here are all 2 records.", ar: "دول كل السجلات، وعددهم 2." },
+    },
+  ],
+  followUps: [],
   kind: "answer",
   operation: "list",
   groupedBy: [],

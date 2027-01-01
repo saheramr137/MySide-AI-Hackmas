@@ -11,13 +11,13 @@ const MAX_STOPS_NARROW = 2;
 /** How many of the others are named. An import can bring hundreds. */
 const MAX_ALSO_DUE = 4;
 
-interface PickupBriefProps {
+interface DeadlineBriefProps {
   orders: readonly Order[];
   clock: string;
 }
 
-/** What is left to bake and when it is due, on a line whose lengths are real minutes. */
-export function PickupBrief({ orders, clock }: PickupBriefProps) {
+/** What is left to complete and when it is due, on a line whose lengths are real minutes. */
+export function DeadlineBrief({ orders, clock }: DeadlineBriefProps) {
   const { t, formatNumber, formatClockTime, formatList } = useI18n();
   const open = orders
     .filter((order) => order.completed < order.quantity)
@@ -25,13 +25,13 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
   const times = [...new Set(open.map((order) => order.pickupTime))].toSorted().slice(0, MAX_STOPS);
   const [next] = times;
   if (next === undefined) {
-    // Nothing has been baked where nobody has ordered.
-    const text = orders.length === 0 ? t.orders.noneYet : t.orders.allBaked;
+    // Nothing has been completed where nobody has ordered.
+    const text = orders.length === 0 ? t.orders.noneYet : t.orders.allCompleted;
     return <p className="heading-lead">{text}</p>;
   }
 
   const left = (order: Order) => order.quantity - order.completed;
-  const cookies = (count: number) => t.units.cookies(count, formatNumber);
+  const units = (count: number) => t.units.units(count, formatNumber);
   const stops = (least: string) => (time: string, index: number) => {
     const minutes = Math.max(0, minutesUntil(time, times[index - 1] ?? clock));
     return `minmax(${least}, ${minutes}fr)`;
@@ -47,11 +47,7 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
     const what = rest
       .slice(0, MAX_ALSO_DUE)
       .map((order) =>
-        t.orders.arrivedFor(
-          cookies(left(order)),
-          order.customer,
-          formatClockTime(order.pickupTime),
-        ),
+        t.orders.arrivedFor(units(left(order)), order.customer, formatClockTime(order.pickupTime)),
       );
     const unnamed = rest.length - what.length;
     if (unnamed > 0) {
@@ -60,14 +56,14 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
     }
     return what.length > 0 && t.orders.alsoDue(formatList(what));
   };
-  const toBake = open.reduce((sum, order) => sum + left(order), 0);
+  const toComplete = open.reduce((sum, order) => sum + left(order), 0);
 
   return (
     <div className="flex flex-col gap-5">
       <p className="heading-lead text-balance">
-        {t.orders.brief(cookies(toBake), minutesUntil(next, clock), formatNumber)}
+        {t.orders.brief(units(toComplete), minutesUntil(next, clock), formatNumber)}
       </p>
-      {/* Three shared rows: cookies, the line, names. So the line stays straight however long a name is. */}
+      {/* Three shared rows: units, the line, names. So the line stays straight however long a name is. */}
       <ol
         aria-label={t.orders.schedule}
         className="grid grid-cols-(--narrow) text-sm @md:grid-cols-(--wide)"
@@ -95,7 +91,7 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
               {open.map(
                 (order) =>
                   order.pickupTime === time && (
-                    <Cookies
+                    <OpenUnits
                       key={order.id}
                       perRow={times.length > 2 ? 3 : 4}
                       count={left(order)}
@@ -131,14 +127,14 @@ export function PickupBrief({ orders, clock }: PickupBriefProps) {
   );
 }
 
-interface CookiesProps {
+interface OpenUnitsProps {
   count: number;
   series: number;
   perRow: number;
 }
 
-/** An order's unbaked cookies, in the color it also has on the trays. */
-function Cookies({ count, series, perRow }: CookiesProps) {
+/** An order's open units, in the color it also has in the batches. */
+function OpenUnits({ count, series, perRow }: OpenUnitsProps) {
   if (count > MAX_MARKS) return null;
   return (
     <span

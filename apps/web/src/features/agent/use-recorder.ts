@@ -68,6 +68,8 @@ export function useRecorder() {
         stopTracks();
         return;
       }
+      // Also if no recorder can be made for this microphone.
+      own.release = stopTracks;
 
       const recorder = new MediaRecorder(stream);
       own.recorder = recorder;

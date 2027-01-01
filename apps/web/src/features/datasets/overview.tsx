@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n";
 import { AnswerWarnings } from "./answer-view";
 import { BarChart, LineChart } from "./charts";
-import { FigureText } from "./figure";
+import { FigureText, useMeasureName } from "./figure";
 import { chooseVisual, isComparison } from "./visual";
 
 type Insights = NonNullable<DiscoveryResponse["overview"]>;
@@ -86,9 +86,10 @@ export function Overview({ insights, onOpen }: OverviewProps) {
 
 function Picture({ answer }: Pick<Insights[number], "answer">) {
   const { t, formatNumber } = useI18n();
+  const measureName = useMeasureName(answer.result.evidence.calculations);
   const visual = chooseVisual(answer);
-  if (visual.kind === "bars") return <BarChart {...visual} />;
-  if (visual.kind === "line") return <LineChart {...visual} />;
+  if (visual.kind === "bars") return <BarChart {...visual} name={measureName(visual.measure)} />;
+  if (visual.kind === "line") return <LineChart {...visual} name={measureName(visual.measure)} />;
   if (answer.result.kind === "records") return null;
   const { groups } = answer.result;
   if (visual.kind === "table") {

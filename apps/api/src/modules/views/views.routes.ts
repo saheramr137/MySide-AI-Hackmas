@@ -5,11 +5,11 @@ import {
 } from "@myside/contracts";
 import { Router } from "express";
 import { readTransaction, type Database } from "../../infrastructure/database.js";
-import { personOf } from "../../middleware/session.js";
+import { personOf, type TenantOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { applyView, viewResponse } from "./views.service.js";
 
-export function viewsRoutes(db: Database, tenantId: string): Router {
+export function viewsRoutes(db: Database, tenantOf: TenantOf): Router {
   const router = Router();
   router.get("/view", (req, res) => {
     const workspace = parseInput(WorkspaceIdSchema, req.query.workspace);
@@ -18,7 +18,7 @@ export function viewsRoutes(db: Database, tenantId: string): Router {
   });
   router.post("/view/apply", (req, res) => {
     const request = parseInput(PersonalApplyViewRequestSchema, req.body);
-    res.json(applyView(db, personOf(req), request, tenantId));
+    res.json(applyView(db, personOf(req), request, tenantOf(req)));
   });
   return router;
 }

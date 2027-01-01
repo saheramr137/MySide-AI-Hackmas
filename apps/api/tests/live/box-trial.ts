@@ -191,9 +191,9 @@ export async function tryOrderExchange(trial: Trial): Promise<boolean> {
     );
 
     await step(
-      "the next file adds what is new, and keeps the baking and what it leaves out",
+      "the next file adds what is new, and keeps what is completed and what it leaves out",
       async () => {
-        // As if four of Omar's cookies had been baked since.
+        // As if four of Omar's units had been completed since.
         db.exec("UPDATE orders SET completed = 4 WHERE customer = 'عمر' AND quantity = 12");
         const before = readOrders(db);
         const seen = await preview("orders-next.csv");
@@ -203,7 +203,7 @@ export async function tryOrderExchange(trial: Trial): Promise<boolean> {
         const now = readOrders(db);
         must(isDeepStrictEqual(now.slice(0, -1), before), "An order that was there has changed");
         must(now.at(-1)?.customer === "Salma", "It added another order");
-        return "1 new, 2 known, 1 line twice, 4 baked cookies kept";
+        return "1 new, 2 known, 1 line twice, 4 completed units kept";
       },
     );
 
@@ -223,7 +223,7 @@ export async function tryOrderExchange(trial: Trial): Promise<boolean> {
       }).then(() => ""),
     );
 
-    await step("a baker has no access", async () => {
+    await step("a team operator has no access", async () => {
       const baker = await signIn(realBaker);
       for (const path of ["/api/imports/orders/files", "/api/reports/orders"]) {
         const answer = await baker("GET", path);
@@ -237,7 +237,7 @@ export async function tryOrderExchange(trial: Trial): Promise<boolean> {
     await step("the report to download", () => {
       must(rows.length === readOrders(db).length, "It does not have every order");
       const omar = rows.find(({ number }) => number === "1043");
-      must(omar?.baked === 4 && omar.left === 8, "It counts what is baked wrongly");
+      must(omar?.completed === 4 && omar.left === 8, "It counts what is completed wrongly");
       // Every example fits on one line, so there is one for each order and one with the names of the columns.
       must(report.trim().split(/\r?\n/).length >= rows.length + 1, "The file is not complete");
       return Promise.resolve(`${rows.length} orders`);

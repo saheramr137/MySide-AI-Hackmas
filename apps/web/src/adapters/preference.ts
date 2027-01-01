@@ -9,7 +9,7 @@ export function describePreference(preference: PersonalPreference, t: Messages):
     priority: [t.tasks.urgentFirst, t.tasks.urgentLast],
     pickup: [t.orders.earliestFirst, t.orders.latestFirst],
     baked: [t.orders.fewestLeftFirst, t.orders.mostLeftFirst],
-    filled: [t.trays.fullestFirst, t.trays.emptiestFirst],
+    filled: [t.batches.fullestFirst, t.batches.emptiestFirst],
   }[sort.field] as [string, string];
   return sort.direction === "asc" ? ascending : descending;
 }

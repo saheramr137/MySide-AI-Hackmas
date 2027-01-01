@@ -6,16 +6,32 @@ import {
   type SpokenLocale,
 } from "@myside/contracts";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { ApiError, apiPost, apiSound, hasCode } from "@/lib/api-client";
 import { meQuery } from "@/lib/queries";
 import { useVoicePreferences, voicePreferences } from "./preferences";
 import { playSound, prepareSound, speakOnDevice } from "./sound";
-import { deviceVoices, inOrder, voicesFor, voicesQuery, type Voice } from "./voices";
+import {
+  canKeepPrivate,
+  deviceVoices,
+  inOrder,
+  voicesFor,
+  voicesQuery,
+  type Voice,
+} from "./voices";
 
 type Trigger = "click" | "automatic";
-export type Silence = SpeechSilence["reason"] | "no_voice" | "changed" | "limited" | "failed";
+export type Silence =
+  | SpeechSilence["reason"]
+  | "no_voice"
+  /** It may be private, and this device has no voice of its own for it. */
+  | "no_own_voice"
+  /** It may be private, so nobody hears it without a press. */
+  | "press_listen"
+  | "changed"
+  | "limited"
+  | "failed";
 
 export type ListenState =
   | { phase: "idle" }
@@ -36,15 +52,30 @@ export interface Listening {
 /** Only one thing speaks at a time, wherever on the page it was started. */
 let speaking: AbortController | null = null;
 
+/** While somebody speaks to MySide, it is silent. It would talk over them, and their recording would hold its own voice. */
+let isRecording = false;
+const waiting = new Set<() => void>();
+export function setRecording(isOn: boolean): void {
+  if (isOn) speaking?.abort();
+  if (isRecording === isOn) return;
+  isRecording = isOn;
+  for (const listener of waiting) listener();
+}
+const subscribe = (listener: () => void) => {
+  waiting.add(listener);
+  return () => void waiting.delete(listener);
+};
+export const useIsRecording = () => useSyncExternalStore(subscribe, () => isRecording);
+
 /**
  * Reads something aloud that the server has calculated. The page names it and never sends a text: the server makes the words, and
- * decides whether any voice may get them.
+ * decides which voice may get them. `spokenIn` is the language of what the page shows, which can be another one than that of the page.
  */
-export function useListen(subject: SpeechSubject | null): Listening {
+export function useListen(subject: SpeechSubject | null, spokenIn?: "en" | "ar"): Listening {
   const { locale: page } = useI18n();
   const client = useQueryClient();
   const { muted, language } = useVoicePreferences();
-  const locale = language ?? (page === "ar" ? "ar-EG" : "en");
+  const locale = language ?? ((spokenIn ?? page) === "ar" ? "ar-EG" : "en");
   const [state, setState] = useState<ListenState>({ phase: "idle" });
   const active = useRef<AbortController | null>(null);
   // Whoever leaves does not go on hearing about it.
@@ -76,7 +107,7 @@ export function useListen(subject: SpeechSubject | null): Listening {
     state,
     isMuted: muted,
     start: (trigger = "click") => {
-      if (!subject || voicePreferences().muted) return;
+      if (!subject || voicePreferences().muted || isRecording) return;
       if (trigger === "automatic" && !voicePreferences().automatic) return;
       prepareSound();
       void run(subject, trigger);
@@ -100,14 +131,27 @@ interface Run {
 /** Speaks, and answers what is left to see when that is over. */
 async function listen({ client, about, locale, trigger, signal, show }: Run): Promise<ListenState> {
   const request = { subject: about, locale };
-  const [words, server, device] = await Promise.all([
-    apiPost("/api/speech/words", request, SpeechWordsSchema, signal),
+  const device = await deviceVoices();
+  /** Those that may read something private. */
+  const own = canKeepPrivate() ? voicesFor(locale, undefined, device) : [];
+  const onDevice = trigger === "click" && own.length > 0;
+  const [words, server] = await Promise.all([
+    apiPost(
+      "/api/speech/words",
+      { ...request, ...(onDevice && { onDevice }) },
+      SpeechWordsSchema,
+      signal,
+    ),
     // Without them, there can still be a voice on the device.
     client.fetchQuery(voicesQuery).catch(() => undefined),
-    deviceVoices(),
   ]);
-  if (words.kind === "silent") return { phase: "silent", reason: words.reason, locale };
-  const voices = inOrder(voicesFor(locale, server, device), voicePreferences().voices[locale]);
+  if (words.kind === "silent") {
+    const isPrivate = words.reason === "only_on_page" && about.kind !== "preview";
+    const why = !isPrivate || onDevice ? null : own.length > 0 ? "press_listen" : "no_own_voice";
+    return { phase: "silent", reason: why ?? words.reason, locale };
+  }
+  const chosen = voicePreferences().voices[locale];
+  const voices = inOrder(words.onlyOnDevice ? own : voicesFor(locale, server, device), chosen);
   let reason: Silence = "no_voice";
   // One provider that does not answer is enough. After it, only a voice of the device is tried.
   for (const voice of new Set([voices[0], voices.find(({ where }) => where === "device")])) {

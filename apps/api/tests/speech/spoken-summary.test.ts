@@ -111,6 +111,16 @@ describe("numbers", () => {
     expect(both(total(figure("5.3333")))).toMatch(/about 5\.33[^]*حوالي 5\.33/);
   });
 
+  it.each([
+    ["KWD", "Kuwaiti dinars", "دينار كويتي"],
+    ["QAR", "Qatari riyals", "ريال قطري"],
+    ["JOD", "Jordanian dinars", "دينار أردني"],
+    ["INR", "Indian rupees", "روبية هندية"],
+  ])("name %s, and do not spell it", (code, english, arabic) => {
+    expect(speak(total(figure("5", code))).text).toBe(`Total Cost is 5 ${english}.`);
+    expect(speak(total(figure("5", code)), "ar-EG").text).toContain(`5 ${arabic}`);
+  });
+
   it("keep an unknown currency, and never drop a unit that cannot be read", () => {
     expect(speak(total(figure("5", "CHF"))).text).toBe("Total Cost is 5 CHF.");
     // The contract refuses these. If one came here all the same, 5 would not pass for a plain number.
@@ -652,8 +662,8 @@ describe("the function", () => {
   it("words every fixture of the contract", () => {
     for (const response of [datasetBreakdown, datasetComparison, datasetRecords]) {
       if (response.kind !== "answer") throw new Error("not an answer");
-      const { conversationId, answerId, displays, ...answer } = response;
-      expect([answerId, displays]).toBeTruthy();
+      const { conversationId, answerId, displays, told, followUps, language, ...answer } = response;
+      expect([answerId, displays, told, followUps, language]).toBeTruthy();
       expect(both(answer)).not.toMatch(/undefined|null|NaN|total_cost/);
       expect(both(answer)).not.toContain(conversationId);
     }

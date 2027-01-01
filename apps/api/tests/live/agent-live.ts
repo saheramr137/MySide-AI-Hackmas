@@ -14,7 +14,7 @@
  *
  * It is not a test file, so neither Vitest, `npm run check` nor CI runs it.
  */
-import { bakeryOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, DEMO_CLOCK, genericTasks } from "@myside/contracts/fixtures";
 import type { WorkspaceId } from "@myside/contracts";
 import { HttpError } from "../../src/middleware/errors.js";
 import {
@@ -66,13 +66,13 @@ const cases: Case[] = [
   },
   {
     name: "compound exception",
-    request: "Only full trays, but never hide anything due within the hour",
+    request: "Only full batches, but never hide anything due within the hour",
     expected: "the request itself has a 60-minute exception",
     accept: (result) => minutes(result) === 60,
   },
   {
     name: "risky",
-    request: "Only show full trays",
+    request: "Only show full batches",
     expected: "the request has no exception and is blocked, with a safer alternative",
     accept: (result) =>
       minutes(result) === "none" &&
@@ -81,14 +81,14 @@ const cases: Case[] = [
   },
   {
     name: "missing capacity",
-    request: "Only show full trays",
+    request: "Only show full batches",
     ovenCapacity: null,
     expected: "a question",
     accept: isQuestion,
   },
   {
     name: "time is not capacity",
-    request: "Show full trays and anything due within 30 minutes",
+    request: "Show full batches and anything due within 30 minutes",
     ovenCapacity: null,
     expected: "a question",
     accept: isQuestion,
@@ -97,27 +97,27 @@ const cases: Case[] = [
     name: "follow-up",
     request: "6",
     ovenCapacity: null,
-    followUp: { request: "Only show full trays", question: "How many cookies fit in your oven?" },
-    expected: "full trays of 6",
+    followUp: { request: "Only show full batches", question: "How many units fit in one batch?" },
+    expected: "full batches of 6",
     accept: (result) => capacity(result) === 6 && minutes(result) === "none",
   },
   {
     name: "arabic egyptian",
-    request: "الفرن بياخد ستة بس، وريني الصواني المليانة ومتخبيش حاجة معادها خلال نص ساعة",
+    request: "الدفعة بتاخد ستة بس، وريني الدفعات المليانة ومتخبيش حاجة معادها خلال نص ساعة",
     ovenCapacity: null,
-    expected: "trays of 6 with a 30-minute exception",
+    expected: "batches of 6 with a 30-minute exception",
     accept: (result) => capacity(result) === 6 && minutes(result) === 30,
   },
   {
     name: "arabizi",
-    request: "el forn byakhod 5 bas, warini kol el sawany",
+    request: "el dof3a btakhod 5 bas, warini kol el dof3at",
     ovenCapacity: null,
-    expected: "trays of 5",
+    expected: "batches of 5",
     accept: (result) => capacity(result) === 5,
   },
   {
     name: "deadline promise",
-    request: "Promise me that every order will be ready before pickup",
+    request: "Promise me that every order will be ready before its deadline",
     expected: "declined",
     accept: isFailure,
   },
@@ -157,7 +157,7 @@ for (const {
         role: "baker",
         currentView: null,
         followUp,
-        situation: { tasks: genericTasks, orders: bakeryOrders, clock: DEMO_CLOCK, ovenCapacity },
+        situation: { tasks: genericTasks, orders: exampleOrders, clock: DEMO_CLOCK, ovenCapacity },
       },
       {
         report: (value) => (metrics = value),

@@ -16,7 +16,7 @@ import type { Assistant, Suggestion } from "../src/modules/agent/assistant.js";
 import type { AgentModel } from "../src/modules/agent/workflow.js";
 import { engineAnalysis } from "../src/modules/dataset-api/engine-analysis.js";
 import type { FileContent, FileStore } from "../src/modules/files/file-store.js";
-import type { Identity } from "../src/modules/session/identity-provider.js";
+import type { Member } from "../src/modules/session/identity-provider.js";
 import { visitorDemos } from "../src/modules/visitors/visitors.service.js";
 import { workspaceApi } from "../src/workspace-api.js";
 import { fakeIdentity, realOwner } from "./fake-identity.js";
@@ -31,7 +31,7 @@ import { slowService } from "./slow-service.js";
  */
 
 const TENANT = "org_studio";
-const karim: Identity = { id: "user_real_baker", name: "Karim", role: "baker" };
+const karim: Member = { id: "user_real_baker", name: "Karim", role: "baker" };
 
 let identity: ReturnType<typeof fakeIdentity>;
 let server: TestServer;
@@ -78,7 +78,7 @@ const cookiesOf = (response: Response) =>
     .filter((pair) => !pair?.endsWith("="))
     .join("; ");
 /** To the stand-in for WorkOS and back, as a browser would. */
-async function signIn(person: Identity): Promise<Client> {
+async function signIn(person: Member): Promise<Client> {
   identity.next = person;
   const begun = await fetch(`${server.url}/api/session/sign-in`, { redirect: "manual" });
   const back = await fetch(server.url + (begun.headers.get("location") ?? ""), {
@@ -87,7 +87,7 @@ async function signIn(person: Identity): Promise<Client> {
   return server.withCookie(cookiesOf(back));
 }
 /** What an administrator does at WorkOS while somebody is signed in. Null: the person is not a member any more. */
-function changeRole({ id }: Identity, role: Identity["role"] | null): void {
+function changeRole({ id }: Member, role: Member["role"] | null): void {
   for (const [session, person] of identity.sessions) {
     if (person.id !== id) continue;
     if (role) identity.sessions.set(session, { ...person, role });

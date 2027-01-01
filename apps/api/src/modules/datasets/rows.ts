@@ -146,7 +146,7 @@ function groupKeyOf(field: ReadField, row: number, bucket: DateBucket | undefine
   }
 }
 
-function bucketOf(day: string, bucket: DateBucket = "day"): string {
+export function bucketOf(day: string, bucket: DateBucket = "day"): string {
   const [year, month] = [day.slice(0, 4), day.slice(5, 7)];
   switch (bucket) {
     case "day":

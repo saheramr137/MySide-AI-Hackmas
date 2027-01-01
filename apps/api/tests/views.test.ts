@@ -6,7 +6,7 @@ import {
   type ViewSpec,
 } from "@myside/contracts";
 import {
-  bakeryOrders,
+  exampleOrders,
   biggestOrdersPreview,
   DEMO_CLOCK,
   firstTrayCompleted,
@@ -25,7 +25,7 @@ import { proposeView } from "../src/modules/views/propose.js";
 
 const situation: Situation = {
   tasks: genericTasks,
-  orders: bakeryOrders,
+  orders: exampleOrders,
   clock: DEMO_CLOCK,
   ovenCapacity: null,
 };
@@ -47,8 +47,8 @@ const sizes = (orders: readonly Order[], capacity: number) =>
 
 describe("allocation", () => {
   test("A1 and A7: matches the written expectations exactly", () => {
-    expect(allocateTrays(bakeryOrders, 6)).toEqual(traysOfSix);
-    expect(allocateTrays(bakeryOrders, 5)).toEqual(traysOfFive);
+    expect(allocateTrays(exampleOrders, 6)).toEqual(traysOfSix);
+    expect(allocateTrays(exampleOrders, 5)).toEqual(traysOfFive);
   });
 
   test("A2: after the first tray, eight remain", () => {
@@ -67,7 +67,7 @@ describe("allocation", () => {
   });
 
   test.each([0, -1, 1.5, Number.NaN])("a capacity of %s is refused", (capacity) => {
-    expect(() => allocateTrays(bakeryOrders, capacity)).toThrow(RangeError);
+    expect(() => allocateTrays(exampleOrders, capacity)).toThrow(RangeError);
   });
 
   test("never loses, invents or overfills, for many shapes of order", () => {

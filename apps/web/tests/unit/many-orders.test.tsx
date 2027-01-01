@@ -2,7 +2,7 @@ import type { AssessedView, Order } from "@myside/contracts";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import { NewOrders } from "@/features/orders/new-orders";
-import { PickupBrief } from "@/features/orders/pickup-brief";
+import { DeadlineBrief } from "@/features/orders/deadline-brief";
 import { RiskNotice } from "@/features/workspace/verdict";
 import { I18nProvider } from "@/i18n/i18n";
 
@@ -32,19 +32,21 @@ test("many new orders are counted, and a few are named", () => {
   expect(said()).toContain("Customer 2");
 });
 
-test("the pickups that have no room are named up to a limit, and the rest are counted", () => {
-  render(<PickupBrief orders={orders} clock="16:40" />, { wrapper: I18nProvider });
+test("the deadlines that have no room are named up to a limit, and the rest are counted", () => {
+  render(<DeadlineBrief orders={orders} clock="16:40" />, { wrapper: I18nProvider });
   const [narrow, wide] = screen.getAllByText(/^Also due/).map((element) => element.textContent);
-  expect(narrow).toContain("Customer 5, pickup at 5:15 PM, and 34 more.");
-  expect(wide).toContain("Customer 7, pickup at 5:17 PM, and 32 more.");
+  expect(narrow).toContain("Customer 5, due at 5:15 PM, and 34 more.");
+  expect(wide).toContain("Customer 7, due at 5:17 PM, and 32 more.");
 });
 
-test("nothing is said to be baked before the first order", () => {
-  const { rerender } = render(<PickupBrief orders={[]} clock="16:40" />, { wrapper: I18nProvider });
+test("nothing is said to be completed before the first order", () => {
+  const { rerender } = render(<DeadlineBrief orders={[]} clock="16:40" />, {
+    wrapper: I18nProvider,
+  });
   expect(screen.getByText("No orders yet.")).toBeTruthy();
-  const baked = orders.map((order) => ({ ...order, completed: order.quantity }));
-  rerender(<PickupBrief orders={baked} clock="16:40" />);
-  expect(screen.getByText("Everything is baked.")).toBeTruthy();
+  const completed = orders.map((order) => ({ ...order, completed: order.quantity }));
+  rerender(<DeadlineBrief orders={completed} clock="16:40" />);
+  expect(screen.getByText("Everything is completed.")).toBeTruthy();
 });
 
 test.each([

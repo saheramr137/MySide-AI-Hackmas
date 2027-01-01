@@ -70,7 +70,7 @@ export function changesOf(sources: readonly Source[]): z.ZodType<Changes> {
               .describe("Left out, an exception in use stays. Null removes it."),
           }),
         ]),
-        "Which trays are shown.",
+        "Which batches are shown.",
       ),
     }),
   }) as z.ZodType<Changes>;
@@ -94,7 +94,7 @@ export function applyChanges(base: ViewSpec, changes: Changes): ViewSpec | Rejec
   return data ?? { error: "invalid_input", message: z.prettifyError(error) };
 }
 
-/** The exception for pickups is a part of its own: it stays unless it is changed or removed. */
+/** The exception for what is due is a part of its own: it stays unless it is changed or removed. */
 function visibilityOf(before: unknown, to: unknown): unknown {
   type Given = { rule: string; keepPickupsWithinMinutes?: number | null };
   const { rule, ...given } = to as Given;

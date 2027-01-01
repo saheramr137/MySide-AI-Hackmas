@@ -66,9 +66,9 @@ describe("typed requests", () => {
 
   test("a risky proposal says so, and that a safer version exists", async () => {
     setup({ preview: () => Promise.resolve(fullTraysPreview) });
-    type("Only show full trays");
+    type("Only show full batches");
     press("Send");
-    expect(await screen.findByText(/would hide 2 cookies\. There's a safer version/)).toBeTruthy();
+    expect(await screen.findByText(/would hide 2 units\. There's a safer version/)).toBeTruthy();
     expect(screen.getByText("Can't be kept")).toBeTruthy();
   });
 
@@ -80,10 +80,10 @@ describe("typed requests", () => {
     setup({ preview });
     type("Help");
     press("Send");
-    fireEvent.click(await screen.findByRole("button", { name: "Only show full trays" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Only show full batches" }));
     await waitFor(() => expect(onProposal).toHaveBeenCalledOnce());
     expect(preview).toHaveBeenLastCalledWith(
-      { request: "Only show full trays", answersPreviewId: "preview-question" },
+      { request: "Only show full batches", answersPreviewId: "preview-question" },
       expect.anything(),
     );
   });
@@ -115,7 +115,7 @@ describe("typed requests", () => {
     });
     type("Help");
     press("Send");
-    await screen.findByRole("button", { name: "Only show full trays" });
+    await screen.findByRole("button", { name: "Only show full batches" });
     type("6");
     press("Send");
     expect(await screen.findByText(/too old to answer/)).toBeTruthy();
@@ -275,6 +275,47 @@ describe("voice requests", () => {
     press("Speak");
     expect(await screen.findByText(/aren't connected on this server/)).toBeTruthy();
     expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  test("a microphone that cannot be recorded from is released, and typing still works", async () => {
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        constructor() {
+          throw new DOMException("", "NotSupportedError");
+        }
+      },
+    );
+    setup();
+    press("Speak");
+    await screen.findByText(/didn't work/);
+    expect(stopTrack).toHaveBeenCalled();
+  });
+
+  test("turning a recording into text can be stopped, and what comes later is ignored", async () => {
+    let hear: (text: string) => void = () => undefined;
+    let signal: AbortSignal | undefined;
+    setup({
+      transcribe: (_recording, own) => {
+        signal = own;
+        return new Promise((resolve) => (hear = resolve));
+      },
+    });
+    type("Cards");
+    press("Speak");
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    await screen.findByText("Turning your recording into text…");
+    press("Stop, and forget this recording");
+    expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      hear("show cards");
+      await Promise.resolve();
+    });
+    expect(box().value).toBe("Cards");
+    expect(screen.queryByText("Check the text, then send it.")).toBeNull();
+    expect(document.activeElement).toBe(box());
+    press("Send");
+    await waitFor(() => expect(onProposal).toHaveBeenCalled());
   });
 
   test("a browser without recording support says so", async () => {
