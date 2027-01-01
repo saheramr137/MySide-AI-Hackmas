@@ -3,7 +3,7 @@ import type { MemoryCopy } from "../../modules/memory/search-copy.js";
 
 /*
  * The search copy of conditions in Pinecone, which turns the texts into vectors itself. It gets a hash in place of a person, the conditions that they
- * have allowed to be copied, and for a search only words of those. What it answers is a hint: see `recall.ts`.
+ * have allowed to be copied, and for a search nothing but words of those and of a public list. What it answers is a hint: see `recall.ts`.
  */
 
 export interface PineconeOptions {
@@ -13,21 +13,17 @@ export interface PineconeOptions {
 }
 
 /** See "Search copy of memory" in docs/contracts.md. */
-const API_VERSION = "2026-10";
-const TEXT_FIELD = "chunk_text";
+export const API_VERSION = "2026-10";
+/** The field that the index makes its vectors from. */
+export const TEXT_FIELD = "chunk_text";
 
 const AnswerSchema = z.object({
-  result: z.object({
-    hits: z.array(
-      z.object({
-        _id: z.string(),
-        fields: z.object({ version: z.number() }).catchall(z.unknown()),
-      }),
-    ),
-  }),
+  matches: z.array(
+    z.object({ _id: z.string(), _score: z.number().nullable(), version: z.number() }),
+  ),
 });
 
-class StatusError extends Error {
+export class StatusError extends Error {
   constructor(readonly status: number) {
     super(`status ${status}`);
     this.name = "StatusError";
@@ -36,15 +32,22 @@ class StatusError extends Error {
 
 export function pineconeMemory({ baseUrl, apiKey }: PineconeOptions): MemoryCopy {
   const base = baseUrl.replace(/\/+$/, "");
-  const send = async (path: string, type: string, body: string, signal: AbortSignal) => {
+  /** The only requests that an index with a text field of its own takes. */
+  const send = async (
+    namespace: string,
+    what: "upsert" | "search" | "delete",
+    body: object,
+    signal: AbortSignal,
+  ) => {
+    const path = `/namespaces/${encodeURIComponent(namespace)}/documents/${what}`;
     const response = await fetch(`${base}${path}`, {
       method: "POST",
       headers: {
-        "content-type": type,
+        "content-type": "application/json",
         "X-Pinecone-Api-Version": API_VERSION,
         ...(apiKey && { "Api-Key": apiKey }),
       },
-      body,
+      body: JSON.stringify(body),
       // A redirect could take the texts and the key somewhere else.
       redirect: "error",
       signal,
@@ -56,40 +59,30 @@ export function pineconeMemory({ baseUrl, apiKey }: PineconeOptions): MemoryCopy
     }
     return response;
   };
-  const records = (namespace: string, what: "search" | "upsert") =>
-    `/records/namespaces/${encodeURIComponent(namespace)}/${what}`;
   return {
     async search({ namespace, scopes, text, topK, signal }) {
       const response = await send(
-        records(namespace, "search"),
-        "application/json",
-        JSON.stringify({
-          query: { inputs: { text }, top_k: topK, filter: { scope: { $in: scopes } } },
-          fields: ["version", "scope"],
-        }),
+        namespace,
+        "search",
+        {
+          top_k: topK,
+          score_by: [{ type: "embed", fields: [TEXT_FIELD], query: text }],
+          filter: { scope: { $in: scopes } },
+          include_fields: ["version"],
+        },
         signal,
       );
-      const { result } = AnswerSchema.parse(await response.json());
-      return result.hits.map(({ _id: id, fields }) => ({ id, version: fields.version }));
+      const { matches } = AnswerSchema.parse(await response.json());
+      return matches.map(({ _id: id, _score: score, version }) => ({ id, version, score }));
     },
     async put({ namespace, id, version, scope, text }, signal) {
-      const record = { _id: id, [TEXT_FIELD]: text, version, scope };
-      const response = await send(
-        records(namespace, "upsert"),
-        "application/x-ndjson",
-        `${JSON.stringify(record)}\n`,
-        signal,
-      );
+      const document = { _id: id, [TEXT_FIELD]: text, version, scope };
+      const response = await send(namespace, "upsert", { documents: [document] }, signal);
       await response.body?.cancel();
     },
     async remove({ namespace, id }, signal) {
       try {
-        const response = await send(
-          "/vectors/delete",
-          "application/json",
-          JSON.stringify({ ids: [id], namespace }),
-          signal,
-        );
+        const response = await send(namespace, "delete", { ids: [id] }, signal);
         await response.body?.cancel();
       } catch (error) {
         // Nothing of this person was ever copied, which is what was wanted.

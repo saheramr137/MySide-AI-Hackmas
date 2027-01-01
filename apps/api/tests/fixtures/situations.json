@@ -1,0 +1,44 @@
+{
+  "model": "multilingual-e5-large, recorded from Pinecone on 2027-01-01 with these made-up sentences",
+  "conditions": [
+    "when I present to the management board",
+    "before I go on holiday",
+    "when I am in a hurry",
+    "when I write the weekly report",
+    "when a new colleague starts",
+    "while I am travelling",
+    "when something goes wrong"
+  ],
+  "searches": [
+    {
+      "said": "I'm meeting the directors in an hour",
+      "text": "presenting to the management board, in a meeting",
+      "scores": [0.8782, 0.7471, 0.7714, 0.7697, 0.7809, 0.761, 0.7739]
+    },
+    {
+      "said": "I'm off next week",
+      "text": "on holiday, time off work",
+      "scores": [0.7452, 0.8264, 0.7783, 0.774, 0.7863, 0.7967, 0.781]
+    },
+    {
+      "said": "Running late today",
+      "text": "in a hurry, little time",
+      "scores": [0.7455, 0.771, 0.863, 0.7604, 0.7771, 0.7869, 0.8024]
+    },
+    {
+      "said": "We have a new hire joining today",
+      "text": "a new colleague starts",
+      "scores": [0.7687, 0.7515, 0.7405, 0.7491, 0.9157, 0.7411, 0.765]
+    },
+    {
+      "said": "عندي اجتماع مع مجلس الإدارة بكرة",
+      "text": "عرض على مجلس الادارة, في اجتماع",
+      "scores": [0.8556, 0.7806, 0.7896, 0.7947, 0.7879, 0.7805, 0.796]
+    },
+    {
+      "said": "I'm negotiating a contract",
+      "text": "in a negotiation",
+      "scores": [0.7981, 0.7785, 0.8018, 0.7677, 0.8022, 0.7997, 0.8029]
+    }
+  ]
+}

@@ -52,6 +52,7 @@ import {
   type StoredContent,
   type StoredFocus,
 } from "./store.js";
+import { inSituation, isSituation, mayBeCopied, reasonOf } from "./situations.js";
 import { seenWatch, startWatch } from "./watching.js";
 
 /*
@@ -64,9 +65,28 @@ export function focusOf(
   briefings: Briefings,
   person: DatasetPerson,
   datasetId: string,
+  /** The situation that they are in. One that is forgotten meanwhile changes nothing. */
+  situationId?: string,
 ): FocusResponse {
   const found = findDataset(db, person, datasetId);
-  return toResponse(found, briefings.of(found), listFocus(db, person, datasetId), false);
+  const known = listFocus(db, person, datasetId);
+  const now = known.filter(isSituation).find(({ id }) => id === situationId) ?? null;
+  const response = toResponse(
+    found,
+    briefings.of(found, now),
+    known,
+    false,
+    inSituation(known, now),
+  );
+  if (!now) return response;
+  const reason = reasonOf(now);
+  const { layout } = response;
+  const isFollowed = layout.preferred !== null && layout.view === layout.preferred;
+  return {
+    ...response,
+    layout: { ...layout, because: isFollowed ? reason : layout.because },
+    situation: { id: now.id, when: now.content.when, text: describeFocus(now.content) },
+  };
 }
 
 /** Everything that is remembered, also about data that is not open to this person any more. Of that nothing but its kind is said. */
@@ -96,6 +116,7 @@ function completed(
     ...(plan !== undefined && { plan }),
     ...(isDated && { basis: { dateField: date } }),
     ...(canBeWatched(content) && { watch: startWatch(version) }),
+    ...(content.kind === "situation" && !mayBeCopied(content.when, profile) && { isLocal: true }),
     ...(own.kind === "coverage" && {
       ...(own.open !== null && { openIn: version }),
       ...(own.through !== null &&
@@ -195,7 +216,8 @@ export function proposalOf(
           ]
         : [
             ...items.map(({ content }) => effectOf(content, desk.profile)),
-            ...(opened && !items.every(({ content }) => content.kind === "coverage")
+            ...(opened &&
+            !items.every(({ content }) => ["coverage", "situation"].includes(content.kind))
               ? [
                   {
                     en: `The page opens with: ${opened.reason.en}.`,

@@ -35,6 +35,8 @@ export interface Remembered {
   /** How many records there were up to the day that they have confirmed, and in which version a period was not complete. */
   counted?: number | undefined;
   openIn?: number | undefined;
+  /** Of a situation: its words say something of the table, or a number, so they are never copied for searching. */
+  isLocal?: boolean | undefined;
 }
 
 export type Of<Kind extends FocusContent["kind"]> = Omit<Remembered, "content"> & {

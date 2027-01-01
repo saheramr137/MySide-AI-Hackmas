@@ -31,6 +31,7 @@ import {
 import { makePage, type Page } from "./page.js";
 import { periodsOf, sayPeriod } from "./periods.js";
 import { goalView } from "./progress.js";
+import { inSituation, type Situation } from "./situations.js";
 import { startersFor } from "./statement.js";
 import { listFocus, type StoredFocus } from "./store.js";
 import { timelineView } from "./timeline.js";
@@ -91,9 +92,10 @@ export function keepBriefings(
   return {
     /** Counts something that somebody tries, or refuses it, before the table is read. */
     countTry: count.attempt,
-    of(found: FoundDataset): Read {
+    /** `now` is the situation that the person is in, if they have said so. */
+    of(found: FoundDataset, now: Situation | null = null): Read {
       const { person, row } = found;
-      const remembered = listFocus(db, person, row.id);
+      const remembered = inSituation(listFocus(db, person, row.id), now);
       const key = JSON.stringify([person, row, today(), remembered]);
       for (const [one, { until }] of kept) if (until <= Date.now()) kept.delete(one);
       const known = kept.get(key);
@@ -133,8 +135,10 @@ export function toResponse(
   { profile, page }: Read,
   remembered: readonly StoredFocus[],
   isPreview: boolean,
+  /** What holds now, where that is something else than what is remembered. */
+  inForce: readonly StoredFocus[] = remembered,
 ): FocusResponse {
-  const look = remembered.find(({ content }) => content.kind === "look")?.content;
+  const look = inForce.find(({ content }) => content.kind === "look")?.content;
   const { briefing, goal, compare, exceptions, timeline, finding, layout, asks, problems } = page;
   const through = remembered.flatMap(({ content }) =>
     content.kind === "coverage" ? [content.through] : [],
@@ -146,7 +150,7 @@ export function toResponse(
     items: remembered.map((one) => itemOf(one, summary.title, profile, problems[one.id] ?? null)),
     look: look?.kind === "look" ? look.prefer : "charts",
     coverage: { through: through ?? null, asks },
-    ...{ briefing, goal, compare, exceptions, timeline, finding, layout },
+    ...{ briefing, goal, compare, exceptions, timeline, finding, layout, situation: null },
     starters: startersFor(profile),
     options: {
       measures: measuresIn(profile).map((measure) => ({

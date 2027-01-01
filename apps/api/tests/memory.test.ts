@@ -197,8 +197,8 @@ describe("recalling", () => {
     expect(index).toHaveBeenCalledExactlyOnceWith({
       namespace: namespaceOf(me),
       scopes: ["tasks", "global"],
-      // The one word that the request shares with the conditions, as it stands there. The request itself stays here.
-      text: "situation",
+      // The one word that the request shares with the conditions, as it stands there, and a public phrase for "plan". The request itself stays here.
+      text: "situation, planning, a budget, a forecast",
       topK: TOP_K,
       signal: expect.any(AbortSignal) as AbortSignal,
     });

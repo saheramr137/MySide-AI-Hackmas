@@ -299,41 +299,44 @@ would keep a copy of what the person has asked to forget.
 
 ### Search copy of memory
 
-Decided on 2026-12-28, [who builds what](team-workflow.md#pinecone). Implemented on 2027-01-01 behind optional settings and tried with a stand-in on a computer. **Never used with the real service.** SQLite decides; the copy only helps to choose between many preferences.
+Decided on 2026-12-28, [who builds what](team-workflow.md#pinecone). Since 2027-01-01 it also has the situations that somebody has told about their [data](ai/personal-memory.md#situations), as the project owner has asked for. **Tried with the real service on 2027-01-01,** with made-up people on a computer. Not deployed. SQLite decides; the copy only helps to find the right preference.
 
-| Setting         | Value                                                      |
-| --------------- | ---------------------------------------------------------- |
-| Index           | `myside-memory`, which exists. Nobody creates another      |
-| Region, metric  | AWS `us-east-1`, cosine                                    |
-| Embedding model | `multilingual-e5-large`, 1024 dimensions, made by Pinecone |
-| Text field      | `chunk_text`                                               |
-| API version     | `2026-10`                                                  |
+| Setting         | Value                                                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Index           | `myside-memory`, which exists. Nobody creates another                                                                   |
+| Kind            | An index of documents. Its text field makes the vectors, and the index does not keep the text (`store_text: false`)     |
+| Region, metric  | AWS `us-east-1`, cosine                                                                                                 |
+| Embedding model | `multilingual-e5-large`, 1024 dimensions, made by Pinecone                                                              |
+| Text field      | `chunk_text`                                                                                                            |
+| API version     | `2026-10`: `/namespaces/{namespace}/documents/{upsert,search,delete}`. The older requests for records are refused by it |
 
-**Reading:** `MemoryIndex` in `modules/memory/recall.ts`. It gets a namespace, scopes, a few words, a limit and a signal, and answers with `{ id, version }`. **The request itself is never sent:** only words that it shares with the
-person's own conditions, as they stand there. Without such a word there is no search. The adapter is `integrations/pinecone/memory-index.ts`.
+**Finding it** (`integrations/pinecone/{find-index,open-copy}.ts`): `PINECONE_INDEX` and `PINECONE_API_KEY` are enough. The server asks the fixed address `api.pinecone.io` where the index is, whether it is ready and whether it makes vectors from `chunk_text`, and only then sends the key to that address, which has to be a host of `pinecone.io`. This happens beside the start, which never waits for it. After an outage it tries again; what only a person can change is said once. `PINECONE_INDEX_URL` has to be one of the indexes of the key. `PINECONE_CONNECTOR_URL` leads to an index through a connector that holds the key.
 
-**Writing** (`modules/memory/search-copy.ts`), proposed here for both areas to agree on in the PR:
+**Reading:** `MemoryIndex` in `modules/memory/recall.ts`. It gets a namespace, scopes, a few words, a limit and a signal, and answers with `{ id, version, score }`. **The request itself is never sent.** What leaves is `searchText`: words that it shares with the
+person's own conditions, as they stand there, and phrases of a public list (`public-words.ts`) such as "on holiday, time off work", in the order of that list. No name, number, day or record. Without any of them there is no search.
 
-| Operation                                      | Meaning                                                                                           |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `put({ namespace, id, version, scope, text })` | Replaces the entry `id`. `text` is the preference's `when`. `scope` is the workspace, or `global` |
-| `remove({ namespace, id })`                    | Deletes the entry. Success if there is none                                                       |
+**Writing** (`modules/memory/search-copy.ts`):
+
+| Operation                                      | Meaning                                                                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `put({ namespace, id, version, scope, text })` | Replaces the entry `id`. `text` is the condition. `scope` is the workspace, `global`, or `data` for a situation of their data |
+| `remove({ namespace, id })`                    | Deletes the entry. Success if there is none                                                                                   |
 
 - **Consent first.** `GET` and `PUT /api/memory/copy` (`MemoryCopyRequest`, `MemoryCopyResponse`): nothing is copied or searched before the person has allowed it on the page "What I remember". Taking it back ends the searching at once, also for an answer that is
   on its way, and everything that was copied is removed. The page says how many entries still wait for that.
 - The queue `memory_copy_jobs` in SQLite is written **in the same transaction** as the change of the memory. It holds IDs and no text: the text is read when the job is carried out. So a confirmed change is never lost, and one that was rolled back is never copied.
 - Both can be repeated safely. Jobs for one memory are carried out in order, and an older version never replaces a newer one. A failed job is tried again
   later, with waits that grow from 30 seconds to 6 hours. A copy is given up after 8 tries, and a removal never.
-- Only a confirmed preference with a `when` is copied. Never a suggestion, a name, an account ID, an order or a view.
+- Only the condition of a confirmed preference is copied: never what it wishes, a suggestion, a name, an account ID, an order or a view. **A situation with a number, an address, or a word that stands in the table is never copied** (`mayBeCopied`), and is found by its own words alone.
 - The namespace comes from `namespaceOf(owner)` on the server, whose tenant and user come from the session. No request, model or index can name one.
-- An answer is a hint. `recall` reads the content from SQLite, and drops an ID that is unknown there or has another version. So a late deletion
+- An answer is a hint. The content is read from SQLite, and an ID that is unknown there or has another version is dropped. So a late deletion
   can never bring a forgotten preference back, and an answer can never grant access.
-- Without Pinecone, or after a second without an answer, the newest preferences are used. Confirming and forgetting never wait for it.
-- Settings: `PINECONE_CONNECTOR_URL`, or `PINECONE_INDEX_URL` with `PINECONE_API_KEY`. If they are incomplete or wrong, only the copy is off: the server starts and says why, without a value. The key goes to hosts of `pinecone.io` only. What is remembered about somebody's [data](ai/personal-memory.md) is never copied: nobody has approved that, and it names their columns.
+- Without Pinecone, or after two seconds without an answer, what is here decides alone. Confirming and forgetting never wait for it.
+- If the settings are incomplete or wrong, only the copy is off: the server starts and says why, without a value.
 - To try it with the real service: `npm run memory:copy` in `apps/api` shows every request, and sends them with `--live`.
 - It knows workspaces and scopes, and nothing about any line of work. A visitor of the demonstration has nothing copied. In the code of #43
   each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.
-- The key is held by the Sprites connector and never reaches the browser, a log or the repository.
+- The key never reaches the browser, a log or the repository.
 
 ## Questions about datasets
 

@@ -79,13 +79,14 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
   const location = useLocation();
   const start = GoOnSchema.safeParse(location.state).data?.goOn ?? null;
   const place = usePlace();
-  const focus = useQuery(focusQuery(dataset.id));
+  const focus = useQuery(focusQuery(dataset.id, place.now));
   /** Something that they only look at. It is nowhere but on this page. */
   const [trial, setTrial] = useState<Trial | null>(null);
   const own = trial?.focus ?? focus.data;
   const composition = own && shownFor(own, place);
   const conversation = useDataConversation(dataset.id, start, {
     view: composition && composition !== "standard" ? composition : undefined,
+    situation: place.now ?? undefined,
     onFocus: (response) => {
       const { intent, about } = response;
       if (about === "saved") {
@@ -93,6 +94,14 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
         void client.invalidateQueries({ queryKey: ["focus"] });
       }
       if (!intent) return;
+      const { situation } = intent;
+      if (situation !== undefined) {
+        // First its page, and then the change, so that it is one movement.
+        void client
+          .prefetchQuery(focusQuery(dataset.id, situation))
+          .then(() => place.open(null, {}, situation));
+        return;
+      }
       // "The records behind that" are those of what stands on the page.
       if (intent.view === "records" && own) {
         place.open("records", {
@@ -348,7 +357,7 @@ interface AnswerProps {
 
 /** The answer that the person looks at, in the way they like, and the way to keep it. */
 function Answer({ shown, version, conversation, announced, liked }: AnswerProps) {
-  const { t, formatNumber } = useI18n();
+  const { t, locale, formatNumber } = useI18n();
   const id = useId();
   const [display, setDisplay] = useState<DatasetDisplay | null>(
     () => shown.displays.find((one) => one === liked) ?? null,
@@ -382,6 +391,11 @@ function Answer({ shown, version, conversation, announced, liked }: AnswerProps)
         <bdi>{shown.question}</bdi>
       </h2>
       {/* On small screens the agent's sheet closes to show the answer, and on large ones the agent can be put away. */}
+      {shown.situation && (
+        <p className="text-sm text-pretty text-muted-foreground">
+          <bdi>{shown.situation.text[locale]}</bdi>
+        </p>
+      )}
       <AnswerWords
         told={shown.told}
         language={shown.language}

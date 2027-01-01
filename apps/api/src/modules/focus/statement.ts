@@ -11,6 +11,7 @@ import { isWordFor, placeOf, spoken } from "../datasets/grounding.js";
 import type { DatasetProfile, FieldProfile } from "../datasets/profile.js";
 import { flat, wordsIn } from "../datasets/readings.js";
 import { mentionsIn, tokensOf } from "../datasets/said.js";
+import { publicWordsIn } from "../memory/public-words.js";
 import {
   breakdownsIn,
   COUNT,
@@ -42,6 +43,7 @@ import {
   periodsSaidIn,
   rule,
   TARGET,
+  VIEW_WORDS,
   viewSaid,
   WATCH_THIS,
   whatIfSaid,
@@ -309,6 +311,17 @@ export function readStatement(
   known: Known,
   hasModel: boolean,
 ): Statement | null {
+  const spoken_ = situationsIn(text, profile);
+  if (spoken_.contents.length > 0) {
+    const rest = spoken_.rest === "" ? null : readStatement(spoken_.rest, profile, known, false);
+    const more = rest?.kind === "remember" ? rest : null;
+    const left = more ? more.left : spoken_.rest === "" ? undefined : [spoken_.rest];
+    return {
+      ...{ kind: "remember", notes: more?.notes ?? [] },
+      contents: onePerKind([...(more?.contents ?? []), ...spoken_.contents]),
+      ...(left && left.length > 0 && { left }),
+    };
+  }
   // Names of columns can be in any language. The sentence around them has to be English.
   const around = profile.fields.reduce((rest, { name }) => rest.replaceAll(name, " "), text);
   if (/\p{Script=Arabic}/u.test(around)) return null;
@@ -360,6 +373,106 @@ export function readStatement(
         ...(left.length > 0 && { left }),
       }
     : null;
+}
+
+/* What holds only in a situation */
+
+const WHEN =
+  "when(?:ever)?|if|before|after|while|during|ahead of|at the (?:end|start|beginning) of|(?:on|for)(?=\\s+(?:the|an?|my|our)(?!\\p{L}))";
+const WHEN_FIRST = new RegExp(
+  `^(?:please\\s+)?(?<when>(?:${WHEN})\\s+[^,]+?)\\s*(?:,\\s*|\\s+(?=(?:i (?:prefer|want|like|need)|use|show|give|open|keep|start|prefer|always)(?!\\p{L})))(?<wish>.+)$`,
+  "iu",
+);
+const WHEN_LAST = new RegExp(`^(?<wish>.+?),?\\s+(?<when>(?:${WHEN})\\s+[^,]+)$`, "iu");
+const WHEN_ARABIC =
+  /^(?<when>(?:لما|قبل|بعد|أثناء|اثناء|خلال|لو|عند|وقت)\s+[^،,]+?)\s*[،,]\s*(?<wish>.+)$/u;
+/** Words of a wish that say nothing more. */
+const WISHING =
+  /(?<!\p{L})(?:i|me|my|we|prefer|want|like|need|would|please|always|just|only|use|show|give|open|keep|start|begin|make|see|go|to|with|the|a|an|and|then|first|it|them|everything|answers?|numbers|figures|page|view|instead|of|in|be|و?(?:استخدم|وريني|عايز|عايزة|افتح|خلي|خليها|الإجابات|اجابات|إجابات)|و)(?!\p{L})/giu;
+const SHORT_ARABIC = /(?<!\p{L})(?:ال|بال|ب|و)*(?:مختصر|قصير|موجز|اختصار)\p{L}*/u;
+const FULL_ARABIC = /(?<!\p{L})(?:ال|بال|ب|و)*(?:مفصل|تفصيل|تفاصيل)\p{L}*/u;
+
+/** "When I present to the board, use charts and short answers." What is no such sentence is left as it was said. */
+function situationsIn(
+  text: string,
+  profile: DatasetProfile,
+): { contents: Extract<FocusContent, { kind: "situation" }>[]; rest: string } {
+  const contents: Extract<FocusContent, { kind: "situation" }>[] = [];
+  const others: string[] = [];
+  const sentences = text
+    .replace(/[’‘]/g, "'")
+    .split(/(?<=[^\d])[.!;؛\n]+|[.!;؛\n]+(?=\s|$)/u)
+    .map((one) => trimmed(one))
+    .filter((one) => one !== "");
+  for (const sentence of sentences) {
+    const found = /\?\s*$/u.test(sentence) ? null : situationOf(sentence);
+    if (found) contents.push(found);
+    else others.push(sentence);
+  }
+  return { contents, rest: others.join(". ") };
+
+  function situationOf(sentence: string) {
+    for (const pattern of [WHEN_FIRST, WHEN_LAST, WHEN_ARABIC]) {
+      const { when = "", wish = "" } = pattern.exec(sentence)?.groups ?? {};
+      if (when === "" || !isAboutThem(when)) continue;
+      const then = wishedIn(wish);
+      if (then && when.length >= 4 && when.length <= 120) {
+        const said = when.charAt(0).toLowerCase() + when.slice(1);
+        return { kind: "situation" as const, when: said, then };
+      }
+    }
+    return null;
+  }
+  /** "When the delay is over an hour" is about records, and "before September" about a period. */
+  function isAboutThem(when: string): boolean {
+    if (amountIn(when) !== null || periodsSaidIn(when, dateIn(profile)?.range).length > 0)
+      return false;
+    // Another wish in it is another thought, and not a part of the situation.
+    if ([CHARTS, TABLES, SHORT, FULL].some((one) => one.test(when))) return false;
+    return (
+      /(?<!\p{L})(?:i|i'm|we|we're|my|our)(?!\p{L})/iu.test(when) ||
+      (/\p{Script=Arabic}/u.test(when) && /^(?:لما|لو)\s+(?:أ|ا|ن|ب|ه)/u.test(when)) ||
+      publicWordsIn(when).length > 0
+    );
+  }
+  /** All of the wish has to be understood. Otherwise somebody would believe that the rest holds as well. */
+  function wishedIn(wish: string): Extract<FocusContent, { kind: "situation" }>["then"] | null {
+    let rest = wish;
+    const take = (pattern: RegExp) => {
+      const match = pattern.exec(rest);
+      if (match) rest = rest.replace(match[0], " ");
+      return match !== null;
+    };
+    const [main, place] = withoutBy(rest);
+    const named = place === null ? null : breakdownNamed(place, profile);
+    // "By bed and I track income" is more than a division.
+    const isAll = named && wordsIn(flat(place ?? "")).length <= spoken(named.name).length;
+    const by = isAll ? named : null;
+    if (by) rest = main;
+    const isShort = take(SHORT) || take(SHORT_ARABIC);
+    const isFull = !isShort && (take(FULL) || take(FULL_ARABIC));
+    const [charts, tables] = [
+      [CHARTS, CHARTS_ARABIC],
+      [TABLES, TABLES_ARABIC],
+    ].map((patterns) => patterns.some((one) => one.test(rest)));
+    // "Tables instead of charts" names both, and only one of them is meant.
+    if (charts && tables) return null;
+    if (charts && isDenied("charts", rest, rest)) return null;
+    if (tables && isDenied("tables", rest, rest)) return null;
+    for (const one of [CHARTS, CHARTS_ARABIC, TABLES, TABLES_ARABIC]) while (take(one));
+    const view = VIEW_WORDS.find(([, words]) => rule(words).test(rest));
+    if (view) take(rule(view[1]));
+    if (/[\p{L}\p{N}]/u.test(rest.replace(WISHING, " ").replace(WISHING, " "))) return null;
+    const then = {
+      ...(view && { view: view[0] }),
+      ...(charts && { prefer: "charts" as const }),
+      ...(tables && { prefer: "tables" as const }),
+      ...(isShort && { length: "short" as const }),
+      ...(isFull && { length: "full" as const }),
+      ...(by && { by: by.name }),
+    };
+    return Object.keys(then).length > 0 ? then : null;
+  }
 }
 
 /** What the rules have read of a text, thought by thought. */
@@ -989,9 +1102,7 @@ export function onePerKind(contents: readonly FocusContent[]): FocusContent[] {
   const byKind = new Map<string, FocusContent>();
   for (const one of contents) {
     byKind.set(
-      one.kind === "goal" || one.kind === "flag" || one.kind === "meaning"
-        ? aboutOf(one)
-        : one.kind,
+      ["goal", "flag", "meaning", "situation"].includes(one.kind) ? aboutOf(one) : one.kind,
       one,
     );
   }
@@ -1022,6 +1133,7 @@ const WHAT: readonly (readonly [ForgetWhat, string])[] = [
   ["layout", "default(?: view| layout| page)?|layouts?|original (?:view|layout|page)"],
   ["flag", "flags?|flagged|exceptions?|rules?|thresholds?"],
   ["meaning", "meanings?|what \\S+ means"],
+  ["situation", "situations?|occasions?"],
   ["watch", "watch(?:ing|ed|es)?"],
   ["metrics", "priorit(?:y|ies)|metrics?|what matters(?: most)?(?: to me)?"],
   ["breakdown", "breakdowns?|grouping"],

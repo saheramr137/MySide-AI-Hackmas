@@ -192,9 +192,14 @@ const geminiSchema = (allowsStandIn: boolean) => {
 
 /** Where a copy of conditions is kept for searching, for people who have allowed it. */
 export interface MemoryCopyAddress {
-  url: string;
+  /** Of the index, of a connector, or of a stand-in. */
+  url?: string;
+  /** Of the index. Pinecone says where it is. */
+  name?: string;
   /** Not with a connector, which holds the key itself. */
   apiKey?: string;
+  /** A stand-in for tests on this machine, which Pinecone does not know. */
+  isStandIn?: true;
 }
 export interface MemoryCopySettings {
   /** Null when there is none. Everything works without it. */
@@ -245,12 +250,15 @@ export function memoryCopyIn(
   }
   if (!apiKey) return off("PINECONE_API_KEY is missing");
   if (apiKey.length < 20 || /\s/.test(apiKey)) return off("PINECONE_API_KEY is not a complete key");
-  if (!url)
-    return off("PINECONE_INDEX_URL is missing, the address that Pinecone shows for the index");
+  if (!url && !index) return off("PINECONE_INDEX is missing, the name of the index");
+  if (index && !/^[a-z0-9](?:[a-z0-9-]{0,43}[a-z0-9])?$/.test(index))
+    return off("PINECONE_INDEX is not the name of an index");
+  if (!url) return on({ name: index, apiKey });
   const isStandIn =
     allowsStandIn && URL.canParse(url) && isLoopback(new URL(url).hostname) && !/[?#@]/.test(url);
-  return isPineconeAddress(url) || isStandIn
-    ? on({ url, apiKey })
+  if (isStandIn) return on({ url, apiKey, isStandIn });
+  return isPineconeAddress(url)
+    ? on({ url, apiKey, ...(index && { name: index }) })
     : off("PINECONE_INDEX_URL is no address of an index at pinecone.io");
 }
 

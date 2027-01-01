@@ -351,6 +351,8 @@ export const FocusResponseSchema = z.strictObject({
   items: z.array(FocusItemSchema),
   /** Whether this only shows what would be. Nothing of it is stored. */
   isPreview: z.boolean(),
+  /** The situation that the page follows now, in the person's own words. Null for the usual page. */
+  situation: z.strictObject({ id: Id, when: z.string(), text: PhraseSchema }).nullable(),
   look: z.enum(["charts", "tables"]),
   coverage: z.strictObject({
     through: DaySchema.nullable(),

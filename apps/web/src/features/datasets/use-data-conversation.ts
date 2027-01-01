@@ -8,6 +8,7 @@ import {
   type DatasetQueryRequest,
   type DatasetQueryResponse,
   type FocusView,
+  type Phrase,
   type PreferredDisplay,
 } from "@myside/contracts";
 
@@ -21,6 +22,8 @@ type FocusReply = Extract<DatasetQueryResponse, { kind: "focus" }>;
 /** What the page of this conversation shows, and what it does when something is said about that page. */
 export interface PageOf {
   view?: FocusView | undefined;
+  /** The situation that it follows. */
+  situation?: string | undefined;
   onFocus?: (response: FocusReply) => void;
 }
 
@@ -126,6 +129,7 @@ export function useDataConversation(
               ...(known && { conversationId: known }),
               // "This" can be the way the page is arranged.
               ...("text" in ask && page.view && { view: page.view }),
+              ...("text" in ask && page.situation && { situation: page.situation }),
             };
     try {
       const response = await apiPost(
@@ -222,6 +226,8 @@ export interface ShownAnswer {
   /** The same in sentences, in both languages, and the language of the question. */
   told: AnswerText;
   language: "en" | "ar" | undefined;
+  /** Why it looks another way than usual, if the person is in a situation that they have told about. */
+  situation: { id: string; text: Phrase } | undefined;
   displays: DatasetDisplay[];
   /** For keeping it. The server knows what these stand for. */
   conversationId: string;
@@ -238,11 +244,12 @@ function shownAnswer(turns: readonly DataTurn[], selected: number | null): Shown
   const turn = turns[index];
   if (turn?.reply.phase !== "answered" || turn.reply.response.kind !== "answer") return null;
   const asked = turns.slice(0, index + 1).findLast(({ ask }) => isWholeQuestion(ask));
-  const { conversationId, answerId, displays, told, language, followUps, ...answer } =
+  const { conversationId, answerId, displays, told, language, followUps, situation, ...answer } =
     turn.reply.response;
   void followUps;
   const question = asked?.text ?? turn.text;
   return {
     ...{ turnId: turn.id, question, answer, told, language, displays, conversationId, answerId },
+    situation,
   };
 }

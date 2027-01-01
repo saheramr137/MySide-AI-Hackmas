@@ -30,9 +30,11 @@ import {
   measuresIn,
   problemOf,
   VIEW_NAMES,
+  wishesOf,
 } from "./measures.js";
 import { deskFor, exploreFocus, type Briefings } from "./pages.js";
 import { mayBePersonal, readStatement, startersFor, type Statement } from "./statement.js";
+import { reasonOf, type Fitting, type Situation } from "./situations.js";
 import { listFocus, type StoredFocus } from "./store.js";
 
 /*
@@ -107,6 +109,47 @@ export function answerPersonal(
   const statement = readStatement(text, profile, known, asking.hasModel);
   return (
     statement && stateFocus(db, briefings, person, conversation, text, statement, "rules", asking)
+  );
+}
+
+/** The person says where they are or what they are about to do, and asks for nothing. Their page follows what they have told about that. */
+export function answerSituation(
+  db: Database,
+  briefings: Briefings,
+  person: DatasetPerson,
+  conversation: Conversation,
+  fitting: Fitting,
+): DatasetQueryResponse {
+  const found = findDataset(db, person, conversation.datasetId);
+  const calm = withoutOpen(conversation);
+  if (fitting.kind === "several") {
+    const { id: conversationId } = saveConversation(db, person, calm);
+    return {
+      ...{ conversationId, kind: "question" },
+      question: "You told me about two situations that could be this one. Which one is it?",
+      // Each is the person's own sentence, so choosing one says it in the same words.
+      choices: fitting.items.map(({ content }) => content.when),
+    };
+  }
+  const { item } = fitting;
+  const { page } = briefings.of(found, item);
+  const view = page.layout.view ?? "records";
+  const { when, then } = item.content;
+  const wishes = wishesOf(then);
+  return say(
+    db,
+    person,
+    calm,
+    "situation",
+    [
+      {
+        en: `For “${isolated(when)}” you told me: ${WORDS.en.list(wishes.map(({ en }) => en))}. That is how your page looks now.`,
+        ar: `لـ «${isolated(when)}» قلتلي: ${WORDS.ar.list(wishes.map(({ ar }) => ar))}. صفحتك بقت كده دلوقتي.`,
+      },
+      ...(page.finding ? [page.finding.text] : page.briefing ? [page.briefing.headline] : []),
+    ],
+    page.briefing?.actions,
+    { view, whatIf: null, situation: item.id },
   );
 }
 
@@ -507,6 +550,8 @@ function say(
 export function asTheyLike(
   response: DatasetQueryResponse,
   contents: readonly FocusContent[],
+  /** The situation that they have spoken of in the same breath. */
+  now: Situation | null = null,
 ): DatasetQueryResponse {
   if (response.kind !== "answer") return response;
   const isShort = contents.some((one) => one.kind === "answers" && one.length === "short");
@@ -519,6 +564,7 @@ export function asTheyLike(
   const [first, ...others] = response.told;
   return {
     ...response,
+    ...(now && { situation: { id: now.id, text: reasonOf(now) } }),
     displays: [...response.displays].sort(
       (one, other) => Number(isLiked(other)) - Number(isLiked(one)),
     ),

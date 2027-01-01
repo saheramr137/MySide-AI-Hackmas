@@ -1,19 +1,27 @@
 import type { MemoryCopyResponse } from "@myside/contracts";
 import { transaction, type Database } from "../../infrastructure/database.js";
 import { errorKind } from "../../infrastructure/error-kind.js";
-import type { Memory, Owner } from "./memory.js";
+import type { Owner } from "./memory.js";
 import { namespaceOf, type MemoryIndex } from "./recall.js";
 
 /*
- * Keeps a copy of conditions for searching, for people who have allowed that. SQLite decides, and the copy only helps to choose between many. What has
- * to change there is noted in the same transaction as the change itself, and carried out later. So a confirmed change is never lost, one that was taken
- * back is never copied, and nobody waits for another service.
+ * Keeps a copy of conditions for searching, for people who have allowed that: those of preferences for a workspace, and the situations that somebody has
+ * told about their data. SQLite decides, and the copy only helps to find the right one. What has to change there is noted in the same transaction as the
+ * change itself, and carried out later. So a confirmed change is never lost, one that was taken back is never copied, and nobody waits for another
+ * service.
  */
+
+/** Something with a condition. Without one, or if its words must stay here, `when` is null and there is no copy. */
+export interface Conditional {
+  id: string;
+  version: number;
+  when: string | null;
+}
 
 /** What a service for the copy can do. Both changes can be repeated safely. */
 export interface MemoryCopy {
   search: MemoryIndex;
-  /** Replaces the entry. `text` is the condition, and `scope` the workspace or "global". */
+  /** Replaces the entry. `text` is the condition, and `scope` the workspace, "global" or "data". */
   put: (
     entry: { namespace: string; id: string; version: number; scope: string; text: string },
     signal: AbortSignal,
@@ -38,7 +46,7 @@ export const hasConsent = (db: Database, { tenantId, userId }: Owner): boolean =
 function addJob(
   db: Database,
   owner: Owner,
-  { id, version }: Pick<Memory, "id" | "version">,
+  { id, version }: Pick<Conditional, "id" | "version">,
   kind: "put" | "remove",
 ): void {
   db.prepare(
@@ -51,22 +59,32 @@ function addJob(
 export function noteChange(
   db: Database,
   owner: Owner,
-  previous: Memory | null,
-  next: Memory | null,
+  previous: Conditional | null,
+  next: Conditional | null,
 ): void {
   if (!hasConsent(db, owner)) return;
-  const isCopied = (memory: Memory | null) => memory !== null && memory.when !== null;
+  const isCopied = (one: Conditional | null) => one !== null && one.when !== null;
   if (previous && isCopied(previous) && (!isCopied(next) || next?.id !== previous.id))
     addJob(db, owner, previous, "remove");
   if (next && isCopied(next)) addJob(db, owner, next, "put");
 }
 
+const SITUATIONS = `SELECT id, version, content ->> '$.content.when' AS text, 'data' AS scope FROM focus_items
+  WHERE tenant_id = ? AND user_id = ? AND content ->> '$.content.kind' = 'situation'
+    AND ifnull(content ->> '$.isLocal', 0) = 0`;
+const CONDITIONS = `SELECT id, version, situation AS text, ifnull(workspace, 'global') AS scope FROM memories
+  WHERE tenant_id = ? AND user_id = ? AND situation IS NOT NULL`;
+interface Copied {
+  id: string;
+  version: number;
+  text: string;
+  scope: string;
+}
+/** Everything of a person that may be copied, as it is now. */
 const conditionsOf = (db: Database, { tenantId, userId }: Owner) =>
   db
-    .prepare(
-      "SELECT id, version FROM memories WHERE tenant_id = ? AND user_id = ? AND situation IS NOT NULL",
-    )
-    .all(tenantId, userId) as unknown as Pick<Memory, "id" | "version">[];
+    .prepare(`${CONDITIONS} UNION ALL ${SITUATIONS}`)
+    .all(tenantId, userId, tenantId, userId) as unknown as Copied[];
 
 /** Giving it copies what is there. Taking it back ends the searching at once, and everything that was copied is removed. */
 export function setConsent(db: Database, owner: Owner, isAllowed: boolean): void {
@@ -148,16 +166,9 @@ export function copyWorker(db: Database, copy: Pick<MemoryCopy, "put" | "remove"
     const { namespace, memoryId: id, version } = job;
     if (job.kind === "remove") return copy.remove({ namespace, id }, signal);
     // The text is read now: what was changed, forgotten or is no longer allowed since is not copied any more.
-    const memory = db
-      .prepare(
-        `SELECT situation, workspace FROM memories
-         WHERE tenant_id = ? AND user_id = ? AND id = ? AND version = ?`,
-      )
-      .get(job.tenantId, job.userId, id, version) as
-      { situation: string | null; workspace: string | null } | undefined;
-    if (!memory?.situation || !hasConsent(db, job)) return;
-    const scope = memory.workspace ?? "global";
-    await copy.put({ namespace, id, version, scope, text: memory.situation }, signal);
+    const now = conditionsOf(db, job).find((one) => one.id === id && one.version === version);
+    if (!now || !hasConsent(db, job)) return;
+    await copy.put({ namespace, id, version, scope: now.scope, text: now.text }, signal);
   }
 
   async function work(): Promise<void> {

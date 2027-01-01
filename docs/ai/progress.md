@@ -283,8 +283,8 @@ Enforced by code, not by the prompt:
 
 ### Pinecone
 
-Built on 2027-01-01 with task 2P, without a new package: [what it does](../contracts.md#search-copy-of-memory). It was tried with a stand-in on a computer, which proves what is sent and what becomes of an answer, and nothing about how well
-the service finds a meaning. It is used only for a person who has allowed it and has more than five preferences with a situation.
+Built on 2027-01-01 with task 2P, without a new package, and **tried with the real index the same evening:** [what it does](../contracts.md#search-copy-of-memory). The first version could not have worked with it: the index is one of documents, and refuses the requests for records that the code sent. Now Pinecone itself names the
+address, and `tests/fixtures/situations.json` has answers of the real index for the tests. Through the running program, with made-up people and no Gemini, 17 checks passed: writing, finding the oldest of seven situations in other words, correcting, forgetting, two people, and everything removed after the consent was taken back.
 
 ### Needed from other areas for memory
 

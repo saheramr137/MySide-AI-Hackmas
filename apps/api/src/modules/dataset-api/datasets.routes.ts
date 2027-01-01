@@ -66,13 +66,24 @@ import {
 } from "../focus/focus.service.js";
 import { startFromHome } from "../focus/start.js";
 import { exploreFocus, keepBriefings, ownInsights } from "../focus/pages.js";
-import { answerPersonal, asTheyLike, stateFocus } from "../focus/personal.js";
+import { answerPersonal, answerSituation, asTheyLike, stateFocus } from "../focus/personal.js";
+import {
+  fittingSituation,
+  inSituation,
+  isSituation,
+  situationSaid,
+  type Situation,
+} from "../focus/situations.js";
+import type { MemoryIndex } from "../memory/recall.js";
+import { indexFor } from "../memory/search-copy.js";
 import { listFocus } from "../focus/store.js";
 import { deleteDataset, findDataset, listDatasets, personFor, type FoundDataset } from "./store.js";
 
 export interface DatasetServices {
   /** Without it, datasets can only be imported and listed. */
   analysis?: DatasetAnalysis | undefined;
+  /** Finds a situation that is said in other words, for those who have allowed a copy of theirs. */
+  memoryIndex?: (() => MemoryIndex | undefined) | undefined;
   /** Counts a question before it reaches the provider, or refuses it. */
   count: (person: MeResponse) => void;
   /** The same for an overview that has to be calculated, which costs time instead. */
@@ -84,7 +95,7 @@ export interface DatasetServices {
 export function datasetsRoutes(
   db: Database,
   tenantOf: TenantOf,
-  { analysis, count, countOverview, countTry }: DatasetServices,
+  { analysis, memoryIndex, count, countOverview, countTry }: DatasetServices,
 ): Router {
   const router = Router();
   /** Who asks, and in which workspace. Every query is made for both. */
@@ -96,8 +107,18 @@ export function datasetsRoutes(
   // Here and not in the engine, which demonstrations share: each has a database of its own, with the same people in it.
   const overviews = keepOverviews(db, engine, countOverview);
   const briefings = keepBriefings(db, { page: countOverview, attempt: countTry });
-  const contentsOf = (reader: DatasetPerson, datasetId?: string) =>
-    listFocus(db, reader, datasetId).map(({ content }) => content);
+  const contentsOf = (reader: DatasetPerson, datasetId?: string, now: Situation | null = null) =>
+    inSituation(listFocus(db, reader, datasetId), now).map(({ content }) => content);
+  /** The situation that somebody speaks of, if they have told about one like that. Most people have not, and then nothing is read or searched. */
+  const situationIn = async (reader: DatasetPerson, datasetId: string, text: string) => {
+    const known = listFocus(db, reader, datasetId).filter(isSituation);
+    if (known.length === 0) return null;
+    const said = situationSaid(text, briefings.of(findDataset(db, reader, datasetId)).profile);
+    if (!said) return null;
+    const index = indexFor(db, reader, memoryIndex?.());
+    const fitting = await fittingSituation(said, known, reader, index);
+    return fitting && { ...said, fitting };
+  };
   /** Null as well if it cannot be calculated now. A page needs it for some details only, and the overview itself says why. */
   const descriptionOf = (found: FoundDataset): Description | null => {
     if (!analysis) return null;
@@ -127,9 +148,14 @@ export function datasetsRoutes(
     const request = parseInput(DatasetQueryRequestSchema, req.body);
     const person = personOf(req);
     const reader = readerOf(req);
-    /** In the way that this person likes their answers. Of a preference for one dataset nothing is needed here. */
+    /** In the way that this person likes their answers, in the situation that they have spoken of. */
+    let now: Situation | null = null;
     const send = (answer: DatasetQueryResponse) =>
-      res.json(DatasetQueryResponseSchema.parse(asTheyLike(answer, contentsOf(reader))));
+      res.json(
+        DatasetQueryResponseSchema.parse(
+          asTheyLike(answer, contentsOf(reader, now?.datasetId ?? undefined, now), now),
+        ),
+      );
     if (isSuggestion(request)) {
       const own = (found: FoundDataset) => ownInsights(briefings, found);
       send(answerSuggestion(db, overviews, own, engine(), reader, request));
@@ -149,6 +175,10 @@ export function datasetsRoutes(
     // What somebody says about themselves needs no model, and is counted by none.
     if (analysis && "text" in request) {
       const conversation = conversationFor(db, reader, request.datasetId, request.conversationId);
+      now =
+        listFocus(db, reader, request.datasetId)
+          .filter(isSituation)
+          .find(({ id }) => id === request.situation) ?? null;
       const answer = answerPersonal(db, briefings, reader, conversation, request.text, {
         hasModel: ask !== undefined,
         view: request.view ?? null,
@@ -161,6 +191,15 @@ export function datasetsRoutes(
         send(answer);
         return;
       }
+      const meant = await situationIn(reader, request.datasetId, request.text);
+      if (meant?.isAll) {
+        // The search can take a moment, and the access could have ended in it.
+        await personNow(req);
+        send(answerSituation(db, briefings, readerOf(req), conversation, meant.fitting));
+        return;
+      }
+      // Beside a question, only a situation that is clear counts. Otherwise the answer comes as usual.
+      if (meant?.fitting.kind === "one") now = meant.fitting.item;
     }
     if (!analysis || !ask) {
       throw new HttpError("PROVIDER_UNAVAILABLE", "This server cannot answer questions about data");
@@ -177,7 +216,7 @@ export function datasetsRoutes(
       whileWaiting(res),
       () => count(person),
       {
-        contents: (datasetId) => contentsOf(reader, datasetId),
+        contents: (datasetId) => contentsOf(reader, datasetId, now),
         state: (conversation, text, statement) =>
           stateFocus(db, briefings, reader, conversation, text, statement, "model"),
       },
@@ -252,7 +291,9 @@ export function datasetsRoutes(
     );
   });
   router.get("/datasets/:id/focus", (req, res) => {
-    res.json(focusOf(db, briefings, readerOf(req), req.params.id));
+    const { now } = req.query;
+    const situationId = typeof now === "string" ? now : undefined;
+    res.json(focusOf(db, briefings, readerOf(req), req.params.id, situationId));
   });
   router.post("/datasets/:id/focus/confirm", (req, res) => {
     const request = parseInput(ConfirmFocusRequestSchema, req.body);

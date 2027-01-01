@@ -49,7 +49,7 @@ export interface AppOptions {
   /** Where real owners get orders from and send reports to. Without it, or without `identity`, neither exists. */
   files?: FileStore | undefined;
   /** A search copy of conditions, for those who have allowed one. Without it, everything works from the database alone. */
-  memoryIndex?: MemoryIndex | undefined;
+  memoryIndex?: (() => MemoryIndex | undefined) | undefined;
   /** Directory of the built web app. Omit to serve the API only. */
   webDistDir?: string | undefined;
 }

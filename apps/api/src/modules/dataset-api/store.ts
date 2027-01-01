@@ -4,6 +4,7 @@ import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { DatasetAccess, DatasetPerson, DatasetPolicy, StoredDataset } from "./analysis.js";
 import type { DatasetSummary } from "@myside/contracts";
+import { forgetWithDataset } from "../focus/store.js";
 
 /*
  * Datasets, their versions and who may use them. A version never changes, and every query names the tenant.
@@ -168,6 +169,7 @@ export function deleteDataset(db: Database, person: DatasetPerson, datasetId: st
   transaction(db, () => {
     openOwn(db, person, datasetId);
     const { tenantId, userId } = person;
+    forgetWithDataset(db, tenantId, datasetId);
     // Versions and kept views go with it.
     db.prepare("DELETE FROM datasets WHERE tenant_id = ? AND id = ?").run(tenantId, datasetId);
     db.prepare("DELETE FROM dataset_conversations WHERE tenant_id = ? AND dataset_id = ?").run(

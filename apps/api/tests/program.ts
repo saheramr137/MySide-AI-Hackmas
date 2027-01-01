@@ -9,7 +9,7 @@ const ONLY_LOCAL = `data:text/javascript,${encodeURIComponent(`
   const { fetch } = globalThis;
   globalThis.fetch = (url, init) => {
     if (new URL(url).hostname === "127.0.0.1") return fetch(url, init);
-    console.error("LEFT THIS MACHINE");
+    console.error("LEFT THIS MACHINE for " + new URL(url).hostname);
     throw new Error("refused");
   };`)}`;
 
@@ -47,6 +47,8 @@ export async function startProgram(settings: Record<string, string>) {
     outcome,
     url: `http://127.0.0.1:${port}`,
     said: () => said,
+    /** Where a request would have gone, if this test let it. */
+    left: () => [...said.matchAll(/LEFT THIS MACHINE for (\S+)/g)].map(([, host]) => host),
     stop: async () => {
       server.kill();
       await exited;

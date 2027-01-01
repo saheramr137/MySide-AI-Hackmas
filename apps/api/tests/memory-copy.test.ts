@@ -97,7 +97,7 @@ describe("what is copied", () => {
     expect(everything).not.toMatch(/user-owner|demo|Mona|layout|cards|stated/);
     expect(pinecone.sent[0]?.headers).toMatchObject({
       ...{ "api-key": KEY, "x-pinecone-api-version": "2026-10" },
-      "content-type": "application/x-ndjson",
+      "content-type": "application/json",
     });
     expect(jobs()).toEqual([]);
   });
@@ -134,9 +134,12 @@ describe("searching", () => {
       ["m-5", "m-4", "m-3", "m-2", "m-1"],
     ]);
     // Of the request only words have left that stand in the conditions.
-    const { body = "" } = pinecone.sent.at(-1) ?? {};
-    expect(JSON.parse(body)).toMatchObject({
-      query: { inputs: { text: "delivery plan" }, top_k: 5 },
+    const { body = "", path } = pinecone.sent.at(-1) ?? {};
+    expect(path).toBe(`/namespaces/${namespaceOf(owner)}/documents/search`);
+    expect(JSON.parse(body)).toEqual({
+      ...{ top_k: 5, include_fields: ["version"] },
+      score_by: [{ type: "embed", fields: ["chunk_text"], query: "delivery, plan" }],
+      filter: { scope: { $in: ["tasks", "global"] } },
     });
     expect(body).not.toMatch(/Salma|Adel|14|January|please/);
   });
@@ -150,18 +153,18 @@ describe("searching", () => {
       null,
       memory(9, "when I prepare the delivery", { ...other, id: "theirs" }),
     );
-    const hit = (id: string, version = 1) => ({ _id: id, _score: 1, fields: { version } });
+    const hit = (id: string, version = 1) => ({ _id: id, _score: 1, version });
     pinecone.state.answer = {
       status: 200,
       body: JSON.stringify({
-        result: { hits: [hit("theirs"), hit("m-0", 7), hit("nobody"), hit("m-3")] },
+        matches: [hit("theirs"), hit("m-0", 7), hit("nobody"), hit("m-3")],
       }),
     };
     expect(ids((await ask("the delivery plan")).memories)).toEqual(["m-3"]);
   });
 
   test.each([
-    ["an empty answer", { status: 200, body: '{"result":{"hits":[]}}' }, "used", 0],
+    ["an empty answer", { status: 200, body: '{"matches":[]}' }, "used", 0],
     ["something else", { status: 200, body: "<html>" }, "failed", 5],
     ["an error", { status: 500, body: "delivery plan" }, "failed", 5],
   ])("goes on with what is here after %s", async (_name, answer, search, count) => {
@@ -214,7 +217,7 @@ describe("taking something back", () => {
     later(60_000);
     await worker.run();
     expect([jobs(), copied()]).toEqual([[], []]);
-    expect(pinecone.sent.at(-1)?.path).toBe("/vectors/delete");
+    expect(pinecone.sent.at(-1)?.path).toMatch(/\/documents\/delete$/);
     // Only what kind of failure it was, and nothing that somebody remembers.
     expect(log.mock.calls.flat().join()).toMatch(/Memory copy failed \(put, attempt 1\)/);
     expect(log.mock.calls.flat().join()).not.toMatch(/delivery|user-owner|pcsk/);
@@ -267,7 +270,7 @@ describe("taking something back", () => {
 });
 
 test("somebody can allow it and take it back, and only where there is such a service", async () => {
-  const withCopy = await startServer({ memoryIndex: copy.search });
+  const withCopy = await startServer({ memoryIndex: () => copy.search });
   const without = await startServer();
   try {
     const [one, two] = [await withCopy.signIn("owner"), await without.signIn("owner")];
@@ -296,9 +299,18 @@ describe("the settings", () => {
   const INDEX = "a-made-up-index";
 
   test("switch the copy on only if they are complete", () => {
-    expect(loadEnv({ PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY })).toMatchObject({
-      ...{ memoryCopy: { url, apiKey: KEY }, memoryCopyProblem: null },
-    });
+    for (const [given, memoryCopy] of [
+      [{ PINECONE_INDEX_URL: url }, { url, apiKey: KEY }],
+      // The name alone is enough: Pinecone says where it is.
+      [{ PINECONE_INDEX: INDEX }, { name: INDEX, apiKey: KEY }],
+      [
+        { PINECONE_INDEX: INDEX, PINECONE_INDEX_URL: url },
+        { name: INDEX, url, apiKey: KEY },
+      ],
+    ] as const)
+      expect(loadEnv({ ...given, PINECONE_API_KEY: KEY })).toMatchObject({
+        ...{ memoryCopy, memoryCopyProblem: null },
+      });
     // A connector holds the key. One that is set here as well goes nowhere.
     const connector = "http://sprite.internal/pinecone";
     for (const more of [{}, { PINECONE_API_KEY: KEY }])
@@ -310,8 +322,13 @@ describe("the settings", () => {
   });
 
   test.each<[string, Record<string, string>, RegExp]>([
-    ["a key alone", { PINECONE_API_KEY: KEY }, /PINECONE_INDEX_URL is missing/],
-    ["a name and a key", { PINECONE_API_KEY: KEY, PINECONE_INDEX: INDEX }, /INDEX_URL is missing/],
+    ["a key alone", { PINECONE_API_KEY: KEY }, /PINECONE_INDEX is missing/],
+    ["a name alone", { PINECONE_INDEX: INDEX }, /PINECONE_API_KEY is missing/],
+    [
+      "something else as a name",
+      { PINECONE_API_KEY: KEY, PINECONE_INDEX: "../indexes?to=elsewhere" },
+      /not the name of an index/,
+    ],
     ["an address alone", { PINECONE_INDEX_URL: url }, /PINECONE_API_KEY is missing/],
     ["half a key", { PINECONE_INDEX_URL: url, PINECONE_API_KEY: "pcsk_1" }, /no.* complete key/],
     [
@@ -366,39 +383,47 @@ describe("the settings", () => {
   });
 });
 
-test("the server starts with half of the settings, says so, and keeps what has to be removed", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "half-a-copy-"));
-  const path = join(dir, "accounts.db");
-  const before = openDatabase(path, undefined, "accounts");
-  before
-    .prepare(
-      `INSERT INTO memory_copy_jobs (tenant_id, user_id, namespace, memory_id, version, kind, next_at)
+test.each([
+  ["half of the settings", {}, /The search copy of memory is off: PINECONE_INDEX is missing/],
+  // The network is closed in this test, so that Pinecone cannot be asked where the index is.
+  ["Pinecone away", { PINECONE_INDEX: "a-made-up-index" }, /The search copy of memory has to wait/],
+])(
+  "the server starts with %s, says so, and keeps what has to be removed",
+  async (_, more, said) => {
+    const dir = mkdtempSync(join(tmpdir(), "half-a-copy-"));
+    const path = join(dir, "accounts.db");
+    const before = openDatabase(path, undefined, "accounts");
+    before
+      .prepare(
+        `INSERT INTO memory_copy_jobs (tenant_id, user_id, namespace, memory_id, version, kind, next_at)
        VALUES ('t', 'u', 'n', 'm-1', 1, 'remove', 0)`,
-    )
-    .run();
-  before.close();
-  const server = await startProgram({
-    ...{ DATABASE_PATH: path, PINECONE_API_KEY: KEY, PINECONE_INDEX: "a-made-up-index" },
-    ...{ APP_URL: "https://myside.example", WORKOS_API_KEY: "sk_test_not_real" },
-    ...{ WORKOS_CLIENT_ID: "client_not_real", WORKOS_COOKIE_PASSWORD: "x".repeat(32) },
-    ...{ WORKOS_ORGANIZATION_ID: "org_not_real", WORKOS_SIGN_UP: "open" },
-  });
-  try {
-    expect(server.outcome, server.said()).toBe("listening");
-    expect((await fetch(`${server.url}/api/health`)).status).toBe(200);
-    expect(server.said()).toContain(
-      "The search copy of memory is off: PINECONE_INDEX_URL is missing",
-    );
-    expect(server.said()).not.toContain(KEY);
-    expect(server.said()).not.toMatch(/a-made-up-index|LEFT THIS MACHINE/);
-  } finally {
-    await server.stop();
-  }
-  const after = openDatabase(path, undefined, "accounts");
-  // Without the service nobody can remove it, so it waits.
-  expect(after.prepare("SELECT memory_id AS id, kind FROM memory_copy_jobs").all()).toEqual([
-    { id: "m-1", kind: "remove" },
-  ]);
-  after.close();
-  rmSync(dir, { recursive: true, force: true });
-}, 30_000);
+      )
+      .run();
+    before.close();
+    const server = await startProgram({
+      ...{ DATABASE_PATH: path, PINECONE_API_KEY: KEY, ...more },
+      ...{ APP_URL: "https://myside.example", WORKOS_API_KEY: "sk_test_not_real" },
+      ...{ WORKOS_CLIENT_ID: "client_not_real", WORKOS_COOKIE_PASSWORD: "x".repeat(32) },
+      ...{ WORKOS_ORGANIZATION_ID: "org_not_real", WORKOS_SIGN_UP: "open" },
+    });
+    try {
+      expect(server.outcome, server.said()).toBe("listening");
+      expect((await fetch(`${server.url}/api/health`)).status).toBe(200);
+      expect(server.said()).toMatch(said);
+      expect(server.said()).not.toContain(KEY);
+      expect(server.said()).not.toMatch(/a-made-up-index/);
+      // The only place that is ever asked is the fixed address of Pinecone itself.
+      expect(server.left()).toEqual("PINECONE_INDEX" in more ? ["api.pinecone.io"] : []);
+    } finally {
+      await server.stop();
+    }
+    const after = openDatabase(path, undefined, "accounts");
+    // Without the service nobody can remove it, so it waits.
+    expect(after.prepare("SELECT memory_id AS id, kind FROM memory_copy_jobs").all()).toEqual([
+      { id: "m-1", kind: "remove" },
+    ]);
+    after.close();
+    rmSync(dir, { recursive: true, force: true });
+  },
+  30_000,
+);

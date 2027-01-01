@@ -52,6 +52,14 @@ export type FocusView = z.infer<typeof FocusViewSchema>;
 export const FlagOpSchema = z.enum(["more_than", "at_least", "less_than", "at_most"]);
 export type FlagOp = z.infer<typeof FlagOpSchema>;
 
+/** In the person's own words, and only one line of them. */
+const SituationSchema = z
+  .string()
+  .trim()
+  .min(4)
+  .max(120)
+  .refine((text) => !/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(text), "not a line");
+
 export const FocusContentSchema = z.discriminatedUnion("kind", [
   /** What matters to them, the most important first. */
   z.strictObject({
@@ -101,6 +109,19 @@ export const FocusContentSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("answers"), length: z.enum(["short", "full"]) }),
   /** The composition to begin with. */
   z.strictObject({ kind: z.literal("layout"), view: FocusViewSchema }),
+  /** What holds only then: "when I present to the board, use charts". Everything that it does not say stays as usual. */
+  z.strictObject({
+    kind: z.literal("situation"),
+    when: SituationSchema,
+    then: z
+      .strictObject({
+        view: FocusViewSchema.optional(),
+        prefer: z.enum(["charts", "tables"]).optional(),
+        length: z.enum(["short", "full"]).optional(),
+        by: Name.optional(),
+      })
+      .refine((then) => Object.values(then).some(Boolean), "says nothing"),
+  }),
   /** An answer that they want to see first. Its plan never leaves the server. */
   z.strictObject({ kind: z.literal("first_view"), title: z.string().min(1).max(120) }),
   /** An answer that is calculated again with every new version of the data. Its plan never leaves the server either. */
@@ -156,5 +177,7 @@ export const FocusIntentSchema = z.strictObject({
   view: FocusViewSchema,
   /** For "what if my goal were 350": shown, and never stored. */
   whatIf: AmountSchema.nullable(),
+  /** The situation that the person is in, if they have said so. The page follows what holds then until they go back. */
+  situation: Id.optional(),
 });
 export type FocusIntent = z.infer<typeof FocusIntentSchema>;

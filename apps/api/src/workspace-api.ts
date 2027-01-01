@@ -37,8 +37,8 @@ export interface WorkspaceOptions {
   voices?: SpeechServices["providers"] | undefined;
   /** Whether MySide itself wrote every order and task here. Nothing about real ones is ever read aloud. */
   hasMadeUpRecords?: boolean | undefined;
-  /** A search copy of conditions, for those who have allowed one. The demonstrations of visitors never get it. */
-  memoryIndex?: MemoryIndex | undefined;
+  /** A search copy of conditions, for those who have allowed one. None until it is found. The demonstrations of visitors never get it. */
+  memoryIndex?: (() => MemoryIndex | undefined) | undefined;
 }
 
 /**
@@ -60,10 +60,13 @@ export function workspaceApi({
   const tenantOf = tenantIn(tenantId);
   const api = Router();
   api.use(ordersRoutes(db), tasksRoutes(db), viewsRoutes(db, tenantOf), traysRoutes(db));
-  api.use(memoryRoutes(db, tenantOf, memoryIndex !== undefined), demoRoutes(db));
+  api.use(
+    memoryRoutes(db, tenantOf, () => memoryIndex?.() !== undefined),
+    demoRoutes(db),
+  );
   api.use(
     datasetsRoutes(db, tenantOf, {
-      analysis,
+      ...{ analysis, memoryIndex },
       count: ({ user }) =>
         countRequest(db, user.id, "model", agent.dailyLimit ?? DEFAULT_DAILY_LIMIT),
       countOverview: (userId) => countOverview(db, userId),

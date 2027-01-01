@@ -347,11 +347,18 @@ export const focusEn = {
     clearNo: "Cancel",
     cleared: "Forgotten. Your data and kept views are still there.",
     copy: {
-      title: "Let a search service find the right condition",
-      help: "With more than five conditions, such as “before a holiday”, a copy of their texts helps to find the one that fits. Only those texts are copied, without your name, your records or what you ask. You can take it back any time.",
+      title: "Find my situations by their meaning",
+      help: "You told me “before a holiday”, and later you say that you are off next week. To see that it is the same, Pinecone, a search service, gets the texts of your situations and conditions, and everyday phrases such as “on holiday, time off work”. Your name, your records, your figures and your questions stay here. So does a situation with a number, or with a word from your data. You can take it back any time.",
       removing: (count: string) =>
         `Not searched any more. Copies that still have to be deleted there: ${count}.`,
     },
+  },
+  situation: {
+    forNow: "Only for now. Your usual page is as it was.",
+    end: "Back to usual",
+    use: "Use it now",
+    when: "When",
+    usual: "As usual",
   },
   home: {
     title: "My Side",
@@ -738,10 +745,17 @@ export const focusAr: typeof focusEn = {
     clearNo: "إلغاء",
     cleared: "تم النسيان. بياناتك وعروضك المحفوظة ما زالت موجودة.",
     copy: {
-      title: "السماح لخدمة بحث بإيجاد الشرط المناسب",
-      help: "مع أكثر من خمسة شروط، مثل «قبل إجازة»، تساعد نسخة من نصوصها على إيجاد المناسب. تُنسخ هذه النصوص فقط، دون اسمك أو سجلاتك أو أسئلتك. يمكنك التراجع في أي وقت.",
+      title: "إيجاد المواقف بمعناها",
+      help: "قلت لي «قبل إجازة»، ثم تقول لاحقًا إنك غائب الأسبوع القادم. لمعرفة أنه الموقف نفسه، تحصل خدمة البحث Pinecone على نصوص مواقفك وشروطك وعلى عبارات يومية مثل «إجازة من الشغل». يبقى هنا اسمك وسجلاتك وأرقامك وأسئلتك، وكذلك كل موقف فيه رقم أو كلمة من بياناتك. يمكنك التراجع في أي وقت.",
       removing: (count) => `لم يعد البحث يجري فيها. نسخ ما زال يجب حذفها هناك: ${count}.`,
     },
+  },
+  situation: {
+    forNow: "الآن فقط. صفحتك المعتادة كما كانت.",
+    end: "العودة إلى المعتاد",
+    use: "استخدمه الآن",
+    when: "متى",
+    usual: "كالمعتاد",
   },
   home: {
     title: "My Side",

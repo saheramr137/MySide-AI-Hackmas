@@ -10,7 +10,7 @@ import { deepgramSpeech } from "./integrations/deepgram/speak.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
 import { geminiSpeech } from "./integrations/gemini/speak.js";
-import { pineconeMemory } from "./integrations/pinecone/memory-index.js";
+import { openMemoryCopy } from "./integrations/pinecone/open-copy.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { modelAssistant } from "./modules/agent/model-assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
@@ -24,7 +24,7 @@ import {
 } from "./modules/agent/provider-budget.js";
 import { DEFAULT_DAILY_LIMIT } from "./modules/agent/request-limits.js";
 import { engineAnalysis } from "./modules/dataset-api/engine-analysis.js";
-import { copyWorker } from "./modules/memory/search-copy.js";
+import { copyWorker, type MemoryCopy } from "./modules/memory/search-copy.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
 import { REQUESTS_PER_DEMO, visitorDemos } from "./modules/visitors/visitors.service.js";
@@ -137,14 +137,19 @@ const files =
   });
 
 /** Only for accounts. The demonstrations of visitors have nothing copied. */
-const memoryCopy =
-  env.memoryCopy && pineconeMemory({ baseUrl: env.memoryCopy.url, apiKey: env.memoryCopy.apiKey });
+let memoryCopy: MemoryCopy | undefined;
+let stopCopying: (() => void) | undefined;
+// Also without the service: what has to be removed there is still noted, and waits for it.
+const opening =
+  env.memoryCopy &&
+  openMemoryCopy(env.memoryCopy, (copy) => {
+    memoryCopy = copy;
+    stopCopying = copyWorker(db, copy).start();
+  });
 if (env.memoryCopyProblem)
   console.warn(
     `The search copy of memory is off: ${env.memoryCopyProblem}. Everything else works, and the database alone decides`,
   );
-// Also without the service: what has to be removed there is still noted, and waits for it.
-const stopCopying = memoryCopy && copyWorker(db, memoryCopy).start();
 
 const app = createApp({
   db,
@@ -161,7 +166,7 @@ const app = createApp({
   voices: voicesFor("accounts"),
   visitors,
   files: files ?? undefined,
-  memoryIndex: memoryCopy?.search,
+  memoryIndex: () => memoryCopy?.search,
   webDistDir,
 });
 const server = app.listen(PORT, HOST, (error) => {
@@ -175,6 +180,7 @@ let stopping = false;
 function shutdown(): void {
   if (stopping) return;
   stopping = true;
+  opening?.stop();
   stopCopying?.();
   void stopServer(server, db).then(() => {
     visitors?.close();

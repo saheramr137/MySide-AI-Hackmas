@@ -112,6 +112,14 @@ export function KnownItem({ item, isEverywhere = false, isSaidAgain = false }: K
           </div>
         )}
       </div>
+      {content.kind === "situation" && dataset && !isChanging && !problem && (
+        <Button asChild variant="outline" className="w-fit">
+          <Link to={`/data/${dataset.id}?now=${encodeURIComponent(item.id)}`}>
+            <Play aria-hidden />
+            {t.focus.situation.use}
+          </Link>
+        </Button>
+      )}
       {LASTING.includes(content.kind) && !isChanging && !problem && (
         <div className="flex flex-wrap gap-2">
           {watch === null ? (

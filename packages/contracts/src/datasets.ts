@@ -86,6 +86,8 @@ export const DatasetQueryRequestSchema = z.union([
     heard: z.strictObject({ unsure: z.array(z.string().min(1).max(100)).max(50) }).optional(),
     /** The composition on the page, so that "make this my default view" can mean it. */
     view: FocusViewSchema.optional(),
+    /** The situation that the page follows, so that the answer does as well. */
+    situation: Id.optional(),
   }),
   /** Answers a `value_question`. The server knows what the IDs stand for. */
   z.strictObject({ conversationId: Id, questionId: Id, choiceId: Id }),
@@ -385,6 +387,8 @@ export const DatasetQueryResponseSchema = z.discriminatedUnion("kind", [
     answerId: Id,
     displays: Displays,
     told: AnswerTextSchema.min(1),
+    /** Why it looks another way than usual: a situation that the person has told about, and is in now. */
+    situation: z.strictObject({ id: Id, text: PhraseSchema }).optional(),
     /** Questions that go on from this answer. The server has checked that each has an answer. */
     followUps: z.array(z.strictObject({ id: Id, text: PhraseSchema })).max(4),
   }),
@@ -419,7 +423,7 @@ export const DatasetQueryResponseSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...conversationId,
     kind: z.literal("focus"),
-    about: z.enum(["goal", "attention", "memory", "saved", "view", "nothing"]),
+    about: z.enum(["goal", "attention", "memory", "saved", "view", "situation", "nothing"]),
     /** What they want to see of the page, such as the change or the records. */
     intent: FocusIntentSchema.optional(),
     lines: z.array(PhraseSchema).min(1),

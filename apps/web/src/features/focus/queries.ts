@@ -35,11 +35,17 @@ const sending = (method: "PUT" | "PATCH" | "POST", body: object) => ({
 });
 
 /** What is remembered for this dataset, and the page that follows from it. Read again whenever somebody comes back to it. */
-export const focusQuery = (datasetId: string) =>
+export const focusQuery = (datasetId: string, now: string | null = null) =>
   queryOptions({
-    queryKey: ["focus", datasetId],
+    // `now` is a situation that the person is in. Its page stands beside the usual one, which is there again at once.
+    queryKey: ["focus", datasetId, ...(now === null ? [] : ["now", now])],
     retry,
-    queryFn: ({ signal }) => apiRequest(addressOf(datasetId), FocusResponseSchema, { signal }),
+    queryFn: ({ signal }) =>
+      apiRequest(
+        addressOf(datasetId, now === null ? "" : `?now=${encodeURIComponent(now)}`),
+        FocusResponseSchema,
+        { signal },
+      ),
   });
 
 export const focusListQuery = queryOptions({
@@ -55,6 +61,7 @@ function useArrival(datasetId: string) {
       client.setQueryData(focusQuery(datasetId).queryKey, response);
       then?.();
     });
+    void client.invalidateQueries({ queryKey: ["focus", datasetId, "now"] });
     void client.invalidateQueries({ queryKey: focusListQuery.queryKey, exact: true });
   };
 }

@@ -24,6 +24,7 @@ POST …/focus/explore    -> the same desk: another target or limit, another bas
 | Up to which day all records are there                                                | One dataset    | Whether a result is final or "so far"                                                                    |
 | By what they look at it, a default view, an answer to begin with, an answer to watch | One dataset    | The division, the composition, what stands first, and what is calculated again with a new file           |
 | Charts or tables, short or detailed answers                                          | All their data | The order of the page, the first display, and how much an answer says. What is missing is never left out |
+| A situation: "when I present to the board, use charts and short answers"             | One dataset    | Only then: the view, the division, charts or tables, the length of answers. Otherwise nothing            |
 
 ## Rules
 
@@ -45,6 +46,16 @@ POST …/focus/explore    -> the same desk: another target or limit, another bas
 - **A guess is told.** "I took “revenue” for Net Sales", and with the other column if a word is in the names of two.
 - **Beside a question, a wish waits.** An answer about the data says what somebody has told about themselves in the same breath and what was not remembered.
 - **No words of any trade.** The reader knows English words for caring, aiming, flagging, periods and views. Everything else is a name of a column, or is asked about.
+
+## Situations
+
+"When I present to the management board, open the comparison and use short answers" holds only then. Who later says "I'm meeting the directors in an hour" gets that page and such answers, for now, with the reason and a way back (`situations.ts`). Nothing is stored by it, and no number changes.
+
+1. **Is a situation spoken of at all?** `situationSaid` takes only what somebody says about themselves ("I have a board meeting") or about who it is for ("for the board"), and never a word that names something in the table. Questions about data stay questions.
+2. **Which one is it?** The same words are found here. For other words there is the [search copy](../contracts.md#search-copy-of-memory), if the person has allowed it: what leaves are phrases of a public list, and what comes back is checked against SQLite.
+3. **Is it sure?** Every text is near to something, so a score alone says nothing. The best one has to stand out from the others (`RULES`). If two come close, the person is asked. If none does, everything stays as usual.
+
+Measured on 2027-01-01 with the real index and 136 made-up sentences of six made-up people, in English and Arabic, of which 90 speak of one of their situations: 75 found, 1 asked back with the right one among the two, 14 not found, and 1 of the other 46 taken for one that it is not. The limits were chosen with two of the six people, and the list of phrases was improved after the first four.
 
 ## The six compositions
 

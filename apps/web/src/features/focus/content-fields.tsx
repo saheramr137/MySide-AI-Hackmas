@@ -28,7 +28,11 @@ export const isFilled = (content: FocusContent) =>
   !("target" in content && content.target === "") &&
   !("value" in content && content.value === "") &&
   !("means" in content && content.means === "") &&
-  !("through" in content && content.through === "");
+  !("through" in content && content.through === "") &&
+  !(
+    content.kind === "situation" &&
+    (content.when.trim().length < 4 || !Object.values(content.then).some(Boolean))
+  );
 
 /** One thing that is remembered, as something to fill in. The same fields serve a new rule, a proposal and a change. */
 export function ContentFields({ content, options, onChange }: ContentFieldsProps) {
@@ -266,6 +270,83 @@ export function ContentFields({ content, options, onChange }: ContentFieldsProps
           </option>
         )),
       );
+    case "situation": {
+      const own = t.focus.situation;
+      const { view, prefer, length, by } = content.then;
+      /** Whatever is left as usual is not part of it. */
+      const wish = (then: typeof content.then) => onChange({ ...content, then });
+      const usual = <option value="">{own.usual}</option>;
+      return (
+        <>
+          <Labelled label={own.when}>
+            {(id) => (
+              <input
+                id={id}
+                defaultValue={content.when}
+                maxLength={120}
+                className={textField}
+                onChange={({ target }) => onChange({ ...content, when: target.value.trim() })}
+              />
+            )}
+          </Labelled>
+          {choose(
+            words.prefer,
+            prefer ?? "",
+            (next) =>
+              wish({
+                ...content.then,
+                prefer: (["charts", "tables"] as const).find((one) => one === next),
+              }),
+            <>
+              {usual}
+              <option value="charts">{words.looks.charts}</option>
+              <option value="tables">{words.looks.tables}</option>
+            </>,
+          )}
+          {choose(
+            words.answers,
+            length ?? "",
+            (next) =>
+              wish({
+                ...content.then,
+                length: (["short", "full"] as const).find((one) => one === next),
+              }),
+            <>
+              {usual}
+              <option value="short">{words.lengths.short}</option>
+              <option value="full">{words.lengths.full}</option>
+            </>,
+          )}
+          {choose(
+            words.view,
+            view ?? "",
+            (next) => wish({ ...content.then, view: FocusViewSchema.safeParse(next).data }),
+            <>
+              {usual}
+              {FocusViewSchema.options.map((one) => (
+                <option key={one} value={one}>
+                  {t.focus.views.names[one]}
+                </option>
+              ))}
+            </>,
+          )}
+          {breakdowns.length > 0 &&
+            choose(
+              words.by,
+              by ?? "",
+              (next) => wish({ ...content.then, by: next || undefined }),
+              <>
+                {usual}
+                {breakdowns.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </>,
+            )}
+        </>
+      );
+    }
     case "meaning":
       return (
         <Labelled label={`${words.means} (${content.field})`}>

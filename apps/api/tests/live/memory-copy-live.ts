@@ -5,12 +5,13 @@
  *   npm run memory:copy                 shows what would be sent, and sends nothing
  *   npm run memory:copy -- --live       does it: about 20 small requests to the index, and none to Gemini
  *
- * With `--live` it needs PINECONE_CONNECTOR_URL, or PINECONE_INDEX_URL and PINECONE_API_KEY, in the environment of this process alone.
+ * With `--live` it needs PINECONE_INDEX and PINECONE_API_KEY, or PINECONE_CONNECTOR_URL, in the environment of this process alone.
  * Nothing that it prints holds a key or an address.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { loadEnv } from "../../src/config/env.js";
+import { findIndex } from "../../src/integrations/pinecone/find-index.js";
 import { pineconeMemory } from "../../src/integrations/pinecone/memory-index.js";
 import { startFakePinecone } from "../fake-pinecone.js";
 
@@ -38,8 +39,17 @@ const standIn = isLive ? null : await startFakePinecone();
 const env = loadEnv();
 if (isLive && !env.memoryCopy)
   throw new Error(`No index is configured: ${env.memoryCopyProblem ?? "nothing is set"}`);
+/** The same way as the server: Pinecone says where the index is, and only that address gets the key. */
+async function addressOf(): Promise<string> {
+  if (standIn) return standIn.url;
+  const { url, name, apiKey } = env.memoryCopy ?? {};
+  if (apiKey === undefined) return url ?? "";
+  const found = await findIndex({ apiKey, name, url }, AbortSignal.timeout(10_000));
+  if ("problem" in found) throw new Error(found.problem);
+  return found.url;
+}
 const copy = pineconeMemory({
-  baseUrl: standIn?.url ?? env.memoryCopy?.url ?? "",
+  baseUrl: await addressOf(),
   apiKey: standIn ? undefined : env.memoryCopy?.apiKey,
 });
 const signal = () => AbortSignal.timeout(10_000);

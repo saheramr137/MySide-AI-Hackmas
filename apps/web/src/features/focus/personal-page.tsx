@@ -61,7 +61,10 @@ export function PersonalPage(props: PersonalPageProps) {
   const from = place.place.from;
   const isOpened = place.view !== null && !isOwn;
   const reason = isOwn
-    ? layout.because
+    ? // What stands above says it already.
+      focus.situation && !trial
+      ? null
+      : layout.because
     : shown === "standard"
       ? null
       : layout.options.find(({ view }) => view === shown)?.reason;
@@ -85,6 +88,9 @@ export function PersonalPage(props: PersonalPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      {focus.situation && !trial && (
+        <ForNow situation={focus.situation} onEnd={() => place.open(null, {}, null)} />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-56">
           <h2
@@ -150,6 +156,36 @@ export function PersonalPage(props: PersonalPageProps) {
       {shown === "standard" && children}
       {briefing && shown !== "standard" && !trial && <Shaped focus={focus} />}
       {trial && <TrialBar datasetId={datasetId} trial={trial} onEnd={onTrialEnd} />}
+    </div>
+  );
+}
+
+/** The page follows something that the person has told for a situation. It says which, and one click leads back to the usual. */
+function ForNow({
+  situation: { text },
+  onEnd,
+}: {
+  situation: NonNullable<FocusResponse["situation"]>;
+  onEnd: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const words = t.focus.situation;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-primary/40 bg-subtle p-4"
+    >
+      <Brain aria-hidden className="size-5 shrink-0 text-primary" />
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="font-semibold text-pretty">
+          <bdi>{text[locale]}</bdi>
+        </p>
+        <p className="text-sm text-pretty text-muted-foreground">{words.forNow}</p>
+      </div>
+      <Button variant="outline" onClick={onEnd}>
+        <Undo2 aria-hidden className="rtl:-scale-x-100" />
+        {words.end}
+      </Button>
     </div>
   );
 }

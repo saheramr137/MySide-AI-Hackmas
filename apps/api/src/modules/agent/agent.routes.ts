@@ -29,7 +29,7 @@ export interface AgentServices {
   /** How often everyone together may use each provider in a day. */
   dailyLimit?: number | undefined;
   /** Chooses between many conditions, for those who have allowed a copy of them. */
-  memoryIndex?: MemoryIndex | undefined;
+  memoryIndex?: (() => MemoryIndex | undefined) | undefined;
 }
 
 export function agentRoutes(db: Database, tenantOf: TenantOf, services: AgentServices): Router {
@@ -60,7 +60,7 @@ export function agentRoutes(db: Database, tenantOf: TenantOf, services: AgentSer
         tenantId,
         cancelled,
         setPhrases,
-        services.memoryIndex,
+        services.memoryIndex?.(),
       ),
     );
   });

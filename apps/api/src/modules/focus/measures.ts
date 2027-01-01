@@ -11,6 +11,7 @@ import type {
 import { digits, isolated, plainName, WORDS } from "../dataset-api/answer-words.js";
 import { isNameable } from "../datasets/phrasing.js";
 import type { DatasetProfile, FieldProfile } from "../datasets/profile.js";
+import { plainWords } from "../memory/public-words.js";
 import { sayPeriod } from "./periods.js";
 
 /* What can be followed in a table, and how it is called. It follows from what the columns can do, and from no word in their names. */
@@ -151,6 +152,12 @@ export function problemOf(
         : "column_gone";
     case "meaning":
       return fieldOf(profile, content.field) ? null : "column_gone";
+    case "situation": {
+      const { by } = content.then;
+      return by === undefined || breakdownsIn(profile).some(({ name }) => name === by)
+        ? null
+        : "column_gone";
+    }
     case "coverage":
       return dateIn(profile, basis.dateField) ? null : "no_date";
     default:
@@ -175,6 +182,8 @@ export function aboutOf(content: FocusContent): string {
       return `meaning:${content.field}`;
     case "watch":
       return `watch:${content.title}`;
+    case "situation":
+      return `situation:${plainWords(content.when).join(" ")}`;
     default:
       return content.kind;
   }
@@ -344,6 +353,19 @@ export function describeFocus(content: FocusContent, profile?: DatasetProfile): 
       const { en, ar } = VIEW_NAMES[content.view];
       return { en: `This page opens with ${en}`, ar: `الصفحة دي بتفتح على ${ar}` };
     }
+    case "situation": {
+      const wishes = wishesOf(content.then);
+      return {
+        en: `${isolated(capital(content.when))}: ${joined(
+          wishes.map(({ en }) => en),
+          " and ",
+        )}`,
+        ar: `${isolated(content.when)}: ${joined(
+          wishes.map(({ ar }) => ar),
+          " و",
+        )}`,
+      };
+    }
     case "watch":
       return {
         en: `You are watching ${isolated(content.title)}`,
@@ -368,6 +390,23 @@ export function describeFocus(content: FocusContent, profile?: DatasetProfile): 
         ar: `عايز تشوف ${isolated(content.title)} الأول`,
       };
   }
+}
+
+/** What is different in a situation, in a few words each. */
+export function wishesOf({
+  view,
+  prefer,
+  length,
+  by,
+}: Extract<FocusContent, { kind: "situation" }>["then"]): Phrase[] {
+  return [
+    ...(view ? [VIEW_NAMES[view]] : []),
+    ...(prefer === "charts" ? [{ en: "charts first", ar: "الرسوم البيانية الأول" }] : []),
+    ...(prefer === "tables" ? [{ en: "tables and exact figures", ar: "جداول وأرقام دقيقة" }] : []),
+    ...(length === "short" ? [{ en: "short answers", ar: "إجابات قصيرة" }] : []),
+    ...(length === "full" ? [{ en: "detailed answers", ar: "إجابات مفصّلة" }] : []),
+    ...(by ? [{ en: `split by ${isolated(by)}`, ar: `مقسّم حسب ${isolated(by)}` }] : []),
+  ];
 }
 
 /** What it does to the page, so that nobody has to guess what a yes changes. */
@@ -426,6 +465,11 @@ export function effectOf(content: FocusContent, profile?: DatasetProfile): Phras
       return {
         en: "Only how the page is arranged. Your rules and records stay as they are.",
         ar: "ترتيب الصفحة بس. قواعدك وسجلاتك زي ما هي.",
+      };
+    case "situation":
+      return {
+        en: "Only when you say that you are in this situation. Otherwise everything stays as usual.",
+        ar: "بس لما تقول إنك في الموقف ده. غير كده كل حاجة زي ما هي.",
       };
     case "first_view":
       return { en: "It stays at the top of your page.", ar: "هيفضل في أول صفحتك." };

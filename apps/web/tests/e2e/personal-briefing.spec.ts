@@ -57,6 +57,45 @@ const remember = async (page: Page, text: string, isComplete?: boolean) => {
   await expect(page.getByText("Remembered. Your page has changed.")).toBeVisible();
 };
 
+test("what somebody has told for a situation holds only then, and one click leads back", async ({
+  page,
+}) => {
+  const id = await bring(page);
+  await page.goto(`/data/${id}`);
+  await remember(page, "I care about profit more than revenue. I prefer tables.");
+  const usual = main(page).getByRole("heading", { name: "Briefing" });
+  await expect(usual).toBeVisible();
+  await tell(
+    page,
+    "When I present to the management board, open the comparison and use charts and short answers.",
+  );
+  const asked = page.getByRole("group", { name: "Shall I remember this about you?" }).last();
+  await expect(asked).toContainText("Only when you say that you are in this situation.");
+  await asked.getByRole("button", { name: REMEMBER }).click();
+  // Nobody is in it yet.
+  await expect(usual).toBeVisible();
+
+  await tell(page, "I'm presenting to the management board in an hour");
+  const now = main(page).getByRole("status").filter({ hasText: "Only for now." });
+  await expect(now).toContainText("When I present to the management board");
+  await expect(main(page).getByRole("heading", { name: "Compare" })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]now=/);
+  await expect(page.getByRole("log")).toContainText("That is how your page looks now.");
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id: rule, nodes }) => [rule, nodes[0]?.html])).toEqual([]);
+  // It stays after a reload, and while somebody looks around in it.
+  await page.reload();
+  await expect(now).toBeVisible();
+  await now.getByRole("button", { name: "Back to usual" }).click();
+  await expect(usual).toBeVisible();
+  await expect(now).toHaveCount(0);
+
+  // From "What I remember" it can be used at any time.
+  await page.goto("/memory");
+  await main(page).getByRole("link", { name: "Use it now" }).click();
+  await expect(now).toBeVisible();
+});
+
 test("somebody says what matters to them, and their page becomes theirs", async ({ page }) => {
   const id = await bring(page);
   await page.goto(`/data/${id}`);

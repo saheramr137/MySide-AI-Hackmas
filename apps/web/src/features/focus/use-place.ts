@@ -56,22 +56,29 @@ export function usePlace() {
   const { search, key, pathname, ...location } = useLocation();
   const state: unknown = location.state;
   const navigate = useNavigate();
-  const said = new URLSearchParams(search).get("view");
+  const address = new URLSearchParams(search);
+  const said = address.get("view");
+  /** The situation that the page follows. It stays while somebody looks around in it, and ends when they say so. */
+  const now = address.get("now");
   const view: Shown | null =
     FocusViewSchema.safeParse(said).data ?? (said === "standard" ? "standard" : null);
   const place = (PlaceStateSchema.safeParse(state).data?.place ?? {}) as PlaceState;
 
   /** Goes there as one movement. The place before stays in the history. */
-  function open(next: Shown | null, more: PlaceState = {}): void {
+  function open(next: Shown | null, more: PlaceState = {}, situation = now): void {
     const { activeElement } = document;
     left.set(key, {
       top: scroller()?.scrollTop ?? 0,
       control: activeElement?.closest("[data-control]")?.getAttribute("data-control") ?? null,
     });
+    const wanted = new URLSearchParams({
+      ...(next !== null && { view: next }),
+      ...(situation !== null && { now: situation }),
+    }).toString();
     withViewTransition(
       () =>
         void navigate(
-          { pathname, search: next === null ? "" : `?view=${next}` },
+          { pathname, search: wanted === "" ? "" : `?${wanted}` },
           { state: { place: more }, flushSync: true },
         ),
     );
@@ -112,6 +119,6 @@ export function usePlace() {
     return () => cancelAnimationFrame(soon);
   }, [key]);
 
-  return { view, place, open, note, back: () => void navigate(-1) };
+  return { view, now, place, open, note, back: () => void navigate(-1) };
 }
 export type Place = ReturnType<typeof usePlace>;
