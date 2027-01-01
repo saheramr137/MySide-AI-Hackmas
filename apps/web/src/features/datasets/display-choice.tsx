@@ -1,9 +1,9 @@
 import type { DatasetDisplay } from "@myside/contracts";
-import { ChartColumn, ChartLine, SquareSigma, Table2 } from "lucide-react";
+import { ChartColumn, ChartLine, Grid3x3, SquareSigma, Table2 } from "lucide-react";
 import { segment, segments } from "@/components/ui/segments";
 import { useI18n } from "@/i18n/i18n";
 
-const ICONS = { table: Table2, kpi: SquareSigma, bar: ChartColumn, line: ChartLine };
+const ICONS = { table: Table2, kpi: SquareSigma, bar: ChartColumn, line: ChartLine, heat: Grid3x3 };
 
 interface DisplayChoiceProps {
   /** Those that can show this answer without saying anything wrong. The server decides. */

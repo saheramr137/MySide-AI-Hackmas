@@ -1,4 +1,4 @@
-import type { ExceptionsView, FileChange, FlagOp, Phrase } from "@myside/contracts";
+import type { DatasetFigure, ExceptionsView, FileChange, FlagOp, Phrase } from "@myside/contracts";
 import { isolated, percent } from "../dataset-api/answer-words.js";
 import {
   add,
@@ -20,10 +20,11 @@ import {
   factsOf,
   fieldNamed,
   groupsOf,
+  labelOf,
   type Desk,
   type Of,
 } from "./desk.js";
-import { dateIn, describeFocus, limitOf, unitOf } from "./measures.js";
+import { dateIn, describeFocus, limitOf, sayOp, unitOf } from "./measures.js";
 import { sayPeriod } from "./periods.js";
 import { lengthWord } from "./words.js";
 import { periodOfGoal } from "./progress.js";
@@ -51,6 +52,18 @@ export const isOver = (op: FlagOp, value: Decimal, limit: Decimal): boolean => {
 export const flagFilter = (field: string, op: FlagOp, value: string): object => ({
   ...{ field, op: FILTER[op], value },
 });
+
+/** Fewer than this are no pattern. */
+const FEWEST = 5;
+const HALF_OF_ALL = 0.5;
+const CLEARLY_MORE = 1.3;
+/** In percent, with one digit after the point. */
+function partOf(part: number, whole: number): DatasetFigure {
+  const share = whole > 0 ? divide(ofInteger(part * 100), ofInteger(whole)) : null;
+  return share
+    ? { value: toText(roundTo(share.value, 1)), unit: "%" }
+    : { value: null, unit: "%", reason: "zero_denominator" };
+}
 
 interface Counts {
   exceptions: number;
@@ -100,6 +113,7 @@ export function exceptionsView(
   const words = limitOf({ ...content, value, unit }, own.name, own.length);
   const rate = known > 0 ? divide(ofInteger(exceptions * 100), ofInteger(known)) : null;
   const before = previous();
+  const groups = by === null ? [] : groupsBy(by);
   const title: Phrase = {
     en: `${words.en} in ${periodName.en}`,
     ar: `${words.ar} في ${periodName.ar}`,
@@ -121,8 +135,8 @@ export function exceptionsView(
       ? { value: toText(roundTo(rate.value, 1)), unit: "%" }
       : { value: null, unit: "%", reason: "zero_denominator" },
     text: sayCounts(counts, isComplete),
-    by,
-    groups: by === null ? [] : groupsBy(by),
+    ...{ by, groups },
+    concentration: concentrationIn(groups),
     distribution: distributionOf(desk, field, where, op, limit),
     comparison: before,
     fileChange: fileChange(),
@@ -156,12 +170,14 @@ export function exceptionsView(
     return all
       .map(({ by: [label = null], figures }) => {
         const own = over.find((one) => one.by[0] === label);
-        const knownHere = number(figures.m2);
+        const [here, knownHere] = [number(own?.figures.m1), number(figures.m2)];
         return {
           label,
-          exceptions: number(own?.figures.m1),
+          exceptions: here,
           known: knownHere,
           unknown: number(figures.m1) - knownHere,
+          rate: partOf(here, knownHere),
+          share: partOf(here, exceptions),
         };
       })
       .toSorted(
@@ -170,6 +186,34 @@ export function exceptionsView(
           other.known - one.known ||
           String(one.label).localeCompare(String(other.label)),
       );
+  }
+
+  /**
+   * One line can have many of them because it has many records. So it is only called a concentration if its part of the exceptions is clearly larger than
+   * its part of the records.
+   */
+  function concentrationIn(lines: ExceptionsView["groups"]): ExceptionsView["concentration"] {
+    const [first, second] = lines;
+    const division = by === null ? undefined : fieldNamed(desk, by);
+    if (!first || !second || !division || first.label === null) return null;
+    if (exceptions < FEWEST || first.exceptions === second.exceptions) return null;
+    const others = { exceptions: exceptions - first.exceptions, known: known - first.known };
+    if (others.known === 0 || first.known === 0) return null;
+    const [share, part] = [first.exceptions / exceptions, first.known / known];
+    if (share < HALF_OF_ALL && share * lines.length < 2) return null;
+    if (share < part * CLEARLY_MORE) return null;
+    const elsewhere = partOf(others.exceptions, others.known);
+    const name = labelOf(division, first.label);
+    const [all, rateHere, rateThere] = [first.share, first.rate, elsewhere].map(({ value }) =>
+      percent(value ?? "0"),
+    );
+    return {
+      ...{ label: first.label, rate: first.rate, share: first.share, elsewhere },
+      text: {
+        en: `${name.en} has ${first.exceptions} of the ${exceptions}, which is ${all} of all of them. Of its own ${first.known} known values ${rateHere} are ${sayOp(op).en} the limit, against ${rateThere} elsewhere.`,
+        ar: `${name.ar} عنده ${first.exceptions} من الـ ${exceptions}، يعني ${all} منهم كلهم. ومن ${first.known} قيمة معروفة عنده، ${rateHere} ${sayOp(op).ar} الحد، مقابل ${rateThere} في الباقي.`,
+      },
+    };
   }
 
   function previous(): ExceptionsView["comparison"] {

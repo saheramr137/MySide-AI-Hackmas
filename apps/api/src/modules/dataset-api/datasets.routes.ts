@@ -158,7 +158,8 @@ export function datasetsRoutes(
       );
     if (isSuggestion(request)) {
       const own = (found: FoundDataset) => ownInsights(briefings, found);
-      send(answerSuggestion(db, overviews, own, engine(), reader, request));
+      const personal = contentsOf(reader, request.datasetId);
+      send(answerSuggestion(db, overviews, own, engine(), reader, request, personal));
       return;
     }
     if (isKeptView(request)) {
@@ -168,7 +169,8 @@ export function datasetsRoutes(
     if (isFollowUp(request)) {
       // It costs time as an overview does, and no request to a model.
       const read = () => countOverview(reader.userId);
-      send(answerFollowUp(db, engine(), reader, request, read));
+      const personal = (datasetId: string) => contentsOf(reader, datasetId);
+      send(answerFollowUp(db, engine(), reader, request, read, personal));
       return;
     }
     const { ask } = analysis ?? {};

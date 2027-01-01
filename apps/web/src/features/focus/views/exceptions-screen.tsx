@@ -1,6 +1,6 @@
 import type { ExceptionsView } from "@myside/contracts";
 import { cn } from "cn";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Crosshair, Search } from "lucide-react";
 import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Point } from "@/components/ui/button";
@@ -35,7 +35,7 @@ export function ExceptionsScreen({ datasetId, source, focus, place }: ScreenProp
   const view =
     (isOther || isTrying ? explored.data?.exceptions : focus.exceptions) ?? focus.exceptions;
   if (!view?.itemId) return null;
-  const { exceptions, known, unknown, rate, by, groups, facts } = view;
+  const { exceptions, known, unknown, rate, by, groups, concentration, facts } = view;
   const item = itemIn(focus, view.itemId);
   const content = item?.content.kind === "flag" ? item.content : null;
   const inspect = (of: "exceptions" | "unknown", label?: string | boolean | null) =>
@@ -141,47 +141,72 @@ export function ExceptionsScreen({ datasetId, source, focus, place }: ScreenProp
       {(isOther || isTrying) && <Arriving query={explored} />}
       {by !== null && groups.length > 0 && (
         <Part title={words.groups(`\u2068${by}\u2069`)}>
+          {concentration && (
+            <p className="flex items-start gap-3 rounded-xl border border-primary/40 bg-subtle p-4 text-pretty">
+              <Crosshair aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+              <bdi className="max-w-prose">{concentration.text[locale]}</bdi>
+            </p>
+          )}
           <ul className="border-b *:border-t">
-            {groups.map(({ label, exceptions: own, known: all, unknown: open }, index) => (
-              <li key={String(label)}>
-                <button
-                  type="button"
-                  disabled={own === 0}
-                  data-control={`group-${index}`}
-                  onClick={() => inspect("exceptions", label)}
-                  className="focus-ring -mx-2.5 grid w-[calc(100%+1.25rem)] cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1.5 rounded-md px-2.5 py-3 text-start transition-colors hover:bg-subtle disabled:cursor-default disabled:hover:bg-transparent @2xl:grid-cols-[12rem_minmax(0,1fr)_7rem_auto]"
-                >
-                  <span className="min-w-0 font-medium wrap-anywhere">
-                    <GroupText value={label} />
-                    {open > 0 && (
-                      <span className="block text-sm font-normal text-muted-foreground">
-                        {words.unknown(formatNumber(open))}
-                      </span>
-                    )}
-                  </span>
-                  <span
-                    aria-hidden
-                    className="flex h-3 gap-0.5 overflow-clip rounded-full bg-muted @max-2xl:order-last @max-2xl:col-span-full"
+            {groups.map((group, index) => {
+              const { label, exceptions: own, known: all, unknown: open } = group;
+              const isMain = concentration !== null && label === concentration.label;
+              return (
+                <li key={String(label)}>
+                  <button
+                    type="button"
+                    disabled={own === 0}
+                    data-control={`group-${index}`}
+                    onClick={() => inspect("exceptions", label)}
+                    className="focus-ring -mx-2.5 grid w-[calc(100%+1.25rem)] cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1.5 rounded-md px-2.5 py-3 text-start transition-colors hover:bg-subtle disabled:cursor-default disabled:hover:bg-transparent @2xl:grid-cols-[12rem_minmax(0,1fr)_13rem_auto]"
                   >
+                    <span className="min-w-0 font-medium wrap-anywhere">
+                      <GroupText value={label} />
+                      {isMain && (
+                        <Badge tone="urgent" className="ms-2 align-middle">
+                          {words.here}
+                        </Badge>
+                      )}
+                      {open > 0 && (
+                        <span className="block text-sm font-normal text-muted-foreground">
+                          {words.unknown(formatNumber(open))}
+                        </span>
+                      )}
+                    </span>
                     <span
-                      className="bg-unit-1 transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                      style={{ width: `${all === 0 ? 0 : (own / all) * 100}%` }}
+                      aria-hidden
+                      className="flex h-3 gap-0.5 overflow-clip rounded-full bg-muted @max-2xl:order-last @max-2xl:col-span-full"
+                    >
+                      <span
+                        className="bg-unit-1 transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                        style={{ width: `${all === 0 ? 0 : (own / all) * 100}%` }}
+                      />
+                    </span>
+                    <span className="text-end font-semibold tabular-nums">
+                      {words.groupOf(formatNumber(own), formatNumber(all))}
+                      {/* How often it is so here, and how many of all of them are here. */}
+                      <span className="block text-sm font-normal text-muted-foreground">
+                        <bdi>{words.rate(share(group.rate))}</bdi>
+                        {group.share.value !== null && (
+                          <>
+                            {" · "}
+                            <bdi>{words.share(share(group.share))}</bdi>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "size-4 shrink-0 text-muted-foreground rtl:-scale-x-100",
+                        own === 0 && "invisible",
+                      )}
                     />
-                  </span>
-                  <span className="text-end font-semibold tabular-nums">
-                    {words.groupOf(formatNumber(own), formatNumber(all))}
-                  </span>
-                  <ChevronRight
-                    aria-hidden
-                    className={cn(
-                      "size-4 shrink-0 text-muted-foreground rtl:-scale-x-100",
-                      own === 0 && "invisible",
-                    )}
-                  />
-                  {own > 0 && <span className="sr-only">. {words.inspect}</span>}
-                </button>
-              </li>
-            ))}
+                    {own > 0 && <span className="sr-only">. {words.inspect}</span>}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </Part>
       )}

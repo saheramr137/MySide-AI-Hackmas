@@ -1,3 +1,4 @@
+import type { FocusContent } from "@myside/contracts";
 import { errorKind } from "../../infrastructure/error-kind.js";
 import type { AgentModel } from "../agent/workflow.js";
 import type { MatchedValue } from "../datasets/disclosure.js";
@@ -82,16 +83,28 @@ interface Asked {
   previousPlan: Plan | undefined;
 }
 
-function telling(access: DatasetAccess, answered: Answered, today: string, asked?: Asked): Telling {
+function telling(
+  access: DatasetAccess,
+  answered: Answered,
+  today: string,
+  asked?: Asked,
+  personal?: readonly FocusContent[],
+): Telling {
   const { answer } = answered;
   try {
     const { profile, run } = examine(access);
     const plan = checkPlan(answered.plan, profile);
     const isForThisTime = answer.limitations.includes("read_as_you_said");
     return {
-      told: answerText({ answer, plan, fields: profile.fields, today, ...asked }),
+      told: answerText({
+        ...{ answer, plan, fields: profile.fields, today },
+        knownOf: knownBehind(plan, profile, run),
+        ...asked,
+      }),
       // Later nobody knows any more how a column was read for this one answer.
-      followUps: isForThisTime ? [] : followUpsOf(plan, answer.result as Result, profile, run),
+      followUps: isForThisTime
+        ? []
+        : followUpsOf(plan, answer.result as Result, profile, run, personal),
     };
   } catch (error) {
     // The result is right, and people can read it. Only the sentences about it are missing.
@@ -100,16 +113,46 @@ function telling(access: DatasetAccess, answered: Answered, today: string, asked
   }
 }
 
+const LIMIT_OPS = ["more_than", "at_least", "less_than", "at_most"];
+/** Of a question for how many records are over a limit in each line: how many of its records have a value at all. Without it a large line looks bad. */
+function knownBehind(
+  plan: Plan,
+  { fields }: DatasetProfile,
+  run: (plan: unknown) => Result,
+): ReadonlyMap<string | boolean | null, number> | undefined {
+  if (plan.kind !== "summary" || plan.compare || plan.groupBy.length !== 1) return undefined;
+  const [division] = plan.groupBy;
+  const isNumber = (name: string) =>
+    fields.some((one) => one.name === name && ["number", "money", "percent"].includes(one.type));
+  const limits = plan.where.filter(({ op, field }) => LIMIT_OPS.includes(op) && isNumber(field));
+  const [limit] = limits;
+  if (!limit || limits.length > 1 || !division || division.bucket) return undefined;
+  const all = run({
+    ...plan,
+    where: plan.where.filter((one) => one !== limit),
+    measures: [{ as: "known", op: "count", field: limit.field }],
+    sort: [],
+    limit: 200,
+  });
+  if (all.kind !== "summary" || all.groups.length < all.total) return undefined;
+  return new Map(
+    all.groups.flatMap(({ by: [name = null], figures: { known } }) =>
+      known && "value" in known && known.value !== null ? [[name, Number(known.value)]] : [],
+    ),
+  );
+}
+
 function toAnalysed(
   { answer, language, access }: Awaited<ReturnType<typeof runQueryAgent>>,
   today: string,
   previousPlan: Plan | undefined,
+  personal: readonly FocusContent[] | undefined,
 ): Analysed {
   if (answer.kind !== "answer") return { ...answer, language };
   const { plan, result, limitations, matched, understood, besides = [] } = answer;
   const answered = toAnswered(plan, result, [...limitations]);
   const asked = { matched, understood, previousPlan };
-  const { told, followUps } = telling(access, answered, today, asked);
+  const { told, followUps } = telling(access, answered, today, asked, personal);
   return {
     ...answered,
     language,
@@ -226,7 +269,8 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
         throw error;
       }
     },
-    tell: (access, answered, today) => telling(access, answered, today),
+    tell: (access, answered, today, personal) =>
+      telling(access, answered, today, undefined, personal),
     open: (access, stored) => {
       const opened = openView(access, stored);
       switch (opened.status) {
@@ -268,7 +312,7 @@ export function engineAnalysis(model?: AgentModel): DatasetAnalysis {
               report: (metrics) => console.info("Dataset run:", JSON.stringify(metrics)),
             },
           );
-          return toAnalysed(outcome, context.today, before);
+          return toAnalysed(outcome, context.today, before, context.personal);
         } catch (error) {
           return orNull(error);
         }

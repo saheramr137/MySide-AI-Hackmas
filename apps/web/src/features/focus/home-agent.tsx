@@ -254,7 +254,7 @@ function Reply({
     case "findings":
       return (
         <ul className="flex flex-col gap-4">
-          {response.sources.map(({ id, title, finding }) => (
+          {response.sources.map(({ id, title, finding, insight }) => (
             <li key={id} className="flex flex-col gap-1.5">
               <p className="text-sm text-muted-foreground">
                 <bdi>{title}</bdi>
@@ -265,6 +265,12 @@ function Reply({
               {finding?.detail && (
                 <p className="text-sm text-pretty text-muted-foreground">
                   <bdi>{finding.detail[locale]}</bdi>
+                </p>
+              )}
+              {insight && (
+                <p className="text-pretty">
+                  <span className="block text-sm text-muted-foreground">{t.focus.closer}</span>
+                  <bdi>{insight.text[locale]}</bdi>
                 </p>
               )}
               <Button asChild variant="outline" className="w-fit">

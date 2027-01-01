@@ -12,6 +12,7 @@ import { useExplore } from "../queries";
 import type { Wish } from "../use-place";
 import { Why } from "../why";
 import { Arriving, itemIn, MAIN_FIGURE, Part, type ScreenProps } from "./shared";
+import { Waterfall } from "./waterfall";
 
 type Row = CompareView["rows"][number];
 
@@ -101,6 +102,7 @@ export function CompareScreen({ datasetId, source, focus, place }: ScreenProps) 
       </div>
       {isOther && <Arriving query={explored} />}
       <Totals view={view} isGood={isGood(total.change)} />
+      {!isTable && <Waterfall view={view} />}
       <Part
         title={words.chart(view.title[locale])}
         aside={

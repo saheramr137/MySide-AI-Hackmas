@@ -18,6 +18,29 @@ export interface Line {
   at: string;
   value: string;
 }
+/** What all lines come to. */
+export interface Whole {
+  direction: Direction;
+  size: string;
+  percent: string | null;
+  from: string;
+  to: string;
+}
+export interface Driving {
+  /** Of the whole change, if every line went the same way. */
+  share: string | null;
+  /** The first one is larger than what went against it. */
+  isLarger: boolean;
+  /** Somebody has asked for those that went against the whole, such as "which fell most". */
+  isOther: boolean;
+}
+/** One line that moved, or several that moved by the same. */
+export interface Mover {
+  names: readonly string[];
+  direction: Direction;
+  size: string;
+  percent: string | null;
+}
 /** What stands on a line of the answer: the value of one or two fields. */
 export type Label = readonly {
   field: string;
@@ -135,6 +158,10 @@ export interface Words {
     change: { direction: Direction; size: string; percent: string | null },
   ) => string;
   comparedWithout: (what: string, missing: readonly string[]) => string;
+  /** Which line made the difference, what went against it, and what all of them come to. */
+  drove: (what: string, most: Mover, against: Mover | null, more: Driving, whole: Whole) => string;
+  /** How often something is true for the records of one line, beside how many there are. */
+  rate: (name: string, rate: string, known: string, others: string, isSameLine: boolean) => string;
   moved: (direction: "up" | "down", line: Line, percent: string | null) => string;
 
   records: (
@@ -318,6 +345,33 @@ const en: Words = {
     }`,
   comparedWithout: (what, missing) =>
     `the ${what} can't be compared, because there is no value ${en.list(missing)}`,
+  drove: (what, most, against, { share, isLarger, isOther }, whole) => {
+    const by = ({ names, direction, size, percent: part }: Mover) =>
+      `${names.length > 1 ? "each " : ""}${direction} ${size}${part ? ` (${part})` : ""}`;
+    const went = (mover: Mover) => (mover.direction === "up" ? "rose" : "fell");
+    const all =
+      whole.direction === "same"
+        ? `In all nothing has changed: ${whole.to}`
+        : `In all it ${whole.direction === "up" ? "rose" : "fell"} by ${whole.size}${whole.percent ? ` (${whole.percent})` : ""}, from ${whole.from} to ${whole.to}`;
+    if (isOther) {
+      const asked = against
+        ? `${en.list(against.names)} ${went(against)} most in ${what}: ${by(against)}`
+        : `nothing ${most.direction === "up" ? "fell" : "rose"} in ${what}`;
+      return `${asked}. ${en.list(most.names)} ${went(most)} most: ${by(most)}. ${all}`;
+    }
+    const rest = against
+      ? whole.direction !== "same" && isLarger
+        ? ` That ${most.direction === "up" ? "more than made up for" : "outweighed"} ${en.list(against.names)}, ${by(against)}.`
+        : ` ${en.list(against.names)} went the other way: ${by(against)}.`
+      : share && most.names.length === 1
+        ? ` That is ${share} of the whole ${most.direction === "up" ? "rise" : "drop"}.`
+        : "";
+    return `${en.list(most.names)} contributed most to the change in ${what}: ${by(most)}.${rest} ${all}`;
+  },
+  rate: (name, rate, known, others, isSameLine) =>
+    isSameLine
+      ? `${capital(name)} also has the highest rate: ${rate} of its ${known} known values, against ${others} for the others.`
+      : `By rate, ${name} is first: ${rate} of its ${known} known values, against ${others} for the others.`,
   moved: (direction, line, share) =>
     `The biggest ${direction === "up" ? "rise" : "drop"} is ${line.value}${share ? ` (${share})` : ""} ${line.at}.`,
 
@@ -507,6 +561,34 @@ const ar: Words = {
         : `${direction === "up" ? "زيادة" : "نقص"} ${size}${share ? ` (${share})` : ""}`
     }`,
   comparedWithout: (what, missing) => `ما ينفعش نقارن ${what}، لأن مفيش قيمة ${and(missing)}`,
+  drove: (what, most, against, { share, isLarger, isOther }, whole) => {
+    const size = ({ names, direction, size: text, percent: part }: Mover) =>
+      `${direction === "up" ? "زيادة" : "نقص"} ${text}${part ? ` (${part})` : ""}${names.length > 1 ? " لكل واحد" : ""}`;
+    const all =
+      whole.direction === "same"
+        ? `في المجمل مفيش تغيير: ${whole.to}`
+        : `في المجمل ${whole.direction === "up" ? "زاد" : "قلّ"} ${whole.size}${whole.percent ? ` (${whole.percent})` : ""}، من ${whole.from} لـ ${whole.to}`;
+    const largest = (mover: Mover) =>
+      `أكبر ${mover.direction === "up" ? "زيادة" : "نقص"} في ${what} كان في ${and(mover.names)}: ${size(mover)}`;
+    if (isOther) {
+      const asked = against
+        ? largest(against)
+        : `مفيش حاجة ${most.direction === "up" ? "قلّت" : "زادت"} في ${what}`;
+      return `${asked}. ${largest(most)}. ${all}`;
+    }
+    const rest = against
+      ? whole.direction !== "same" && isLarger
+        ? ` وده ${most.direction === "up" ? "عوّض وزيادة" : "غطّى على"} ${size(against)} في ${and(against.names)}.`
+        : ` و${and(against.names)} في الاتجاه التاني: ${size(against)}.`
+      : share && most.names.length === 1
+        ? ` وده ${share} من ${most.direction === "up" ? "الزيادة" : "النقص"} كله.`
+        : "";
+    return `أكبر تأثير على تغيير ${what} كان من ${and(most.names)}: ${size(most)}.${rest} ${all}`;
+  },
+  rate: (name, rate, known, others, isSameLine) =>
+    isSameLine
+      ? `${name} كمان الأعلى كنسبة: ${rate} من ${known} قيمة معروفة عنده، مقابل ${others} في الباقي.`
+      : `أما كنسبة، فالأعلى ${name}: ${rate} من ${known} قيمة معروفة عنده، مقابل ${others} في الباقي.`,
   moved: (direction, line, share) =>
     `أكبر ${direction === "up" ? "زيادة" : "نقص"} ${line.value}${share ? ` (${share})` : ""} ${line.at}.`,
 

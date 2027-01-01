@@ -77,16 +77,20 @@ describe("a briefing", () => {
     ]);
   });
 
-  it("says what fell and what rose, and what each part keeps", () => {
+  it("says what fell and what rose, and what each part keeps, the most telling first", () => {
+    // Blue had 90 in November and has 36. Green had 20 and has 26. Together that is 48 less.
+    expect(all.insight).toMatchObject({ kind: "change", tone: "risk", view: "compare" });
+    expect([all.insight?.text.en, all.insight?.reason.en].map((one) => plain(one ?? ""))).toEqual([
+      "Blue fell most: Profit down 54 EGP (60%) against November 2026.",
+      "That is more than the whole change: in all it fell by 48 EGP, and others went the other way.",
+    ]);
     expect(textsOf(all)).toEqual([
-      // Blue had 90 in November and has 36. Green had 20 and has 26.
-      "risk: Blue fell most: Profit down 54 EGP (60%) against November 2026.",
-      "opportunity: Green grew most: Profit up 6 EGP (30%) against November 2026.",
       "fact: For every 100 EGP of Income, Blue has 30 EGP of Profit, the most, and Red 10 EGP.",
       // 36 of 72.
       "fact: Blue alone makes up 50% of Profit in December 2026.",
+      "opportunity: Green grew most: Profit up 6 EGP (30%) against November 2026.",
     ]);
-    expect(plain(all.observations[2]?.next?.text.en ?? "")).toMatch(
+    expect(plain(all.observations[0]?.next?.text.en ?? "")).toMatch(
       /^How much Profit comes with each 1 EGP of Income, by \w+\?$/,
     );
   });
@@ -98,6 +102,7 @@ describe("a briefing", () => {
     const offered = [
       ...(briefing?.metrics ?? []).map(({ next }) => next.id),
       ...(briefing?.observations ?? []).flatMap(({ next }) => next?.id ?? []),
+      ...(briefing?.insight?.next ? [briefing.insight.next.id] : []),
       ...(briefing?.actions ?? []).map(({ id }) => id),
       ...(briefing?.pictures ?? []).map(({ id }) => id),
     ];
@@ -227,7 +232,12 @@ describe("a goal", () => {
     const limited = brief([metrics(PROFIT), goal("50", { isLimit: true })]);
     // Less of it is what they want, so a fall is no risk.
     expect(limited.metrics[0]?.comparison?.isGood).toBe(true);
-    expect(textsOf(limited)[0]).toMatch(/^risk: Green grew most/);
+    // So what rose is the one to look at, although it is small and the total went well.
+    expect(limited.insight).toMatchObject({ tone: "risk", kind: "change" });
+    expect(plain(limited.insight?.text.en ?? "")).toMatch(/^Green grew most/);
+    expect(plain(limited.insight?.reason.en ?? "")).toBe(
+      "The total does not show it: in all it fell by 48 EGP.",
+    );
   });
 
   it("for a quarter or a year has a period of its own", () => {

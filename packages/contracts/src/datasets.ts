@@ -347,7 +347,7 @@ export const DatasetDeclineReasonSchema = z.enum([
 ]);
 
 /** The ways to show an answer that say nothing wrong. The best one is first, and a table is always among them. */
-export const DatasetDisplaySchema = z.enum(["table", "kpi", "bar", "line"]);
+export const DatasetDisplaySchema = z.enum(["table", "kpi", "bar", "line", "heat"]);
 export type DatasetDisplay = z.infer<typeof DatasetDisplaySchema>;
 const Displays = z.array(DatasetDisplaySchema).min(1).refine(isUnique, "a display is repeated");
 

@@ -127,9 +127,8 @@ test("somebody says what matters to them, and their page becomes theirs", async 
   await expect(main(page).getByRole("heading", { name: "At a glance" })).toHaveCount(0);
 
   // What stands out can be looked into, and the answer says how it was calculated.
-  await main(page)
-    .getByRole("button", { name: /^Look into it.*What changed in .*Store/ })
-    .click();
+  const closer = main(page).getByRole("region", { name: "Worth a closer look" });
+  await closer.getByRole("button", { name: /What changed in .*Store/ }).click();
   await expect(page.getByRole("region", { name: "Answer" })).toBeVisible();
   await main(page).getByRole("button", { name: "Back to the overview" }).click();
 

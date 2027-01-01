@@ -32,6 +32,7 @@ import {
   VIEW_NAMES,
   wishesOf,
 } from "./measures.js";
+import { insightId } from "./insights.js";
 import { deskFor, exploreFocus, type Briefings } from "./pages.js";
 import { mayBePersonal, readStatement, startersFor, type Statement } from "./statement.js";
 import { reasonOf, type Fitting, type Situation } from "./situations.js";
@@ -435,26 +436,29 @@ export function stateFocus(
       briefing.facts;
     const used = countWords(facts.records.used);
     const source = isolated(found.summary.title);
+    const { insight } = briefing;
     const others = briefing.observations
       .filter(({ kind }) => kind !== "fact")
       .map((one) => one.text);
-    const next = briefing.observations.flatMap((one) => one.next ?? []);
+    const next = [insight, ...briefing.observations].flatMap((one) => one?.next ?? []);
     return say(
       db,
       person,
       calm,
       "attention",
       [
+        // First what the page does not say by itself, and why it is worth a look. What the page begins with comes after it.
+        ...(insight ? [insight.text, insight.reason] : []),
         finding.text,
         ...(finding.detail ? [finding.detail] : []),
         {
           en: `${finding.because.en}. Calculated as ${facts.calculation.en}, from ${used.en} in ${source}, version ${facts.version}.`,
           ar: `${finding.because.ar}. محسوبة كده: ${facts.calculation.ar}، من ${used.ar} في ${source}، نسخة ${facts.version}.`,
         },
-        ...(isShort ? others.slice(0, 1) : others.slice(0, 3)),
+        ...(isShort ? [] : others.slice(0, 2)),
       ],
       [...next, ...briefing.actions],
-      { view: finding.view, whatIf: null },
+      { view: insight?.view === "exceptions" ? "exceptions" : finding.view, whatIf: null },
     );
   }
 }
@@ -539,7 +543,11 @@ function say(
   intent?: FocusIntent,
 ): DatasetQueryResponse {
   const { id: conversationId } = saveConversation(db, person, conversation);
-  const own = next.filter(({ id }, index) => next.findIndex((one) => one.id === id) === index);
+  // What has been answered here already is no next question.
+  const answered = new Set(conversation.answers.map(({ plan }) => insightId(plan)));
+  const own = next.filter(
+    ({ id }, index) => !answered.has(id) && next.findIndex((one) => one.id === id) === index,
+  );
   return {
     ...{ conversationId, kind: "focus", about, lines, next: own.slice(0, 3) },
     ...(intent && { intent }),

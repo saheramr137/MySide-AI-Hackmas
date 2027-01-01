@@ -78,17 +78,20 @@ stand-ins for every provider. Everything but the browser tests also passed on Li
 
 On `d36ad40`, the candidate of now with version 10, they passed on Windows: 268 contract tests, 3,710 API tests and one more that is for Linux only, 223 web tests, and all 480 browser tests, again with stand-ins for every provider. **Neither CI nor Linux has seen it yet.**
 
+With everything since then, the candidate of now, still with version 10, they passed on Windows on the evening of 2027-01-01: 268 contract tests, 3,942 API tests and one more that is for Linux only, 251 web tests, and all 500 browser tests. **Neither CI nor Linux has seen it yet.**
+
 The commands of step 5 and of the way back run in tests with stand-ins for the Sprite's own commands. **They have not run on a Sprite.**
 
 ## Not proved yet, and only to be proved live
 
-| What                                                                                          | Last seen live                                                    |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| The candidate on the Sprite, with its connectors and its real database                        | Never                                                             |
-| The agent's newest checks of plans (task 2J.2) with the real Gemini                           | Never. Recorded answers were replayed, and that is no live result |
-| Speech to text in the candidate, in both languages, with a real microphone                    | 2026-12-28, in an earlier version                                 |
-| Any voice of Deepgram or Gemini reading aloud                                                 | Never                                                             |
-| A voice of the person's device reading imported data, heard by a person                       | Never                                                             |
-| Box with the candidate: [procedure](api/box-setup.md#2a-repeat-it-with-the-release-candidate) | 2026-12-28, in an earlier version                                 |
-| Registration without an invitation over the public address                                    | On a computer of the team on 2026-12-31, never on the Sprite      |
-| A phone, a screen reader, Safari and Firefox                                                  | Never                                                             |
+| What                                                                                                          | Last seen live                                                        |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| The candidate on the Sprite, with its connectors and its real database                                        | Never                                                                 |
+| Pinecone on the Sprite. It is optional: without `PINECONE_INDEX` and `PINECONE_API_KEY` everything else works | From a computer on 2027-01-01, with the real index and made-up people |
+| The agent's newest checks of plans (task 2J.2) with the real Gemini                                           | Never. Recorded answers were replayed, and that is no live result     |
+| Speech to text in the candidate, in both languages, with a real microphone                                    | 2026-12-28, in an earlier version                                     |
+| Any voice of Deepgram or Gemini reading aloud                                                                 | Never                                                                 |
+| A voice of the person's device reading imported data, heard by a person                                       | Never                                                                 |
+| Box with the candidate: [procedure](api/box-setup.md#2a-repeat-it-with-the-release-candidate)                 | 2026-12-28, in an earlier version                                     |
+| Registration without an invitation over the public address                                                    | On a computer of the team on 2026-12-31, never on the Sprite          |
+| A phone, a screen reader, Safari and Firefox                                                                  | Never                                                                 |

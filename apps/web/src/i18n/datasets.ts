@@ -384,6 +384,7 @@ export const datasetsEn: DatasetMessages = {
     kpi: "Figures",
     bar: "Bars",
     line: "Line",
+    heat: "Grid",
   },
   keep: {
     action: "Keep this view",
@@ -784,6 +785,7 @@ export const datasetsAr: DatasetMessages = {
     kpi: "أرقام",
     bar: "أعمدة",
     line: "خط",
+    heat: "شبكة",
   },
   keep: {
     action: "احتفظ بهذا العرض",

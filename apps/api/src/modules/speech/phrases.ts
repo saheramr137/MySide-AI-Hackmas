@@ -38,6 +38,26 @@ interface Periods {
   previous: string;
 }
 
+/** A group that moved, or several that moved by the same. */
+export interface SpokenMover {
+  names: readonly string[];
+  direction: "up" | "down";
+  size: string;
+  percent: string | null;
+}
+export interface SpokenDrivers {
+  metric: Metric;
+  where: string;
+  periods: Periods;
+  most: SpokenMover;
+  against: SpokenMover | null;
+  /** The first one is larger than what went against it. */
+  isLarger: boolean;
+  /** Somebody has asked for those that went against the whole. */
+  isOther: boolean;
+  whole: { direction: "up" | "down" | "same"; size: string; percent: string | null; now: string };
+}
+
 export interface Ranking {
   metric: Metric;
   where: string;
@@ -87,7 +107,11 @@ export interface Phrases {
     periods: Periods | null,
     isPart: boolean,
   ) => string;
+  /** Which group made the difference, what went against it, and what all of them come to. */
+  drove: (drivers: SpokenDrivers) => string;
   ranked: (ranking: Ranking) => string;
+  /** One group has half of everything, or more. */
+  mostOf: (name: string, share: string) => string;
   groupCount: (number: string, count: number) => string;
   /** `areShown`: whether the page has them. */
   moreGroups: (number: string, count: number, areShown: boolean) => string;
@@ -221,6 +245,29 @@ const english: Phrases = {
     const parts = lines.map(({ name, value }) => `${name}, ${value}`);
     return `${about}${isPart ? ", for example" : ""}: ${parts.join("; ")}.`;
   },
+  drove: ({ metric, where, periods, most, against, isLarger, isOther, whole }) => {
+    const all = (names: readonly string[]) => list(names, ", ", " and ");
+    const by = ({ names, direction, size, percent }: SpokenMover) =>
+      `${names.length > 1 ? "each " : ""}${direction} ${size}${percent ? `, or ${percent}` : ""}`;
+    const went = ({ direction }: SpokenMover) => (direction === "up" ? "rose" : "fell");
+    const about = `${inEnglish(metric)}${where}, ${periods.current} compared with ${periods.previous}`;
+    const end =
+      whole.direction === "same"
+        ? `In all nothing has changed: ${whole.now}.`
+        : `In all it ${whole.direction === "up" ? "rose" : "fell"} by ${whole.size}${whole.percent ? `, or ${whole.percent},` : ""} to ${whole.now}.`;
+    if (isOther) {
+      const asked = against
+        ? `${all(against.names)} ${went(against)} most in ${about}: ${by(against)}.`
+        : `Nothing ${most.direction === "up" ? "fell" : "rose"} in ${about}.`;
+      return `${asked} ${all(most.names)} ${went(most)} most: ${by(most)}. ${end}`;
+    }
+    const rest = against
+      ? whole.direction !== "same" && isLarger
+        ? ` That ${most.direction === "up" ? "more than made up for" : "outweighed"} ${all(against.names)}, ${by(against)}.`
+        : ` ${all(against.names)} went the other way: ${by(against)}.`
+      : "";
+    return `${all(most.names)} contributed most to the change in ${about}: ${by(most)}.${rest} ${end}`;
+  },
   ranked: ({ metric, where, direction, change, isAmongValues, names, value, opposite }) => {
     const who = `${isAmongValues ? "Of the groups with a value, " : ""}${list(names, ", ", " and ")}`;
     const have = names.length > 1 ? "share" : "has";
@@ -234,6 +281,7 @@ const english: Phrases = {
       : "";
     return `${who} ${have} the ${end} ${bareEnglish(metric)}${where}, at ${value}${rest}.`;
   },
+  mostOf: (name, share) => `${name} alone is ${share} of all of them together.`,
   groupCount: (number) => `There are ${number} groups in all.`,
   moreGroups: (number, count, areShown) =>
     areShown
@@ -417,6 +465,30 @@ const arabic: Phrases = {
     const parts = lines.map(({ name, value }) => `${name}، ${value}`);
     return `${about}${isPart ? "، مثلًا" : ""}: ${parts.join("؛ ")}.`;
   },
+  drove: ({ metric, where, periods, most, against, isLarger, isOther, whole }) => {
+    const all = (names: readonly string[]) => list(names, "، ", " و");
+    const size = ({ names, direction, size: text, percent }: SpokenMover) =>
+      `${direction === "up" ? "زيادة" : "نقص"} ${text}${percent ? `، يعني ${percent}` : ""}${names.length > 1 ? " لكل واحد" : ""}`;
+    const about = `${inArabic(metric)}${where}، ${periods.current} مقارنة بـ ${periods.previous}`;
+    const end =
+      whole.direction === "same"
+        ? `في المجمل مفيش تغيير: ${whole.now}.`
+        : `في المجمل ${whole.direction === "up" ? "زاد" : "قلّ"} ${whole.size}${whole.percent ? `، يعني ${whole.percent}،` : ""} وبقى ${whole.now}.`;
+    const largest = (mover: SpokenMover) =>
+      `أكبر ${mover.direction === "up" ? "زيادة" : "نقص"} عند ${all(mover.names)}: ${size(mover)}.`;
+    if (isOther) {
+      const asked = against
+        ? largest(against)
+        : `مفيش حاجة ${most.direction === "up" ? "قلّت" : "زادت"}.`;
+      return `${about}: ${asked} ${largest(most)} ${end}`;
+    }
+    const rest = against
+      ? whole.direction !== "same" && isLarger
+        ? ` وده ${most.direction === "up" ? "عوّض وزيادة" : "غطّى على"} ${size(against)} عند ${all(against.names)}.`
+        : ` و${all(against.names)} في الاتجاه التاني: ${size(against)}.`
+      : "";
+    return `أكبر تأثير على تغيير ${about}، كان من ${all(most.names)}: ${size(most)}.${rest} ${end}`;
+  },
   ranked: ({ metric, where, direction, change, isAmongValues, names, value, opposite }) => {
     const who = list(names, "، ", " و");
     const among = isAmongValues ? "من المجموعات اللي ليها قيمة، " : "";
@@ -430,6 +502,7 @@ const arabic: Phrases = {
       : "";
     return `${among}${end} رقم في ${inArabic(metric)}${where} عند ${who}: ${value}${rest}.`;
   },
+  mostOf: (name, share) => `${name} لوحده ${share} من الكل.`,
   groupCount: (number, count) => `فيه ${arabicGroups(number, count)} في المجموع.`,
   moreGroups: (number, count, areShown) =>
     areShown

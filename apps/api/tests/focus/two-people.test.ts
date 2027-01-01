@@ -250,9 +250,18 @@ describe("two people with the same file", () => {
       comparison: { exceptions: 0, known: 2 },
     });
     expect(page.exceptions?.groups).toEqual([
-      { label: "Direct", exceptions: 1, known: 2, unknown: 0 },
-      { label: "Partner", exceptions: 1, known: 1, unknown: 1 },
+      // How many of its own, and how many of all of them, are two things.
+      {
+        ...{ label: "Direct", exceptions: 1, known: 2, unknown: 0 },
+        ...{ rate: { value: "50", unit: "%" }, share: { value: "50", unit: "%" } },
+      },
+      {
+        ...{ label: "Partner", exceptions: 1, known: 1, unknown: 1 },
+        ...{ rate: { value: "100", unit: "%" }, share: { value: "50", unit: "%" } },
+      },
     ]);
+    // Two exceptions are no pattern.
+    expect(page.exceptions?.concentration).toBeNull();
     expect(page.exceptions?.distribution).toEqual([
       { from: "4", to: "4", count: 1, isException: false },
       { from: "6", to: "6", count: 1, isException: true },

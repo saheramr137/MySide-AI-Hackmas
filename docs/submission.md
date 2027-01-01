@@ -216,7 +216,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 - [x] #65: round units in a table of batches on phones and in narrow windows, merged, deployed as `cf7b08f` and measured there
 - [ ] The same demonstration once by a person, with a real microphone and two windows side by side
 - [x] Demonstrations that end by themselves are deleted on the Sprite
-- [x] The questions about data are part of the entry, decided by the project owner on 2027-01-01. Pinecone stays out
+- [x] The questions about data are part of the entry, decided by the project owner on 2027-01-01, and Pinecone with them
 
 **2. By a person,** on the version that will be shown
 
@@ -251,7 +251,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 ## Limitations to be honest about
 
 - One organization for each server. This is not isolation between tenants.
-- The example records and their clock are synthetic. There are no customers. Pinecone is prepared and has never been used, so do not name it as an integration. Box works with the real service, for owners with a real account. How it behaves when Box is down, busy or disconnected was only simulated.
+- The example records and their clock are synthetic. There are no customers. Pinecone finds situations by their meaning, for people who have allowed it. It was tried with the real index and made-up people, and is not deployed: name it only if the version that is shown has it. Box works with the real service, for owners with a real account. How it behaves when Box is down, busy or disconnected was only simulated.
 - Gemini's free quota is shared by everyone. When a day's 500 requests are used, the agent pauses until 10:00 AM in Cairo. Orders, views and batches go on.
 - An unclear request can lead to a question that was not needed. A spoken word can be heard wrong, so the text is shown before it is sent.
 - The sign-in page takes about 2.7 s on a slow phone (simulated).

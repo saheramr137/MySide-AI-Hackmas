@@ -149,9 +149,10 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
   const { briefing = null } = own ?? {};
   /** For somebody who has said what matters to them, questions about that, and about their target. */
   const suggestions = briefing
-    ? [...briefing.observations.flatMap(({ next }) => next ?? []), ...briefing.actions].filter(
-        (one, index, all) => all.findIndex(({ id: other }) => other === one.id) === index,
-      )
+    ? [
+        ...[briefing.insight, ...briefing.observations].flatMap((one) => one?.next ?? []),
+        ...briefing.actions,
+      ].filter((one, index, all) => all.findIndex(({ id: other }) => other === one.id) === index)
     : (discovery.data?.questions ?? []);
   const sayings = briefing
     ? [...(briefing.goals.length > 0 ? [t.focus.ask.goal] : []), t.focus.ask.attention]

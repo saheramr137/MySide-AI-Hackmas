@@ -123,6 +123,9 @@ everyone who has them open (`NewlyCompleted`), for 20 seconds.
 checked for colour blindness and contrast in both themes. A chart is a link to nothing and its drawing an image with a name; the table is what a screen reader reads.
 It shows the result that the lines are ranked by, and says so below. What was rounded already is marked and has two digits after the point, as in the sentence beside it; an exact result is never shortened. If somebody chooses another one (`ResultChoice`), it says by what they are still ranked.
 
+**Two more forms.** A waterfall (`Waterfall`) leads from one total to the other: neutral bars for the totals, violet up and pink down, each beginning where the last one ended, on a scale that begins at zero. Where the changes would be too small to see beside the totals, the sentence stands alone and the list compares them. A grid
+(`HeatMap`) has two divisions and one colour from a little to enough, with the exact number in every place, and a dash where there are no records. What is most worth a look stands in a frame of the first colour, with a sign and words, once on a page.
+
 ## Public pages
 
 The landing page (`/`, `app/landing-page.tsx`, `features/landing`) is a film, not a screen of the workspace. It has its own palette, type sizes and

@@ -57,6 +57,18 @@ POST …/focus/explore    -> the same desk: another target or limit, another bas
 
 Measured on 2027-01-01 with the real index and 136 made-up sentences of six made-up people, in English and Arabic, of which 90 speak of one of their situations: 75 found, 1 asked back with the right one among the two, 14 not found, and 1 of the other 46 taken for one that it is not. The limits were chosen with two of the six people, and the list of phrases was improved after the first four.
 
+## What is worth a closer look
+
+The first sentence of the page says how the target or the rule stands. Beside it stands one thing that this sentence does not say, with the reason and a question that has been answered before it is offered (`insights.ts`, `briefing.insight`). "What should I pay attention to?" begins with it.
+
+- **Candidates** are calculated, never written: where exceptions come together, what rose or fell most, several periods in a row, how two amounts go together, one line with half of everything, and many records without a value.
+- **The order** comes from parts of one: how much the person has spoken of it (a target or a rule, a named amount, neither), whether it goes against what they want, how large it is among its own kind, and how much of it is known. Amounts of different units are never weighed against each other, and no name of a column counts. If nothing reaches `ENOUGH`, nothing is called worth a look.
+- **Rate and share are two things.** A line can have 60% of all exceptions because it has 60% of the records. It is called a concentration only if its part of the exceptions is clearly larger than its part of the records, and both numbers are said, with the rate of everybody else.
+- **A total can hide a fall.** What moved against the whole is said with what the whole has done.
+- **Who made the difference** (`datasets/drivers.ts`) is the line that moved most in the direction of the whole, with what moved most against it. An answer that compares lines begins with it, written and spoken, also when somebody likes short answers. Averages have no such part.
+- **The next questions** lead into the line that the answer names first, begin with what the person looks at, and leave out what was just asked.
+- No cause is named: the numbers say where, and not why.
+
 ## The six compositions
 
 `layout` in `FocusResponse` says which fit this data and why, and why the others do not. `?view=` in the address holds the open one, so Back, a reload and a link lead to it. Opening one sends no question and asks no model.

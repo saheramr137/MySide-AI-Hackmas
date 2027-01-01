@@ -21,9 +21,18 @@ export type Visual =
   | { kind: "cards" }
   | { kind: "bars"; measure: string; bars: Bar[] }
   | { kind: "line"; measure: string; points: { key: string; at: number; figure: DatasetFigure }[] }
+  /** Two divisions. A place without records has no figure. */
+  | {
+      kind: "heat";
+      measure: string;
+      rows: string[];
+      columns: string[];
+      cells: (DatasetFigure | null)[][];
+    }
   | { kind: "table" };
 
 const MAX_BARS = 12;
+const MAX_SIDE = 12;
 const MIN_POINTS = 3;
 
 export const isComparison = (
@@ -80,12 +89,49 @@ export function chooseVisual(
 }
 
 export type Chart = Extract<Visual, { measure: string }>;
+type Summary = Extract<DatasetAnswer["result"], { kind: "summary" }>;
+
+/** Two divisions make a grid, if both are short enough and nothing was cut off. The one with more values stands at the side. */
+function heatOf({
+  groupedBy,
+  result: { groups, total },
+}: Pick<DatasetAnswer, "groupedBy"> & { result: Summary }): Chart[] {
+  if (groups.length < total) return [];
+  const sides = [0, 1].map((side) => {
+    const names = [...new Set(groups.map(({ by }) => by[side] ?? null))];
+    const own = names.flatMap((name) => (name === null ? [] : [String(name)]));
+    // Periods in their order, and everything else in the order of the answer, which begins with the largest.
+    const isTime = groupedBy[side]?.bucket != null;
+    return { names: isTime ? own.toSorted() : own, isTime, isWhole: own.length === names.length };
+  });
+  const [one, other] = sides;
+  if (!one || !other) return [];
+  if (sides.some(({ names, isWhole }) => !isWhole || names.length < 2 || names.length > MAX_SIDE))
+    return [];
+  const isTurned = one.isTime || (!other.isTime && other.names.length > one.names.length);
+  const [rows, columns] = isTurned ? [other.names, one.names] : [one.names, other.names];
+  return Object.keys(groups[0]?.figures ?? {}).flatMap((measure): Chart[] => {
+    const figures = groups.flatMap(({ figures: all }) => all[measure] ?? []);
+    const simple = figures.flatMap((figure) => (isComparison(figure) ? [] : [figure]));
+    if (simple.length !== groups.length || !isDrawable(simple)) return [];
+    const at = new Map(
+      groups.map(({ by }, index) => [JSON.stringify(by.map(String)), simple[index] ?? null]),
+    );
+    const cells = rows.map((row) =>
+      columns.map(
+        (column) => at.get(JSON.stringify(isTurned ? [column, row] : [row, column])) ?? null,
+      ),
+    );
+    return [{ kind: "heat", measure, rows, columns, cells }];
+  });
+}
 
 /** A chart for each result that can be drawn. */
 export function chartsOf({ groupedBy, result }: DatasetAnswer, wanted?: DatasetDisplay): Chart[] {
   if (result.kind === "records" || wanted === "table") return [];
   const { groups } = result;
   const [grouping] = groupedBy;
+  if (groupedBy.length === 2) return heatOf({ groupedBy, result });
   if (!grouping || groupedBy.length > 1 || groups.length < 2) return [];
 
   return Object.keys(groups[0]?.figures ?? {}).flatMap((measure): Chart[] => {

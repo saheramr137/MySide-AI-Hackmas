@@ -88,7 +88,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Import of orders from Box, reports, reading and writing CSV                | `integrations/box`, `modules/{files,orders}`, `features/exchange`      |
 | Steps for a Sprite, and the pipeline (off, never run)                      | `docs/api/{deployment,pipeline}.md`, `apps/api/deploy`                 |
 
-**Implemented, and never used with the real service:** the [search copy of memory](contracts.md#search-copy-of-memory) in Pinecone, in the candidate. **Box runs in the private app** since `e00c55a`, for owners with a real account only. Visitors do not have it.
+**Used with the real service on 2027-01-01,** from a computer and with made-up people: the [search copy of memory](contracts.md#search-copy-of-memory) in Pinecone, in the candidate. It is not deployed. **Box runs in the private app** since `e00c55a`, for owners with a real account only. Visitors do not have it.
 
 ## What is left
 
@@ -114,9 +114,9 @@ What needs an account, a device or a decision is in one list, the [release check
 
 ## Next integrations
 
-| Order | What                                            | Area         | Needs                                                                                                                                                                                                                     |
-| ----- | ----------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Pinecone with the real index, after the contest | API, then AI | The code is in the candidate. Needed: a connector or a key, and `npm run memory:copy -- --live`. **A first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| Order | What                   | Area         | Needs                                                                                                                                                                                                                                                                                 |
+| ----- | ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Pinecone on the Sprite | API, then AI | It works with the real index from a computer. Needed on the Sprite: `PINECONE_INDEX` and `PINECONE_API_KEY` as secrets of the server. A connector of the catalog leads to `api.pinecone.io`, and an index is searched at an address of its own, so that connector alone is not enough |
 
 **Database versions.** The deployed app has version 6. Version 8 has the questions about data, 9 what somebody has confirmed about themselves, and **10 everything,** with the consent and the queue for the search copy. Two different version 7 exist, that of #48 and one with kept views as well, because a table was added to a step
 that was already pushed. So 7 is not used any more, and [version 8](api/deployment.md#upgrade-the-database) takes in both. A pushed step never changes: every change is a new step
@@ -140,7 +140,7 @@ Nobody starts these before they are decided. Details: [unresolved ownership](tea
 Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite
 limit of $4 are agreed in principle, but **no change to billing has been approved.**
 
-**The questions about data are part of the hackathon candidate,** decided by the project owner on 2027-01-01. This takes the place of the decision of 2026-12-28 to keep the datasets out of the contest. Pinecone stays out. What was
+**The questions about data are part of the hackathon candidate,** decided by the project owner on 2027-01-01. This takes the place of the decision of 2026-12-28 to keep the datasets out of the contest. Pinecone, which that decision left out, was added the same evening at their request. What was
 asked for then, and how far it is shown:
 
 - **The engine, with the real Gemini:** 50 questions on 2026-12-31, [with these results](ai/progress.md#answers-in-words-and-plans-with-a-reason). What was corrected afterwards has not met the real model.

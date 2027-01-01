@@ -46,10 +46,26 @@ export function DataPanel(props: DataPanelProps) {
     if (newest.current) scroller.current?.scrollTo?.({ top: newest.current.offsetTop - 12 });
   }, [turns]);
   const items = suggestions.map(({ id, text }) => ({ id, text: text[locale] }));
+  /** What has just been answered, and what its answer offers itself, is no news. */
+  const last = turns.at(-1);
+  const response = last?.reply.phase === "answered" ? last.reply.response : null;
+  const isNext =
+    response?.kind === "answer"
+      ? response.followUps
+      : response?.kind === "focus"
+        ? response.next
+        : [];
+  const plain = (text: string) => text.replace(/[\u2066-\u2069?.!؟]/g, "").trim();
+  const justNow = new Set(
+    [...(last ? [last.text] : []), ...isNext.map(({ text }) => text[locale])].map(plain),
+  );
+  const isAsked = (text: string) => justNow.has(plain(text));
   const offered = (
     <Suggestions
       label={words.examples}
-      items={[...sayings, ...items.map(({ text }) => text)].slice(0, 6)}
+      items={[...sayings, ...items.map(({ text }) => text)]
+        .filter((text) => !isAsked(text))
+        .slice(0, 6)}
       disabled={isThinking}
       onChoose={(text) => {
         const item = items.find((one) => one.text === text);

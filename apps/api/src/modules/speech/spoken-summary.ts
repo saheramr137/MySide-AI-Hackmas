@@ -8,11 +8,23 @@ import type {
   DatasetResult,
 } from "@myside/contracts";
 import {
+  add,
+  compare as compareExact,
+  divide,
+  ofInteger,
+  roundTo,
+  toDecimal,
+  toText,
+  type Decimal,
+} from "../datasets/decimal.js";
+import { driversOf, sizeOf } from "../datasets/drivers.js";
+import {
   PHRASES,
   type BeforeConditions,
   type Empty,
   type Metric,
   type SpokenChange,
+  type SpokenMover,
 } from "./phrases.js";
 import {
   dayWords,
@@ -28,7 +40,7 @@ import {
 
 /*
  * Says a calculated answer in one or two short sentences. It is made only from the answer that the page shows: no model takes
- * part, nothing is calculated, and nothing is sent anywhere. Whoever sends the text to a provider has to look at `discloses`
+ * part, nothing is calculated but what its groups come to together, and nothing is sent anywhere. Whoever sends the text to a provider has to look at `discloses`
  * first.
  */
 
@@ -209,6 +221,8 @@ export function spokenSummary(
     if (shown.length === 0) return [say.allWithheld(metric, where)];
 
     const isCompared = shown.some(({ figure }) => "current" in figure);
+    const drivers = isCompared && isWhole && withheld === 0 ? sayDrivers(name, where, shown) : null;
+    if (drivers) return [drivers, ...closing];
     const limit = isCompared ? SPOKEN.comparedGroups : SPOKEN.groups;
     const ranked = withheld === 0 ? rank(name, shown, isWhole) : null;
     const isShort = isWhole && shown.length <= limit;
@@ -239,6 +253,7 @@ export function spokenSummary(
 
     const spoken = shown.slice(0, limit);
     for (const one of spoken) noteGroup(name, one);
+    const most = isWhole && withheld === 0 && !isCompared ? mostOf(name, shown) : null;
     const lines = spoken.map(({ group, figure }) => ({
       name: groupName(group),
       value:
@@ -252,12 +267,104 @@ export function spokenSummary(
     if (left > 0) hasMoreDetails = true;
     return [
       say.groups(metric, where, lines, isCompared ? periodNames() : null, left > 0),
+      ...(most && spoken.includes(most.line)
+        ? [say.mostOf(groupName(most.line.group), most.share)]
+        : []),
       ...(left > 0 ? [say.moreGroups(numberText(String(left)), left, isWhole)] : []),
       ...closing,
     ];
   }
 
   type Line = { group: Group; figure: Figure };
+
+  /** The group that has half of what adds up, or more. */
+  function mostOf(name: string, lines: readonly Line[]): { line: Line; share: string } | null {
+    const isAdded =
+      ["sum", "records", "present"].includes(metricOf(name).kind) &&
+      !evidence.warnings.some(
+        ({ code, measure }) =>
+          (code === "sum_of_unit_values" || code === "sum_over_time") && measure === name,
+      );
+    const all = lines.flatMap((line) => {
+      const { figure } = line;
+      const value =
+        "current" in figure || figure.value === null || isDay(figure.value)
+          ? null
+          : toDecimal(figure.value);
+      return value && value.units >= 0n
+        ? [{ line, value, unit: "unit" in figure ? figure.unit : null }]
+        : [];
+    });
+    const [first] = all.toSorted((one, other) => compareExact(other.value, one.value));
+    if (!isAdded || !first || all.length < 3 || all.length < lines.length) return null;
+    if (all.some(({ unit }) => unit !== first.unit)) return null;
+    const total = all.reduce((sum, { value }) => add(sum, value), ofInteger(0));
+    const share = divide({ ...first.value, units: first.value.units * 100n }, total);
+    if (!share || compareExact(share.value, ofInteger(50)) < 0) return null;
+    return {
+      line: first.line,
+      share: amount({ value: toText(roundTo(share.value, 1)), unit: "%" }),
+    };
+  }
+
+  /** Who made the difference, as the page says it. Null for what does not add up, and where a group has no value. */
+  function sayDrivers(name: string, where: string, lines: readonly Line[]): string | null {
+    const metric = metricOf(name);
+    if (!["sum", "records", "present"].includes(metric.kind)) return null;
+    const isNoTotal = evidence.warnings.some(
+      ({ code, measure }) =>
+        (code === "sum_of_unit_values" || code === "sum_over_time") && measure === name,
+    );
+    const compared = lines.flatMap(({ group, figure }) =>
+      "current" in figure ? [{ name: { group, figure }, figure }] : [],
+    );
+    const units = new Set(
+      compared.flatMap(({ figure }) =>
+        [figure.current, figure.previous].flatMap(({ value, unit }) =>
+          value === null ? [] : [unit],
+        ),
+      ),
+    );
+    const found = isNoTotal || units.size !== 1 ? null : driversOf(compared);
+    if (!found || found.most.length > SPOKEN.groups) return null;
+    const [unit = null] = units;
+    const size = (value: Decimal) => amount({ value: toText(sizeOf(value)), unit });
+    const share = (part: Decimal, whole: Decimal) => {
+      const exact =
+        whole.units > 0n && unit !== "%"
+          ? divide({ ...sizeOf(part), units: sizeOf(part).units * 100n }, whole)
+          : null;
+      return exact && amount({ value: toText(roundTo(exact.value, 1)), unit: "%" });
+    };
+    const moverOf = (movers: typeof found.most): SpokenMover | null => {
+      const [first] = movers;
+      if (!first || movers.length > SPOKEN.groups) return null;
+      for (const one of movers) noteGroup(name, one.name);
+      return {
+        names: movers.map((one) => groupName(one.name.group)),
+        direction: first.change.units > 0n ? "up" : "down",
+        size: size(first.change),
+        percent: movers.length === 1 ? share(first.change, first.before) : null,
+      };
+    };
+    const [most, against] = [moverOf(found.most), moverOf(found.against)];
+    if (!most) return null;
+    if (lines.length > found.most.length + found.against.length) hasMoreDetails = true;
+    const sum = (movers: typeof found.most) =>
+      sizeOf(movers.reduce((all, { change }) => add(all, change), ofInteger(0)));
+    const asked = order?.measure === name && order.of === "change" ? order.direction : null;
+    return say.drove({
+      ...{ metric, where, periods: periodNames(), most, against },
+      isLarger: compareExact(sum(found.most), sum(found.against)) > 0,
+      isOther: asked !== null && (asked === "asc" ? "down" : "up") !== most.direction,
+      whole: {
+        direction: found.change.units > 0n ? "up" : found.change.units < 0n ? "down" : "same",
+        size: size(found.change),
+        percent: share(found.change, found.before),
+        now: amount({ value: toText(found.now), unit }),
+      },
+    });
+  }
 
   /**
    * Which groups are at the ends. Only from all groups, or from an order that the server vouches for and that the shown groups

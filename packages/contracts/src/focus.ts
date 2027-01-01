@@ -182,6 +182,20 @@ export const CompareViewSchema = z.strictObject({
       change: DatasetFigureSchema,
     }),
   ),
+  /** The way from the one total to the other, one line after the other. Null where the lines do not add up to it, such as averages. */
+  steps: z
+    .array(
+      z.strictObject({
+        kind: z.enum(["start", "change", "others", "end"]),
+        /** Of a change. Null for all the others, and for records without a value. */
+        label: LabelSchema,
+        figure: DatasetFigureSchema,
+      }),
+    )
+    .min(4)
+    .nullable(),
+  /** Which line made the difference, in words. Null if nothing has moved, or for an average. */
+  driver: PhraseSchema.nullable(),
   /** Whether more is what the person wants. Null where nobody has said so. */
   wantsMore: z.boolean().nullable(),
   facts: FactsSchema,
@@ -227,8 +241,23 @@ export const ExceptionsViewSchema = z.strictObject({
       exceptions: Count,
       known: Count,
       unknown: Count,
+      /** How many of its own records with a value are exceptions, in percent. */
+      rate: DatasetFigureSchema,
+      /** How many of all exceptions it has, in percent. Another thing than its rate: a large line has many, and can still have a low rate. */
+      share: DatasetFigureSchema,
     }),
   ),
+  /** The line that has clearly more of the exceptions than of the records. Null if they are spread as the records are. */
+  concentration: z
+    .strictObject({
+      label: LabelSchema,
+      rate: DatasetFigureSchema,
+      share: DatasetFigureSchema,
+      /** The rate of all the other lines together. */
+      elsewhere: DatasetFigureSchema,
+      text: PhraseSchema,
+    })
+    .nullable(),
   /** How often each value or range is there. */
   distribution: z.array(
     z.strictObject({
@@ -266,6 +295,24 @@ export const TimelineViewSchema = z.strictObject({
   facts: FactsSchema,
 });
 export type TimelineView = z.infer<typeof TimelineViewSchema>;
+
+/**
+ * What is most worth a closer look beside the first sentence of the page. Chosen by what the person has confirmed, by how large it is for its own kind and
+ * by how much of it is known, and never by comparing amounts of different units.
+ */
+export const InsightSchema = z.strictObject({
+  kind: z.enum(["concentration", "change", "trend", "spread", "share", "missing_values"]),
+  tone: z.enum(["risk", "opportunity", "fact"]),
+  text: PhraseSchema,
+  /** Why it is worth a look: what the numbers say, and never a cause. */
+  reason: PhraseSchema,
+  /** The composition that shows it. */
+  view: FocusViewSchema,
+  /** The rule that it is about. */
+  itemId: Id.nullable(),
+  next: NextQuestionSchema.nullable(),
+});
+export type Insight = z.infer<typeof InsightSchema>;
 
 export const BriefingSchema = z.strictObject({
   every: GoalPeriodSchema,
@@ -308,6 +355,8 @@ export const BriefingSchema = z.strictObject({
         .nullable(),
     }),
   ),
+  insight: InsightSchema.nullable(),
+  /** The others, the most telling first. */
   observations: z.array(
     z.strictObject({
       kind: z.enum(["risk", "opportunity", "fact"]),
@@ -531,7 +580,11 @@ export const HomeResponseSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("findings"),
     sources: z.array(
-      z.strictObject({ id: Id, title: z.string(), finding: FindingSchema.nullable() }),
+      z.strictObject({
+        ...{ id: Id, title: z.string() },
+        finding: FindingSchema.nullable(),
+        insight: InsightSchema.nullable(),
+      }),
     ),
   }),
   z.strictObject({ kind: z.literal("memory") }),

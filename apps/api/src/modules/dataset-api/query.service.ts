@@ -68,6 +68,7 @@ export function answerSuggestion(
   analysis: DatasetAnalysis,
   person: DatasetPerson,
   { datasetId, suggestionId, conversationId }: SuggestionRequest,
+  personal?: readonly FocusContent[],
 ): DatasetQueryResponse {
   const found = findDataset(db, person, datasetId);
   const conversation = conversationFor(db, person, datasetId, conversationId);
@@ -80,7 +81,7 @@ export function answerSuggestion(
     person,
     withoutOpen(conversation),
     suggestion,
-    analysis.tell(accessTo(db, found), suggestion, today()),
+    analysis.tell(accessTo(db, found), suggestion, today(), personal),
     found.policyVersion,
   );
 }
@@ -103,6 +104,7 @@ export function answerFollowUp(
   { conversationId, answerId, followUpId }: FollowUpRequest,
   /** Called before the table is read. */
   count: () => void,
+  personalOf?: (datasetId: string) => readonly FocusContent[],
 ): DatasetQueryResponse {
   const conversation = findConversation(db, person, conversationId);
   const { followUps = [] } = conversation.answers.find(({ id }) => id === answerId) ?? {};
@@ -112,7 +114,8 @@ export function answerFollowUp(
   const { access, policyVersion } = openDataset(db, person, conversation.datasetId);
   const answered = analysis.follow(access, followUp.plan);
   if (!answered) throw new HttpError("STALE_VERSION", "This question has no answer any more");
-  const telling = analysis.tell(access, answered, today());
+  const personal = personalOf?.(conversation.datasetId);
+  const telling = analysis.tell(access, answered, today(), personal);
   return saveAnswer(db, person, withoutOpen(conversation), answered, telling, policyVersion);
 }
 
@@ -213,7 +216,7 @@ export async function answerQuery(
   const said = { from: "person" as const, text, ...(heard && { heard }) };
   if ("answer" in analysed) {
     const turns = [...conversation.turns, said];
-    const telling = analysed.telling ?? tell(access, analysed, context.today);
+    const telling = analysed.telling ?? tell(access, analysed, context.today, context.personal);
     return saveAnswer(db, person, { ...conversation, turns }, analysed, telling, policyVersion);
   }
   switch (analysed.kind) {

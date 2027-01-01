@@ -1,10 +1,18 @@
-import { createHash } from "node:crypto";
 import type { Briefing, FocusMeasure, Phrase } from "@myside/contracts";
 import type { Suggestion } from "../dataset-api/analysis.js";
 import { asSaid, isolated, percent, plainName, WORDS } from "../dataset-api/answer-words.js";
 import { toAnswered } from "../dataset-api/engine-analysis.js";
 import { daysLater, wholePeriod } from "../datasets/calendar.js";
-import { add, compare, divide, ofInteger, toDecimal, toText } from "../datasets/decimal.js";
+import {
+  add,
+  compare,
+  divide,
+  ofInteger,
+  subtract,
+  toDecimal,
+  toText,
+  type Decimal,
+} from "../datasets/decimal.js";
 import { answerOf } from "../datasets/discovery.js";
 import { DatasetError } from "../datasets/dataset.js";
 import { checkPlan, type Plan } from "../datasets/plan.js";
@@ -38,6 +46,7 @@ import {
   shortName,
   unitOf,
 } from "./measures.js";
+import { insightId, ranked, RELEVANCE, type Candidate } from "./insights.js";
 import { daysIn, sayPeriod } from "./periods.js";
 import { progressOf } from "./progress.js";
 import { answerChangeOf } from "./watching.js";
@@ -55,6 +64,8 @@ export interface Made {
 }
 
 const ZERO = ofInteger(0);
+/** Only for weighing parts of the same thing. Everything that is said comes from the exact value. */
+const numberOf = ({ units, scale }: Decimal) => Math.abs(Number(units)) / 10 ** scale;
 const ENDS = { highest: "أعلى", lowest: "أقل" } as const;
 const LIMITS = { metrics: 4, observations: 4, actions: 3, categories: 12, rows: 200 } as const;
 const both = (make: (words: (typeof WORDS)["en"], language: "en" | "ar") => string): Phrase => ({
@@ -117,7 +128,7 @@ export function makeBriefing(desk: Desk): Made | null {
       if (error instanceof DatasetError) return null;
       throw error;
     }
-    const id = createHash("sha256").update(JSON.stringify(plan)).digest("hex").slice(0, 16);
+    const id = insightId(plan);
     const known = insights.find((one) => one.id === id);
     if (known) return known;
     const result = answerOf(run, plan);
@@ -236,15 +247,22 @@ export function makeBriefing(desk: Desk): Made | null {
   const rowsOf = (draft: object) => groupsOf(desk.run(draft));
   const labelOf = (field: FieldProfile, value: string | null): Phrase => sayLine(field, value);
 
-  const observations: Briefing["observations"] = [];
+  const found: Candidate[] = [];
   const observe = (
-    kind: Briefing["observations"][number]["kind"],
-    text: Phrase,
+    one: Omit<Candidate, "next" | "itemId"> & { itemId?: string | null },
     next: Suggestion | null = null,
-  ) => observations.push({ kind, text, next: nextOf(next) });
+  ) => found.push({ itemId: null, ...one, next: nextOf(next) });
+  /** A target says most about what matters, then what they have named, and then everything else. */
+  const relevance = goals.some(({ content }) => isSame(content.measure, main))
+    ? RELEVANCE.ruled
+    : stated.some((one) => isSame(one, main))
+      ? RELEVANCE.named
+      : RELEVANCE.other;
+  const evidence = evidenceOf(totals);
   const better = wantsMore(main);
   const judged = (isMore: boolean) =>
     better === null ? "fact" : isMore === better ? "opportunity" : "risk";
+  for (const view of exceptions) sayExceptions(view);
   if (divider) sayChanges(divider);
   saySteps();
   if (divider) {
@@ -252,7 +270,130 @@ export function makeBriefing(desk: Desk): Made | null {
     if (!noted) saySpread(divider);
     sayShare(divider);
   }
-  if (other && observations.length < 3) sayChanges(other);
+  if (other && found.length < 3) sayChanges(other);
+  const { insight: closer, observations } = ranked(found);
+
+  /** How many of the records that an amount rests on have a value at all. */
+  function evidenceOf(result: Result | null): number {
+    const { used = 0 } = result?.evidence.rows ?? {};
+    const missing =
+      result?.evidence.warnings.find(
+        ({ code, field }) => code === "missing_values" && field === main?.field,
+      )?.count ?? 0;
+    return used + missing === 0 ? 1 : used / (used + missing);
+  }
+
+  /** Where the records over a limit are, and how many nobody can judge. */
+  function sayExceptions(view: Briefing["flags"][number]) {
+    const { concentration, by, exceptions: count, known, unknown, itemId, field } = view;
+    const isKnown = known / (known + unknown);
+    const rule = flags.find(({ id }) => id === itemId);
+    if (concentration && by !== null && rule) {
+      const division = fieldOf(profile, by);
+      const { op, value } = rule.content;
+      const label = division && labelOf(division, String(concentration.label));
+      const inIt = [
+        ...during(date, view.facts.period),
+        { field, op, value },
+        { field: by, op: "equals", value: concentration.label },
+      ];
+      const own = view.groups[0]?.known ?? 0;
+      const sharePart = divide(ofInteger(own * 100), ofInteger(known));
+      const part = percent(sharePart ? toText(sharePart.value) : "0");
+      observe(
+        {
+          ...{ kind: "concentration", tone: "risk", view: "exceptions", itemId },
+          text: concentration.text,
+          reason: {
+            en: `It is not only a matter of size: ${label?.en ?? ""} has ${part} of the known values, and ${percent(concentration.share.value ?? "0")} of what is over the limit.`,
+            ar: `مش بس عشان سجلاته أكتر: ${label?.ar ?? ""} عنده ${part} من القيم المعروفة، و ${percent(concentration.share.value ?? "0")} من اللي برّه الحد.`,
+          },
+          weights: {
+            relevance: RELEVANCE.ruled,
+            size: Number(concentration.share.value) / 100,
+            evidence: isKnown,
+          },
+        },
+        label ? into(label, [by, field], inIt, [COUNT], { isMore: true }) : null,
+      );
+    }
+    if (unknown > 0 && unknown >= (known + unknown) * 0.1) {
+      const name = isolated(field);
+      observe({
+        ...{ kind: "missing_values", tone: "fact", view: "exceptions", itemId },
+        text: {
+          en: `${WORDS.en.amount(String(unknown), null)} of ${WORDS.en.amount(String(known + unknown), null)} records have no ${name}.`,
+          ar: `${WORDS.ar.amount(String(unknown), null)} من ${WORDS.ar.amount(String(known + unknown), null)} سجل من غير ${name}.`,
+        },
+        reason: {
+          en: `They count neither as fine nor as exceptions, so there can be up to ${unknown} more than the ${count}.`,
+          ar: `مش محسوبين سليمين ولا استثناءات، فممكن يكون فيه لحد ${unknown} زيادة على الـ ${count}.`,
+        },
+        weights: {
+          relevance: RELEVANCE.ruled,
+          size: unknown / (known + unknown),
+          evidence: 1,
+        },
+      });
+    }
+  }
+
+  /** Into one line: by something else, and if there is nothing else, month by month, and then the records themselves. */
+  function into(
+    label: Phrase,
+    used: readonly string[],
+    where: object[],
+    list: readonly FocusMeasure[],
+    { isMore, compare: periods }: { isMore: boolean; compare?: object },
+  ): Suggestion | null {
+    const [drill] = dividers
+      .filter(({ name: one }) => !used.includes(one))
+      .toSorted((one, two) => Number(isHandy(two)) - Number(isHandy(one)));
+    const direction = isMore ? "desc" : "asc";
+    const title = {
+      en: `${label.en} by ${isolated(drill?.name ?? "")}`,
+      ar: `${label.ar} حسب ${isolated(drill?.name ?? "")}`,
+    };
+    const divided =
+      drill &&
+      (periods
+        ? insight(
+            {
+              en: `What changed in ${label.en}, by ${isolated(drill.name)}?`,
+              ar: `إيه اللي اتغير في ${label.ar} حسب ${isolated(drill.name)}؟`,
+            },
+            { en: `Changes in ${title.en}`, ar: `التغيير في ${title.ar}` },
+            summary([{ field: drill.name }], list, {
+              ...periods,
+              where,
+              sort: [{ measure: "m1", direction, of: "change" }],
+            }),
+          )
+        : insight(
+            {
+              en: `What is behind ${label.en}, by ${isolated(drill.name)}?`,
+              ar: `إيه اللي ورا ${label.ar} حسب ${isolated(drill.name)}؟`,
+            },
+            title,
+            summary([{ field: drill.name }], list, { where, ...highestFirst, limit: LIMITS.rows }),
+          ));
+    if (divided) return divided;
+    const days = where.filter((one) => "field" in one && one.field !== date?.name);
+    const monthly =
+      date &&
+      insight(
+        {
+          en: `How did ${label.en} go, ${EVERY[every].en} by ${EVERY[every].en}?`,
+          ar: `${label.ar} مشي إزاي كل ${EVERY[every].ar}؟`,
+        },
+        {
+          en: `${label.en} by ${EVERY[every].en}`,
+          ar: `${label.ar} كل ${EVERY[every].ar}`,
+        },
+        summary([{ field: date.name, bucket: every }], list, { where: days, limit: LIMITS.rows }),
+      );
+    return monthly || null;
+  }
 
   /** The group that fell most, and the one that rose most. */
   function sayChanges(field: FieldProfile) {
@@ -267,6 +408,8 @@ export function makeBriefing(desk: Desk): Made | null {
       return change && change.units !== 0n ? [{ value: String(value), figure, change }] : [];
     });
     const sorted = changes.toSorted((one, two) => compare(one.change, two.change));
+    /** All that has moved, whichever way. */
+    const moved = changes.reduce((sum, { change }) => sum + numberOf(change), 0);
     const [lowest, highest] = [sorted[0], sorted.at(-1)];
     const ends = [
       ...(lowest && lowest.change.units < 0n ? [{ ...lowest, isMore: false }] : []),
@@ -279,39 +422,74 @@ export function makeBriefing(desk: Desk): Made | null {
       const share = figure.changePercent.value;
       const part = share === null ? "" : ` (${percent(share.replace("-", ""))})`;
       const label = labelOf(field, value);
-      const drill = dividers.find((one) => one !== field);
-      const next =
-        drill &&
-        insight(
+      const next = into(
+        label,
+        [field.name],
+        [
           {
-            en: `What changed in ${label.en}, by ${isolated(drill.name)}?`,
-            ar: `إيه اللي اتغير في ${label.ar} حسب ${isolated(drill.name)}؟`,
+            field: field.name,
+            op: "equals",
+            value: field.type === "boolean" ? value === "true" : value,
           },
-          {
-            en: `Changes in ${label.en} by ${isolated(drill.name)}`,
-            ar: `التغيير في ${label.ar} حسب ${isolated(drill.name)}`,
-          },
-          summary([{ field: drill.name }], [main], {
-            ...compared,
-            where: [
-              {
-                field: field.name,
-                op: "equals",
-                value: field.type === "boolean" ? value === "true" : value,
-              },
-            ],
-            sort: [{ measure: "m1", direction: isMore ? "desc" : "asc", of: "change" }],
-          }),
-        );
+        ],
+        [main],
+        { isMore, compare: compared },
+      );
       observe(
-        judged(isMore),
         {
-          en: `${label.en} ${isMore ? "grew" : "fell"} most: ${shortName(main, profile).en} ${isMore ? "up" : "down"} ${size.en}${part} against ${comparedName.en}.`,
-          ar: `${label.ar} ${isMore ? "زاد" : "قلّ"} أكتر من غيره: ${shortName(main, profile).ar} ${isMore ? "أعلى" : "أقل"} بـ ${size.ar}${part} من ${comparedName.ar}.`,
+          ...{ kind: "change", tone: judged(isMore), view: "compare" },
+          text: {
+            en: `${label.en} ${isMore ? "grew" : "fell"} most: ${shortName(main, profile).en} ${isMore ? "up" : "down"} ${size.en}${part} against ${comparedName.en}.`,
+            ar: `${label.ar} ${isMore ? "زاد" : "قلّ"} أكتر من غيره: ${shortName(main, profile).ar} ${isMore ? "أعلى" : "أقل"} بـ ${size.ar}${part} من ${comparedName.ar}.`,
+          },
+          reason: whyChange(change, isMore),
+          weights: { relevance, evidence, size: moved === 0 ? 0 : numberOf(change) / moved },
         },
-        next ?? null,
+        next,
       );
     }
+  }
+  /** What the change of one line is beside that of everything together. */
+  function whyChange(change: Decimal, isMore: boolean): Phrase {
+    const whole = figures?.m1;
+    const all =
+      main?.op !== "avg" && whole && "current" in whole && whole.change.value !== null
+        ? toDecimal(whole.change.value)
+        : null;
+    if (!all)
+      return {
+        en: "No other line changed as much in this direction.",
+        ar: "مفيش حاجة تانية اتغيرت قد كده في الاتجاه ده.",
+      };
+    const total = amountIn(
+      toText(asSaid(absolute(all))),
+      whole && "current" in whole ? whole.change.unit : null,
+    );
+    const word = all.units > 0n ? { en: "rose", ar: "زاد" } : { en: "fell", ar: "قلّ" };
+    if (all.units === 0n)
+      return {
+        en: "The total does not show it: in all nothing has changed.",
+        ar: "الإجمالي مش بيبيّن ده: في المجمل مفيش تغيير.",
+      };
+    if (all.units > 0n !== isMore)
+      return {
+        en: `The total does not show it: in all it ${word.en} by ${total.en}.`,
+        ar: `الإجمالي مش بيبيّن ده: في المجمل ${word.ar} ${total.ar}.`,
+      };
+    const part = divide(
+      { ...absolute(change), units: absolute(change).units * 100n },
+      absolute(all),
+    );
+    const isMoreThanAll = compare(absolute(change), absolute(all)) > 0;
+    return isMoreThanAll
+      ? {
+          en: `That is more than the whole change: in all it ${word.en} by ${total.en}, and others went the other way.`,
+          ar: `ده أكتر من التغيير كله: في المجمل ${word.ar} ${total.ar}، وغيره مشي في الاتجاه التاني.`,
+        }
+      : {
+          en: `That alone is ${percent(part ? toText(part.value) : "0")} of the whole change: in all it ${word.en} by ${total.en}.`,
+          ar: `ده لوحده ${percent(part ? toText(part.value) : "0")} من التغيير كله: في المجمل ${word.ar} ${total.ar}.`,
+        };
   }
 
   /** Several periods in a row that went the same way. One that may not be complete is left out. */
@@ -346,11 +524,23 @@ export function makeBriefing(desk: Desk): Made | null {
     const measure = named(main);
     // The change above can be that of a period that is still open. So this one says where it ends.
     const until = sayPeriod(last.span);
+    const start = points.at(-1 - steps);
+    const ends = start && {
+      from: amountIn(toText(asSaid(start.value)), unitOf(profile, main)),
+      to: amountIn(toText(asSaid(last.value)), unitOf(profile, main)),
+    };
     observe(
-      judged(isMore),
       {
-        en: `${measure.en} has ${isMore ? "risen" : "fallen"} ${steps} ${EVERY[every].en}s in a row, up to ${until.en}.`,
-        ar: `${measure.ar} ${isMore ? "بيزيد" : "بيقلّ"} بقاله ${steps} مرات ورا بعض، كل ${EVERY[every].ar}، لحد ${until.ar}.`,
+        ...{ kind: "trend", tone: judged(isMore), view: "timeline" },
+        text: {
+          en: `${measure.en} has ${isMore ? "risen" : "fallen"} ${steps} ${EVERY[every].en}s in a row, up to ${until.en}.`,
+          ar: `${measure.ar} ${isMore ? "بيزيد" : "بيقلّ"} بقاله ${steps} مرات ورا بعض، كل ${EVERY[every].ar}، لحد ${until.ar}.`,
+        },
+        reason: {
+          en: `It is more than one ${EVERY[every].en}: it went from ${ends?.from.en ?? ""} to ${ends?.to.en ?? ""}.`,
+          ar: `مش ${EVERY[every].ar} واحد بس: من ${ends?.from.ar ?? ""} لـ ${ends?.to.ar ?? ""}.`,
+        },
+        weights: { relevance, evidence, size: steps / 6 },
       },
       trend,
     );
@@ -383,17 +573,32 @@ export function makeBriefing(desk: Desk): Made | null {
     });
     const [most, least] = [lines[0], lines.at(-1)];
     if (!most || !least || lines.length < 2 || compare(most.number, least.number) === 0) return;
-    const of = ({ number }: typeof most) =>
-      amountIn(toText(asSaid({ units: number.units * 100n, scale: number.scale })), unit);
+    const scaled = ({ units, scale }: Decimal): Decimal => ({ units: units * 100n, scale });
+    const of = ({ number }: typeof most) => amountIn(toText(asSaid(scaled(number))), unit);
     const [top, low, hundred] = [of(most), of(least), amountIn("100", unit)];
     const [one, two] = [shortName(main, profile), shortName(second, profile)];
     const each = amountIn("1", unit);
     const [first, last] = [labelOf(field, most.value), labelOf(field, least.value)];
+    const apart = amountIn(
+      toText(asSaid(subtract(asSaid(scaled(most.number)), asSaid(scaled(least.number))))),
+      unit,
+    );
     observe(
-      "fact",
       {
-        en: `For every ${hundred.en} of ${two.en}, ${first.en} has ${top.en} of ${one.en}, the most, and ${last.en} ${low.en}.`,
-        ar: `كل ${hundred.ar} ${two.ar} فيها ${top.ar} ${one.ar} في ${first.ar}، وده الأعلى، و ${low.ar} في ${last.ar}.`,
+        ...{ kind: "spread", tone: "fact", view: "briefing" },
+        reason: {
+          en: `The same ${hundred.en} of ${two.en} leave ${apart.en} more in ${first.en} than in ${last.en}.`,
+          ar: `نفس الـ ${hundred.ar} ${two.ar} بيسيبوا ${apart.ar} أكتر في ${first.ar} عن ${last.ar}.`,
+        },
+        weights: {
+          relevance: RELEVANCE.named,
+          evidence,
+          size: Math.min(1, numberOf(subtract(most.number, least.number))),
+        },
+        text: {
+          en: `For every ${hundred.en} of ${two.en}, ${first.en} has ${top.en} of ${one.en}, the most, and ${last.en} ${low.en}.`,
+          ar: `كل ${hundred.ar} ${two.ar} فيها ${top.ar} ${one.ar} في ${first.ar}، وده الأعلى، و ${low.ar} في ${last.ar}.`,
+        },
       },
       insight(
         {
@@ -429,10 +634,18 @@ export function makeBriefing(desk: Desk): Made | null {
     if (!share || compare(share.value, ofInteger(50)) < 0) return;
     const label = labelOf(field, String(first.value));
     observe(
-      "fact",
       {
-        en: `${label.en} alone makes up ${percent(toText(share.value))} of ${shortName(main, profile).en} in ${name.en}.`,
-        ar: `${label.ar} لوحده ${percent(toText(share.value))} من ${shortName(main, profile).ar} في ${name.ar}.`,
+        ...{ kind: "share", tone: "fact", view: "compare" },
+        reason: {
+          en: `More than half of the total depends on one ${isolated(field.name)}.`,
+          ar: `أكتر من نص الإجمالي معتمد على ${isolated(field.name)} واحد.`,
+        },
+        // Half is where it begins to be worth a word, and all of it the most that there is.
+        weights: { relevance, evidence, size: Number(toText(share.value)) / 50 - 1 },
+        text: {
+          en: `${label.en} alone makes up ${percent(toText(share.value))} of ${shortName(main, profile).en} in ${name.en}.`,
+          ar: `${label.ar} لوحده ${percent(toText(share.value))} من ${shortName(main, profile).ar} في ${name.ar}.`,
+        },
       },
       made,
     );
@@ -456,10 +669,40 @@ export function makeBriefing(desk: Desk): Made | null {
     for (const field of dividers.slice(0, 2)) show(byOf(field, measures));
     show(date ? allByPeriod(measures) : null);
   } else {
+    show(gridOf(exceptions[0]));
     show(trendOf(main) ?? null);
     if (divider) show(byOf(divider, [main]));
     if (other) show(byOf(other, [main]));
     if (second && divider) show(byOf(divider, [second]));
+  }
+  /** Where the records over a limit come together, by two divisions at once. */
+  function gridOf(view: Briefing["flags"][number] | undefined): Suggestion | null {
+    const rule = flags.find(({ id }) => id === view?.itemId)?.content;
+    const first = rule?.by ? fieldOf(profile, rule.by) : undefined;
+    const second = dividers
+      .filter(({ name: one }) => one !== first?.name && one !== rule?.field)
+      .toSorted((one, two) => Number(isHandy(two)) - Number(isHandy(one)))[0];
+    if (!view || !rule || !first || !second || view.exceptions < 5) return null;
+    const [one, two] = [isolated(first.name), isolated(second.name)];
+    const made = insight(
+      {
+        en: `Where are they, by ${one} and ${two}?`,
+        ar: `هما فين حسب ${one} و ${two}؟`,
+      },
+      {
+        en: `${view.title.en}, by ${one} and ${two}`,
+        ar: `${view.title.ar} حسب ${one} و ${two}`,
+      },
+      summary([{ field: first.name }, { field: second.name }], [COUNT], {
+        where: [
+          ...during(date, view.facts.period),
+          { field: rule.field, op: rule.op, value: rule.value },
+        ],
+        ...highestFirst,
+        limit: LIMITS.rows,
+      }),
+    );
+    return made?.displays.includes("heat") ? made : null;
   }
   function allByPeriod(list: readonly FocusMeasure[]) {
     if (!date) return null;
@@ -541,6 +784,7 @@ export function makeBriefing(desk: Desk): Made | null {
       flags: exceptions,
       watches: watched,
       metrics,
+      insight: closer,
       observations: observations.slice(0, LIMITS.observations),
       pictures: pictures.slice(0, 4),
       actions: actions.flatMap((made) => nextOf(made ?? null) ?? []).slice(0, LIMITS.actions),
@@ -563,6 +807,9 @@ export function makeBriefing(desk: Desk): Made | null {
   };
 }
 
+/** Some groups, that one can take in at a glance. */
+const isHandy = ({ type, values = [] }: FieldProfile) =>
+  type !== "boolean" && values.length >= 3 && values.length <= 8;
 /** The one that they have chosen, and then those that say most: some groups, but not dozens. */
 function dividersOf(profile: DatasetProfile, chosen: string | undefined): FieldProfile[] {
   const all = breakdownsIn(profile);

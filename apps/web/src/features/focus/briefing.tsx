@@ -46,6 +46,7 @@ export function BriefingScreen({
   return (
     <div className="@container flex flex-col gap-9">
       <Opening focus={focus} briefing={briefing} place={place} source={source} />
+      {briefing.insight && <Closer insight={briefing.insight} place={place} onOpen={onOpen} />}
       <Evidence
         briefing={briefing}
         hasPriorities={focus.items.some(({ content }) => content.kind === "metrics")}
@@ -496,6 +497,67 @@ const KINDS: Record<Made["observations"][number]["kind"], { icon: LucideIcon; lo
   opportunity: { icon: TrendingUp, look: "bg-safe-surface text-safe" },
   fact: { icon: Info, look: "bg-muted text-foreground" },
 };
+
+/** The one thing that the first sentence does not say, why it is worth a look, and the two ways into it. */
+function Closer({
+  insight,
+  place,
+  onOpen,
+}: {
+  insight: NonNullable<Made["insight"]>;
+  place: Place;
+  onOpen: OnOpen;
+}) {
+  const { t, locale } = useI18n();
+  const id = useId();
+  const { tone, text, reason, view, itemId, next } = insight;
+  const { icon: Icon, look } = KINDS[tone];
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-wrap items-start gap-x-5 gap-y-4 rounded-xl border border-primary/40 bg-subtle p-5 @lg:p-6"
+    >
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-lg", look)}>
+        <Icon aria-hidden className="size-5.5" />
+        <span className="sr-only">{t.focus.kinds[tone]}</span>
+      </span>
+      <div className="flex min-w-0 flex-1 basis-72 flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h3 id={id} className="text-sm font-medium text-muted-foreground">
+            {t.focus.closer}
+          </h3>
+          <p className="max-w-prose text-lg font-semibold text-pretty">
+            <bdi>{text[locale]}</bdi>
+          </p>
+          <p className="max-w-prose text-pretty text-muted-foreground">
+            <bdi>{reason[locale]}</bdi>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {view !== "briefing" && (
+            <Button
+              variant="outline"
+              data-control="closer"
+              onClick={() => place.open(view, { from: "briefing", ...(itemId && { itemId }) })}
+            >
+              {t.focus.show}
+              <ArrowRight aria-hidden className="rtl:-scale-x-100" />
+            </Button>
+          )}
+          {next && (
+            <Button
+              variant="ghost"
+              className="h-auto min-h-9 max-w-full py-1.5 text-start whitespace-normal"
+              onClick={() => onOpen({ id: next.id, text: next.text[locale] })}
+            >
+              <bdi>{next.text[locale]}</bdi>
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function Attention({ briefing, onOpen }: { briefing: Made; onOpen: OnOpen }) {
   const { t, locale } = useI18n();

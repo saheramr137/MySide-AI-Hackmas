@@ -1083,6 +1083,19 @@ in two runs with Chromium build 1223, because the build that Playwright expects 
   index alone could return old or foreign entries, and most people will have too few for it to matter.
 - Open: the team has not yet recorded its decision on the provider, or who holds the account and pays.
 
+## Situations, insights and who made the difference
+
+2027-01-01 (MS-D02-11), on top of `9e5d67f`. **Not merged or deployed.**
+
+- **Situations:** "when I present to the board, use charts and short answers" holds only then, and is [found in other words](personal-memory.md#situations) with the real index of Pinecone, if the person has allowed it. What was measured, and what leaves the server, stands there.
+- **What is worth a closer look:** [one thing that the first sentence does not say](personal-memory.md#what-is-worth-a-closer-look), with its reason and a question that leads into it. Before, the agent repeated the first sentence of the page.
+- **Who made the difference:** "Which source contributed most to the change?" was answered with the total. Now the answer begins with the line that made the difference and what went against it, in writing, in speech and for whoever likes short answers.
+- **Where exceptions come together:** how often it is so in a line, and how many of all of them are there, are two numbers now.
+- The next questions lead into the line that an answer names, begin with what the person looks at, and leave out what was just answered.
+- A waterfall and a grid: [the design](../web/design-system.md#layout).
+
+None of this asks a model, so that each has the same result every time. All parts of `npm run check` passed on Windows: 268 contract, 3,942 API (1 more is for Linux only) and 251 web tests, format, lint, types and builds. So did all 500 browser tests in the pinned Chromium.
+
 ## MS-D02-08 step 3A — Voice intelligence
 
 On `feature/ms-d02-08-voice-intelligence`, from `main` at `2b3ab74`. Spoken previews in English and Egyptian Arabic, the voices, the rule for what may leave the

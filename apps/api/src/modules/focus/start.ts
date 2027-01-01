@@ -37,10 +37,10 @@ export function startFromHome(
       ? { kind: "nothing", reason: "nothing_known" }
       : {
           kind: "findings",
-          sources: own.map(({ id, title }) => ({
-            ...{ id, title },
-            finding: briefings.of(findDataset(db, person, id)).page.finding,
-          })),
+          sources: own.map(({ id, title }) => {
+            const { finding, briefing } = briefings.of(findDataset(db, person, id)).page;
+            return { ...{ id, title, finding }, insight: briefing?.insight ?? null };
+          }),
         };
   }
   const words = wordsIn(flat(text));

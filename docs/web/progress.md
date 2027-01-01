@@ -16,6 +16,19 @@ Everything of this area is on `main`. The sections below were written while the 
 > **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
 > and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-is-the-default).
 
+## A page for a situation, and pictures of what stands out
+
+2027-01-01 (MS-D02-11), on top of `9e5d67f`. **Not merged or deployed.** [What the agent does](../ai/progress.md#situations-insights-and-who-made-the-difference).
+
+- **A page for a situation.** `?now=` in the address holds it, so Back, a reload and a link lead to it. A frame above the page says which situation it follows and leads back to the usual one. "What I remember" has the situations, what can be changed about them, and "Use it now".
+- **"Worth a closer look"** stands once on the briefing, with its reason and the two ways into it. The first page says it as well.
+- **Exceptions** have the rate of each line and its share of all of them, and say where they come together.
+- **Compare** draws the way from one total to the other. Where the changes are too small to see beside the totals, there is no picture, and the sentence stays.
+- **Two divisions** are a grid with the exact number in every place.
+- What has just been answered is not offered again beside what the answer itself offers.
+- An animation that another one ends is no error in the console any more.
+- Checked in both languages and themes, from 320 to 1440 px, with axe, in the browser tests.
+
 ## A scale that stands still, and words that stay whole
 
 2027-01-01 (MS-D02-11), on top of `3fa37e9`. **Not merged or deployed.** Found while the demonstration was filmed. [What changed in the agent](../ai/progress.md#long-sentences-orders-by-name-and-nothing-lost-in-silence).

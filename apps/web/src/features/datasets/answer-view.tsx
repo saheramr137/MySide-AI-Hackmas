@@ -12,6 +12,7 @@ import type {
 } from "@myside/contracts";
 import { EvidencePanel } from "./evidence-panel";
 import { CellText, FigureText, GroupText, useMeasureName } from "./figure";
+import { HeatMap } from "./heat-map";
 import { ResultChoice } from "./result-choice";
 import { chartsOf, chooseVisual, isComparison } from "./visual";
 
@@ -59,6 +60,11 @@ export function AnswerView({ answer, display }: AnswerViewProps) {
               {isOtherOrder && (
                 <p className="text-sm text-muted-foreground">{words.orderStays(ranked)}</p>
               )}
+            </div>
+          )}
+          {visual.kind === "heat" && (
+            <div className="rounded-xl border p-5 @lg:p-6">
+              <HeatMap {...visual} {...chart} />
             </div>
           )}
           {visual.kind === "line" && (

@@ -49,16 +49,23 @@ const answer = (page: Page) => page.getByRole("main").getByRole("heading", { lev
 const open = (page: Page, name: PageName) =>
   page.getByRole("banner").locator(`a[href="/${name}"]`).click();
 
+/** What is offered at first, in its order. What has just been answered is left out, so later a place in the list is no name for a question. */
+const offered = new WeakMap<Page, string[]>();
 async function openDataset(page: Page) {
   await page.goto(DATASET);
   await expect(page.getByRole("main").getByRole("heading", { level: 3 }).first()).toBeVisible();
+  offered.delete(page);
 }
 
-/** Asks a suggested question, and waits for its answer. */
+/** Asks one of the suggested questions, and waits for its answer. */
 async function choose(page: Page, index: number) {
-  const question = questions(page).nth(index);
-  const text = await question.innerText();
-  await question.click();
+  await expect(questions(page).first()).toBeVisible();
+  const all = offered.get(page) ?? (await questions(page).allInnerTexts());
+  offered.set(page, all);
+  const text = all[index];
+  if (text === undefined) throw new Error(`only ${all.length} are offered`);
+  // It can also be what the last answer leads on to.
+  await questions(page).filter({ hasText: text }).last().click();
   await expect(answer(page)).toHaveText(text);
 }
 

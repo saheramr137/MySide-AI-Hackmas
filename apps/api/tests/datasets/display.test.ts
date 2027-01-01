@@ -68,7 +68,26 @@ test("bars need two to twelve groups, one unit and nothing below zero", () => {
   // Two units on one scale would compare what nobody can compare.
   expect(displays(cost("EGP 2.50", "USD 2.50"), each)).toEqual(["table"]);
   expect(displays(cost("EGP 2.50", "EGP -2.50"), each)).toEqual(["table"]);
-  expect(displays(months(4), { groupBy: [{ field: "Kind" }, { field: "Day" }] })).toEqual([
-    "table",
+});
+
+test("two divisions make a grid, if all of it is there and both are short", () => {
+  const both = { groupBy: [{ field: "Kind" }, { field: "Day", bucket: "month" }] };
+  expect(displays(months(4), both)).toEqual(["heat", "table"]);
+  expect(displays(months(12), both)).toEqual(["heat", "table"]);
+  // Too many along one side, something that was cut off, a record without its day, and something below zero.
+  const days = { groupBy: [{ field: "Kind" }, { field: "Day" }] };
+  const many = Array.from({ length: 13 }, (_, index): Cell[] => [
+    ...[index % 2 ? "a" : "b", `2026-01-${String(index + 1).padStart(2, "0")}`, "EGP 1.50"],
   ]);
+  expect(displays(many, days)).toEqual(["table"]);
+  expect(displays(months(4), { ...both, limit: 3 })).toEqual(["table"]);
+  expect(displays([...months(4), ["a", null, "EGP 1.50"]], both)).toEqual(["table"]);
+  expect(displays([...months(4), ["a", "2026-09-05", "EGP -1.50"]], both)).toEqual(["table"]);
+  // Two periods of each place would need two numbers in it.
+  const compare = {
+    field: "Day",
+    current: { from: "2026-03-01", to: "2026-04-30" },
+    previous: { from: "2026-01-01", to: "2026-02-28" },
+  };
+  expect(displays(months(4), { ...days, compare })).toEqual(["table"]);
 });

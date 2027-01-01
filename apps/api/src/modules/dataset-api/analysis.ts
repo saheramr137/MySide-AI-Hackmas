@@ -176,7 +176,13 @@ export interface DatasetAnalysis {
   /** The same with its plan, for a question that `tell` has offered. */
   follow: (access: DatasetAccess, plan: unknown) => Answered | null;
   /** Puts an answer into words. It never fails: at worst it says where the answer is. */
-  tell: (access: DatasetAccess, answered: Answered, today: string) => Telling;
+  tell: (
+    access: DatasetAccess,
+    answered: Answered,
+    today: string,
+    /** What the person has confirmed about themselves, so that what they can ask next begins with that. */
+    personal?: readonly FocusContent[],
+  ) => Telling;
   /** Calculates a kept view again. `stored` is not trusted either. */
   open: (access: DatasetAccess, stored: unknown) => ReopenedView;
   /** The same with its plan, so that a conversation can go on from it. Null if it gives no answer now. */

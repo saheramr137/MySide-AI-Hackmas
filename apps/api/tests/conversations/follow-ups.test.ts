@@ -63,7 +63,10 @@ it("fit the answer, and are answered without a model", async () => {
     current: { from: "2026-02-01", to: "2026-02-28" },
     previous: { from: "2026-01-01", to: "2026-01-31" },
   });
-  expect(textOf(compared)).toContain("450 EGP in February 2026, against 150 EGP in January 2026");
+  // Two lines are there, so it says which one made the difference and what both come to.
+  expect(textOf(compared)).toContain(
+    "Green contributed most to the change in total Income: up 200 EGP (400%). That is 66.7% of the whole rise. In all it rose by 300 EGP (200%), from 150 EGP in January 2026 to 450 EGP in February 2026.",
+  );
   expect(talk.tasks).toHaveLength(asked);
 });
 

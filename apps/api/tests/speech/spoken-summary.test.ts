@@ -265,10 +265,12 @@ describe("rankings", () => {
       ],
     });
     const text = both(teams, { measure: "x", direction: "desc", of: "current" });
-    expect(text).not.toMatch(RANKING);
+    // Who made the difference, and not who has the most in one of them.
+    expect(text).not.toMatch(/highest|lowest|biggest|least|أعلى|أقل/);
     expect(text).toContain(
-      "A, 9, up 3, or 50 percent, from 6; B, 6, the same as before. 1 more is",
+      "A contributed most to the change in total Cost, November 2026 compared with October 2026: up 3, or 50 percent. In all it rose by 3, or 16.7 percent, to 21.",
     );
+    expect(text).toContain("كان من A: زيادة 3، يعني 50 في المية. في المجمل زاد 3");
   });
 
   it("do not call the smallest rise a drop", () => {

@@ -1,6 +1,7 @@
-import type { Phrase } from "@myside/contracts";
+import type { FocusContent, Phrase } from "@myside/contracts";
 import { DatasetError } from "../datasets/dataset.js";
 import { answerOf } from "../datasets/discovery.js";
+import { driversOf } from "../datasets/drivers.js";
 import { isNameable } from "../datasets/phrasing.js";
 import {
   checkPlan,
@@ -40,13 +41,25 @@ export function followUpsOf(
   result: Result,
   profile: DatasetProfile,
   run: (plan: unknown) => Result,
+  /** What the person has confirmed about themselves. What they look at comes first. */
+  personal: readonly FocusContent[] = [],
 ): FollowUp[] {
+  const usual = personal.flatMap((one) =>
+    one.kind === "breakdown" ? [one.field] : one.kind === "flag" && one.by ? [one.by] : [],
+  );
+  const own = new Map(profile.fields.map((field) => [field.name, usual.includes(field.name)]));
+  /** Some groups, that one can take in at a glance. */
+  const isHandy = ({ type, values = [] }: FieldProfile) =>
+    type === "category" && values.length >= 3 && values.length <= 8;
+  const rankOf = (field: FieldProfile) => (own.get(field.name) ? 2 : 0) + Number(isHandy(field));
+  const fields = profile.fields.toSorted((one, other) => rankOf(other) - rankOf(one));
+  const ordered = { ...profile, fields };
   const drafts =
     plan.kind === "summary"
-      ? afterSummary(plan, result, profile)
-      : afterRecords(plan, result, profile);
+      ? afterSummary(plan, result, ordered, personal)
+      : afterRecords(plan, result, ordered);
   const offered: FollowUp[] = [];
-  const known = [JSON.stringify(plan)];
+  const known = [questionOf(plan)];
   for (const { text, draft } of drafts) {
     if (offered.length === LIMITS.offered) break;
     let next: Plan;
@@ -56,12 +69,29 @@ export function followUpsOf(
       if (error instanceof DatasetError) continue;
       throw error;
     }
-    const key = JSON.stringify(next);
+    const key = questionOf(next);
     if (known.includes(key) || !saysSomething(answerOf(run, next))) continue;
     known.push(key);
     offered.push({ text, plan: next });
   }
   return offered;
+}
+
+/** What is asked, whatever the order, the names of its results and how many lines fit. The same again is no next question, unless it shows more. */
+function questionOf(plan: Plan): string {
+  const sorted = (parts: readonly unknown[]) => parts.map((one) => JSON.stringify(one)).toSorted();
+  if (plan.kind === "records") return JSON.stringify(plan);
+  const { where, groupBy, measures, compare, sort, limit } = plan;
+  const own = measures.map(({ as, ...measure }) => {
+    void as;
+    return measure;
+  });
+  const [first] = sort;
+  const by =
+    first && "measure" in first
+      ? [measures.findIndex(({ as }) => as === first.measure), first.of ?? null, first.direction]
+      : null;
+  return JSON.stringify([sorted(where), sorted(groupBy), sorted(own), compare, by, limit]);
 }
 
 /** Two periods say something together only if one line has a value in both. */
@@ -97,7 +127,12 @@ function categoriesFor(plan: Plan, { fields, rowCount }: DatasetProfile): FieldP
   );
 }
 
-function afterSummary(plan: SummaryPlan, result: Result, profile: DatasetProfile): Draft[] {
+function afterSummary(
+  plan: SummaryPlan,
+  result: Result,
+  profile: DatasetProfile,
+  personal: readonly FocusContent[],
+): Draft[] {
   const { measures, groupBy, sort, compare } = plan;
   const drafts: Draft[] = [];
   const add = (en: string, ar: string, draft: object) => drafts.push({ text: { en, ar }, draft });
@@ -109,7 +144,43 @@ function afterSummary(plan: SummaryPlan, result: Result, profile: DatasetProfile
   if (!first) return [];
   const byFirst = { sort: [{ measure: first.as, direction: "desc" as const }] };
   const isTime = groupBy.some(({ bucket }) => bucket !== undefined);
+  const [nextDivision] = categoriesFor(plan, profile);
+  const lead = isTime ? null : leadOf(plan, result, profile, personal);
+  if (lead && nextDivision) {
+    // Into the line that the answer names first. That is where somebody looks next.
+    const [name, by] = [isolated(lead.name), isolated(nextDivision.name)];
+    const drill = {
+      ...plan,
+      limit: undefined,
+      where: [...plan.where, { field: lead.field, op: "equals", value: lead.value }],
+      groupBy: [{ field: nextDivision.name }],
+    };
+    if (compare) {
+      add(`What changed in ${name}, by ${by}?`, `إيه اللي اتغير في ${name} حسب ${by}؟`, {
+        ...drill,
+        sort: [{ measure: first.as, direction: lead.isMore ? "desc" : "asc", of: "change" }],
+      });
+    } else
+      add(`What is behind ${name}, by ${by}?`, `إيه اللي ورا ${name} حسب ${by}؟`, {
+        ...drill,
+        ...byFirst,
+      });
+  }
   const count = digits(String(result.total), false);
+
+  const ownOf = () => [
+    ...plan.where.filter(({ field }) => field !== compare?.field),
+    { field: lead?.field ?? "", op: "equals", value: lead?.value ?? "" },
+  ];
+  if (lead && compare) {
+    // How it got there, also where nothing else divides it.
+    const name = isolated(lead.name);
+    add(`How did ${name} go, month by month?`, `${name} مشي إزاي شهر بشهر؟`, {
+      ...{ ...plan, compare: undefined, where: ownOf(), limit: LIMITS.rows },
+      groupBy: [{ field: compare.field, bucket: "month" }],
+      sort: [{ field: compare.field, direction: "asc" }],
+    });
+  }
 
   const shown = result.kind === "summary" ? result.groups.length : 0;
   if (shown < result.total && plan.limit < USUAL && result.total <= LIMITS.rows) {
@@ -137,6 +208,15 @@ function afterSummary(plan: SummaryPlan, result: Result, profile: DatasetProfile
   }
 
   const [category] = categoriesFor(plan, profile);
+  const [division] = groupBy;
+  if (category && division && !isTime && !compare && groupBy.length === 1) {
+    // Both divisions at once, where it can be seen in which place it comes together.
+    const name = isolated(category.name);
+    add(`Split it by ${name} as well`, `قسّمها حسب ${name} كمان`, {
+      ...plan,
+      ...{ limit: LIMITS.rows, groupBy: [division, { field: category.name }], ...byFirst },
+    });
+  }
   if (category && !isTime && groupBy.length < 2) {
     const name = isolated(category.name);
     const [en, ar] =
@@ -176,6 +256,16 @@ function afterSummary(plan: SummaryPlan, result: Result, profile: DatasetProfile
     ...measures.flatMap(fieldsOf),
     ...plan.where.map(({ field }) => field),
   ]);
+  if (lead && compare) {
+    const name = isolated(lead.name);
+    const listed = columnsFor(profile, [compare.field, ...measures.flatMap(fieldsOf)]);
+    if (listed.length > 0)
+      add(`Show the records of ${name}`, `وريني سجلات ${name}`, {
+        ...{ kind: "records", dataset: plan.dataset, select: listed, limit: LIMITS.records },
+        where: [...ownOf(), { field: compare.field, op: "between", ...compare.current }],
+        sort: listed.includes(compare.field) ? [{ field: compare.field, direction: "asc" }] : [],
+      });
+  }
   if (!compare && select.length > 0) {
     add("Show the records behind this", "وريني السجلات نفسها", {
       kind: "records",
@@ -187,6 +277,52 @@ function afterSummary(plan: SummaryPlan, result: Result, profile: DatasetProfile
     });
   }
   return drafts;
+}
+
+/** The line that an answer names first: the one that made the difference, or the one at the top. Null for records without a value. */
+function leadOf(
+  { groupBy, measures, sort }: SummaryPlan,
+  result: Result,
+  { fields }: DatasetProfile,
+  personal: readonly FocusContent[],
+): { field: string; value: string | boolean; name: string; isMore: boolean } | null {
+  const [division, ...others] = groupBy;
+  const [by] = sort;
+  const measure =
+    measures.find(({ as }) => by && "measure" in by && as === by.measure) ?? measures[0];
+  if (!division || others.length > 0 || !measure || result.kind !== "summary") return null;
+  const lines = result.groups.flatMap(({ by: [name = null], figures }) => {
+    const figure = figures[measure.as];
+    return name !== null && figure ? [{ name, figure }] : [];
+  });
+  if (lines.length < 2) return null;
+  const compared = lines.flatMap(({ name, figure }) =>
+    "current" in figure ? [{ name, figure }] : [],
+  );
+  const drivers = compared.length > 0 ? driversOf(compared) : null;
+  // With a target or a limit it is known which way is the wrong one. Otherwise it is the line that made the difference.
+  const aim = personal.flatMap((one) =>
+    one.kind === "goal" &&
+    one.measure.op === measure.op &&
+    one.measure.field === (fieldsOf(measure)[0] ?? null)
+      ? [!one.isLimit]
+      : [],
+  )[0];
+  const wrong = drivers
+    ? [...drivers.most, ...drivers.against].find(
+        ({ change }) => aim !== undefined && change.units > 0n !== aim,
+      )
+    : undefined;
+  const moved = wrong ?? drivers?.most[0];
+  const name = compared.length > 0 ? moved?.name : lines[0]?.name;
+  if (name === undefined || (compared.length === 0 && !(by && "measure" in by))) return null;
+  const isFlag = fields.find((field) => field.name === division.field)?.type === "boolean";
+  return {
+    field: division.field,
+    value: isFlag ? name === "true" || name === true : name,
+    name: isFlag ? `${division.field}: ${String(name)}` : String(name),
+    isMore: (moved?.change.units ?? 0n) > 0n,
+  };
 }
 
 function afterRecords(plan: RecordsPlan, result: Result, profile: DatasetProfile): Draft[] {

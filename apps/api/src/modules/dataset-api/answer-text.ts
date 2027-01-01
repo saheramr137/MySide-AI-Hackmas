@@ -17,6 +17,7 @@ import {
 } from "../datasets/decimal.js";
 import type { MatchedValue } from "../datasets/disclosure.js";
 import type { UnderstoodDivision } from "../datasets/division.js";
+import { driversOf } from "../datasets/drivers.js";
 import {
   fieldsOf,
   type Filter,
@@ -37,6 +38,7 @@ import {
   type Direction,
   type Label,
   type Line,
+  type Mover,
   type Words,
 } from "./answer-words.js";
 
@@ -59,6 +61,8 @@ export interface AnswerContext {
   understood?: readonly UnderstoodDivision[] | undefined;
   /** The answer before, if somebody went on from it in their own words. */
   previousPlan?: Plan | undefined;
+  /** How many records of each line could be over the limit that the question sets: those with a value. See `knownBehind`. */
+  knownOf?: ReadonlyMap<string | boolean | null, number> | undefined;
 }
 
 type Kind = AnswerText[number]["kind"];
@@ -102,6 +106,7 @@ export function percentOf(part: Decimal, whole: Decimal): string | null {
 
 function tell(context: AnswerContext, say: Words): Said[] {
   const { answer, plan, fields, today, matched = [], understood = [], previousPlan } = context;
+  const { knownOf } = context;
   const { evidence } = answer.result;
   const said: Said[] = [];
   const add = (kind: Kind, text: string) => said.push({ kind, text });
@@ -370,6 +375,7 @@ function tell(context: AnswerContext, say: Words): Said[] {
       main(say.someOf(digits(String(groups.length), false), digits(String(total), false)));
     } else {
       sayRanking(main1, ranked, isWhole, sorted?.direction === "asc");
+      if (isWhole) sayRate(main1, ranked, sorted?.direction === "asc");
       if (isWhole) sayOverall(measures, groups, summary);
       // Beside several measures the table says it better than a row of sentences.
       if (groupBy.length === 1 && others.length === 0) {
@@ -435,6 +441,37 @@ function tell(context: AnswerContext, say: Words): Said[] {
     if (isWhole && last && isAlone(last, ranked) && ranked.length > count) {
       add("comparison", say.opposite(!isLowest, lineOf(last)));
     }
+  }
+
+  /**
+   * "54 of them at night" can be many because many records are from the night. So beside how many are over a limit stands how often that is so among
+   * the records of a line.
+   */
+  function sayRate(measure: Measure, ranked: Ranked, isLowest: boolean) {
+    if (!knownOf || measure.op !== "count" || isLowest || ranked.length < 2) return;
+    const rated = ranked.flatMap((row) => {
+      const known = ofInteger(knownOf.get(row.label[0]?.value ?? null) ?? 0);
+      const rate = percentOf(row.number, known);
+      return rate === null ? [] : [{ row, known, rate: toDecimal(rate) ?? ZERO }];
+    });
+    const [top, next] = rated.toSorted((one, other) => compare(other.rate, one.rate));
+    if (!top || !next || compare(top.rate, next.rate) === 0) return;
+    // Also the lines that have none of them, which are not in this answer.
+    const known = [...knownOf.values()].reduce((sum, count) => sum + count, 0);
+    const counted = ranked.reduce((sum, { number }) => plus(sum, number), ZERO);
+    const elsewhere = percentOf(
+      subtract(counted, top.row.number),
+      subtract(ofInteger(known), top.known),
+    );
+    if (elsewhere === null) return;
+    const text = say.rate(
+      say.label(top.row.label),
+      percent(toText(top.rate)),
+      digits(toText(top.known), false),
+      percent(elsewhere),
+      top.row === ranked[0],
+    );
+    add("comparison", text);
   }
 
   /** What all lines are together. Only where every line is there and can be added. */
@@ -635,6 +672,8 @@ function tell(context: AnswerContext, say: Words): Said[] {
     });
     const sides = lines.map(({ figure }) => sidesOf(figure).map(isFull));
     const isOneUnit = new Set(sides.flat().map((one) => one?.unit)).size === 1;
+    // Who asks by what something changed wants to hear which line made the difference, and not only what they come to together.
+    if (isWhole && isAdded(measure) && sayDrivers(measure, lines)) return;
     if (isWhole && isAdded(measure) && isOneUnit && sides.every(([one, other]) => one && other)) {
       const sum = (index: 0 | 1) => ({
         number: sides.reduce((all, side) => plus(all, side[index]?.number ?? ZERO), ZERO),
@@ -676,6 +715,66 @@ function tell(context: AnswerContext, say: Words): Said[] {
     if (said.length === 0) {
       main(say.someOf(digits(String(groups.length), false), digits(String(total), false)));
     }
+  }
+
+  /** False if some line has no value to add, or if nothing has moved. */
+  function sayDrivers(
+    measure: Measure,
+    lines: readonly { label: Label; figure: DatasetComparison }[],
+  ): boolean {
+    if (plan.kind !== "summary" || !plan.compare) return false;
+    const figures = lines.flatMap(({ figure }) => [figure.current, figure.previous]);
+    const units = new Set(figures.flatMap(({ value, unit }) => (value === null ? [] : [unit])));
+    const found = driversOf(lines.map(({ label, figure }) => ({ name: label, figure })));
+    if (!found || units.size !== 1) return false;
+    const [unit = null] = units;
+    const amount = (value: Decimal) => say.amount(toText(value), unit);
+    const directionOf = ({ units: sign }: Decimal): Direction =>
+      sign > 0n ? "up" : sign < 0n ? "down" : "same";
+    const shareOfChange = (change: Decimal, before: Decimal) => {
+      const part = percentOf(absolute(change), before);
+      return part && percent(part);
+    };
+    const moverOf = (movers: typeof found.most): Mover | null => {
+      const [first] = movers;
+      if (!first) return null;
+      const names = movers.slice(0, LISTED.some).map(({ name }) => say.label(name));
+      const more = movers.length - names.length;
+      return {
+        names: more > 0 ? [...names, `+${more}`] : names,
+        direction: directionOf(first.change),
+        size: sized(first.change, unit),
+        percent: movers.length === 1 ? shareOfChange(first.change, first.before) : null,
+      };
+    };
+    const most = moverOf(found.most);
+    if (!most) return false;
+    const { sort, compare: periods } = plan;
+    const asked = sort[0] && "measure" in sort[0] && sort[0].of === "change" ? sort[0] : null;
+    const isOther =
+      asked !== null && (asked.direction === "asc" ? "down" : "up") !== most.direction;
+    const sumOf_ = (movers: typeof found.most) =>
+      absolute(movers.reduce((all, { change }) => plus(all, change), ZERO));
+    main(
+      say.drove(
+        what(measure),
+        most,
+        moverOf(found.against),
+        {
+          share: found.share && percent(toText(found.share)),
+          isLarger: compare(sumOf_(found.most), sumOf_(found.against)) > 0,
+          isOther,
+        },
+        {
+          direction: directionOf(found.change),
+          size: sized(found.change, unit),
+          percent: shareOfChange(found.change, found.before),
+          from: `${amount(found.before)} ${say.during(periods.previous)}`,
+          to: `${amount(found.now)} ${say.during(periods.current)}`,
+        },
+      ),
+    );
+    return true;
   }
 
   /* How the question was read, and what is missing */

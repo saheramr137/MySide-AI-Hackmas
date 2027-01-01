@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n/i18n";
 import { AnswerWarnings } from "./answer-view";
 import { BarChart, LineChart } from "./charts";
+import { HeatMap } from "./heat-map";
 import { FigureText, useMeasureName } from "./figure";
 import { chooseVisual, isComparison } from "./visual";
 
@@ -96,6 +97,8 @@ export function Picture({ answer, isNamed = true }: PictureProps) {
   const title = isNamed ? {} : { title: null };
   if (visual.kind === "bars")
     return <BarChart {...visual} name={measureName(visual.measure)} {...title} />;
+  if (visual.kind === "heat")
+    return <HeatMap {...visual} name={measureName(visual.measure)} {...title} />;
   if (visual.kind === "line")
     return <LineChart {...visual} name={measureName(visual.measure)} {...title} />;
   if (answer.result.kind === "records") return null;

@@ -6,8 +6,9 @@ import type {
   GoalPeriod,
   Phrase,
 } from "@myside/contracts";
-import { percent } from "../dataset-api/answer-words.js";
+import { percent, WORDS } from "../dataset-api/answer-words.js";
 import {
+  add,
   compare,
   divide,
   ofInteger,
@@ -16,6 +17,7 @@ import {
   toText,
   type Decimal,
 } from "../datasets/decimal.js";
+import { driversOf } from "../datasets/drivers.js";
 import type { Comparison, Figure } from "../datasets/result.js";
 import {
   absolute,
@@ -25,6 +27,7 @@ import {
   factsOf,
   figureOf,
   groupsOf,
+  labelOf,
   signed,
   summary,
   totalOf,
@@ -36,6 +39,8 @@ import { resolvePeriod, sayPeriod, type Reported } from "./periods.js";
 /* Two periods beside each other, or the same period in this file and the one before. Each change belongs to a line, and the lines are the whole. */
 
 const ROWS = 200;
+/** As many as one can follow from the left to the right. The smaller ones go together. */
+const STEPS = 8;
 const ZERO = ofInteger(0);
 
 /** What the page is about: the period of the first goal or rule, and otherwise the latest one. */
@@ -139,6 +144,8 @@ export function compareView(desk: Desk, scope: Scope, wish: Wish = {}): CompareV
     : undefined;
   return {
     ...{ measure, by: field.name, divisions, baselines, rows, total },
+    steps: stepsOf(),
+    driver: driverOf(),
     title: nameOf(measure, desk.profile),
     baseline: chosen.baseline,
     wantsMore: wish.measure ? (own ? !own.content.isLimit : null) : scope.wantsMore,
@@ -159,6 +166,74 @@ export function compareView(desk: Desk, scope: Scope, wish: Wish = {}): CompareV
           : { en: "One of the two has no value.", ar: "واحد منهم مالوش قيمة." },
     }),
   };
+
+  /** From the one total to the other. Exact: the lines have to come to what the total has changed by. */
+  function stepsOf(): CompareView["steps"] {
+    const all = toDecimal(total.change.value ?? "");
+    const changes = rows.flatMap(({ label, change: own }) => {
+      const value = own.value === null ? null : toDecimal(own.value);
+      return value ? [{ label, value }] : [];
+    });
+    const isWhole =
+      measure.op !== "avg" &&
+      all !== null &&
+      changes.length === rows.length &&
+      compare(
+        changes.reduce((sum, { value }) => add(sum, value), ZERO),
+        all,
+      ) === 0;
+    const moved = changes.filter(({ value }) => value.units !== 0n);
+    if (!isWhole || moved.length < 2) return null;
+    const shown = moved.length > STEPS ? moved.slice(0, STEPS - 1) : moved;
+    const rest = subtract(
+      all,
+      shown.reduce((sum, { value }) => add(sum, value), ZERO),
+    );
+    return [
+      { kind: "start", label: null, figure: total.previous },
+      ...shown.map(({ label, value }) => ({
+        ...{ kind: "change" as const, label },
+        figure: { value: toText(value), unit },
+      })),
+      ...(shown.length < moved.length
+        ? [{ kind: "others" as const, label: null, figure: { value: toText(rest), unit } }]
+        : []),
+      { kind: "end", label: null, figure: total.current },
+    ];
+  }
+
+  function driverOf(): CompareView["driver"] {
+    const found =
+      measure.op === "avg" || !field
+        ? null
+        : driversOf(
+            rows.map(({ label, previous, current, change: own }) => ({
+              name: label,
+              figure: { previous, current, change: own, changePercent: own },
+            })),
+          );
+    const [most] = found?.most ?? [];
+    if (!found || !most || !field) return null;
+    const say = (value: Decimal) => amountIn(toText(absolute(value)), unit);
+    const went = (value: Decimal) =>
+      value.units > 0n ? { en: "up", ar: "زيادة" } : { en: "down", ar: "نقص" };
+    const names = (lines: typeof found.most) => {
+      const all = lines.slice(0, 3).map((line) => labelOf(field, line.name));
+      return {
+        en: WORDS.en.list(all.map(({ en }) => en)),
+        ar: WORDS.ar.list(all.map(({ ar }) => ar)),
+      };
+    };
+    const [first, size] = [names(found.most), say(most.change)];
+    const [other] = found.against;
+    const second = other && {
+      ...{ name: names(found.against), size: say(other.change), went: went(other.change) },
+    };
+    return {
+      en: `${first.en} made the biggest difference: ${went(most.change).en} ${size.en}${second ? `. ${second.name.en} went the other way: ${second.went.en} ${second.size.en}` : ""}.`,
+      ar: `أكبر فرق كان من ${first.ar}: ${went(most.change).ar} ${size.ar}${second ? `. و${second.name.ar} في الاتجاه التاني: ${second.went.ar} ${second.size.ar}` : ""}.`,
+    };
+  }
 
   function betweenPeriods() {
     if (!reported || !date || !span) return null;
