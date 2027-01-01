@@ -67,6 +67,7 @@ import {
   unsaidValue,
   wantsTotal,
   withLinesSaid,
+  withoutOtherPeriod,
   type Asked,
   type Grounds,
 } from "./grounding.js";
@@ -558,7 +559,7 @@ export async function runQueryAgent(
               : null,
           );
           const checked = checkPlan(draft, readAs.length > 0 ? profileFor(reading) : profile);
-          const wanted = withLinesSaid(checked, grounds);
+          const wanted = withLinesSaid(withoutOtherPeriod(checked, grounds), grounds);
           if (wanted.where.length < refusedConditions) {
             return {
               observe: {

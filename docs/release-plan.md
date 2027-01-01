@@ -78,7 +78,7 @@ stand-ins for every provider. Everything but the browser tests also passed on Li
 
 On `d36ad40`, the candidate of now with version 10, they passed on Windows: 268 contract tests, 3,710 API tests and one more that is for Linux only, 223 web tests, and all 480 browser tests, again with stand-ins for every provider. **Neither CI nor Linux has seen it yet.**
 
-With everything since then, the candidate of now, still with version 10, they passed on Windows on the evening of 2027-01-01: 268 contract tests, 3,942 API tests and one more that is for Linux only, 251 web tests, and all 500 browser tests. **Neither CI nor Linux has seen it yet.**
+With everything since then, the candidate of now, still with version 10, they passed on Windows on the evening of 2027-01-01: 268 contract tests, 3,961 API tests and one more that is for Linux only, 253 web tests, and all 500 browser tests. **Neither CI nor Linux has seen it yet.**
 
 The commands of step 5 and of the way back run in tests with stand-ins for the Sprite's own commands. **They have not run on a Sprite.**
 

@@ -88,9 +88,10 @@ export function MemoryPage() {
           {hasTeam && (
             <Group title={words.team} help={words.teamHelp}>
               <Remembered />
-              <SearchCopy />
             </Group>
           )}
+          {/* For everybody: it is about the situations of one's own data as well. */}
+          <SearchCopy />
         </div>
       </PageBody>
     </AppShell>

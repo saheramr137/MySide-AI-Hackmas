@@ -136,6 +136,82 @@ describe("a period that nobody has named", () => {
   });
 });
 
+describe("the other period of a comparison", () => {
+  const february = { from: "2026-02-01", to: "2026-02-28" };
+  const january = { from: "2026-01-01", to: "2026-01-31" };
+  const compared = (more: object = {}) =>
+    ranked({
+      compare: { field: "Started", current: february, previous: january },
+      sort: [{ by: "spend", direction: "desc", of: "change" }],
+      ...more,
+    });
+  const IN_FEBRUARY = { field: "Started", op: "between", ...february };
+
+  it.each([
+    "Compare what we spent by channel in February 2026, and rank the channels from highest to lowest",
+    "What did we spend in February, for each channel? Compare them",
+    "قارن صرفنا كام لكل قناة في فبراير ٢٠٢٦، من الأعلى للأقل",
+    "قارن الصرف لكل قناة في فبراير ٢٠٢٦ من الأكبر للأصغر",
+    "2arenly el sarf le kol channel fe february 2026",
+  ])("is left out if the person compares something else: %s", async (text) => {
+    const found = await ask(text, compared());
+    expect(found).toMatchObject({ told: [], calls: 1 });
+    const plan = planIn(found);
+    expect(plan).not.toHaveProperty("compare");
+    expect(plan).toMatchObject({
+      where: [IN_FEBRUARY],
+      sort: [{ measure: "spend", direction: "desc" }],
+    });
+    // The same answer as without a comparison.
+    const plain = await ask(text, ranked({ where: [IN_FEBRUARY] }));
+    expect(found.answer).toEqual(plain.answer);
+  });
+
+  it("is no matter of a limit, which also says than", async () => {
+    const limit = { field: "Spend (EGP)", op: "more_than", value: 100 };
+    const text = "Compare the spend by channel for campaigns of more than 100 EGP in February 2026";
+    const found = await ask(text, compared({ where: [limit] }));
+    expect(found).toMatchObject({ told: [], calls: 1 });
+    expect(planIn(found).where).toEqual([limit, IN_FEBRUARY]);
+  });
+
+  it.each([
+    ["it is named", "Compare February with January 2026 by channel"],
+    ["it is the one before", "Compare February by channel with the month before"],
+    ["it is another one of last year", "قارن فبراير بيناير ٢٠٢٦ لكل قناة"],
+  ])("stays if %s: %s", async (_, text) => {
+    const found = await ask(text, compared());
+    expect(found).toMatchObject({ told: [], calls: 1 });
+    expect(planIn(found)).toMatchObject({ compare: { current: february, previous: january } });
+  });
+
+  it.each([
+    ["of a change", "How did the spend by channel change in February 2026?"],
+    ["of a change", "اتغير الصرف لكل قناة ازاي في فبراير ٢٠٢٦؟"],
+    ["of a change", "الصرف لكل قناة في فبراير ٢٠٢٦ والتغير فيه"],
+    ["of a change", "Which channel spent more than usual in February 2026?"],
+    ["of what it is compared with", "Compare February 2026 by channel with our average"],
+    ["of what it is compared with", "Compare February 2026 by channel with the usual"],
+  ])("is asked for if the person speaks %s: %s", async (_, text) => {
+    const { told, answer } = await ask(text, compared());
+    expect(told).toEqual(["period_not_stated"]);
+    expect(answer.kind).toBe("question");
+  });
+
+  it("is asked for if there is nothing else to compare, or no period at all", async () => {
+    const compare = { field: "Started", current: february, previous: january };
+    for (const [text, plan] of [
+      ["Compare what we spent in February 2026", summary({ compare })],
+      ["Compare what we spent by channel", compared()],
+      ["Compare what we spent by channel in March 2026", compared()],
+    ] as const) {
+      const { told, answer } = await ask(text, plan);
+      expect(told).toEqual(["period_not_stated"]);
+      expect(answer.kind).toBe("question");
+    }
+  });
+});
+
 describe("a currency", () => {
   const access = open(listings);
   const price = { as: "price", op: "sum", field: "Asking price" };

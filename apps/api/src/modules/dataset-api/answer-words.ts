@@ -303,8 +303,14 @@ const en: Words = {
     `${en.list(names)} share the ${isLowest ? "lowest" : "highest"} ${what}: ${value}`,
   allSame: (what, count, value) =>
     `the ${what} is the same for ${count === "2" ? "both" : `all ${count}`}: ${value}`,
-  overall: (parts) =>
-    `All together: ${en.list(parts.map(({ what, value }) => `${what} ${value}`))}.`,
+  // What is added up has just been said, unless there are several.
+  overall: (parts) => {
+    const [only, ...others] = parts;
+    if (!only || others.length > 0)
+      return `All together: ${en.list(parts.map(({ what, value }) => `${what} ${value}`))}.`;
+    const isCount = only.what.startsWith("number of records");
+    return `All together: ${only.value}${isCount ? (only.value === "1" ? " record" : " records") : ""}.`;
+  },
   ahead: (first, second, by, share) =>
     `${capital(first)} is ${by}${share ? ` (${share})` : ""} above ${second}.`,
   opposite: (isLowest, line) =>
@@ -416,13 +422,20 @@ function followed(others: readonly Line[]) {
   return lines.length > 0 ? `, followed by ${en.list(lines)}` : "";
 }
 
-/** "3 سجلات", "11 سجل", "سجل واحد". */
-const recordsIn = (count: string) => {
+/** Three to ten of something have a word of their own. */
+const isFew = (count: string) => {
   const number = Number(count.replaceAll(",", ""));
-  if (number === 1) return "سجل واحد";
-  if (number === 2) return "سجلين";
-  return `${count} ${number >= 3 && number <= 10 ? "سجلات" : "سجل"}`;
+  return number >= 3 && number <= 10;
 };
+/** "3 سجلات", "11 سجل", "سجل واحد". */
+const recordsIn = (count: string) =>
+  count === "1"
+    ? "سجل واحد"
+    : count === "2"
+      ? "سجلين"
+      : `${count} ${isFew(count) ? "سجلات" : "سجل"}`;
+/** "8 قيم معروفة", "120 قيمة معروفة". Fewer than five are never spoken of. */
+const knownIn = (count: string) => `${count} ${isFew(count) ? "قيم" : "قيمة"} معروفة`;
 /** "و" and a name in Latin letters stand apart. Joined, the "و" would be read beside the end of the name, because that runs the other way. */
 const and = (parts: readonly string[]) =>
   list(
@@ -587,8 +600,8 @@ const ar: Words = {
   },
   rate: (name, rate, known, others, isSameLine) =>
     isSameLine
-      ? `${name} كمان الأعلى كنسبة: ${rate} من ${known} قيمة معروفة عنده، مقابل ${others} في الباقي.`
-      : `أما كنسبة، فالأعلى ${name}: ${rate} من ${known} قيمة معروفة عنده، مقابل ${others} في الباقي.`,
+      ? `${name} كمان الأعلى كنسبة: ${rate} من ${knownIn(known)} عنده، مقابل ${others} في الباقي.`
+      : `أما كنسبة، فالأعلى ${name}: ${rate} من ${knownIn(known)} عنده، مقابل ${others} في الباقي.`,
   moved: (direction, line, share) =>
     `أكبر ${direction === "up" ? "زيادة" : "نقص"} ${line.value}${share ? ` (${share})` : ""} ${line.at}.`,
 

@@ -79,6 +79,8 @@ interface Row {
 const LISTED = { all: 4, some: 3, asked: 5 } as const;
 const MIN_POINTS = 3;
 const MAX_NOTES = 4;
+/** From fewer values than these a rate says little: one of one is 100%. */
+const ENOUGH_KNOWN = ofInteger(5);
 const ZERO = ofInteger(0);
 
 /** The same sentences in both languages, so that nobody gets another answer by changing the language. */
@@ -445,7 +447,7 @@ function tell(context: AnswerContext, say: Words): Said[] {
 
   /**
    * "54 of them at night" can be many because many records are from the night. So beside how many are over a limit stands how often that is so among
-   * the records of a line.
+   * the records of a line. Not if only a few values are behind it, or behind the others.
    */
   function sayRate(measure: Measure, ranked: Ranked, isLowest: boolean) {
     if (!knownOf || measure.op !== "count" || isLowest || ranked.length < 2) return;
@@ -458,11 +460,10 @@ function tell(context: AnswerContext, say: Words): Said[] {
     if (!top || !next || compare(top.rate, next.rate) === 0) return;
     // Also the lines that have none of them, which are not in this answer.
     const known = [...knownOf.values()].reduce((sum, count) => sum + count, 0);
+    const others = subtract(ofInteger(known), top.known);
+    if ([top.known, others].some((count) => compare(count, ENOUGH_KNOWN) < 0)) return;
     const counted = ranked.reduce((sum, { number }) => plus(sum, number), ZERO);
-    const elsewhere = percentOf(
-      subtract(counted, top.row.number),
-      subtract(ofInteger(known), top.known),
-    );
+    const elsewhere = percentOf(subtract(counted, top.row.number), others);
     if (elsewhere === null) return;
     const text = say.rate(
       say.label(top.row.label),

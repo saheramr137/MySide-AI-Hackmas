@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { driversOf } from "../../src/modules/datasets/drivers.js";
 import type { Comparison } from "../../src/modules/datasets/result.js";
 import { spokenSummary } from "../../src/modules/speech/spoken-summary.js";
@@ -171,21 +171,67 @@ describe("with a target", () => {
 });
 
 describe("how many are over a limit", () => {
-  const over = {
-    ...{ kind: "summary", groupBy: [{ field: "Branch" }] },
-    measures: [{ as: "records", op: "count" }],
-    where: [{ field: "Waiting days", op: "more_than", value: "15" }],
-  };
-  it("is said beside how many there are in each line", async () => {
-    talk.startAnew();
+  const over = async (field: string, by: string, limit: string, text: string, at = talk) => {
+    at.startAnew();
     vi.setSystemTime(Date.now() + 30_000);
-    const answer = answerIn(
-      await talk.ask("How many records have more than 15 waiting days, by branch?", plan(over)),
+    const asked = {
+      ...{ kind: "summary", groupBy: [{ field: by }] },
+      measures: [{ as: "records", op: "count" }],
+      where: [{ field, op: "more_than", value: limit }],
+    };
+    return textOf(answerIn(await at.ask(text, plan(asked))));
+  };
+  it("is said beside how often that is so", async () => {
+    const text = "How many records have more than 15 waiting days, by shelf?";
+    // Novels have 3 of 8 with one more that has no value, and atlases 1 of 6.
+    expect(await over("Waiting days", "Shelf", "15", text)).toContain(
+      "Novel also has the highest rate: 37.5% of its 8 known values, against 16.7% for the others.",
     );
-    // South has 2 of its 4, and North 2 of its 6. West has none of 3 with one more that has no value, and East none of 1.
-    expect(textOf(answer)).toContain(
-      "By rate, South is first: 50% of its 4 known values, against 20% for the others.",
-    );
+  });
+  it("is silent about a rate that only a few values are behind", async () => {
+    const text = "How many records have more than 15 waiting days, by branch?";
+    const told = await over("Waiting days", "Branch", "15", text);
+    // South has 2 of its 4.
+    expect(told).not.toMatch(/rate|%/);
+    expect(told).toContain("All together: 4 records.");
+  });
+
+  describe("where another line is first by its rate", () => {
+    let repairs: typeof talk;
+    /** `late` of them waited for more than ten days. */
+    const jobs = (workshop: string, all: number, late: number) =>
+      Array.from({ length: all }, (_, index) => [
+        ...["2026-07-02", workshop, String(index < late ? 11 + index : 3)],
+      ]);
+    const start = (rows: string[][]) =>
+      startTalk({
+        ...{ title: "Repairs", columns: ["Day", "Workshop", "Waiting days"], rows },
+        ...{ readings: { "Waiting days": "number" }, shared: ["Workshop"] },
+      });
+    afterEach(() => repairs.close());
+    const text = "How many records have more than 10 waiting days, by workshop?";
+
+    it("says both", async () => {
+      repairs = await start([
+        ...jobs("Mill", 20, 6),
+        ...jobs("Forge", 8, 5),
+        ...jobs("Yard", 3, 0),
+      ]);
+      const told = await over("Waiting days", "Workshop", "10", text, repairs);
+      expect(told).toMatch(/Mill/);
+      // 6 of the 23 others.
+      expect(told).toContain(
+        "By rate, Forge is first: 62.5% of its 8 known values, against 26.1% for the others.",
+      );
+    });
+    it("is silent if that line has only a few", async () => {
+      repairs = await start([
+        ...jobs("Mill", 20, 6),
+        ...jobs("Forge", 8, 2),
+        ...jobs("Yard", 1, 1),
+      ]);
+      expect(await over("Waiting days", "Workshop", "10", text, repairs)).not.toMatch(/rate/);
+    });
   });
 });
 

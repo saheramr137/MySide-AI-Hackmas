@@ -318,6 +318,38 @@ function periodsOf(plan: Plan, isDate: (name: string) => boolean): UnsaidPeriod[
   return [...filters, ...[current, previous].map((span) => ({ field, ...span, isCompared: true }))];
 }
 
+/** Not in "more than 15 minutes", which is a limit. */
+const THAN = "than(?! (?:\\d|an? |half|one|two|three|four|five|six|seven|eight|nine|ten)\\p{L}*)";
+/** Somebody who speaks of a change, or of what something is compared with. Arabic has one word for "about" and "than". */
+const AGAINST_ANOTHER = whole(
+  `chang\\p{L}*|gr(?:ow\\p{L}*|ew)|(?:in|de)creas\\p{L}*|declin\\p{L}*|ris(?:e|es|en|ing)|rose|f[ae]ll(?:s|en|ing)?|drop\\p{L}*|gain\\p{L}*|improv\\p{L}*|worse\\p{L}*|better|trends?|develop\\p{L}*|differ\\p{L}*|${THAN}|against|versus|vs|same|usual(?:ly)?|normal(?:ly)?|other|another|both|with (?:the |our |my )?(?:average|mean|rest|target|goal|plan|budget)|` +
+    "\\p{L}{0,4}(?:تغ[يى]ر|زاد|زياد|نقص|نمو|فرق|ارتفع|انخفض|تحسن)\\p{L}*|كبرت?|قلت?|نزلت?|طلعت?|عن(?! \\d)|مقابل|ب(?:شهر|سنه)|المعتاد|العادي|نفس|" +
+    "etghay\\p{L}*|zad(?:et)?|2all?(?:et)?|na2as\\p{L}*|far2|3an|mo2abel",
+);
+
+/**
+ * "Compare the delays by shift in December": the shifts are what is compared. Models like to put the month before beside it, which nobody has named. Without
+ * it the plan is about the one period that the person has named, and that is no guess. Who speaks of a change as well, is asked for the other period.
+ */
+export function withoutOtherPeriod(plan: Plan, grounds: Grounds): Plan {
+  if (plan.kind !== "summary" || !plan.compare || plan.groupBy.length === 0) return plan;
+  const { compare, ...single } = plan;
+  const { field, current, previous } = compare;
+  const unsaid = unsaidPeriod(plan, grounds);
+  const isOnlyOther =
+    unsaid?.isCompared === true && unsaid.from === previous.from && unsaid.to === previous.to;
+  if (!isOnlyOther || textsOf(grounds.turns).some((text) => AGAINST_ANOTHER.test(flat(text))))
+    return plan;
+  return {
+    ...single,
+    // No condition on these days can be there yet: a plan that compares periods is refused with one.
+    where: [...plan.where, { field, op: "between", ...current }],
+    sort: plan.sort.map((one) =>
+      "measure" in one ? { measure: one.measure, direction: one.direction } : one,
+    ),
+  };
+}
+
 /* Currencies */
 
 /** Those whose names are no other words. "Won", "real", "yen" and "all" would be found in every other question. */

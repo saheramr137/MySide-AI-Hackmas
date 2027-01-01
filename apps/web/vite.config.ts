@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       include: ["tests/unit/**/*.test.{ts,tsx}"],
       setupFiles: "tests/unit/setup.ts",
+      // Longer than the longest wait for something on a page, so that a failure says what was missing.
+      testTimeout: 20_000,
     },
   };
 });

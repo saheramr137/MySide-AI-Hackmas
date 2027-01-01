@@ -72,7 +72,7 @@ describe("a ranking", () => {
   it("compares the first two, says the whole, and names the lowest", async () => {
     const text = textOf(await say("Income by room, highest first", { ...inRooms, ...highest }));
     expect(text).toContain("highest total Income is 350 EGP for Green");
-    expect(text).toContain("total Income 990 EGP");
+    expect(text).toContain("All together: 990 EGP.");
     // Red has 340 and Blue 300.
     expect(text).toContain("Green is 10 EGP (2.9%) above Red");
     expect(text).toContain("35.4% of the total");

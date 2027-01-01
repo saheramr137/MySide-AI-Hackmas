@@ -1090,11 +1090,13 @@ in two runs with Chromium build 1223, because the build that Playwright expects 
 - **Situations:** "when I present to the board, use charts and short answers" holds only then, and is [found in other words](personal-memory.md#situations) with the real index of Pinecone, if the person has allowed it. What was measured, and what leaves the server, stands there.
 - **What is worth a closer look:** [one thing that the first sentence does not say](personal-memory.md#what-is-worth-a-closer-look), with its reason and a question that leads into it. Before, the agent repeated the first sentence of the page.
 - **Who made the difference:** "Which source contributed most to the change?" was answered with the total. Now the answer begins with the line that made the difference and what went against it, in writing, in speech and for whoever likes short answers.
-- **Where exceptions come together:** how often it is so in a line, and how many of all of them are there, are two numbers now.
+- **Where exceptions come together:** how often it is so in a line, and how many of all of them are there, are two numbers now. An answer speaks of a rate only if at least five known values are behind it, and behind the others.
 - The next questions lead into the line that an answer names, begin with what the person looks at, and leave out what was just answered.
 - A waterfall and a grid: [the design](../web/design-system.md#layout).
+- **A second period that nobody named:** for "Compare the average delay by shift in December" Gemini put November beside it in 3 of 5 recorded answers, and the agent asked which periods were meant. Now the code leaves it out if the person compares something else. Who speaks of a change, or of what it is compared with, is still asked.
+- The consent for the search by meaning stands on "What I remember" for everybody. Before, only members of a team found it there.
 
-None of this asks a model, so that each has the same result every time. All parts of `npm run check` passed on Windows: 268 contract, 3,942 API (1 more is for Linux only) and 251 web tests, format, lint, types and builds. So did all 500 browser tests in the pinned Chromium.
+None of this asks a model, so that each has the same result every time. All parts of `npm run check` passed on Windows: 268 contract, 3,961 API (1 more is for Linux only) and 253 web tests, format, lint, types and builds. So did all 500 browser tests in the pinned Chromium.
 
 ## MS-D02-08 step 3A — Voice intelligence
 
