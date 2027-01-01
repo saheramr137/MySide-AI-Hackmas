@@ -100,7 +100,10 @@ export function recordsView(
       const isUnknown = subset.of === "unknown";
       const called = nameFor(desk, field);
       const condition: Phrase = isUnknown
-        ? { en: `without a ${isolated(field)}`, ar: `من غير ${isolated(field)}` }
+        ? {
+            en: `without a value in ${isolated(field)}`,
+            ar: `من غير قيمة في ${isolated(field)}`,
+          }
         : limitOf({ ...item.content, value, unit }, called.name, called.length);
       const division = by !== null && subset.label !== undefined ? fieldNamed(desk, by) : undefined;
       const line = division && labelOf(division, subset.label ?? null);
@@ -116,8 +119,8 @@ export function recordsView(
         dateField: date?.name ?? null,
         isComplete: reported.isComplete,
         title: {
-          en: `${capital(condition.en)}${line ? `, ${line.en}` : ""}, ${during_.en}`,
-          ar: `${condition.ar}${line ? `، ${line.ar}` : ""}، ${during_.ar}`,
+          en: `${isUnknown ? `Records ${condition.en}` : capital(condition.en)}${line ? `, ${line.en}` : ""}, ${during_.en}`,
+          ar: `${isUnknown ? `سجلات ${condition.ar}` : condition.ar}${line ? `، ${line.ar}` : ""}، ${during_.ar}`,
         },
         ...(!isUnknown && {
           sort: { field, direction: op === "more_than" || op === "at_least" ? "desc" : "asc" },

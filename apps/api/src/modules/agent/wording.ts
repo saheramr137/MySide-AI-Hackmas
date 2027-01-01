@@ -567,7 +567,7 @@ export const mentionsTimeOfDay = (text: string) =>
 
 const URGENT = /^(?:urgent(?:ly)?|\w*mest\w*3g\w*)$|عاجل|مستعجل/;
 const FIRST =
-  /^(?:first|top|ahead|(?:el|al)?a[wu]+[ae]?l|fo+[2q]|(?:ال|ل|ف)?اول|(?:ل)?فوق|(?:ب?ال)?بداي[هة])$/;
+  /^(?:first|top|ahead|(?:el|al)?a[wu]+[ae]?l|fo+[2q]|(?:ال|ل|ف)?اولا?|(?:ل)?فوق|(?:ب?ال)?بداي[هة])$/;
 /** With one of these, "urgent" and "first" may mean something else. */
 const NOT_SIMPLY_FIRST =
   /^(?:not?|dont|t|never|without|remove|stop|normal|last|bottom|except|la2?|m[ei]?sh|bala\w*|shil\w*|3ad[iy]\w*|a[k5]h?[ei]r|لا|مش|ما|بلاش|بدون|غير|شيل|الغ[يى]?|(?:ال)?عادي[هة]?|(?:ال)?اخر)$/;
@@ -586,6 +586,41 @@ export const asksUrgentFirst = (request: string, earlier = "") =>
   isSimplyUrgentFirst(request) ||
   (isSimplyUrgentFirst(earlier) &&
     ![URGENT, FIRST, ORDERING].some((pattern) => someWord(request, pattern)));
+
+const FULL = /^(?:full(?:er|est)?|maly?an\w*|kamla)$|مليان|ممتلئ|كامل/;
+const EMPTY = /^(?:empt(?:y|ier|iest)|fad[iy]\w*)$|فاضي|فارغ/;
+/** "Half full", "least full" and "almost empty" first are wishes of their own, which the model reads. */
+const HARDLY =
+  /^(?:half|least|less|partly|partially|nearly|almost|hardly|nos+|a2al+|ta2riban)$|^(?:ال)?(?:نص|نصف|اقل|تقريبا)$/;
+/** Then "first" belongs to this word, or it is a filter. */
+const ANOTHER_ORDER =
+  /^(?:only|earl\w+|late\w*|urgent\w*|due|soon\w*|old\w*|new\w*|most|few\w*|big\w*|small\w*|large\w*|bas+|a2rab|ba[ds]ri)$|^(?:ال)?(?:بس|فقط|اقرب|اقدم|احدث|اكبر|اصغر|اكتر|مستعجل\S*|عاجل\S*|بدري)$/;
+
+/** The direction of "full batches first" or "the emptiest on top", if somebody simply says so. */
+function fullnessFirstIn(text: string): "asc" | "desc" | null {
+  const wishes = clausesOf(text).flatMap(({ words }) => {
+    if (words.some((word) => NOT_SIMPLY_FIRST.test(word) || HARDLY.test(word))) return [];
+    return words.flatMap((word, index) => {
+      const wish: "asc" | "desc" | null = FULL.test(word)
+        ? "asc"
+        : EMPTY.test(word)
+          ? "desc"
+          : null;
+      const after = words.slice(index + 1, index + 7);
+      const first = after.findIndex((one) => FIRST.test(one));
+      const isPlain = first !== -1 && !after.slice(0, first).some((one) => ANOTHER_ORDER.test(one));
+      return wish && isPlain ? [wish] : [];
+    });
+  });
+  const [only, ...others] = new Set(wishes);
+  return only !== undefined && others.length === 0 ? only : null;
+}
+/** The same in an earlier request, unless the later answer speaks of the order again. */
+export const asksFullnessFirst = (request: string, earlier = "") =>
+  fullnessFirstIn(request) ??
+  ([FULL, EMPTY, FIRST, ORDERING].some((pattern) => someWord(request, pattern))
+    ? null
+    : fullnessFirstIn(earlier));
 
 const LIMITED_TIME =
   /^(?:now|today|tonight|tomorrow|once|temporar\w*|moment|meanwhile|time|until|till|during|while|session|minutes?|hours?|day|week|month|morning|evening|\w*na?hard[ae]\w*|d[ei]lwa2\w*|(?:el)?mar+a\w*|mo2a[2q]\w*|la7ad|le?gha+yet|7al[iy]+an|(?:el)?(?:yo+m|sa3a|osbo+3|sha[7h]r))$|نهارد|دلوقت|الان$|حاليا|م[ؤو]قت|^(?:ال|ل|ب|ف)*(?:مر[ةه]|يوم|ليل[ةه]|ساع[ةه]|اسبوع|شهر)$|^لحد$|^لغاي[ةه]$/;

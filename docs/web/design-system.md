@@ -101,6 +101,7 @@ Reuse these before writing anything new. shadcn/ui is the only component source;
 - **Page order:** the title, one sentence about it, what matters now, the records. Never a row of statistics that nobody asked for.
 - Leave space empty rather than fill it. Text keeps to about 65 characters a line (`PageBody reading`).
 - **A row of cards is one ruled sheet**, not cards that float (`Overview`). No card inside a card.
+- **Words in a table stay whole.** A column is as wide as its longest word, and the table scrolls in its own box. Only what has no spaces for 25 characters, such as an address on the web, may break anywhere (`CellText`).
 - **Long names and enlarged text** are normal content. Let text wrap, let a group of buttons wrap before one shrinks below its words, and never fix the height
   of something that holds text.
 - **Before the workspace** (`EntryFrame`): one column on paper, and from 1024 px the picture of the opening beside it, with the shadows of the people in it.
@@ -120,7 +121,7 @@ everyone who has them open (`NewlyCompleted`), for 20 seconds.
 
 **Charts:** one axis, thin bars with the number beside them, the unit said once, and the same figures as a table below. The colours are `unit-1` to `unit-4`,
 checked for colour blindness and contrast in both themes. A chart is a link to nothing and its drawing an image with a name; the table is what a screen reader reads.
-It shows the result that the lines are ranked by, and says so below. If somebody chooses another one (`ResultChoice`), it says by what they are still ranked.
+It shows the result that the lines are ranked by, and says so below. What was rounded already is marked and has two digits after the point, as in the sentence beside it; an exact result is never shortened. If somebody chooses another one (`ResultChoice`), it says by what they are still ranked.
 
 ## Public pages
 
@@ -219,6 +220,7 @@ in place when it cannot be undone.
 One person's page about their data (`features/focus/views`). Each has one thing that the eye reaches first, and no two lead with the same kind of thing.
 
 - **Leads:** a sentence (Briefing), an arc with its gap (Goal), before, after and the difference (Compare), one mark for each record (Exceptions), a wide line (Timeline), the table itself (Records). The one main number has `MAIN_FIGURE`, so it moves to its new place when the view changes.
+- **A scale stands still** from the first step on (`TryAmount`). What is shown beside it changes with every amount, and a scale that changed along would carry the amount away from under the hand.
 - **A try looks like a try.** Whatever is not kept has the badge "Preview". A page that is only tried has the violet ring and the night bar. The slider is orange because it is the person's choice.
 - **Missing is not zero.** A period or a record without a value has a dashed edge and words, and is counted on its own.
 - **Less and more** have a side each, and a colour for good or bad only where the person has a target or a limit.

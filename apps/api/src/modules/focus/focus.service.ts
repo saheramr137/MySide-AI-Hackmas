@@ -166,6 +166,7 @@ export function proposalOf(
   known: readonly StoredFocus[],
   proposal: OpenProposal,
   notes: readonly Phrase[],
+  leftOut: readonly string[] = [],
 ): FocusProposal {
   const { proposalId, action, items, by = "rules" } = proposal;
   const next = withProposed(desk, known, proposal, null);
@@ -205,6 +206,7 @@ export function proposalOf(
           ].filter((one, index, all) => all.findIndex(({ en }) => en === one.en) === index),
     asksCoverage: action === "remember" && isDated ? coverageQuestion(then) : null,
     notes: [...notes, ...averagesSaid()],
+    ...(leftOut.length > 0 && { leftOut: [...leftOut] }),
     understoodBy: by,
   };
 

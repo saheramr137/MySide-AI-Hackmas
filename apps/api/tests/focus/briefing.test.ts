@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Access } from "../../src/modules/datasets/engine.js";
 import { makeBriefing } from "../../src/modules/focus/briefing.js";
 import { openDesk } from "../../src/modules/focus/desk.js";
+import { open } from "../datasets/examples.js";
 import { clinic, plants, studio } from "./tables.js";
 
 /*
@@ -116,6 +117,31 @@ describe("a briefing", () => {
       );
     }
   });
+});
+
+it("says until when something has risen, because the month above it can be another one", () => {
+  const months = [
+    ["2026-09-10", 100],
+    ["2026-10-10", 200],
+    ["2026-11-10", 300],
+    ["2026-12-10", 350],
+  ] as const;
+  const rising = open({
+    ...{ id: "rising", tenantId: "t1", version: 1, columns: ["Day", "Room", "Income (EGP)"] },
+    rows: months.flatMap(([day, amount]) => [
+      [day, "Blue", `EGP ${amount}`],
+      [day, "Green", `EGP ${amount}`],
+    ]),
+  });
+  const steps = (through: string | null) =>
+    textsOf(brief([metrics(INCOME)], through, rising)).filter((text) => text.includes("in a row"));
+  // December may not be over, so it is not counted, although the page shows it.
+  expect(steps(null)).toEqual([
+    "fact: Total Income has risen 2 months in a row, up to November 2026.",
+  ]);
+  expect(steps("2026-12-31")).toEqual([
+    "fact: Total Income has risen 3 months in a row, up to December 2026.",
+  ]);
 });
 
 it("says what is a risk only if the person has said which way they want it to go", () => {

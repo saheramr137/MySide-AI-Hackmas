@@ -29,8 +29,10 @@ import {
   personForModel,
   rememberInput,
   statementOf,
+  type Part,
   type RememberInput,
 } from "../focus/for-model.js";
+import { readThoughts } from "../focus/statement.js";
 import {
   checkDivisions,
   type Reason,
@@ -144,6 +146,8 @@ export type QueryAnswer =
       matched: readonly MatchedValue[];
       /** The columns that were found although the words for them were not quite right. */
       understood: readonly UnderstoodDivision[];
+      /** What the person has said about themselves besides the question. Nothing was made of it, so they have to know. */
+      besides?: readonly string[];
     }
   /** Written by the model, or by the code if it is about how to read a column or about a number that nobody said. */
   | {
@@ -273,10 +277,12 @@ When to decline
 After a refusal, correct exactly what the message says, keep every condition, and call again. If that is impossible, ask or decline.
 
 About the person
-- Somebody can also tell you about themselves: what matters to them, a target or a limit for every month, quarter or year, by what they look at things,
-  that they like charts or tables, or short or detailed answers. Then call remember, with fields of the table only, and with everything that they said.
-  They are asked before anything is kept. Also call it if they ask you to forget something of this, or ask how far their target is ("show": "goal"), what
-  they should pay attention to ("show": "attention"), or what you know about them ("show": "memory").
+- Somebody can also tell you about themselves: what matters to them, a target or a limit for every month, quarter or year, records that they want to
+  watch, by what they look at things, that they like charts or tables, or short or detailed answers, or what you should forget of this. Then call
+  remember. Go through their text from the first word to the last, and give a part for every thing in it, with their exact words. Nothing may be
+  missing. One sentence often holds several things: "charts and short answers" are two. Who they are or what they do is "nothing", and never a wish.
+  Do not conclude: a target for a field does not say that it matters more than others.
+- Also call remember if they ask how far their target is, what they should pay attention to, or what you know about them.
 - "person" is what they have told you before. "matters" are fields, the most important first: take the first one if they ask for the best, the most
   important or how things are going, and do not say by what. "looksBy" is the field to group by if they want a division and name none. What they say
   now always counts more than this, and it never adds a condition.
@@ -507,6 +513,20 @@ export async function runQueryAgent(
   /** Conditions of a plan that was refused because this person may not do that, or because there is no such field. */
   let refusedConditions = 0;
 
+  const hidden = conversation.flatMap((turn) => turn.hidden ?? []);
+  const forModel = (text: string) => veil.hideContacts(veil.hideValues(text, hidden));
+
+  /** What the model has said about the person, in all its answers to this text. */
+  const told: Part[] = [];
+  let isToldLeft = false;
+  const aboutThem = { contents: personal, hasAnswer: shownPlan !== undefined };
+  /** Their words about themselves that the rules have read. In a question about the data they would be lost. */
+  const spokenOfSelf = once(() => {
+    const thoughts = readThoughts(request, profile, aboutThem);
+    return thoughts && !thoughts.isEmpty ? thoughts.read : [];
+  });
+  let isToldSelf = false;
+
   const tools = [
     defineTool<Input, QueryAnswer>({
       name: "plan_query",
@@ -518,6 +538,17 @@ export async function runQueryAgent(
       repeatable: true,
       run: (proposed) => {
         const { readAs = [], ...input } = revealIn(proposed, veil.reveal) as Input;
+        if (spokenOfSelf().length > 0 && !isToldSelf) {
+          isToldSelf = true;
+          return {
+            observe: {
+              confirm: "speaks_of_themselves",
+              words: spokenOfSelf().map(forModel),
+              message:
+                "With these words the person speaks about themselves. If this is what they want you to know, call remember, with a part for everything that they say. If they ask about the data as well, and that is what they want first, repeat this call.",
+            },
+          };
+        }
         lastResort = null;
         try {
           const reading = applyReadings(access, profile, readAs, conversation);
@@ -572,6 +603,7 @@ export async function runQueryAgent(
               ],
               matched,
               understood,
+              ...(spokenOfSelf().length > 0 && { besides: spokenOfSelf() }),
             },
           };
         } catch (error) {
@@ -585,7 +617,11 @@ export async function runQueryAgent(
           const observe = {
             error: error.code,
             ...(isListed && error.field !== null && { field: error.field }),
-            message: RETRY_HINT[error.code],
+            // What exactly cannot be done, and with which listed field. Without that, a model gives up on what it could correct.
+            message:
+              isListed && error.code === "not_supported"
+                ? `${error.message} ${RETRY_HINT[error.code]}`
+                : RETRY_HINT[error.code],
           };
           return error.code === "interpretation_needed" && error.field !== null
             ? lacks(`reading of ${error.field}`, askHowToRead(error.field), observe)
@@ -629,10 +665,27 @@ export async function runQueryAgent(
       description:
         "The person speaks about themselves and not about the data: what matters to them, a target, how they like answers, or what to forget of it.",
       input: rememberInput(),
-      run: (proposed) => {
-        const statement = statementOf(proposed, profile, request, shownPlan !== undefined);
-        return statement
-          ? { finish: { kind: "statement", statement } }
+      repeatable: true,
+      run: ({ parts }) => {
+        told.push(...parts);
+        const { statement, left } = statementOf(told, profile, request, aboutThem);
+        const finish: QueryAnswer | null = statement && { kind: "statement", statement };
+        // Once, and only if something is missing. What was understood stays, and what is still missing then, the person is told.
+        if (left.length > 0 && !isToldLeft) {
+          isToldLeft = true;
+          lastResort = finish;
+          return {
+            observe: {
+              // The same parts again say that there is nothing to add. So this is a doubt, and no refusal.
+              confirm: "left_out",
+              words: left.map(forModel),
+              message:
+                'These words of the person are in no part, or in one that cannot be used. Call remember again with parts for them only: everything else is kept. Every part needs its "field": if their word is no name of a field, give the one that it means. A target or a limit also needs "amount", and "watch_records" "amount" and "op". Use only the listed fields, and only amounts that the person has said. If there is really nothing to remember in them, give them "nothing", and for a question about the data "question".',
+            },
+          };
+        }
+        return finish
+          ? { finish }
           : {
               observe: {
                 error: "not_understood",
@@ -652,9 +705,6 @@ export async function runQueryAgent(
       run: ({ reason }) => ({ finish: { kind: "declined", reason } }),
     }),
   ];
-
-  const hidden = conversation.flatMap((turn) => turn.hidden ?? []);
-  const forModel = (text: string) => veil.hideContacts(veil.hideValues(text, hidden));
 
   const period = shownPlan && shownPeriod(shownPlan, profile);
 
@@ -1021,6 +1071,9 @@ function toPlan(
   lookUp: (filter: DraftFilter) => object[] | null,
 ): { draft: object; asides: Aside[]; asked: (Asked | undefined)[]; reasons: Reason[] } {
   const typeOf = (name: string) => profile.fields.find((field) => field.name === name)?.type;
+  /** Also if there is no such column, so that the plan is refused for that. */
+  const hasPeriods = (name: string) =>
+    profile.fields.find((field) => field.name === name)?.can.buckets.length !== 0;
   const resolve = (value: unknown) =>
     typeof value === "string" ? resolveDay(value, today) : value;
   /** The first or last day of "2026-11", or the day itself. */
@@ -1063,9 +1116,15 @@ function toPlan(
     }));
   });
   const amounts = (input.measures ?? []).map(({ asked, ...measure }) => ({ asked, measure }));
-  const divisions = (input.groupBy ?? []).map(({ said, names, orElse, ...division }) => ({
-    ...{ division, reason: { said, names, orElse } },
-  }));
+  const days = compare && dayFor(compare.field, profile);
+  const divisions = (input.groupBy ?? [])
+    // Each of the two periods has a place of its own in the answer already.
+    .filter(({ field }) => field !== days)
+    .map(({ said, names, orElse, bucket, ...division }) => ({
+      // Only days have months. Whether the column is the one that they mean, is looked at later.
+      division: { ...division, ...(bucket && hasPeriods(division.field) && { bucket }) },
+      reason: { said, names, orElse },
+    }));
   const draft = {
     ...Object.fromEntries(filled),
     ...(amounts.length > 0 && { measures: amounts.map(({ measure }) => measure) }),
@@ -1074,16 +1133,18 @@ function toPlan(
     where: conditions.map(({ one }) => one),
     ...(compare && {
       compare: {
-        field: compare.field,
+        field: days,
         current: span(compare.current),
         previous: span(compare.previous),
       },
     }),
-    sort: sort.map(({ by, direction, of }) =>
-      input.measures?.some((measure) => measure.as === by)
-        ? { measure: by, direction, ...(of && { of }) }
-        : { field: by, direction },
-    ),
+    sort: sort
+      .filter(({ by }) => days === undefined || by !== days)
+      .map(({ by, direction, of }) =>
+        input.measures?.some((measure) => measure.as === by)
+          ? { measure: by, direction, ...(of && { of }) }
+          : { field: by, direction },
+      ),
   };
   return {
     draft,
@@ -1091,6 +1152,16 @@ function toPlan(
     asked: amounts.map(({ asked }) => asked),
     reasons: divisions.map(({ reason }) => reason),
   };
+}
+
+/**
+ * The column that tells two periods apart. A model sometimes names the amount that is compared. If the table has one column of days, there is nothing
+ * else that it can be. A name that is not in the table stays as it is, and is refused.
+ */
+function dayFor(name: string, { fields }: DatasetProfile): string {
+  const named = fields.find((field) => field.name === name);
+  const [only, ...others] = fields.filter(({ can }) => can.buckets.length > 0);
+  return named && named.can.buckets.length === 0 && only && others.length === 0 ? only.name : name;
 }
 
 /**

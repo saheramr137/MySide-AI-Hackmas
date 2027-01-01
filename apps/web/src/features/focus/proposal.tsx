@@ -56,6 +56,8 @@ export function FocusProposalCard(props: ProposalProps) {
   const preview = usePreviewFocus(datasetId);
   const propose = useProposeFocus(datasetId);
   const isForget = action === "forget";
+  /** Of what they said, and not of what they have changed by hand since. */
+  const { leftOut = [] } = props.proposal;
   const title = isForget ? words.forget : words.remember;
   const isDone = settled === "saved" || settled === "declined";
   const isOpen = !isDone && !disabled;
@@ -148,6 +150,22 @@ export function FocusProposalCard(props: ProposalProps) {
           <bdi>{note[locale]}</bdi>
         </p>
       ))}
+      {leftOut.length > 0 && (
+        <div className="flex items-start gap-2.5 rounded-lg bg-subtle p-3.5 text-sm">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-urgent" />
+          <div className="flex min-w-0 flex-col gap-1 text-pretty">
+            <p className="font-medium">{words.leftOut}</p>
+            <ul className="flex flex-col gap-1">
+              {leftOut.map((said) => (
+                <li key={said} className="wrap-anywhere">
+                  {words.quoted(said)}
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">{words.leftOutHelp}</p>
+          </div>
+        </div>
+      )}
       {isOpen && asksCoverage && (
         <Completeness question={asksCoverage} value={isComplete} onChoose={setComplete} />
       )}

@@ -44,12 +44,25 @@ export function useMeasureName(calculations: Calculations): (name: string) => st
   };
 }
 
+/** What was rounded already, as a sentence says it: two digits after the point, and more only for what is close to zero. */
+export function shortened(value: string): string {
+  const fraction = value.split(".")[1] ?? "";
+  const most = /^-?0\.0/.test(value) ? Math.max(2, fraction.search(/[1-9]/) + 2) : 2;
+  return new Intl.NumberFormat("en", {
+    maximumFractionDigits: most,
+    useGrouping: false,
+  }).format(value as `${number}`);
+}
+
 /** An exact value with its unit. A missing one says why, and is never shown as zero. */
 export function FigureText({ figure }: { figure: DatasetFigure }) {
   const { t, formatDecimal, formatDay } = useI18n();
   const { value, unit, reason, byCurrency, rounded } = figure;
   const amount = (text: string, of: string | null): ReactNode => {
-    const shown = formatDecimal(formatDay(text), of !== null && of !== "%");
+    const shown = formatDecimal(
+      rounded ? shortened(text) : formatDay(text),
+      of !== null && of !== "%",
+    );
     return (
       <bdi className="tabular-nums">
         {of === null ? shown : of === "%" ? `${shown}%` : `${shown} ${of}`}
@@ -90,7 +103,10 @@ export function FigureText({ figure }: { figure: DatasetFigure }) {
   );
 }
 
-/** A cell as it is in the dataset. */
+/** Longer than any word that people write, such as an address on the web. It may break anywhere, or a column would be as wide as all of it. */
+const ENDLESS = /\S{25}/u;
+
+/** A cell as it is in the dataset. Its words stay whole, however narrow a column gets. */
 export function CellText({ value }: { value: DatasetCell }) {
   const { t } = useI18n();
   if (value === null || value === "") {
@@ -98,7 +114,15 @@ export function CellText({ value }: { value: DatasetCell }) {
   }
   if (typeof value === "boolean") return value ? t.data.answer.yes : t.data.answer.no;
   return (
-    <bdi className={typeof value === "number" ? "tabular-nums" : "wrap-anywhere"}>
+    <bdi
+      className={
+        typeof value === "number"
+          ? "tabular-nums"
+          : ENDLESS.test(value)
+            ? "wrap-anywhere"
+            : "wrap-break-word"
+      }
+    >
       {String(value)}
     </bdi>
   );

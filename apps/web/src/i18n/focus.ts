@@ -112,6 +112,9 @@ export const focusEn = {
     edit: "Edit",
     editThis: (what: string) => `Edit: ${what}`,
     done: "Use this",
+    leftOut: "Not included",
+    quoted: (said: string) => `“\u2068${said}\u2069”`,
+    leftOutHelp: "Say it on its own, or in other words.",
     changes: "What changes",
     understood: {
       rules: "Understood by MySide itself. No AI model was asked.",
@@ -507,6 +510,9 @@ export const focusAr: typeof focusEn = {
     edit: "تعديل",
     editThis: (what) => `تعديل: ${what}`,
     done: "استخدم هذا",
+    leftOut: "لم يدخل في هذا",
+    quoted: (said) => `«\u2068${said}\u2069»`,
+    leftOutHelp: "قله وحده أو بكلمات أخرى.",
     changes: "ما الذي يتغير",
     understood: {
       rules: "فهمه MySide بنفسه دون سؤال أي نموذج ذكاء اصطناعي.",

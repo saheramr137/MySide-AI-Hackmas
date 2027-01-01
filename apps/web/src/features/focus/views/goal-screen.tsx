@@ -77,7 +77,7 @@ export function GoalScreen({ datasetId, source, focus, place }: ScreenProps) {
       unit={progress.target.unit}
       saved={content.target}
       value={whatIf}
-      most={Math.max(Number(content.target), sizeOf(progress.actual), Number(whatIf ?? 0)) * 2}
+      most={Math.max(Number(content.target), sizeOf(progress.actual)) * 2}
       onTry={(amount) => place.note({ whatIf: amount })}
       saveLabel={isLimit ? words.saveLimit : words.save}
       isSaving={change.isPending}

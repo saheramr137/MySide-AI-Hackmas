@@ -131,9 +131,9 @@ export function stateFocus(
   );
   switch (statement.kind) {
     case "show":
-      return show(statement.what);
+      return withLeft(show(statement.what), statement.left);
     case "view":
-      return view(statement.view, statement.whatIf);
+      return withLeft(view(statement.view, statement.whatIf), statement.left);
     case "ask": {
       const saved = saveConversation(db, person, calm);
       const { id: conversationId } = saved;
@@ -148,7 +148,7 @@ export function stateFocus(
     case "pin": {
       const plan = conversation.previousPlan as Plan;
       const content: FocusContent = { kind: "first_view", title: titleOf(plan, profile) };
-      return propose("remember", [{ id: randomUUID(), content, plan }], []);
+      return propose("remember", [{ id: randomUUID(), content, plan }], [], statement.left);
     }
     case "watch": {
       const plan = conversation.previousPlan as Plan;
@@ -170,12 +170,13 @@ export function stateFocus(
         statement.what.includes("all") || statement.what.includes(content.kind);
       const items = known.filter(isMeant).map(({ id, content }) => ({ id, content }));
       return items.length > 0
-        ? propose("forget", items, [])
+        ? propose("forget", items, [], statement.left)
         : say(db, person, calm, "nothing", [
             {
               en: "I don't remember anything like that, so there is nothing to forget.",
               ar: "مش فاكر حاجة زي كده، فمفيش حاجة تتنسى.",
             },
+            ...notKept(statement.left),
           ]);
     }
     case "remember": {
@@ -208,9 +209,9 @@ export function stateFocus(
                     ar: "مفيش عمود هنا ممكن يبقى عن ده.",
                   },
                 ];
-        return say(db, person, calm, "nothing", [...lines, ...notes]);
+        return say(db, person, calm, "nothing", [...lines, ...notes, ...notKept(statement.left)]);
       }
-      return propose("remember", isNew, notes);
+      return propose("remember", isNew, notes, statement.left);
     }
   }
 
@@ -218,13 +219,14 @@ export function stateFocus(
     action: OpenProposal["action"],
     items: OpenProposal["items"],
     notes: Phrase[],
+    left?: readonly string[],
   ): DatasetQueryResponse {
     const { desk } = deskFor(db, found, known);
     const proposal: OpenProposal = {
       ...{ proposalId: randomUUID(), action, items, said: text, by },
       datasetVersion: desk.version,
     };
-    const shown = proposalOf(desk, known, proposal, notes);
+    const shown = proposalOf(desk, known, proposal, notes, left);
     const { id: conversationId } = saveConversation(db, person, { ...calm, proposal });
     return { conversationId, kind: "focus_proposal", proposal: shown };
   }
@@ -423,6 +425,22 @@ const isSameRule = (one: FocusContent, other: FocusContent) => {
     );
   return plain(one) === plain(other);
 };
+
+/** Their own words that nothing was made of. Whoever reads only what was understood would take them for done. */
+const notKept = (left: readonly string[] = []): Phrase[] =>
+  left.map((said) => ({
+    en: `I left this out: “${isolated(said)}”. Say it on its own, or in other words.`,
+    ar: `سبت ده: «${isolated(said)}». قوله لوحده أو بكلمات تانية.`,
+  }));
+
+/** The answer to the first of several wishes says which ones wait. */
+const withLeft = (
+  response: DatasetQueryResponse,
+  left: readonly string[] | undefined,
+): DatasetQueryResponse =>
+  response.kind === "focus"
+    ? { ...response, lines: [...response.lines, ...notKept(left)] }
+    : response;
 
 const nameOfField = (profile: DatasetProfile, name: string) => {
   const field = fieldOf(profile, name);

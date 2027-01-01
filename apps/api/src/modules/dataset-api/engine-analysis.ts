@@ -13,6 +13,7 @@ import { runQueryAgent } from "../datasets/query-agent.js";
 import type { Result } from "../datasets/result.js";
 import { keepView, openView } from "../datasets/saved-view.js";
 import { answerText, PLAIN_TEXT } from "./answer-text.js";
+import { isolated } from "./answer-words.js";
 import { followUpsOf } from "./follow-ups.js";
 import type {
   Analysed,
@@ -105,11 +106,25 @@ function toAnalysed(
   previousPlan: Plan | undefined,
 ): Analysed {
   if (answer.kind !== "answer") return { ...answer, language };
-  const { plan, result, limitations, matched, understood } = answer;
+  const { plan, result, limitations, matched, understood, besides = [] } = answer;
   const answered = toAnswered(plan, result, [...limitations]);
   const asked = { matched, understood, previousPlan };
-  return { ...answered, language, telling: telling(access, answered, today, asked) };
+  const { told, followUps } = telling(access, answered, today, asked);
+  return {
+    ...answered,
+    language,
+    telling: { told: [...told, ...besides.map(notKept)], followUps },
+  };
 }
+
+/** Somebody who says what matters to them in the same breath as a question must not think that it is remembered. */
+const notKept = (said: string): Telling["told"][number] => ({
+  kind: "note",
+  text: {
+    en: `You also told me about yourself: “${isolated(said)}”. I have not remembered it. Say it on its own, and I can.`,
+    ar: `قلتلي كمان عن نفسك: «${isolated(said)}». ده ما اتحفظش. قوله لوحده وأقدر أفتكره.`,
+  },
+});
 
 const fromInsight = ({ id, question, title, plan, result }: Insight) => ({
   id,

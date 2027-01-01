@@ -555,6 +555,68 @@ describe("the answer", () => {
     });
   });
 
+  it("tells two periods apart by the one column of days, whatever the model writes there", async () => {
+    const periods = {
+      current: { from: "2026-02-01", to: "2026-02-28" },
+      previous: { from: "2026-01-01", to: "2026-01-31" },
+    };
+    const said = "Which region contributed most to the change between January and February 2026?";
+    const region = { field: "Region", said: "region", names: ["region"], orElse: [] };
+    const total = { as: "total", op: "sum", field: "Deal value (USD)", asked: "whole" };
+    const right = { ...periods, field: "Closed on" };
+    const sort = { by: "total", of: "change", direction: "desc" };
+    const input = { kind: "summary", groupBy: [region], measures: [total], sort: [sort] };
+    const asked = async (proposed: object) => {
+      const { model, seen } = scripted(plan({ ...input, ...proposed }), decline);
+      const { answer } = await runQueryAgent(model, said, contextOf(open(sales)));
+      expect(seen).toHaveLength(1);
+      if (answer.kind !== "answer") throw new Error(answer.kind);
+      return answer.plan;
+    };
+    const wanted = await asked({ compare: right });
+    // It has named the amount, and has divided by the two periods once more.
+    const compare = { ...periods, field: "Deal value (USD)" };
+    const month = {
+      field: "Closed on",
+      bucket: "month",
+      said: "between January and February",
+      names: ["month"],
+      orElse: [],
+    };
+    expect(await asked({ compare })).toEqual(wanted);
+    expect(
+      await asked({
+        compare,
+        groupBy: [month, region],
+        sort: [{ by: "Closed on", direction: "asc" }, sort],
+      }),
+    ).toEqual(wanted);
+  });
+
+  it("does not ask a text for its months, and says exactly what a column cannot do", async () => {
+    const region = { field: "Region", said: "region", names: ["region"], orElse: [] };
+    const total = { as: "total", op: "sum", field: "Deal value (USD)", asked: "whole" };
+    const question = "Total deal value for each region";
+    const input = { kind: "summary", measures: [total] };
+    const { model, seen } = scripted(
+      plan({ ...input, groupBy: [{ ...region, bucket: "month" }] }),
+      decline,
+    );
+    const { answer } = await runQueryAgent(model, question, contextOf(open(sales)));
+    expect(seen).toHaveLength(1);
+    expect(answer).toMatchObject({ kind: "answer", plan: { groupBy: [{ field: "Region" }] } });
+
+    const wrong = scripted(
+      plan({ ...input, measures: [{ ...total, field: "Region" }], groupBy: [region] }),
+      plan({ ...input, groupBy: [region] }),
+    );
+    const corrected = await runQueryAgent(wrong.model, question, contextOf(open(sales)));
+    expect(corrected.answer.kind).toBe("answer");
+    expect(JSON.stringify(wrong.seen[1]?.steps[0]?.observations)).toMatch(
+      /\\"Region\\" is a category field and cannot be used for sum\. Look at/,
+    );
+  });
+
   it("carries over nothing between tables", async () => {
     const asked = "How many in each department?";
     const wanted = plan({ kind: "summary", groupBy: [{ field: "Department" }], measures: [count] });

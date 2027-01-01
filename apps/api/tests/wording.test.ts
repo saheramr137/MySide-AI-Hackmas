@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   askedFor,
+  asksFullnessFirst,
   asksToRemember,
   capacitiesIn,
   durationsIn,
@@ -464,4 +465,34 @@ test.each(
   ]),
 )("%s: an order to remember is %s", (text, expected) => {
   expect(asksToRemember(text)).toBe(expected);
+});
+
+describe("which batches come first", () => {
+  test.each<[string, "asc" | "desc" | null]>([
+    ["Keep full batches first, but always show orders due within the next 30 minutes.", "asc"],
+    ["Put the fullest ones on top please", "asc"],
+    ["Full boxes should always come first", "asc"],
+    ["Show the emptiest batches first", "desc"],
+    ["خلي الباتشات المليانة الأول", "asc"],
+    ["رتب الدفعات الكاملة أولًا", "asc"],
+    ["الفاضية الأول", "desc"],
+    ["el malyana el awel", "asc"],
+    // Another wish, or none that words alone can tell.
+    ["half-empty batches first", null],
+    ["least full first", null],
+    ["I don't want full batches first", null],
+    ["مش عايز المليانة الأول", null],
+    ["Only show full batches", null],
+    ["Show only full batches with the earliest first", null],
+    ["full batches, earliest first", null],
+    ["Show me the first full batch", null],
+    ["full ones first, or the empty ones first?", null],
+  ])("%s", (text, expected) => {
+    expect(asksFullnessFirst(text)).toBe(expected);
+  });
+
+  test("an answer to a question leaves it as it was, unless it speaks of the order", () => {
+    expect(asksFullnessFirst("6", "Show full batches first")).toBe("asc");
+    expect(asksFullnessFirst("Earliest first, please", "Show full batches first")).toBeNull();
+  });
 });

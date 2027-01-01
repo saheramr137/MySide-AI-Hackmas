@@ -140,6 +140,8 @@ export const FocusProposalSchema = z.strictObject({
   asksCoverage: CoverageQuestionSchema.nullable(),
   /** What was not understood, or was taken in a certain way. */
   notes: z.array(PhraseSchema),
+  /** The person's own words that none of this is about. They are shown, so that nobody takes them for kept. */
+  leftOut: z.array(z.string().min(1)).optional(),
   /** Who understood the words: the rules of the server, a model, or nobody, because it was filled in by hand. */
   understoodBy: z.enum(["rules", "model", "form"]),
 });

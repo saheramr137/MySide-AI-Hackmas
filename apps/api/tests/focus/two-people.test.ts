@@ -276,6 +276,8 @@ describe("two people with the same file", () => {
       subset: { kind: "exceptions", itemId: page.exceptions?.itemId ?? "", of: "unknown" },
     });
     expect(unknown.records.rows.map(({ cells }) => cells[0])).toEqual(["R6"]);
+    expect(plain(unknown.records.title.en)).toBe("Records without a value in Days, September 2026");
+    expect(plain(unknown.records.title.ar)).toMatch(/^سجلات من غير قيمة في Days، /);
   });
 
   it("answers what needs attention in a new conversation, each from their own rules", async () => {

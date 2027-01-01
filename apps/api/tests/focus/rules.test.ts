@@ -111,10 +111,8 @@ describe("rules about a table that has nothing to do with money", () => {
       { kind: "goal", measure: LITRES, target: "40", every: "month", period },
     ]);
     const statement = read("We want 7 split by bed. I prefer tables.");
-    expect(statement).toMatchObject({
-      kind: "remember",
-      notes: [{ en: "I did not understand all of it." }],
-    });
+    // In their own words, so that they know what to say again.
+    expect(statement).toMatchObject({ kind: "remember", left: ["We want 7 split by bed"] });
   });
 
   it("are not read from questions about the records", () => {

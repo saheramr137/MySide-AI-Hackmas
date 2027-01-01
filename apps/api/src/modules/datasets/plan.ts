@@ -194,7 +194,11 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
         name,
       );
     }
-    throw refuse("not_supported", `${quoted} is a ${type} field and cannot be used for ${what}.`);
+    throw refuse(
+      "not_supported",
+      `${quoted} is a ${type} field and cannot be used for ${what}.`,
+      name,
+    );
   };
 
   plan.where.forEach((filter) => checkFilter(filter, find(filter.field), demand));

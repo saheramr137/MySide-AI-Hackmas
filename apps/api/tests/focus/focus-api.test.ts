@@ -379,41 +379,153 @@ describe("the agent", () => {
     expect(JSON.stringify(body)).not.toContain('"plan"');
   });
 
+  const LEFT_COUNTS = "what's left at the end counts for me";
   it.each([
     [
       "in other words",
       "Honestly, what's left at the end counts for me",
-      { matters: ["Profit"] },
+      [{ said: LEFT_COUNTS, is: "matters", field: "Profit" }],
       ["metrics"],
     ],
     [
       "in Arabic",
       "أنا بهتم بالربح وهدفي 100 جنيه كل شهر",
-      { matters: ["Profit"], target: { field: "Profit", amount: "100", every: "month" } },
+      [
+        { said: "أنا بهتم بالربح", is: "matters", field: "Profit" },
+        {
+          said: "وهدفي 100 جنيه كل شهر",
+          is: "target",
+          field: "Profit",
+          amount: "100",
+          every: "month",
+        },
+      ],
       ["goal", "metrics"],
     ],
     // An amount that the person has not said is never theirs.
     [
       "with an amount out of nowhere",
       "أنا بهتم بالربح",
-      { matters: ["Profit"], target: { field: "Profit", amount: "5000" } },
+      [
+        { said: "أنا بهتم بالربح", is: "matters", field: "Profit" },
+        { said: "أنا بهتم بالربح", is: "target", field: "Profit", amount: "5000" },
+      ],
       ["metrics"],
     ],
     [
       "with a column that does not exist",
       "أنا بهتم بالربح والسعادة",
-      { matters: ["Profit", "Happiness"], looksBy: "Mood" },
+      [
+        { said: "أنا بهتم بالربح", is: "matters", field: "Profit" },
+        { said: "والسعادة", is: "matters", field: "Happiness" },
+        { said: "والسعادة", is: "divide_by", field: "Mood" },
+      ],
       ["metrics"],
     ],
   ])(
     "can understand what the code does not, %s, and only proposes it",
-    async (_, text, input, kinds) => {
-      script = [{ tool: "remember", input }];
+    async (_, text, parts, kinds) => {
+      // Asked again for what it has left out, it says the same.
+      script = [
+        { tool: "remember", input: { parts } },
+        { tool: "remember", input: { parts } },
+      ];
       const proposed = await say(owner, text, "focus_proposal");
       expect(proposed.proposal.items.map(({ content }) => content.kind).toSorted()).toEqual(kinds);
       expect(rows()).toBe(0);
     },
   );
+
+  describe("with a long text", () => {
+    const LONG =
+      "I run the studio. What's left at the end counts for me. Nothing says it like a picture, and please be brief.";
+    const part = (said: string, is: string, more = {}) => ({ said, is, ...more });
+    const matters = part(LEFT_COUNTS, "matters", { field: "Profit" });
+    const who = part("I run the studio", "nothing");
+    const charts = part("Nothing says it like a picture", "charts");
+    const short = part("please be brief", "short_answers");
+    const telling = (...parts: object[]) => ({ tool: "remember", input: { parts } });
+
+    it("takes one request if nothing is missing", async () => {
+      script = [telling(who, matters, charts, short)];
+      const { proposal } = await say(owner, LONG, "focus_proposal");
+      expect(proposal.items.map(({ content }) => content.kind)).toEqual([
+        ...["metrics", "look", "answers"],
+      ]);
+      expect(proposal.leftOut).toBeUndefined();
+      expect(tasks).toHaveLength(1);
+    });
+
+    it("asks once more for what is missing, and keeps what was understood", async () => {
+      script = [telling(who, matters), telling(charts, short)];
+      const { proposal } = await say(owner, LONG, "focus_proposal");
+      expect(proposal.items.map(({ content }) => content.kind)).toEqual([
+        ...["metrics", "look", "answers"],
+      ]);
+      expect(proposal.leftOut).toBeUndefined();
+      expect(tasks).toHaveLength(2);
+    });
+
+    it("tells the person what is still missing, and asks no third time", async () => {
+      script = [telling(who, matters), telling(short)];
+      const { proposal, conversationId } = await say(owner, LONG, "focus_proposal");
+      expect(proposal.items.map(({ content }) => content.kind)).toEqual(["metrics", "answers"]);
+      expect(proposal.leftOut).toEqual(["Nothing says it like a picture"]);
+      expect(tasks).toHaveLength(2);
+      // Only what is on the card is kept.
+      const { body } = await confirm(owner, { kind: "focus_proposal", conversationId, proposal });
+      expect(kindsOf(body as FocusResponse)).toEqual(["answers", "metrics"]);
+    });
+
+    it("keeps what was understood if the second answer is of no use", async () => {
+      script = [telling(who, matters), telling(part("nobody said this", "charts"))];
+      const { proposal } = await say(owner, LONG, "focus_proposal");
+      expect(proposal.items.map(({ content }) => content.kind)).toEqual(["metrics"]);
+      expect(proposal.leftOut).toEqual(["Nothing says it like a picture", "be brief"]);
+    });
+  });
+
+  it("does not lose what somebody says about themselves beside a question", async () => {
+    const both = "I care about profit. Which room brought in the most, by the way?";
+    const plan = { tool: "plan_query", input: byRoom };
+    // The model went for the question, and looks again.
+    script = [
+      plan,
+      {
+        tool: "remember",
+        input: {
+          parts: [
+            { said: "I care about profit", is: "matters", field: "Profit" },
+            { said: "Which room brought in the most, by the way?", is: "question" },
+          ],
+        },
+      },
+    ];
+    const { proposal } = await say(owner, both, "focus_proposal");
+    expect(proposal.items.map(({ content }) => content.kind)).toEqual(["metrics"]);
+    expect(proposal.leftOut).toEqual(["Which room brought in the most, by the way?"]);
+
+    // If it stays with the question, the answer says what was not remembered.
+    script = [plan, plan];
+    const answer = await say(owner, both, "answer");
+    const notes = answer.told.filter(({ kind }) => kind === "note").map(({ text }) => text.en);
+    expect(notes.join()).toMatch(/You also told me about yourself: “.I care about profit.”/);
+    expect(rows()).toBe(0);
+  });
+
+  it("offers to forget nothing that nobody wants to lose", async () => {
+    await remember(owner);
+    const text = "Nice and clear pictures, ranked, would help me";
+    const wrong = { said: text, is: "forget", forget: "look" };
+    script = [
+      { tool: "remember", input: { parts: [wrong] } },
+      { tool: "remember", input: { parts: [{ said: text, is: "charts" }] } },
+    ];
+    // They prefer charts already, so nothing is asked and nothing is lost.
+    const answer = await say(owner, text, "focus");
+    expect(answer.about).toBe("nothing");
+    expect(kindsOf(await focusOf(owner))).toEqual(["answers", "goal", "look", "metrics"]);
+  });
 });
 
 describe("without a model", () => {

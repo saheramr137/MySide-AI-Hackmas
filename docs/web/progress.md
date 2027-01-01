@@ -16,6 +16,19 @@ Everything of this area is on `main`. The sections below were written while the 
 > **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
 > and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-is-the-default).
 
+## A scale that stands still, and words that stay whole
+
+2027-01-01 (MS-D02-11), on top of `3fa37e9`. **Not merged or deployed.** Found while the demonstration was filmed. [What changed in the agent](../ai/progress.md#long-sentences-orders-by-name-and-nothing-lost-in-silence).
+
+- **Another target ran away under the hand.** The end of the scale was twice the amount that was being tried, so every pause while pulling carried it further: on the way to 350 it stood at 380. The scale now keeps its end from the first step on
+  (`TryAmount`), for targets and limits. An amount that is typed, or asked for in words, makes room behind it.
+- **The card before something is remembered** says what it does not include, in the person's own words.
+- **Words in tables were cut in two** in narrow columns. Now a column is as wide as its longest word, and the table scrolls in its own box.
+- **Rounded results** had six digits after the point, and the sentence beside them two. Both have two now. Exact results are not shortened.
+- Three sentences read better: "Records without a value in Days", "the same for both", and "has risen 2 months in a row, up to November 2026", which seemed to contradict the open month above it.
+- Each of these has a test that fails with the code of before, the first three also in a browser, where a real mouse pulls the scale.
+- A complete run passed: every part of `npm run check`, with 268 contract, 3,837 API and 242 web tests, and all 486 browser tests.
+
 ## Six views, a first page with an agent, and what MySide remembers
 
 2027-01-01, task 2P (MS-D02-11). **Not merged or deployed.** [How it works](../ai/personal-memory.md), and the [rules for the views](design-system.md#the-six-compositions).

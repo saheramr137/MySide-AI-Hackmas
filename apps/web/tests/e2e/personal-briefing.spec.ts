@@ -300,8 +300,102 @@ test("a calculation that fails says so, keeps what was there, and can be tried a
   await expect(main(page)).toContainText(said("of 200,000 EGP"));
 });
 
+test("another target is the one that somebody pulls to, however slowly", async ({ page }) => {
+  const id = await bring(page);
+  await page.goto(`/data/${id}`);
+  await remember(page, MONA, true);
+  await page.goto(`/data/${id}?view=goal`);
+  const scale = main(page).getByRole("slider");
+  const amount = main(page).getByRole("textbox", { name: "Try" });
+  await expect(amount).toHaveValue("150000");
+  await scale.scrollIntoViewIfNeeded();
+  const { x = 0, y = 0, width = 0, height = 0 } = (await scale.boundingBox()) ?? {};
+  const end = await scale.getAttribute("max");
+  /** Takes the handle, which stands in the middle of the scale, to seven tenths of it. */
+  const pull = async (steps: number, pauseMs: number) => {
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    for (let step = 1; step <= steps; step++) {
+      await page.mouse.move(x + width * (0.5 + (0.2 * step) / steps), y + height / 2);
+      // Longer than it takes until the page is calculated for what is tried.
+      await page.waitForTimeout(pauseMs);
+      await expect(scale).toHaveAttribute("max", end ?? "");
+    }
+    await page.mouse.up();
+    return amount.inputValue();
+  };
+  const atOnce = await pull(1, 0);
+  expect(Number(atOnce)).toBeGreaterThan(200_000);
+  await main(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(amount).toHaveValue("150000");
+  expect(await pull(6, 400)).toBe(atOnce);
+});
+
+test("no word of a table is cut in two beside the open conversation", async ({ page }) => {
+  const id = await bring(page);
+  for (const width of [1280, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/data/${id}?view=records`);
+    if (width < 1024) await main(page).getByRole("button", { name: "Table" }).click();
+    const records = main(page).getByRole("region", { name: /^Records of/ });
+    await expect(records.getByRole("table")).toBeVisible();
+    const cut = await records.locator("bdi").evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const text = cell.firstChild;
+        if (!(text instanceof Text)) return [];
+        return [...text.data.matchAll(/[\p{L}\p{N}]+/gu)]
+          .filter(({ 0: word, index }) => {
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + word.length);
+            const lines = [...range.getClientRects()].map(({ top }) => Math.round(top));
+            return new Set(lines).size > 1;
+          })
+          .map(([word]) => word);
+      }),
+    );
+    expect([width, [...new Set(cut)]]).toEqual([width, []]);
+    // Only the table scrolls sideways, and never the page.
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+  }
+});
+
 test.describe("with a model", () => {
   test.use({ hasModel: true });
+
+  test("a card says what was left out of a long text, and keeps only what it shows", async ({
+    page,
+    providers,
+  }) => {
+    const id = await bring(page);
+    await page.goto(`/data/${id}`);
+    const understood = {
+      ...{ said: "what is left at the end counts for me", is: "matters" },
+      field: "Profit (EGP)",
+    };
+    // It is asked once for the rest, and has nothing to add.
+    providers.will("remember", { parts: [understood] });
+    providers.will("remember", { parts: [understood] });
+    await tell(
+      page,
+      "Honestly, what is left at the end counts for me. Nothing says it like a picture.",
+    );
+    const asked = page.getByRole("group", { name: "Shall I remember this about you?" });
+    await expect(asked.getByRole("checkbox")).toHaveCount(1);
+    await expect(asked).toContainText("Not included");
+    await expect(asked).toContainText("Nothing says it like a picture");
+    expect(providers.requests).toHaveLength(2);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+
+    await asked.getByRole("button", { name: REMEMBER }).click();
+    await expect(page.getByText("Remembered. Your page has changed.")).toBeVisible();
+    await expect(asked).toContainText("Nothing says it like a picture");
+  });
 
   test("an answer can be the first thing from now on", async ({ page, providers }) => {
     const id = await bring(page);

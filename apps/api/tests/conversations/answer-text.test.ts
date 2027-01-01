@@ -90,6 +90,21 @@ describe("a ranking", () => {
     expect(text).not.toMatch(/above/);
   });
 
+  it("says it once if all lines are equal, and counts two of them as both", async () => {
+    const count = { measures: [{ as: "records", op: "count" }] };
+    const coaches = await say("How many sessions has each coach?", {
+      ...{ ...count, groupBy: [{ field: "Coach" }] },
+      sort: [{ by: "records", direction: "desc" }],
+    });
+    expect(textOf(coaches)).toMatch(/the number of records is the same for both: 3/i);
+    expect(textOf(coaches, "ar")).toMatch(/في الاتنين: 3/);
+    const rooms = await say("How many sessions in each room?", {
+      ...{ ...count, groupBy: [{ field: "Room" }] },
+      sort: [{ by: "records", direction: "desc" }],
+    });
+    expect(textOf(rooms)).toMatch(/is the same for all 3: 2/);
+  });
+
   it("subtracts the numbers that it says, so that everybody can check it", async () => {
     const text = textOf(
       await say("Average income for each coach, highest first", {

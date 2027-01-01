@@ -21,7 +21,7 @@ interface TryAmountProps {
   saved: string;
   /** What is tried now. Null while nothing is. */
   value: string | null;
-  /** As far as it makes sense to go. */
+  /** As far as it makes sense to go, without what is tried now. */
   most: number;
   canBeZero?: boolean;
   /** Called a moment after the last change, so that not every step of a slider asks the server. */
@@ -43,6 +43,10 @@ function stepOf(most: number): number {
   return base * (size <= 1 ? 1 : size <= 2 ? 2 : size <= 5 ? 5 : 10);
 }
 
+/** An amount beyond the end of a scale makes room behind it as well. */
+const roomFor = (end: number, amount: string | null) =>
+  Number(amount ?? 0) > end ? Number(amount) * 2 : end;
+
 /** Another amount, only to see what it would mean. It can be dragged, typed and taken back, and becomes the saved one only after a second yes. */
 export function TryAmount(props: TryAmountProps) {
   const { title, help, label, unit, saved, value, most, canBeZero = false } = props;
@@ -54,7 +58,14 @@ export function TryAmount(props: TryAmountProps) {
   const [isAsking, setAsking] = useState(false);
   const amount = amountTyped(text, canBeZero);
   const isOther = amount !== null && Number(amount) !== Number(saved);
-  const step = stepOf(most);
+  /*
+   * The scale stays as it is from the first step on. What is shown beside it changes with every amount, and a scale that grew along would carry the
+   * amount away from under the hand that pulls it. Only what is typed, or asked for in words, can lie beyond its end.
+   */
+  const [held, setHeld] = useState<number | null>(null);
+  const end = held ?? roomFor(most, value);
+  const step = stepOf(end);
+  const last = Math.max(end, step * 2);
   const wanted = isOther ? amount : null;
   const tell = useEffectEvent(() => {
     if (wanted !== value) onTry(wanted);
@@ -64,16 +75,20 @@ export function TryAmount(props: TryAmountProps) {
     return () => clearTimeout(soon);
   }, [wanted]);
   // What was asked for in words, or given up on the page, stands here as well.
-  const [seen, setSeen] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
+  const [seen, setSeen] = useState({ value, saved });
+  if (seen.value !== value || seen.saved !== saved) {
+    setSeen({ value, saved });
     if (value !== wanted) setText(value ?? saved);
+    // Another saved amount, or none that is tried, begins with a scale of its own.
+    if (seen.saved !== saved) setHeld(null);
+    else if (value !== wanted) setHeld(value === null ? null : roomFor(end, value));
   }
   const shown = (one: string) =>
     `\u2068${formatDecimal(one, unit !== null && unit !== "%")}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}\u2069`;
   const change = (next: string) => {
     setAsking(false);
     setText(next);
+    setHeld(roomFor(end, amountTyped(next, canBeZero)));
   };
   return (
     <div role="group" aria-labelledby={`${id}-title`} className="flex flex-col gap-3.5">
@@ -91,12 +106,12 @@ export function TryAmount(props: TryAmountProps) {
             amount === null ? undefined : shown(amount).replace(/[\u2066-\u2069]/g, "")
           }
           min={canBeZero ? 0 : step}
-          max={Math.max(most, step * 2)}
+          max={last}
           step={step}
           value={Number(amount ?? saved)}
           style={
             {
-              "--slider-at": `${Math.min(100, (Number(amount ?? saved) / Math.max(most, step * 2)) * 100)}%`,
+              "--slider-at": `${Math.min(100, (Number(amount ?? saved) / last) * 100)}%`,
             } as CSSProperties
           }
           className="slider focus-ring h-11 min-w-0 flex-1 cursor-pointer rounded-full"
@@ -140,6 +155,7 @@ export function TryAmount(props: TryAmountProps) {
               variant="outline"
               onClick={() => {
                 setText(saved);
+                setHeld(null);
                 onTry(null);
               }}
             >

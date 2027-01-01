@@ -8,6 +8,7 @@ import {
   startersFor,
   type Known,
 } from "../../src/modules/focus/statement.js";
+import { open } from "../datasets/examples.js";
 import { clinic, expenses, lab, people, plants, studio } from "./tables.js";
 
 /* What people say about themselves, in their own English, about tables from unrelated kinds of work. */
@@ -42,6 +43,12 @@ describe("what matters to somebody", () => {
     ["Profit matters more to me than income", studio, [metrics(PROFIT, INCOME)]],
     ["profit is more important to us than income", studio, [metrics(PROFIT, INCOME)]],
     ["We mostly focus on income, then profit", studio, [metrics(INCOME, PROFIT)]],
+    ["I look at profit before income", studio, [metrics(PROFIT, INCOME)]],
+    [
+      "I look at profit before income, always by room",
+      studio,
+      [metrics(PROFIT, INCOME), { kind: "breakdown", field: "Room" }],
+    ],
     ["my main metrics are profit and income", studio, [metrics(PROFIT, INCOME)]],
     ["Please remember that I track the fees", clinic, [metrics(FEE)]],
     ["I watch net weight", lab, [metrics("Net weight")]],
@@ -117,6 +124,10 @@ describe("a target", () => {
     ["keep my income under 400 EGP per month", studio, goal(INCOME, "400", { isLimit: true })],
     ["My monthly fee budget is 900", clinic, goal(FEE, "900", { isLimit: true })],
     ["We need to hit five thousand in profit each month", studio, goal(PROFIT, "5000")],
+    // These could be years, and are written as no year is.
+    ["My monthly profit target is 2,000", studio, goal(PROFIT, "2000")],
+    ["My monthly profit target is 2000 EGP", studio, goal(PROFIT, "2000")],
+    ["My monthly profit target for 2026 is 1,950 EGP", studio, goal(PROFIT, "1950")],
   ])("has its amount, its length and its column: %s", (text, access, expected) => {
     expect(contentsOf(text, access)).toEqual([expected]);
   });
@@ -160,6 +171,9 @@ describe("how somebody likes their answers", () => {
     ["I prefer tables", [{ kind: "look", prefer: "tables" }]],
     ["Please always show charts", [{ kind: "look", prefer: "charts" }]],
     ["I'd rather have exact numbers than charts", [{ kind: "look", prefer: "tables" }]],
+    ["I prefer charts over tables", [{ kind: "look", prefer: "charts" }]],
+    ["I'd prefer no charts", [{ kind: "look", prefer: "tables" }]],
+    ["I like charts, not tables", [{ kind: "look", prefer: "charts" }]],
     ["Give me detailed answers", [{ kind: "answers", length: "full" }]],
     ["Keep answers short", [{ kind: "answers", length: "short" }]],
   ])("%s", (text, expected) => {
@@ -238,4 +252,241 @@ it("people are offered sentences with the names of their own columns, and each i
     for (const text of starters)
       expect(read(text, access), text).toMatchObject({ kind: "remember", notes: [] });
   }
+});
+
+describe("asking to forget", () => {
+  const known = {
+    contents: [goal(PROFIT, "300"), { kind: "look", prefer: "charts" } as const],
+  };
+
+  it.each([
+    "Show me clear ranked charts.",
+    "Compare monthly performance by room and show me clear ranked charts.",
+    "I want clean, clear tables",
+    "Give me a clear target chart",
+    "Did profit drop below my target in December?",
+    "Where did income drop under the limit?",
+    "Remove the outliers from the chart",
+    "Delete the records over my limit",
+    "Clear charts, please",
+    "Show what was removed from the table",
+    "Reset the chart to December",
+  ])("is not what somebody does who says: %s", (text) => {
+    for (const hasModel of [true, false])
+      expect([text, read(text, studio, known, hasModel)?.kind]).not.toEqual([text, "forget"]);
+  });
+
+  it.each<[string, string[]]>([
+    ["Forget my charts", ["look"]],
+    ["Please clear my charts", ["look"]],
+    ["ok, now delete my target please", ["goal"]],
+    ["I want you to forget my target", ["goal"]],
+    ["Could you remove my limits and my charts?", ["goal", "look"]],
+    ["forget that I prefer charts", ["look"]],
+    ["Clear everything", ["all"]],
+    ["Forget all my preferences", ["all"]],
+    ["forget what I told you", ["all"]],
+    // Only that, and never everything.
+    ["forget what I told you about my target", ["goal"]],
+    ["Forget everything I said about charts", ["look"]],
+  ])("is heard in: %s", (text, what) => {
+    expect(read(text, studio, known)).toEqual({ kind: "forget", what });
+  });
+
+  it("does not forget everything where nobody knows what is meant", () => {
+    expect(read("forget what I told you about my holidays", studio, known)).toBeNull();
+  });
+
+  it("says what was said besides, which waits", () => {
+    expect(read("Forget my target. I prefer tables.", studio, known)).toEqual({
+      ...{ kind: "forget", what: ["goal"], left: ["I prefer tables"] },
+    });
+  });
+
+  it("is no way to change a target", () => {
+    for (const [text, target] of [
+      ["Reset my target to 350", "350"],
+      ["Drop my target by 10%", "270"],
+      ["Increase my target by 50", "350"],
+    ] as const)
+      expect(contentsOf(text, studio, known)).toMatchObject([{ kind: "goal", target }]);
+    // Until when is not by how much.
+    for (const text of [
+      "My profit target by 2027 is 400",
+      "My profit target by December is 400",
+      "Raise my profit target to 400 by December",
+    ])
+      expect([text, contentsOf(text, studio, known)]).toMatchObject([
+        text,
+        [{ kind: "goal", target: "400" }],
+      ]);
+    // By how much, and of what, nobody has said.
+    expect(read("Drop my target by 10%")).toBeNull();
+  });
+});
+
+describe("a limit for records", () => {
+  it("is for what stands right before it, and not for what else is named", () => {
+    const flag = (field: string, value: string) => ({ kind: "flag", field, value });
+    for (const [text, access, expected] of [
+      ["Flag profit of rooms with income over 200", studio, flag(INCOME, "200")],
+      [
+        "Flag visits with fees where people waited over 15 minutes",
+        clinic,
+        flag("Waited (min)", "15"),
+      ],
+      ["Watch for net weight and purity below 95", lab, flag("Purity", "95")],
+    ] as const)
+      expect([text, contentsOf(text, access)]).toMatchObject([
+        text,
+        expect.arrayContaining([expect.objectContaining(expected)]),
+      ]);
+  });
+
+  it("is divided by what is said right after it about the same records", () => {
+    const rule = { kind: "flag", field: "Waited (min)", value: "15", by: "Department" };
+    for (const text of [
+      "Flag waits over 15 minutes and group them by department. I prefer tables.",
+      "Flag waits over 15 minutes, and count them by department. I prefer tables.",
+      "Flag waits over 15 minutes. Split those by department. I prefer tables.",
+    ])
+      for (const hasModel of [true, false])
+        expect([text, read(text, clinic, {}, hasModel)]).toMatchObject([
+          text,
+          { contents: [rule, { kind: "look" }] },
+        ]);
+    // Everything, and not only these records.
+    expect(
+      contentsOf("Flag waits over 15 minutes. Compare monthly performance by department.", clinic),
+    ).toMatchObject([
+      { kind: "flag", by: null },
+      { kind: "breakdown", field: "Department" },
+    ]);
+  });
+
+  it("does not take in what was said before it in the same breath", () => {
+    const text = "I track fees by department and want to hear about waits over 15 minutes";
+    // Alone, the rules take what they are sure of, and tell the rest.
+    expect(read(text, clinic)).toMatchObject({
+      contents: [{ kind: "metrics", measures: [sum(FEE)] }, { field: "Department" }],
+      left: ["want to hear about waits over 15 minutes"],
+    });
+    expect(read(text, clinic, {}, true)).toBeNull();
+  });
+});
+
+describe("what was not taken in", () => {
+  it.each<[string, string]>([
+    ["I care about profit. I run a small team.", "I run a small team"],
+    ["I prefer charts under 50 words", "50 words"],
+    ["I care about profit in charts", "charts"],
+  ])("is told in the person's own words: %s", (text, left) => {
+    const statement = read(text);
+    expect(statement).toMatchObject({ kind: "remember" });
+    expect(statement?.kind === "remember" && statement.left?.join()).toContain(left);
+    // Somebody who can read it gets the whole text.
+    expect(read(text, studio, {}, true)).toBeNull();
+  });
+
+  it.each([
+    "My monthly profit target is 300, split by planet",
+    "I prefer charts by planet",
+    "I look at income by planet",
+    "I track income by room and by planet",
+  ])("is told for a column that is not there: %s", (text) => {
+    const statement = read(text);
+    const notes = statement?.kind === "remember" ? statement.notes.map(({ en }) => en) : [];
+    expect(notes.join()).toMatch(/no column for “.?planet/);
+  });
+
+  it("does not compare an amount with a time", () => {
+    expect(read("I look at profit before December")).toBeNull();
+  });
+
+  it("does not take a time for a column", () => {
+    for (const text of [
+      "I look at income by month",
+      "I want to reach 300 in profit per month",
+      "My profit target by the end of the year is 300",
+    ]) {
+      const statement = read(text);
+      expect(statement).toMatchObject({ kind: "remember", notes: [] });
+      expect(statement).not.toHaveProperty("left");
+    }
+  });
+
+  it("is told if there are more amounts than a page can follow", () => {
+    const five = open({
+      ...{ id: "five", tenantId: "t1", version: 1 },
+      columns: ["Day", "Rent", "Food", "Power", "Water", "Gas"],
+      rows: [
+        ["2026-12-01", "EGP 1", "EGP 2", "EGP 3", "EGP 4", "EGP 5"],
+        ["2026-12-02", "EGP 6", "EGP 7", "EGP 8", "EGP 9", "EGP 10"],
+      ],
+    });
+    const statement = read("I track rent, food, power, water and gas", five);
+    expect(statement).toMatchObject({
+      contents: [{ kind: "metrics", measures: [{}, {}, {}, {}] }],
+      notes: [{ en: expect.stringMatching(/4 amounts at once, so I left out .?Gas/) as string }],
+    });
+  });
+
+  it("is told if a limit for records is in another currency", () => {
+    expect(read("Flag income over 200 USD")).toMatchObject({
+      contents: [{ kind: "flag", value: "200" }],
+      notes: [{ en: expect.stringMatching(/in EGP.*can't convert USD/) as string }],
+    });
+  });
+
+  it("is told if somebody says one thing in two ways", () => {
+    const statement = read("I prefer charts. I prefer tables.");
+    expect(statement).toMatchObject({
+      contents: [{ kind: "look", prefer: "tables" }],
+      notes: [{ en: expect.stringMatching(/two ways.*Not included: You prefer charts/) as string }],
+    });
+  });
+
+  /** Sentences of parts whose meaning is known. Whatever is not in the statement has to be in what the person is told, or nobody has read it at all. */
+  it("is never passed over, in any order and number of wishes", () => {
+    const tables = [
+      { profile: profileFor(studio), amounts: ["Profit", "Income"], places: ["Room", "Coach"] },
+      { profile: profileFor(lab), amounts: ["Net weight", "Gross weight"], places: ["Site"] },
+      { profile: profileFor(plants), amounts: ["Sold for"], places: ["Bed"] },
+    ];
+    let seed = 11;
+    const pick = <One>(all: readonly One[]): One => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return all[seed % all.length] as One;
+    };
+    let count = 0;
+    for (let round = 0; round < 900; round++) {
+      const { profile, amounts, places } = tables[round % tables.length] ?? pick(tables);
+      const [amount, place, number] = [pick(amounts), pick(places), pick(["300", "12.5"])];
+      const WISHES: [text: string, words: string[]][] = [
+        [`I care about ${amount}`, [amount]],
+        [`I care about ${amount} and happiness`, [amount, "happiness"]],
+        [`I track ${amount} by ${place}`, [amount, place]],
+        [`I track ${amount} by planet`, [amount, "planet"]],
+        [`My ${amount} target is ${number}, split by ${place}`, [amount, number, place]],
+        [`I look at everything by ${place}`, [place]],
+        [`Flag ${amount} over ${number} by planet`, [amount, number, "planet"]],
+        ["I prefer charts", ["charts"]],
+        [`Always show charts by ${place}`, ["charts", place]],
+        ["I like tables and short answers", ["tables", "short"]],
+        ["I run a small team", ["small team"]],
+      ];
+      const said = Array.from({ length: 1 + (round % 3) }, () => pick(WISHES));
+      const text = `${said.map(([one]) => one).join(pick([". ", " and ", ", and "]))}.`;
+      const statement = readStatement(text, profile, NOTHING, false);
+      if (statement?.kind !== "remember") continue;
+      count++;
+      const { contents, notes, left = [] } = statement;
+      const known = JSON.stringify([contents, notes, left]).toLowerCase();
+      const lost = said
+        .flatMap(([, words]) => words)
+        .filter((word) => !known.includes(word.toLowerCase()));
+      expect([text, lost]).toEqual([text, []]);
+    }
+    expect(count).toBeGreaterThan(600);
+  });
 });

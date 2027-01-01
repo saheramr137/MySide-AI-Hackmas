@@ -232,7 +232,7 @@ describe("the names that a model uses", () => {
     const { interpretation } = await run({ request: "Most remaining first, as cards" }, [
       propose({
         ...{ schemaVersion: 1, source: "orders", layout: "cards", fields: ["due", "completed"] },
-        sort: { field: "completed", direction: "desc" },
+        sort: "most_left_first",
       }),
     ]);
     expect(interpretation).toMatchObject({
@@ -254,7 +254,7 @@ describe("the names that a model uses", () => {
       [
         call("remember_preference", {
           ...{ ...own, scope: "this_workspace", when: null },
-          preference: { key: "sort", source: "orders", sort: { field: "due", direction: "desc" } },
+          preference: { key: "sort", source: "orders", sort: "latest_due_first" },
         }),
       ],
       mine,
@@ -275,6 +275,89 @@ describe("the names that a model uses", () => {
     expect(said).toContain('"text":"trays"');
     // It is still understood: the capacity comes from their own words.
     expect(said).toContain('"statedCapacity":6');
+  });
+});
+
+describe("an order", () => {
+  const ALL: [source: "tasks" | "orders" | "trays", name: string, sort: ViewSpec["sort"]][] = [
+    ["tasks", "urgent_first", { field: "priority", direction: "asc" }],
+    ["tasks", "urgent_last", { field: "priority", direction: "desc" }],
+    ["orders", "earliest_due_first", { field: "pickup", direction: "asc" }],
+    ["orders", "latest_due_first", { field: "pickup", direction: "desc" }],
+    ["orders", "fewest_left_first", { field: "baked", direction: "asc" }],
+    ["orders", "most_left_first", { field: "baked", direction: "desc" }],
+    ["trays", "fullest_first", { field: "filled", direction: "asc" }],
+    ["trays", "emptiest_first", { field: "filled", direction: "desc" }],
+  ];
+  const viewOf = (source: string, sort: unknown) =>
+    source === "trays"
+      ? batchesOf({ visibility: { rule: "all" }, sort })
+      : { schemaVersion: 1, source, layout: "table", fields: [], sort };
+
+  test.each(ALL)("of %s has the name %s, and no direction", async (source, name, sort) => {
+    const workspace = source === "tasks" ? "tasks" : "orders";
+    const { interpretation, seen } = await run({ workspace, request: "Like this" }, [
+      propose(viewOf(source, name)),
+    ]);
+    expect(interpretation).toMatchObject({ kind: "view", view: { source, sort } });
+    expect(JSON.stringify(seen[0]?.tools)).toContain(`"${name}"`);
+
+    // A view in use, with the same name for it. A direction would have to be guessed.
+    const currentView = (interpretation as { view: ViewSpec }).view;
+    for (const one of [context({ currentView }), { ...context({ currentView }), personal }]) {
+      const { read, seen: later } = await run({ workspace, request: "And now?" }, [], one);
+      expect(JSON.stringify(later[0]?.task)).toContain(`"sort":"${name}"`);
+      expect(read).not.toMatch(/"(?:asc|desc|direction)\\?"/);
+    }
+  });
+
+  test("that does not exist is refused with the names that do", async () => {
+    const { seen } = await run({ request: "Show my batches" }, [
+      propose(batchesOf({ sort: "fullest" })),
+    ]);
+    const told = JSON.stringify(seen[1]?.steps[0]?.observations);
+    expect(told).toContain("invalid_input");
+    expect(told).toContain("fullest_first, emptiest_first");
+  });
+
+  const WISH = "Keep full batches first, but always show orders due within the next 30 minutes.";
+  const wanted = batchesOf({ visibility: only(30), sort: "fullest_first" });
+  test.each([
+    ["the emptiest first", "emptiest_first"],
+    ["the earliest first", "earliest_due_first"],
+    ["none at all", null],
+  ])("that the person wants is not taken for %s", async (_, sort) => {
+    const { interpretation, steps } = await run({ request: WISH }, [
+      propose(batchesOf({ visibility: only(30), sort })),
+      propose(wanted),
+    ]);
+    expect(steps[0]?.observations).toMatchObject([{ error: "order_ignored" }]);
+    expect(interpretation).toMatchObject({
+      view: { sort: { field: "filled", direction: "asc" } },
+    });
+  });
+
+  test("that the person wants stays in the safer version", async () => {
+    const { proposal, steps } = await run({ request: "Only full batches, the fullest first" }, [
+      propose(batchesOf({ sort: "fullest_first" })),
+      propose(batchesOf({ visibility: only(30), sort: "earliest_due_first" })),
+      propose(wanted),
+    ]);
+    expect(steps[1]?.observations).toMatchObject([{ error: "request_changed" }]);
+    expect(proposal).toMatchObject({
+      requested: { view: { sort: { field: "filled", direction: "asc" } } },
+      alternative: { view: { sort: { field: "filled", direction: "asc" } } },
+    });
+  });
+
+  test("of the empty ones first is another wish", async () => {
+    const { interpretation, steps } = await run({ request: "Show the emptiest batches first" }, [
+      propose(batchesOf({ visibility: { rule: "all" }, sort: "emptiest_first" })),
+    ]);
+    expect(steps).toHaveLength(1);
+    expect(interpretation).toMatchObject({
+      view: { sort: { field: "filled", direction: "desc" } },
+    });
   });
 });
 

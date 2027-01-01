@@ -18,6 +18,15 @@ export const PERIODS: readonly (readonly [GoalPeriod, string])[] = [
   ["year", "yearly|annual(?:ly)?|(?:per|a|each|every|this) year"],
 ];
 
+/* Money */
+
+export const CODES = [
+  ...["USD", "EUR", "GBP", "EGP", "SAR", "AED", "KWD"],
+  ...["QAR", "JOD", "INR", "CAD", "AUD", "JPY", "CHF"],
+];
+/** What makes an amount of a number: a short form, a word or a sign. */
+export const MONEY = `(?:${CODES.join("|")}|pounds?|dollars?|euros?|[$€£]|جنيه|ريال|دينار|درهم|دولار|يورو)`;
+
 /* Periods */
 
 export interface SaidPeriod {
@@ -56,6 +65,12 @@ export function periodsSaidIn(text: string, range: Span | undefined): SaidPeriod
     if (month && !monthYear && /^(?:may|march|mar)$/.test(month)) continue;
     const at = { start: match.index, end: match.index + match[0].length };
     if (found.some((one) => at.start < one.end && one.start < at.end)) continue;
+    // "2000 EGP" and "2000.50" are amounts.
+    const [before, after] = [text.slice(0, at.start), text.slice(at.end)];
+    const isMoney =
+      new RegExp(`^(?:\\s*${MONEY}|[.,]\\d)`, "iu").test(after) ||
+      new RegExp(`${MONEY}\\s*$`, "iu").test(before);
+    if (year && isMoney) continue;
     const number = quarter ? Number(quarter) : nth ? ORDINALS[nth.toLowerCase()] : undefined;
     const own = monthYear ?? quarterYear ?? nthYear;
     const text_ = (in_: string) =>
@@ -113,11 +128,14 @@ const OPS: readonly (readonly [FlagOp, string])[] = [
 ];
 export const opSaid = (text: string): FlagOp | null =>
   OPS.find(([, words]) => rule(words).test(text))?.[0] ?? null;
+/** Where "over" or "more than" begins. */
+export const placeOfOp = (text: string): number =>
+  Math.min(...OPS.map(([, words]) => rule(words).exec(text)?.index ?? Infinity));
 export const withoutOps = (text: string) =>
   OPS.reduce((rest, [, words]) => rest.replace(rule(words, "giu"), " "), text);
 
 const FLAGS = rule(
-  "flag|highlight|mark|spot|catch|single out|point out|call out|watch (?:out )?for|look out for|keep an eye on|(?:alert|warn|tell|notify) me (?:about|when|if|to|of)",
+  "flag|highlight|mark|spot|catch|track|follow|monitor|keep track of|single out|point out|call out|watch (?:out )?for|look out for|keep an eye on|(?:alert|warn|tell|notify) me (?:about|when|if|to|of)",
 );
 const TOO =
   /(?:is|are|counts? as|means?)\s+(?:an?\s+)?(?:too\s+\p{L}+|(?:my |our )?(?:problems?|exceptions?|issues?|late|bad|outliers?|unacceptable|not ok(?:ay)?))\s*$/iu;
@@ -276,24 +294,35 @@ export function whatIfSaid(
     /(?:raise|lower|increase|reduce|set|change|make|move|drop|cut|bump)\b/iu.test(text);
   if (!isAboutRule) return null;
   const now = view === "goal" ? current.goal : current.flag;
-  const part = /\bby\s+(\d+(?:\.\d+)?)\s*(?:%|percent)/iu.exec(text);
+  return { view, value: isByHowMuch(text) ? changedBy(text, now, amountIn) : amountIn(text) };
+}
+
+const CHANGING =
+  /(?<!\p{L})(?:rais|lift|increas|grow|bump|up|add|higher|more|lower|reduc|decreas|drop|cut|shrink|less|down|chang|mov|adjust)(?:e|es|ed|ing|s|ped|ping)?(?!\p{L})/iu;
+/** "Raise it by 50" says by how much, and not how much. "Raise it to 350 by May" says how much, and "300 by 31 December" until when. */
+export const isByHowMuch = (text: string) => {
+  const plain = withoutPeriods(text, undefined);
+  const has = (word: string) =>
+    new RegExp(`(?<!\\p{L})${word}\\s+(?:about\\s+)?\\S*\\p{N}`, "iu").test(plain);
+  return CHANGING.test(plain) && has("by") && !has("to");
+};
+/** The amount of now with "by 10%" or "by 50" added or taken away. Null if it cannot be said, such as without an amount of now. */
+export function changedBy(
+  text: string,
+  now: string | null,
+  amountIn: (text: string) => string | null,
+): string | null {
   const base = now === null ? null : toDecimal(now);
-  const isLess = /(?:lower|reduce|drop|cut|decrease|less)\b/iu.test(text);
-  if (part && base) {
-    const share = divide(
-      { units: base.units * BigInt(Math.round(Number(part[1]) * 100)), scale: base.scale },
-      ofInteger(10_000),
-    );
-    return {
-      view,
-      value: share && toText(isLess ? subtract(base, share.value) : add(base, share.value)),
-    };
-  }
-  const amount = amountIn(text);
-  const exact = amount === null ? null : toDecimal(amount);
-  if (exact && base && /\bby\s+\S*\d/iu.test(text))
-    return { view, value: toText(isLess ? subtract(base, exact) : add(base, exact)) };
-  return { view, value: amount };
+  if (!base) return null;
+  const isLess = /(?:lower|reduce|drop|cut|decrease|less|down)(?!\p{L})/iu.test(text);
+  const part = /(?<!\p{L})by\s+(?:about\s+)?(\d+(?:\.\d+)?)\s*(?:%|percent)/iu.exec(text);
+  const size = part
+    ? divide(
+        { units: base.units * BigInt(Math.round(Number(part[1]) * 100)), scale: base.scale },
+        ofInteger(10_000),
+      )?.value
+    : toDecimal(amountIn(text) ?? "");
+  return size ? toText(isLess ? subtract(base, size) : add(base, size)) : null;
 }
 
 /* Whether a period is all there */

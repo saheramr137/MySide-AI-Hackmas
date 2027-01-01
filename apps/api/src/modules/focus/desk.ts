@@ -262,8 +262,8 @@ export function factsOf(desk: Desk, input: FactsInput): Facts {
         ]
       : []),
     ...missing.map(({ field = "", count = 0 }) => ({
-      en: `${countWords(count).en} without a usable ${isolated(field)}`,
-      ar: `${countWords(count).ar} من غير ${isolated(field)}`,
+      en: `${countWords(count).en} without a usable value in ${isolated(field)}`,
+      ar: `${countWords(count).ar} من غير قيمة في ${isolated(field)}`,
     })),
   ];
   return {

@@ -16,22 +16,29 @@ import {
   COUNT,
   aboutOf,
   dateIn,
+  describeFocus,
   flagsIn,
   isSame,
   measureOf,
   measuresIn,
+  shortName,
   unitOf,
 } from "./measures.js";
 import {
+  changedBy,
+  CODES,
   coverageSaid,
   END,
+  isByHowMuch,
   isFlagging,
   limitIn,
   layoutSaid,
   LIMIT,
   mainPeriod,
+  MONEY,
   opSaid,
   PERIODS,
+  placeOfOp,
   periodsSaidIn,
   rule,
   TARGET,
@@ -54,17 +61,23 @@ export type ForgetWhat = FocusContent["kind"] | "all";
 
 /** What a text asks for. Nothing in it is done before the person has confirmed it. */
 export type Statement =
-  | { kind: "remember"; contents: FocusContent[]; notes: Phrase[] }
-  | { kind: "forget"; what: ForgetWhat[] }
+  | {
+      kind: "remember";
+      contents: FocusContent[];
+      notes: Phrase[];
+      /** Their own words that nobody has understood, or that are about something else. They are told, so that nothing is lost in silence. */
+      left?: string[];
+    }
+  | { kind: "forget"; what: ForgetWhat[]; left?: string[] }
   /** Keep the answer that they see as the first one. */
-  | { kind: "pin" }
+  | { kind: "pin"; left?: string[] }
   /** Calculate it again with every new file. */
   | { kind: "watch" }
   /** Begin with this composition from now on. */
   | { kind: "layout"; view: FocusView }
   /** Show another composition now. Nothing is remembered. */
-  | { kind: "view"; view: FocusView; whatIf: string | null }
-  | { kind: "show"; what: "goal" | "attention" | "memory" }
+  | { kind: "view"; view: FocusView; whatIf: string | null; left?: string[] }
+  | { kind: "show"; what: "goal" | "attention" | "memory"; left?: string[] }
   /** A word that fits several columns, with the whole text for each. */
   | { kind: "ask"; word: string; choices: { name: string; text: string }[] };
 
@@ -85,7 +98,22 @@ const SHOW_ATTENTION = rule(
 const SHOW_MEMORY = rule(
   "what do you (?:know|remember)(?: about (?:me|us))?|what have you (?:learned|learnt|remembered)(?: about (?:me|us))?|(?:show|list|see)(?: me)? (?:my|your|the) (?:memor(?:y|ies)|preferences|priorities)|my (?:preferences|memories)",
 );
-const FORGET = rule("forget|delete|remove|clear|drop|erase|reset|stop remembering");
+/*
+ * Somebody who wants something forgotten asks for it: "forget my target", "please clear my preferences". In "show me clear charts", "where did sales drop
+ * below the limit" and "reset my target to 350" the same words say something else. So the word has to begin a request, and what it is about has to follow.
+ */
+const ASKING =
+  "(?:(?:please|now|just|also|then|and|but|so|no|ok(?:ay)?|actually|well|you can|let's|(?:can|could|would|will) you(?: please)?|(?:i|we)(?:'d| would)? (?:want|like|need)(?: you)? to)[\\s,]+)*";
+const FORGET = new RegExp(
+  `^${ASKING}(?:(?<sure>forget|delete|remove|erase|stop remembering)|(?<open>clear|drop|reset))\\s+(?<what>.+)$`,
+  "iu",
+);
+/** "Clear my charts" asks for something, and "clear charts" says how charts should be. */
+const OWNED =
+  /^(?:about\s+)?(?:all|everything|my|our|the|this|that|these|those|what|your)(?![\p{L}\p{N}])/iu;
+/** Where the thing that is meant ends: "the records over my limit" are records. */
+const AFTER_IT =
+  /(?<![\p{L}\p{N}])(?:over|under|above|below|beyond|from|in|on|by|with|without|than|where|when|against|to|into|at|across|between|past|outside|for|whose|who)(?![\p{L}\p{N}]).*$/iu;
 const PIN = rule(
   "(?:make|set|keep|save|use|remember) (?:this|that|it)(?: (?:view|answer|chart|table|one|result))?(?: as)?(?: (?:my|the))?(?: (?:default|first|home|start(?:ing)?|main))(?: (?:view|page|screen|answer))?|(?:always )?(?:open|start) with (?:this|that|it)(?: (?:view|answer|one))?|pin (?:this|that|it)(?: (?:view|answer|chart|one))?|show (?:this|that|it)(?: \\S+)? first",
 );
@@ -105,9 +133,30 @@ const TABLES = rule(
   "tables?|exact (?:numbers|figures)|plain numbers|raw numbers|spreadsheets?|lists of numbers",
 );
 
+/** The rules read no Arabic. They only know these words again, so that a wish with one of them is not passed over. */
+const CHARTS_ARABIC =
+  /(?<!\p{L})(?:ال|بال|ب|و)*(?:رسوم|رسومات|رسم|شارت|تشارت|جراف)\p{L}*(?:\s+(?:ال)?بياني\p{L}*)?/u;
+const TABLES_ARABIC = /(?<!\p{L})(?:ال|بال|ب|و)*(?:جدول|جداول)\p{L}*/u;
+const LENGTHS_ARABIC =
+  /(?<!\p{L})(?:(?:ال|ب|و)*(?:إجابات|اجابات|ردود|كلام)\s+)?(?:ال|بال|ب|و)*(?:مختصر|قصير|موجز|مفصل|تفصيل|اختصار)\p{L}*/u;
+/** What turns a way to see things around: "no charts", "easier than tables", "من غير جداول". */
+const DENYING =
+  /(?<!\p{L})(?:no|not(?!\s+(?:only|just))|without|never|instead\s+of|rather\s+than|than|over|hate|dislike|(?:don't|do\s+not|doesn't)(?:\s+\p{L}+)?|مش|من\s+غير|بدون|بلاش|بدل)\s+(?:\p{L}+\s+){0,2}$/iu;
+/** Whether somebody does not want this, where their words stand in the text. A model can have quoted them without the "no" before them. */
+export function isDenied(what: "charts" | "tables", said: string, text: string): boolean {
+  const words = what === "charts" ? [CHARTS, CHARTS_ARABIC] : [TABLES, TABLES_ARABIC];
+  const plain = text.replace(/[’‘]/g, "'");
+  const from = Math.max(0, plain.toLowerCase().indexOf(said.replace(/[’‘]/g, "'").toLowerCase()));
+  const places = words.flatMap((pattern) => {
+    const match = pattern.exec(plain.slice(from));
+    return match ? [from + match.index] : [];
+  });
+  return places.length > 0 && DENYING.test(plain.slice(0, Math.min(...places)));
+}
+
 /** Who cares about what. The first group is what matters, and the second what matters less. */
 const CARES: readonly RegExp[] = [
-  /(?:^|[^\p{L}])(?:i|we)(?:'m| am| are|'re)?\s+(?:really |mostly |mainly |only |always |usually )*(?:care|focus|worry|think|concentrate|look|interested|focused)(?:\s+(?:most|mostly|more|mainly|only|a lot|above all))?\s+(?:about|on|at|in|for)\s+(?<most>.+?)(?:\s*,?\s+(?:more than|rather than|over|than|instead of|not so much)\s+(?<less>.+))?$/iu,
+  /(?:^|[^\p{L}])(?:i|we)(?:'m| am| are|'re)?\s+(?:really |mostly |mainly |only |always |usually )*(?:care|focus|worry|think|concentrate|look|interested|focused)(?:\s+(?:most|mostly|more|mainly|only|a lot|above all))?\s+(?:about|on|at|in|for)\s+(?<most>.+?)(?:\s*,?\s+(?:more than|rather than|over|than|before|ahead of|instead of|not so much)\s+(?<less>.+))?$/iu,
   /(?:^|[^\p{L}])(?:i|we)\s+(?:mostly |mainly |always |usually )*(?:track|follow|watch|monitor|prioriti[sz]e|value)\s+(?<most>.+?)(?:\s*,?\s+(?:more than|rather than|over|above|than|before)\s+(?<less>.+))?$/iu,
   /^(?:for me,?\s+|to me,?\s+)?(?<most>.+?)\s+(?:matters?|counts?)(?:\s+(?:the )?(?:most|more))?(?:\s+(?:to|for) (?:me|us))?(?:\s+(?:more )?than\s+(?<less>.+?))?(?:\s+(?:to|for) (?:me|us))?$/iu,
   /^(?:for me,?\s+|to me,?\s+)?(?<most>.+?)\s+(?:is|are)\s+(?:more|most|the most)\s+(?:important|valuable)(?:\s+(?:to|for) (?:me|us))?(?:\s+than\s+(?<less>.+?))?(?:\s+(?:to|for) (?:me|us))?$/iu,
@@ -134,11 +183,11 @@ const trimmed = (text: string) =>
     .replace(/[\s.!,;:]+$/u, "")
     .trim();
 /** Sentences, and what "and" joins where a new thought begins. A point inside a number ends nothing. */
-const clausesOf = (text: string) =>
+export const clausesOf = (text: string) =>
   text
     .replace(/[’‘]/g, "'")
     .split(
-      /(?<=[^\d])[.!?;\n]+|[.!?;\n]+(?=\s|$)|,?\s+(?:and|but|then|so)\s+(?=(?:i|we|my|our|please|show|keep|always|the|prefer|flag|highlight|track|compare|treat|use|split|group)\b)|\s*;\s*/iu,
+      /(?<=[^\d])[.!?;؟؛\n]+|[.!?;؟؛\n]+(?=\s|$)|,?\s+(?:and|but|then|so)\s+(?=(?:i|we|my|our|please|show|keep|always|the|prefer|want|need|like|tell|warn|alert|flag|highlight|track|compare|treat|use|split|group)\b)|\s*;\s*/iu,
     )
     .map(trimmed)
     .filter((one) => one !== "");
@@ -153,6 +202,12 @@ const POINTING =
   /^(?:it|them|this|that|these|those|things?|stuff|everything|all|data|(?:the |my |our )?(?:data|numbers|figures|orders list|table))$/iu;
 const FILLING = new Set(
   "the my our a an of in on total overall all most mostly mainly really much both also just numbers number figures figure amount amounts value values first second then level levels".split(
+    " ",
+  ),
+);
+/** A column with such a name cannot be told from a time that somebody speaks of. */
+const TIME = new Set(
+  "date dates day days week weeks month months quarter quarters year years time today end start".split(
     " ",
   ),
 );
@@ -216,6 +271,16 @@ const notFound = (word: string): Phrase => ({
   ar: `مالقيتش عمود اسمه «${isolated(word)}»، فسبته.`,
 });
 
+/** "2026" alone is a year. "2,000" and "2000 EGP" are amounts, as nobody writes a year like that. */
+function isYear(number: string, text: string): boolean {
+  if (!/^(?:19|20)\d{2}$/.test(number)) return false;
+  const [first, rest] = [number.slice(0, 1), number.slice(1)];
+  return !new RegExp(
+    `(?<!\\d)${first}[,٬]${rest}(?!\\d)|(?<!\\d)${number}\\s*${MONEY}|${MONEY}\\s*${number}(?!\\d)`,
+    "iu",
+  ).test(flat(text));
+}
+
 /** The amount in a sentence, without years and the numbers of columns. Null if there is none, or several. */
 export function amountIn(text: string): string | null {
   // "150k a month" is an amount, and no length of time. Neither are "Q3" and "2026-09".
@@ -225,11 +290,10 @@ export function amountIn(text: string): string | null {
   );
   const tokens = tokensOf(flat(plain));
   const amounts = mentionsIn(tokens).flatMap(({ start, end, values }) => {
-    const own = tokens.slice(start, end).join(" ");
-    const isYear = /^(?:19|20)\d{2}$/.test(own);
+    if (isYear(tokens.slice(start, end).join(" "), text)) return [];
     // "5 million" is there as 5 as well. The largest is what was meant.
     const [largest] = [...values].toSorted((one, other) => Number(other) - Number(one));
-    return largest !== undefined && !isYear && Number(largest) > 0 ? [largest] : [];
+    return largest !== undefined && Number(largest) > 0 ? [largest] : [];
   });
   const [only, ...others] = [...new Set(amounts)];
   return only !== undefined && others.length === 0 ? only : null;
@@ -249,7 +313,6 @@ export function readStatement(
   const around = profile.fields.reduce((rest, { name }) => rest.replaceAll(name, " "), text);
   if (/\p{Script=Arabic}/u.test(around)) return null;
   const whole = text.replace(/[’‘]/g, "'").trim();
-  const range = dateIn(profile)?.range;
   const plain = trimmed(whole).replace(/[?\s]+$/u, "");
   const layout = layoutSaid(plain);
   const own = layout && (layout.view ?? (known.hasAnswer ? null : known.view));
@@ -266,19 +329,86 @@ export function readStatement(
   if (whatIf) return { kind: "view", view: whatIf.view, whatIf: whatIf.value };
   const view = viewSaid(plain);
   if (view) return { kind: "view", view, whatIf: null };
-  if (FORGET.test(whole)) {
-    const what = forgotten(whole);
-    if (what.length > 0) return { kind: "forget", what };
+  /** What they say besides, which waits until this is settled. */
+  const besides = (isMeant: (clause: string) => boolean) => {
+    const left = clausesOf(whole).filter((clause) => !isMeant(clause));
+    return left.length > 0 ? { left } : {};
+  };
+  const what = forgotten(whole);
+  if (what.length > 0) {
+    const isMeant = (clause: string) => forgotten(clause).length > 0 || goesOn(clause).length > 0;
+    return { kind: "forget", what, ...besides(isMeant) };
   }
-  if (known.hasAnswer && (PIN.test(whole) || REMEMBER_THIS.test(whole))) return { kind: "pin" };
+  if (known.hasAnswer && (PIN.test(whole) || REMEMBER_THIS.test(whole)))
+    return { kind: "pin", ...besides((clause) => PIN.test(clause) || POINTING.test(clause)) };
   if (SHOW_MEMORY.test(whole)) return { kind: "show", what: "memory" };
 
+  const read = gather(whole, profile, known, hasModel);
+  if ("ask" in read) return read.ask;
+  const { contents, notes, left, isEmpty } = read;
+  if (isEmpty) {
+    if (SHOW_GOAL.test(whole)) return { kind: "show", what: "goal" };
+    if (SHOW_ATTENTION.test(whole)) return { kind: "show", what: "attention" };
+    return null;
+  }
+  // A question, or something that nobody here understood. With a model, all of it is for the model.
+  if (left.length > 0 && (hasModel || /\?\s*$/u.test(whole))) return null;
+  return contents.length > 0
+    ? {
+        ...{ kind: "remember", contents: onePerKind(contents) },
+        notes: [...notes, ...replacedIn(contents, profile)],
+        ...(left.length > 0 && { left }),
+      }
+    : null;
+}
+
+/** What the rules have read of a text, thought by thought. */
+export interface Thoughts {
+  contents: FocusContent[];
+  notes: Phrase[];
+  /** The thoughts that they have read completely, and those that are left for somebody else. */
+  read: string[];
+  left: string[];
+  /** Of a thought that is left, the words for which there is no column. */
+  unknown: ReadonlyMap<string, readonly string[]>;
+  /** Of those that are left: "compare performance by room". It says how they look at things, if the rest of the text is about them. */
+  habits: readonly { clause: string; field: string }[];
+  /** They have found nothing about the person. */
+  isEmpty: boolean;
+}
+
+/**
+ * The same reading beside a model: what the rules read completely, they read right, and the same every time. Only the rest is taken from the model.
+ * Null for a text that they cannot read at all.
+ */
+export function readThoughts(text: string, profile: DatasetProfile, known: Known): Thoughts | null {
+  const around = profile.fields.reduce((rest, { name }) => rest.replaceAll(name, " "), text);
+  if (/\p{Script=Arabic}/u.test(around)) return null;
+  const read = gather(text.replace(/[’‘]/g, "'").trim(), profile, known, true);
+  return "ask" in read ? null : read;
+}
+
+function gather(
+  whole: string,
+  profile: DatasetProfile,
+  known: Known,
+  /** Somebody else can read what is not understood here. So a thought counts only if all of it was. */
+  hasModel: boolean,
+): Thoughts | { ask: Extract<Statement, { kind: "ask" }> } {
+  const range = dateIn(profile)?.range;
   const contents: FocusContent[] = [];
   const notes: Phrase[] = [];
   const unknown: string[] = [];
-  let isOther = false;
   const measures: FocusMeasure[] = [];
   const goals: { clause: string; measure: FocusMeasure | null }[] = [];
+  const done: string[] = [];
+  const left: string[] = [];
+  const open = new Map<string, readonly string[]>();
+  /** "Compare performance by room" can be a question for now, or how they look at things. What they say besides tells which. */
+  const habits: { clause: string; field: string }[] = [];
+  /** The rule of the thought right before. "… and group them by room" is about its records. */
+  let rule_: FocusContent | undefined;
+  const placed: { rule: FocusContent; field: string; clause: string }[] = [];
   /** What they call a column, said before or in this text: "delivery duration" for "Days". */
   const meanings = known.contents.flatMap((one) => (one.kind === "meaning" ? [one] : []));
 
@@ -288,21 +418,48 @@ export function readStatement(
     if (meaning) meanings.push(meaning);
   }
   for (const clause of clauses) {
+    const habit = habitIn(clause);
+    if (habit) {
+      if (rule_?.kind === "flag" && rule_.by === null && THEM.test(clause))
+        placed.push({ rule: rule_, field: habit, clause });
+      else habits.push({ clause, field: habit });
+      continue;
+    }
+    rule_ = undefined;
+    const before = [contents, measures, goals, unknown].map((list) => list.length);
     const read = readClause(clause);
-    if (read !== null && read !== true) return read.ask;
-    if (read === null) isOther = true;
+    if (read !== null && read !== true) return read;
+    const lost = read === true ? lostIn(clause, before) : [];
+    const isWhole =
+      read === true && (!hasModel || (unknown.length === before[3] && lost.length === 0));
+    if (isWhole) {
+      done.push(clause);
+      rule_ = contents.slice(before[0]).find(({ kind }) => kind === "flag");
+    }
+    // A note already names the word that no column stands for.
+    else if (hasModel || unknown.length === before[3]) left.push(clause);
+    if (!hasModel) left.push(...lost);
+    if (isWhole || !hasModel) continue;
+    open.set(clause, unknown.slice(before[3]));
+    [contents, measures, goals, unknown].forEach((list, index) => {
+      list.length = before[index] ?? 0;
+    });
   }
-  const isGoalAsked = contents.length === 0 && measures.length === 0 && goals.length === 0;
-  if (isGoalAsked) {
-    if (SHOW_GOAL.test(whole)) return { kind: "show", what: "goal" };
-    if (SHOW_ATTENTION.test(whole)) return { kind: "show", what: "attention" };
-    return null;
+  const isEmpty = contents.length === 0 && measures.length === 0 && goals.length === 0;
+  for (const { rule: own, field, clause } of placed) {
+    const at = contents.indexOf(own);
+    if (own.kind === "flag" && at !== -1) contents[at] = { ...own, by: field };
+    done.push(clause);
   }
-  // A question, or something that nobody here understood. With a model, all of it is for the model.
-  if ((isOther || unknown.length > 0) && hasModel) return null;
-  if (isOther && /\?\s*$/u.test(whole)) return null;
+  for (const { clause, field } of habits) {
+    (isEmpty ? left : done).push(clause);
+    if (!isEmpty) contents.push({ kind: "breakdown", field });
+  }
 
-  if (measures.length > 0) contents.unshift({ kind: "metrics", measures: measures.slice(0, 4) });
+  if (measures.length > 0) {
+    contents.unshift({ kind: "metrics", measures: measures.slice(0, MOST_MEASURES) });
+    notes.push(...tooMany(measures, profile));
+  }
   for (const { clause, measure } of goals) {
     const earlier = known.contents.flatMap((one) => (one.kind === "goal" ? [one] : []));
     const about =
@@ -311,10 +468,17 @@ export function readStatement(
       earlier[0]?.measure ??
       known.contents.flatMap((one) => (one.kind === "metrics" ? one.measures : []))[0];
     const before = earlier.find((one) => about && isSame(one.measure, about));
-    const target = amountIn(clause);
+    const target = isByHowMuch(clause)
+      ? changedBy(clause, before?.target ?? null, amountIn)
+      : amountIn(clause);
+    if (hasModel && (!about || target === null)) {
+      // They have said how much and not of what, or the other way round. A model may know what they call it.
+      done.splice(done.indexOf(clause), 1);
+      left.push(clause);
+      continue;
+    }
     if (!about && target !== null) {
-      // They have said how much and not of what. A model may know what they call it, and without one they can choose.
-      if (hasModel) return null;
+      // Without a model they can choose.
       const names = measuresIn(profile).flatMap(({ field }) => (field === null ? [] : [field]));
       const aim = rule(`${TARGET}|${LIMIT}`).exec(clause)?.[0];
       if (names.length > 0 && aim) {
@@ -324,7 +488,7 @@ export function readStatement(
             clause.replace(aim, () => `${spokenName(name)} ${aim}`),
           ),
         }));
-        return { kind: "ask", word: aim, choices };
+        return { ask: { kind: "ask", word: aim, choices } };
       }
     }
     if (!about || target === null) {
@@ -348,10 +512,7 @@ export function readStatement(
           ? before.period
           : undefined;
     if (said && !period && said.period.kind === "fixed") {
-      notes.push({
-        en: `A ${EVERY_WORD[every]} target is about one ${every}, so it goes with the latest one. You can pick another under Edit.`,
-        ar: "الهدف ده عن فترة واحدة، فهيمشي مع آخر واحدة. ممكن تختار غيرها من «تعديل».",
-      });
+      notes.push(withTheLatest(every));
     }
     const isLimit =
       rule(`${LIMIT}|at most|no more than|not more than|under|below|less than|max(?:imum)?`).test(
@@ -366,10 +527,42 @@ export function readStatement(
     });
   }
   notes.push(...unknown.map(notFound));
-  if (isOther) {
-    notes.push({ en: "I did not understand all of it.", ar: "مافهمتش كل الكلام." });
+  return {
+    contents,
+    notes,
+    read: done,
+    left,
+    unknown: open,
+    habits: isEmpty ? habits : [],
+    isEmpty,
+  };
+
+  /** What a thought names and nothing that was read is about. */
+  function lostIn(
+    clause: string,
+    [firstContent = 0, , firstGoal = 0]: readonly number[],
+  ): string[] {
+    const all = [...measures, ...goals.flatMap(({ measure }) => measure ?? [])];
+    const hasAmount = contents
+      .slice(firstContent)
+      .some(({ kind }) => ["flag", "meaning", "coverage"].includes(kind));
+    const isAmountLost = goals.length === firstGoal && !hasAmount && amountIn(clause) !== null;
+    return [
+      ...passedOver(clause, [...contents, { kind: "metrics", measures: all }], profile),
+      ...(isAmountLost ? [clause] : []),
+    ];
   }
-  return contents.length > 0 ? { kind: "remember", contents: onePerKind(contents), notes } : null;
+
+  /** The division in "compare monthly performance by room". Null if it names an amount, a number or a period, because then it asks for that one. */
+  function habitIn(clause: string): string | null {
+    const { what = "", by = "" } = HABIT.exec(clause)?.groups ?? {};
+    const isOpenTalk =
+      what !== "" &&
+      amountIn(clause) === null &&
+      periodsSaidIn(clause, range).length === 0 &&
+      measureIn(what).kind === "nothing";
+    return isOpenTalk ? (breakdownNamed(by, profile)?.name ?? null) : null;
+  }
 
   /** What one part of the text says. Null if it says nothing about the person. */
   function readClause(clause: string): true | { ask: Extract<Statement, { kind: "ask" }> } | null {
@@ -393,7 +586,7 @@ export function readStatement(
       goals.push({ clause, measure: found.kind === "measure" ? found.measure : null });
       // "…, split by bed".
       const [, place] = withoutBy(clause);
-      if (place !== null) breakdownOf(place);
+      divideBy(place);
       return true;
     }
     if (
@@ -412,16 +605,24 @@ export function readStatement(
         const rest = clause.replace(SHORT, " ").replace(FULL, " ");
         const [charts, tables] = [rest.search(CHARTS), rest.search(TABLES)];
         if (charts !== -1 || tables !== -1) {
-          const first = tables === -1 || (charts !== -1 && charts < tables);
-          contents.push({ kind: "look", prefer: first ? "charts" : "tables" });
+          const isFirst = tables === -1 || (charts !== -1 && charts < tables);
+          const [first, other] = isFirst
+            ? (["charts", "tables"] as const)
+            : (["tables", "charts"] as const);
+          contents.push({ kind: "look", prefer: isDenied(first, rest, rest) ? other : first });
           isRead = true;
         }
       }
+      // "I prefer charts by room" says by what as well.
+      const [, place] = withoutBy(clause);
+      if (isRead) divideBy(place);
       if (isRead) return true;
     }
     const cares = CARES.map((one) => one.exec(clause)).find((match) => match !== null);
     if (cares?.groups) {
       const { most = "", less = "" } = cares.groups;
+      // "I look at profit before December" compares nothing.
+      if (less !== "" && periodsSaidIn(less, range).length > 0) return null;
       const [main, place] = withoutBy(most);
       const [rest, second] = withoutBy(less);
       const wanted: FocusMeasure[] = [];
@@ -434,9 +635,7 @@ export function readStatement(
         // "I care about branches" says by what somebody looks at things. "Sales" in "Sales Channel" does not.
         else if (!isWholeBreakdown(words) || !breakdownOf(words)) missing.push(words);
       }
-      const isPlaced = [place, second]
-        .map((words) => words !== null && breakdownOf(words))
-        .some(Boolean);
+      const isPlaced = [place, second].map(divideBy).some(Boolean);
       if (wanted.length > 0) {
         measures.push(...wanted.filter((one) => !measures.some((other) => isSame(one, other))));
         unknown.push(...missing);
@@ -517,7 +716,24 @@ export function readStatement(
     );
     const longest = Math.max(0, ...named.map((name) => spoken(name).length));
     const exact = named.filter((name) => spoken(name).length === longest);
-    const found = exact.length > 0 ? exact : partly.length > 0 ? partly : candidates;
+    // In "passengers by gate and delays over 30" the limit is for the delays: the word right before it says what it is for.
+    const before = wordsIn(flat(own.slice(0, placeOfOp(own)))).filter(
+      (word) => !FILLING.has(word) && !["is", "are", "was", "were", "that", "with"].includes(word),
+    );
+    const last = before.at(-1) ?? "";
+    const isLast = (name: string) =>
+      last.length >= 3 && spoken(name).some((one) => one.length >= 3 && isWordFor(one, last));
+    const nearest = [...new Set([...named, ...partly])].filter(isLast);
+    const found =
+      nearest.length > 0
+        ? nearest.filter(
+            (name) => exact.includes(name) || !nearest.some((one) => exact.includes(one)),
+          )
+        : exact.length > 0
+          ? exact
+          : partly.length > 0
+            ? partly
+            : candidates;
     const [field, ...others] = found;
     if (!field) return null;
     if (others.length > 0)
@@ -527,6 +743,8 @@ export function readStatement(
     const by = place === null ? null : breakdownNamed(place, profile);
     if (place !== null && !by) unknown.push(place);
     const period = mainPeriod(own, range);
+    const wrong = otherCurrency(clause, unitOf(profile, { op: "sum", field }));
+    if (wrong) notes.push(wrong);
     contents.push({
       ...{ kind: "flag", field, op, value, by: by?.name ?? null },
       every: period?.every ?? "month",
@@ -550,6 +768,27 @@ export function readStatement(
     return { ask: { kind: "ask", word: rest.slice(0, 60), choices } };
   }
 
+  /** The division of a thought that is about something else as well. One that no column stands for is told. In "by month" it is a time. */
+  function divideBy(words: string | null): boolean {
+    if (words === null) return false;
+    const isTime = (said: string) =>
+      /\d/.test(said) ||
+      wordsIn(flat(withoutPeriods(said, range))).every(
+        (word) => FILLING.has(word) || TIME.has(word),
+      );
+    const field = breakdownNamed(words, profile);
+    if (field && breakdownOf(words)) {
+      // Of "by city and by planet", the planet.
+      const others = listed(words)
+        .map((one) => one.replace(/^(?:by|per|for each|for every|across)\s+/iu, ""))
+        .filter((one) => !breakdownNamed(one, profile) && !isTime(one))
+        .filter((one) => placeOf(wordsIn(flat(one)), spoken(field.name)) === -1);
+      unknown.push(...others);
+      return true;
+    }
+    if (!isTime(words)) unknown.push(words);
+    return false;
+  }
   function breakdownOf(words: string): boolean {
     const field = breakdownNamed(words, profile);
     if (field) contents.push({ kind: "breakdown", field: field.name });
@@ -601,6 +840,26 @@ const EVERY_WORD: Record<GoalPeriod, string> = {
   quarter: "quarterly",
   year: "yearly",
 };
+/** "A quarterly target for May" is about a quarter. */
+export const withTheLatest = (every: GoalPeriod): Phrase => ({
+  en: `A ${EVERY_WORD[every]} target is about one ${every}, so it goes with the latest one. You can pick another under Edit.`,
+  ar: "الهدف ده عن فترة واحدة، فهيمشي مع آخر واحدة. ممكن تختار غيرها من «تعديل».",
+});
+
+/** As many as a page can follow. */
+export const MOST_MEASURES = 4;
+export function tooMany(measures: readonly FocusMeasure[], profile: DatasetProfile): Phrase[] {
+  const rest = measures.slice(MOST_MEASURES);
+  if (rest.length === 0) return [];
+  const names = rest.map((measure) => shortName(measure, profile));
+  return [
+    {
+      en: `I can follow ${MOST_MEASURES} amounts at once, so I left out ${names.map(({ en }) => en).join(", ")}.`,
+      ar: `أقدر أتابع ${MOST_MEASURES} أرقام بس مع بعض، فسبت ${names.map(({ ar }) => ar).join("، ")}.`,
+    },
+  ];
+}
+
 const MEANS: readonly RegExp[] = [
   /^(?:by|when i say|when we say)\s+(?<means>.+?),?\s+(?:i|we)\s+mean\s+(?<field>.+)$/iu,
   /^(?:please\s+)?(?:treat|read|interpret|understand|count|consider|think of|use)\s+(?<field>.+?)\s+as\s+(?:the\s+|our\s+|my\s+)?(?<means>\p{L}.*)$/iu,
@@ -610,6 +869,11 @@ const MEANS: readonly RegExp[] = [
 /** "Compare with August by source" says only by what, because the page compares anyway. */
 const COMPARES_BY =
   /^(?:please\s+)?compare(?:\s+(?:it|that|this|them|everything))?(?:\s+(?:with|to|against)\s+(?:the\s+)?(?<when>[^,]+?))?(?:\s*,?\s+(?:by|per|for each|across)\s+(?<by>[^,]+))?$/iu;
+/** What was spoken of right before. */
+export const THEM = /(?<!\p{L})(?:them|those|these|it)(?!\p{L})/iu;
+/** "Compare monthly performance by room". */
+const HABIT =
+  /^(?:please\s+)?(?:always\s+)?(?:compare|split|break down|group|look at|count(?=\s+(?:them|those|these)\s))\s+(?<what>.+?)\s*,?\s+(?:by|per|for each|across)\s+(?<by>[^,]+)$/iu;
 const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 
 /** The one column whose name these words are, whatever it holds. */
@@ -653,8 +917,75 @@ function withoutBy(text: string): [rest: string, by: string | null] {
   return by === null ? [text, null] : [text.replace(BY, ""), by];
 }
 
+/** What stands behind "more than", "before" and the like. Whoever names two things has said something about both. */
+const THAN =
+  /(?<!\p{L})(?:more(?:\s+\p{L}+)?|rather|other|important)\s+(?:\p{L}+\s+){0,4}?than\s+(?<en>.+)$|(?<!\p{L})(?:before|ahead of|over|above)\s+(?<first>.+)$|(?<!\p{L})(?:[أا]هم|[أا]كتر|[أا]كثر|[أا]غلى)(?!\p{L}).*?(?<!\p{L})من\s+(?<ar>.+)$|(?<!\p{L})قبل\s+(?<before>.+)$/iu;
+export function comparedWith(text: string): string | null {
+  const { en, first, ar, before } = THAN.exec(text)?.groups ?? {};
+  const words = (en ?? first ?? ar ?? before)?.split(/[,;:،؛.]/u)[0];
+  return words?.replace(/\s+(?:to|for) (?:me|us)$/iu, "").trim() || null;
+}
+
+/** The columns that a part of a statement is about. */
+function columnsOf(content: FocusContent): (string | null)[] {
+  switch (content.kind) {
+    case "metrics":
+      return content.measures.map(({ field }) => field);
+    case "goal":
+      return [content.measure.field];
+    case "flag":
+      return [content.field, content.by];
+    case "breakdown":
+    case "meaning":
+      return [content.field];
+    default:
+      return [];
+  }
+}
+
+/**
+ * What these words name, although nothing of a statement is about it: a column, or a way to see things. So "charts by room" is not taken for "charts".
+ */
+export function passedOver(
+  text: string,
+  contents: readonly FocusContent[],
+  { fields }: DatasetProfile,
+): string[] {
+  const has = (kind: FocusContent["kind"]) => contents.some((one) => one.kind === kind);
+  const used = new Set(contents.flatMap(columnsOf));
+  const words = wordsIn(flat(text));
+  const named = fields
+    .map(({ name }) => name)
+    .filter(
+      (name) =>
+        placeOf(spoken(name), words) !== -1 &&
+        !spoken(name).every((word) => FILLING.has(word) || TIME.has(word)),
+    );
+  // "Sales" inside of "Net Sales" is not another column.
+  const own = named.filter(
+    (name) => !named.some((other) => other !== name && placeOf(spoken(name), spoken(other)) !== -1),
+  );
+  const likings = [
+    ...(has("look") ? [] : [CHARTS, TABLES, CHARTS_ARABIC, TABLES_ARABIC]),
+    ...(has("answers") ? [] : [SHORT, FULL, LENGTHS_ARABIC]),
+  ].flatMap((pattern) => pattern.exec(text)?.[0]?.trim() ?? []);
+  return [...own.filter((name) => !used.has(name)).map(spokenName), ...likings];
+}
+
+/** The numbers in these words, without years and other periods. Each has everything that it can mean: "15 minutes" is a quarter of an hour as well. */
+export function amountsSaid(
+  text: string,
+  profile: DatasetProfile,
+): { words: string; values: ReadonlySet<string> }[] {
+  const tokens = tokensOf(flat(withoutPeriods(text, dateIn(profile)?.range)));
+  return mentionsIn(tokens).flatMap(({ start, end, values }) => {
+    const words = tokens.slice(start, end).join(" ");
+    return isYear(words, text) ? [] : [{ words, values: new Set(values) }];
+  });
+}
+
 /** The last one of each kind counts, and every goal. */
-function onePerKind(contents: readonly FocusContent[]): FocusContent[] {
+export function onePerKind(contents: readonly FocusContent[]): FocusContent[] {
   const byKind = new Map<string, FocusContent>();
   for (const one of contents) {
     byKind.set(
@@ -665,6 +996,19 @@ function onePerKind(contents: readonly FocusContent[]): FocusContent[] {
     );
   }
   return [...byKind.values()];
+}
+
+/** What they have said in two ways. Only one can count, so the other one is told. */
+export function replacedIn(contents: readonly FocusContent[], profile: DatasetProfile): Phrase[] {
+  const kept = onePerKind(contents).map((one) => describeFocus(one, profile));
+  const told = contents.map((one) => describeFocus(one, profile));
+  return told
+    .filter(({ en }, index) => told.findIndex((one) => one.en === en) === index)
+    .filter(({ en }) => !kept.some((one) => one.en === en))
+    .map(({ en, ar }) => ({
+      en: `You said this in two ways, and the last one counts. Not included: ${en}.`,
+      ar: `قلت ده بطريقتين، وآخر واحدة هي اللي بتتحسب. اللي مش داخل: ${ar}.`,
+    }));
 }
 
 const WHAT: readonly (readonly [ForgetWhat, string])[] = [
@@ -681,36 +1025,57 @@ const WHAT: readonly (readonly [ForgetWhat, string])[] = [
   ["watch", "watch(?:ing|ed|es)?"],
   ["metrics", "priorit(?:y|ies)|metrics?|what matters(?: most)?(?: to me)?"],
   ["breakdown", "breakdowns?|grouping"],
-  [
-    "all",
-    "everything|all(?: of it| of that| my preferences)?|(?:my )?(?:preferences|memor(?:y|ies))|about me|what you (?:know|remember)(?: about me)?",
-  ],
 ];
-function forgotten(text: string): ForgetWhat[] {
-  const found = WHAT.filter(([, words]) => rule(words).test(text)).map(([what]) => what);
-  // "Forget all my goals" is about the goals.
-  const exact = found.filter((one) => one !== "all");
-  return exact.length > 0 ? exact : found;
-}
+const ALL =
+  /^(?:about\s+)?(?:(?:all|everything)(?:\s+(?:of\s+(?:it|that|this|them)|(?:that\s+)?(?:you|i)\s.*|about\s+(?:me|us).*))?|(?:all\s+)?(?:of\s+)?(?:my|our|the|your)\s+(?:preferences|memor(?:y|ies))|me|us|what\s+(?:you\s+(?:know|remember)|i\s+(?:said|told)).*)(?:\s+(?:please|now|again))?$/iu;
 
-const CODES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "EGP",
-  "SAR",
-  "AED",
-  "KWD",
-  "QAR",
-  "JOD",
-  "INR",
-  "CAD",
-  "AUD",
-  "JPY",
-  "CHF",
-];
+/** Words with which people give something up. "Clear" is none of them alone: it can also say how something should look. */
+const GIVING_UP =
+  /(?<!\p{L})(?:forget|delete|remove|erase|discard|undo|stop|cancel|without|never ?mind|get rid of|no longer|any ?more|don't|do not|not)(?!\p{L})|انس|امسح|مسح|شيل|احذف|حذف|الغ|إلغ|بطل|مش|بلاش/iu;
+/** Whether somebody asks to forget something. Whoever has understood it, without such words nothing is ever offered to be forgotten. */
+export const isForgetting = (said: string) =>
+  forgotten(said).length > 0 || GIVING_UP.test(said.replace(/[’‘]/g, "'"));
+/** What somebody asks to forget, one request after another. Nothing if they ask for something else. */
+function forgotten(text: string): ForgetWhat[] {
+  const asked = text
+    .replace(/[’‘]/g, "'")
+    .split(/[.!?;,\n]+|(?<![\p{L}\p{N}])(?:and|but|then)(?![\p{L}\p{N}])/iu)
+    .map((part) => part.trim())
+    .reduce<ForgetWhat[][]>((before, part) => {
+      const own = forgottenIn(part);
+      const isNext = own.length === 0 && (before.at(-1)?.length ?? 0) > 0;
+      return [...before, isNext ? goesOn(part) : own];
+    }, []);
+  return [...new Set(asked.flat())];
+}
+/** "… and my charts", after something else that they want forgotten. */
+const goesOn = (part: string) =>
+  OWNED.test(part) ? forgottenIn(`forget ${part.replace(/[?!.\s]+$/u, "")}`) : [];
+function forgottenIn(request: string): ForgetWhat[] {
+  const { open, what: said = "" } = FORGET.exec(request)?.groups ?? {};
+  if (said === "" || (open !== undefined && !OWNED.test(said))) return [];
+  // "Reset my target to 350" sets one, "drop it by 10%" changes one, and "reset the chart to May" is about the chart.
+  if (/(?<![\p{L}\p{N}])(?:to|by)\s+\S*\p{N}/iu.test(said)) return [];
+  if (open !== undefined && /(?<![\p{L}\p{N}])to\s/iu.test(said)) return [];
+  const named = (words: string) => {
+    const thing = words.replace(AFTER_IT, "").trim();
+    return WHAT.filter(([, one]) => ending(one).test(thing)).map(([what]) => what);
+  };
+  if (!ALL.test(said.trim())) return named(said);
+  // "What I told you about my target" is the target, and never everything.
+  const about = /(?<!^)(?<!\p{L})about\s+(?!(?:me|us|myself|ourselves)(?!\p{L}))(?<one>.+)$/iu;
+  const one = about.exec(said.trim())?.groups?.one;
+  return one === undefined || ALL.test(one) ? ["all"] : named(one);
+}
+/** What is meant stands at the end: "table rows" are rows. Only words that say nothing else can follow. */
+const ending = (words: string) =>
+  new RegExp(
+    `${WHOLE}(?:${words})(?:\\s+(?:preferences?|settings?|rules?|things?|stuff|please|now|again|too|completely|entirely|altogether|(?:that|which|i|we|you)(?![\\p{L}\\p{N}]).*))*$`,
+    "iu",
+  );
+
 /** An amount in another currency than the column cannot be compared with it. */
-function otherCurrency(clause: string, unit: string | null): Phrase | null {
+export function otherCurrency(clause: string, unit: string | null): Phrase | null {
   const signs: Readonly<Record<string, string>> = { $: "USD", "€": "EUR", "£": "GBP" };
   const said =
     CODES.find((code) => new RegExp(`${WHOLE}${code}${END}|\\d${code}${END}`, "iu").test(clause)) ??

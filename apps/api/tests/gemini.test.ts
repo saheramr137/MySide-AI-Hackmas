@@ -105,7 +105,9 @@ describe("a request to Gemini", () => {
       "ask_question",
       "decline",
     ]);
-    expect(first?.body.systemInstruction.parts[0]?.text).toMatch(/filled "asc" is fullest first/);
+    expect(first?.body.systemInstruction.parts[0]?.text).toMatch(
+      /"full batches first" is "fullest_first"/,
+    );
     expect(first?.body.contents).toHaveLength(1);
     expect(first?.body.contents[0]?.parts[0]?.text).toContain("Only show full trays");
   });

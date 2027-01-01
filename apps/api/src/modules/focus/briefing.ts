@@ -340,14 +340,17 @@ export function makeBriefing(desk: Desk): Made | null {
       direction = step;
       steps++;
     }
-    if (steps < 2) return;
+    const last = points.at(-1);
+    if (steps < 2 || !last) return;
     const isMore = direction > 0;
     const measure = named(main);
+    // The change above can be that of a period that is still open. So this one says where it ends.
+    const until = sayPeriod(last.span);
     observe(
       judged(isMore),
       {
-        en: `${measure.en} has ${isMore ? "risen" : "fallen"} ${steps} ${EVERY[every].en}s in a row.`,
-        ar: `${measure.ar} ${isMore ? "بيزيد" : "بيقلّ"} بقاله ${steps} مرات ورا بعض، كل ${EVERY[every].ar}.`,
+        en: `${measure.en} has ${isMore ? "risen" : "fallen"} ${steps} ${EVERY[every].en}s in a row, up to ${until.en}.`,
+        ar: `${measure.ar} ${isMore ? "بيزيد" : "بيقلّ"} بقاله ${steps} مرات ورا بعض، كل ${EVERY[every].ar}، لحد ${until.ar}.`,
       },
       trend,
     );

@@ -1,7 +1,9 @@
 import { minutesUntil, type Preferences, type ViewSpec, type WorkspaceId } from "@myside/contracts";
 import type { Situation } from "../views/assess.js";
+import { orderName } from "./model-names.js";
 import {
   askedFor,
+  asksFullnessFirst,
   asksUrgentFirst,
   capacitiesIn,
   durationsIn,
@@ -67,8 +69,8 @@ export const WORKSPACES: Record<WorkspaceId, Workspace> = {
   tasks: {
     guide: `The records are tasks with a priority, urgent or normal.
 The only detail is "priority": "fields" is ["priority"] to show it and [] to show just the names.
-Sorting by priority: "asc" is urgent first, "desc" is urgent last. Without "sort" the tasks keep their own
-order: showing the field "priority" does not put urgent tasks first.
+"sort" says what comes first: "urgent_first" or "urgent_last". Without it the tasks keep their own order:
+showing the field "priority" does not put urgent tasks first.
 A view of tasks always shows every task: hiding the priority is possible, hiding some of the tasks is not.`,
     facts: () => ({}),
     summarize: ({ tasks }) => ({
@@ -82,7 +84,7 @@ A view of tasks always shows every task: hiding the priority is possible, hiding
         ? {
             error: "order_ignored",
             message:
-              'The person wants urgent tasks first. Add "sort" by priority, "asc", and keep everything else.',
+              'The person wants urgent tasks first. Set "sort" to "urgent_first", and keep everything else.',
           }
         : null,
     findLost: () => null,
@@ -97,8 +99,9 @@ say units, orders and batches, or use the person's own words for them.
 Source "orders" lists all orders; it cannot be filtered. Source "batches" groups the units still to complete
 into batches, earliest due first; "capacity" is how many units fit in one batch.
 People name a batch in the words of their work, such as a box, a pallet or what a machine holds at a time.
-Sorting: due "asc" is earliest first, "desc" latest first; completed "asc" is fewest remaining first,
-"desc" most remaining first; filled "asc" is fullest first, "desc" emptiest first.
+"sort" says what comes first: "earliest_due_first" or "latest_due_first"; for orders also "fewest_left_first"
+or "most_left_first", by the units still to complete; for batches also "fullest_first" or "emptiest_first".
+Words such as "first" or "on top" ask for an order, which hides nothing: "full batches first" is "fullest_first".
 Visibility "full_batches_only" hides batches that are not full. With "keepDueWithinMinutes" it still
 shows a batch holding an order due within that time or overdue: "never hide anything due within the hour"
 is 60. This concerns what is shown, not how long the work takes.
@@ -160,6 +163,18 @@ How long the work takes is not recorded, so nobody can tell from these records w
         return {
           error: "capacity_unasked",
           message: `The person says nothing about the capacity. It stays at ${currentView.capacity}.`,
+        };
+      }
+      const wanted = asksFullnessFirst(request, followUp?.request);
+      if (
+        view.source === "trays" &&
+        wanted !== null &&
+        !(view.sort?.field === "filled" && view.sort.direction === wanted)
+      ) {
+        const name = orderName({ field: "filled", direction: wanted });
+        return {
+          error: "order_ignored",
+          message: `The person wants the ${wanted === "asc" ? "fullest" : "emptiest"} batches first. Set "sort" to "${name}", and keep everything else.`,
         };
       }
       return findMisreadTime(view, sources);

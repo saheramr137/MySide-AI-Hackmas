@@ -1,6 +1,6 @@
 import type { DatasetFigure, FocusMeasure } from "@myside/contracts";
 import { useI18n } from "@/i18n/i18n";
-import { FigureText } from "@/features/datasets/figure";
+import { FigureText, shortened } from "@/features/datasets/figure";
 
 /** For a length on the screen only. What people read is always the exact text. */
 export const sizeOf = (figure: Pick<DatasetFigure, "value"> | null) => Number(figure?.value ?? 0);
@@ -9,9 +9,10 @@ export const isZero = ({ value }: DatasetFigure) => value !== null && /^-?0(?:\.
 /** A change with its sign, which stands before the number in both languages. */
 export function SignedFigure({ figure }: { figure: DatasetFigure }) {
   const { formatDecimal } = useI18n();
-  const { value, unit } = figure;
+  const { value, unit, rounded } = figure;
   if (value === null || isZero(figure)) return <FigureText figure={figure} />;
-  const size = formatDecimal(value.replace("-", ""), unit !== null && unit !== "%");
+  const plain = value.replace("-", "");
+  const size = formatDecimal(rounded ? shortened(plain) : plain, unit !== null && unit !== "%");
   return (
     <bdi dir="ltr" className="tabular-nums">
       {value.startsWith("-") ? "−" : "+"}

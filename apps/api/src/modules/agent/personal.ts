@@ -21,7 +21,7 @@ import {
   type MemoryChange,
   type Preference,
 } from "../memory/memory.js";
-import { plainName } from "./model-names.js";
+import { orderName, plainName } from "./model-names.js";
 import { ownerIn } from "./ownership.js";
 import {
   asksToRemember,
@@ -479,4 +479,4 @@ const OWNER_UNCLEAR = refuse(
 const inWords = (preference: Preference) =>
   preference.key === "layout"
     ? `layout ${preference.layout}`
-    : `sort ${plainName(preference.sort.field)} ${preference.sort.direction}`;
+    : `sort ${orderName(preference.sort) ?? plainName(preference.sort.field)}`;

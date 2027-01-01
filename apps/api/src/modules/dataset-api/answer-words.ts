@@ -274,7 +274,8 @@ const en: Words = {
     `ranked by ${what}, the ${isLowest ? "lowest" : "highest"} is ${first.value} ${first.at}${followed(others)}`,
   shared: (what, isLowest, names, value) =>
     `${en.list(names)} share the ${isLowest ? "lowest" : "highest"} ${what}: ${value}`,
-  allSame: (what, count, value) => `the ${what} is the same for all ${count}: ${value}`,
+  allSame: (what, count, value) =>
+    `the ${what} is the same for ${count === "2" ? "both" : `all ${count}`}: ${value}`,
   overall: (parts) =>
     `All together: ${en.list(parts.map(({ what, value }) => `${what} ${value}`))}.`,
   ahead: (first, second, by, share) =>
@@ -458,7 +459,8 @@ const ar: Words = {
     `بالترتيب حسب ${what}، ${first.name} ${isLowest ? "الأقل" : "الأعلى"} ${by(first.value)}${then(others)}`,
   shared: (what, isLowest, names, value) =>
     `${and(names)} متساويين في ${isLowest ? "أقل" : "أعلى"} ${bareCount(what)}: ${value}`,
-  allSame: (what, count, value) => `${what} واحد في الـ ${count} كلهم: ${value}`,
+  allSame: (what, count, value) =>
+    `${what} واحد في ${count === "2" ? "الاتنين" : `الـ ${count} كلهم`}: ${value}`,
   // What is added up has just been said, unless there are several.
   overall: (parts) => {
     const [only, ...others] = parts;
