@@ -190,29 +190,74 @@ const geminiSchema = (allowsStandIn: boolean) => {
   });
 };
 
+/** Where a copy of conditions is kept for searching, for people who have allowed it. */
+export interface MemoryCopyAddress {
+  url: string;
+  /** Not with a connector, which holds the key itself. */
+  apiKey?: string;
+}
+export interface MemoryCopySettings {
+  /** Null when there is none. Everything works without it. */
+  memoryCopy: MemoryCopyAddress | null;
+  /** Why there is none although something is set. It names variables, and never a value. */
+  memoryCopyProblem: string | null;
+}
+
+/** An address of Pinecone itself. The key is sent nowhere else, whatever is in the settings. */
+export function isPineconeAddress(address: string): boolean {
+  if (!URL.canParse(address)) return false;
+  const { protocol, hostname, port, username, password, pathname, search, hash } = new URL(address);
+  return (
+    protocol === "https:" &&
+    /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+pinecone\.io$/.test(hostname) &&
+    [port, username, password, search, hash].every((part) => part === "") &&
+    pathname === "/"
+  );
+}
+
 /**
- * Where a copy of conditions is kept for searching, for people who have allowed it. Everything works without it. On a Sprite a connector holds the
- * key; elsewhere the address of the index and the key are needed.
+ * The search copy is a help and nothing more. So whatever is missing or wrong here switches off the copy alone: it is said at the start, and never
+ * keeps the server from starting, as the settings of the other providers do.
  */
-const MemoryCopySchema = z
-  .object({
-    PINECONE_CONNECTOR_URL: z.preprocess(emptyAsUnset, PrivateAddressSchema.optional()),
-    PINECONE_INDEX_URL: z.preprocess(emptyAsUnset, PrivateAddressSchema.optional()),
-    PINECONE_API_KEY: z.preprocess(emptyAsUnset, z.string().min(20).optional()),
-  })
-  .refine((one) => !one.PINECONE_INDEX_URL === !one.PINECONE_API_KEY, {
-    message: "Both or none",
-    path: ["PINECONE_API_KEY"],
-  })
-  .refine((one) => !(one.PINECONE_CONNECTOR_URL && one.PINECONE_INDEX_URL), {
-    message: "Only one of them",
-    path: ["PINECONE_INDEX_URL"],
+export function memoryCopyIn(
+  source: NodeJS.ProcessEnv,
+  allowsStandIn: boolean,
+): MemoryCopySettings {
+  const given = (name: string) => source[name]?.trim() ?? "";
+  const [connector, url, index, apiKey] = [
+    given("PINECONE_CONNECTOR_URL"),
+    given("PINECONE_INDEX_URL"),
+    given("PINECONE_INDEX"),
+    given("PINECONE_API_KEY"),
+  ];
+  const off = (memoryCopyProblem: string | null): MemoryCopySettings => ({
+    ...{ memoryCopy: null, memoryCopyProblem },
   });
+  const on = (memoryCopy: MemoryCopyAddress): MemoryCopySettings => ({
+    ...{ memoryCopy, memoryCopyProblem: null },
+  });
+  if (![connector, url, index, apiKey].some(Boolean)) return off(null);
+  if (connector) {
+    if (url) return off("use PINECONE_CONNECTOR_URL or PINECONE_INDEX_URL, not both");
+    return PrivateAddressSchema.safeParse(connector).success
+      ? on({ url: connector })
+      : off("PINECONE_CONNECTOR_URL is not a private address");
+  }
+  if (!apiKey) return off("PINECONE_API_KEY is missing");
+  if (apiKey.length < 20 || /\s/.test(apiKey)) return off("PINECONE_API_KEY is not a complete key");
+  if (!url)
+    return off("PINECONE_INDEX_URL is missing, the address that Pinecone shows for the index");
+  const isStandIn =
+    allowsStandIn && URL.canParse(url) && isLoopback(new URL(url).hostname) && !/[?#@]/.test(url);
+  return isPineconeAddress(url) || isStandIn
+    ? on({ url, apiKey })
+    : off("PINECONE_INDEX_URL is no address of an index at pinecone.io");
+}
 
 export type Env = z.infer<typeof EnvSchema> &
   z.infer<ReturnType<typeof geminiSchema>> &
   z.infer<typeof SpeechSchema> &
-  z.infer<typeof MemoryCopySchema> & {
+  MemoryCopySettings & {
     NODE_ENV: string | undefined;
     /** Null when none of its variables is set. */
     signIn: z.infer<typeof SignInSchema> | null;
@@ -240,7 +285,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     ...env,
     ...parse(geminiSchema(allowsStandIn), source),
     ...speech,
-    ...parse(MemoryCopySchema, source),
+    ...memoryCopyIn(source, allowsStandIn),
     NODE_ENV: source.NODE_ENV,
     signIn: wantsSignIn ? parse(SignInSchema, source) : null,
     box: wantsBox ? parse(FilesSchema, source) : null,

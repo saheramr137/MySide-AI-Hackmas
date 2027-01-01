@@ -136,12 +136,13 @@ const files =
     reportsFolder: env.box.BOX_REPORTS_FOLDER_ID,
   });
 
-const { PINECONE_CONNECTOR_URL, PINECONE_INDEX_URL, PINECONE_API_KEY } = env;
-const copyAddress = PINECONE_CONNECTOR_URL ?? PINECONE_INDEX_URL;
 /** Only for accounts. The demonstrations of visitors have nothing copied. */
-const memoryCopy = copyAddress
-  ? pineconeMemory({ baseUrl: copyAddress, apiKey: PINECONE_API_KEY })
-  : undefined;
+const memoryCopy =
+  env.memoryCopy && pineconeMemory({ baseUrl: env.memoryCopy.url, apiKey: env.memoryCopy.apiKey });
+if (env.memoryCopyProblem)
+  console.warn(
+    `The search copy of memory is off: ${env.memoryCopyProblem}. Everything else works, and the database alone decides`,
+  );
 // Also without the service: what has to be removed there is still noted, and waits for it.
 const stopCopying = memoryCopy && copyWorker(db, memoryCopy).start();
 

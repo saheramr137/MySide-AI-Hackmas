@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
 import { loadEnv } from "../src/config/env.js";
 import { openDatabase, type Database } from "../src/infrastructure/database.js";
@@ -7,6 +10,7 @@ import { sqliteMemories } from "../src/modules/memory/memory.store.js";
 import { namespaceOf, recall } from "../src/modules/memory/recall.js";
 import { copyStatus, copyWorker, indexFor, setConsent } from "../src/modules/memory/search-copy.js";
 import { startFakePinecone, type FakePinecone } from "./fake-pinecone.js";
+import { startProgram } from "./program.js";
 import { startServer } from "./server.js";
 
 /*
@@ -287,19 +291,114 @@ test("somebody can allow it and take it back, and only where there is such a ser
   }
 });
 
-test("the settings are all or nothing, and name no value", () => {
-  const url = "https://myside-memory-made-up.svc.example.test";
-  expect(loadEnv({ PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY })).toMatchObject({
-    PINECONE_INDEX_URL: url,
+describe("the settings", () => {
+  const url = "https://memory-made-up.svc.aped-0000-0000.pinecone.io";
+  const INDEX = "a-made-up-index";
+
+  test("switch the copy on only if they are complete", () => {
+    expect(loadEnv({ PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY })).toMatchObject({
+      ...{ memoryCopy: { url, apiKey: KEY }, memoryCopyProblem: null },
+    });
+    // A connector holds the key. One that is set here as well goes nowhere.
+    const connector = "http://sprite.internal/pinecone";
+    for (const more of [{}, { PINECONE_API_KEY: KEY }])
+      expect(loadEnv({ PINECONE_CONNECTOR_URL: connector, ...more })).toMatchObject({
+        ...{ memoryCopy: { url: connector }, memoryCopyProblem: null },
+      });
+    for (const nothing of [{}, { PINECONE_API_KEY: "", PINECONE_INDEX: " " }])
+      expect(loadEnv(nothing)).toMatchObject({ memoryCopy: null, memoryCopyProblem: null });
   });
-  expect(loadEnv({}).PINECONE_INDEX_URL).toBeUndefined();
-  for (const wrong of [
-    { PINECONE_INDEX_URL: url },
-    { PINECONE_API_KEY: KEY },
-    { PINECONE_INDEX_URL: "http://elsewhere.example.test", PINECONE_API_KEY: KEY },
-    { PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY, PINECONE_CONNECTOR_URL: url },
-  ]) {
-    expect(() => loadEnv(wrong)).toThrow(/PINECONE_/);
-    expect(() => loadEnv(wrong)).not.toThrow(KEY);
-  }
+
+  test.each<[string, Record<string, string>, RegExp]>([
+    ["a key alone", { PINECONE_API_KEY: KEY }, /PINECONE_INDEX_URL is missing/],
+    ["a name and a key", { PINECONE_API_KEY: KEY, PINECONE_INDEX: INDEX }, /INDEX_URL is missing/],
+    ["an address alone", { PINECONE_INDEX_URL: url }, /PINECONE_API_KEY is missing/],
+    ["half a key", { PINECONE_INDEX_URL: url, PINECONE_API_KEY: "pcsk_1" }, /no.* complete key/],
+    [
+      "two addresses",
+      { PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY, PINECONE_CONNECTOR_URL: url },
+      /not both/,
+    ],
+    ["a connector on the open net", { PINECONE_CONNECTOR_URL: "http://elsewhere.test" }, /private/],
+  ])("with %s, leave everything else as it is and say what is wrong", (_, wrong, problem) => {
+    const env = loadEnv({ GEMINI_API_KEY: "g", ...wrong });
+    expect(env).toMatchObject({ GEMINI_API_KEY: "g", memoryCopy: null });
+    expect(env.memoryCopyProblem).toMatch(problem);
+    for (const value of Object.values(wrong)) expect(env.memoryCopyProblem).not.toContain(value);
+  });
+
+  test.each([
+    "https://pinecone.io.example.test",
+    "https://memory-pinecone.io",
+    "https://example.test/memory.pinecone.io",
+    "https://memory.pinecone.io@example.test",
+    "https://example.test#.pinecone.io",
+    "http://memory.svc.aped-0000.pinecone.io",
+    "https://memory.svc.aped-0000.pinecone.io:8443",
+    "https://memory.svc.aped-0000.pinecone.io/records",
+    "http://127.0.0.1:9999/?to=pinecone.io",
+    "memory.svc.aped-0000.pinecone.io",
+    "not an address",
+  ])("never send the key to %s", (address) => {
+    const env = loadEnv({ PINECONE_INDEX_URL: address, PINECONE_API_KEY: KEY });
+    expect(env.memoryCopy).toBeNull();
+    expect(env.memoryCopyProblem).toMatch(/PINECONE_INDEX_URL/);
+    expect(env.memoryCopyProblem).not.toContain(KEY);
+  });
+
+  test("allow a stand-in on this machine, and never in production", () => {
+    const standIn = { PINECONE_INDEX_URL: "http://127.0.0.1:9999", PINECONE_API_KEY: KEY };
+    expect(loadEnv(standIn).memoryCopy).toMatchObject({ url: "http://127.0.0.1:9999" });
+    for (const more of [{ NODE_ENV: "production" }, { HOST: "0.0.0.0" }])
+      expect(loadEnv({ ...standIn, ...more }).memoryCopy).toBeNull();
+  });
+
+  test("of the other providers are as strict as before", () => {
+    const half = { PINECONE_API_KEY: KEY };
+    for (const [wrong, name] of [
+      [{ DEEPGRAM_API_KEY: "short" }, "DEEPGRAM_API_KEY"],
+      [{ SPEECH_OUTPUT: "deepgram" }, "SPEECH_OUTPUT"],
+      [{ WORKOS_API_KEY: "sk_test_made_up" }, "WORKOS_CLIENT_ID"],
+      [{ BOX_CONNECTOR_URL: "http://sprite.internal/box" }, "Box needs sign-in"],
+      [{ GEMINI_API_KEY: "g", GOOGLE_GEMINI_BASE_URL: "http://elsewhere.test" }, "GEMINI"],
+    ] as const)
+      expect(() => loadEnv({ ...half, ...wrong })).toThrow(name);
+  });
 });
+
+test("the server starts with half of the settings, says so, and keeps what has to be removed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "half-a-copy-"));
+  const path = join(dir, "accounts.db");
+  const before = openDatabase(path, undefined, "accounts");
+  before
+    .prepare(
+      `INSERT INTO memory_copy_jobs (tenant_id, user_id, namespace, memory_id, version, kind, next_at)
+       VALUES ('t', 'u', 'n', 'm-1', 1, 'remove', 0)`,
+    )
+    .run();
+  before.close();
+  const server = await startProgram({
+    ...{ DATABASE_PATH: path, PINECONE_API_KEY: KEY, PINECONE_INDEX: "a-made-up-index" },
+    ...{ APP_URL: "https://myside.example", WORKOS_API_KEY: "sk_test_not_real" },
+    ...{ WORKOS_CLIENT_ID: "client_not_real", WORKOS_COOKIE_PASSWORD: "x".repeat(32) },
+    ...{ WORKOS_ORGANIZATION_ID: "org_not_real", WORKOS_SIGN_UP: "open" },
+  });
+  try {
+    expect(server.outcome, server.said()).toBe("listening");
+    expect((await fetch(`${server.url}/api/health`)).status).toBe(200);
+    expect(server.said()).toContain(
+      "The search copy of memory is off: PINECONE_INDEX_URL is missing",
+    );
+    expect(server.said()).not.toContain(KEY);
+    expect(server.said()).not.toMatch(/a-made-up-index|LEFT THIS MACHINE/);
+  } finally {
+    await server.stop();
+  }
+  const after = openDatabase(path, undefined, "accounts");
+  // Without the service nobody can remove it, so it waits.
+  expect(after.prepare("SELECT memory_id AS id, kind FROM memory_copy_jobs").all()).toEqual([
+    { id: "m-1", kind: "remove" },
+  ]);
+  after.close();
+  rmSync(dir, { recursive: true, force: true });
+}, 30_000);

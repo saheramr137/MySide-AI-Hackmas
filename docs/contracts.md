@@ -329,7 +329,7 @@ person's own conditions, as they stand there. Without such a word there is no se
 - An answer is a hint. `recall` reads the content from SQLite, and drops an ID that is unknown there or has another version. So a late deletion
   can never bring a forgotten preference back, and an answer can never grant access.
 - Without Pinecone, or after a second without an answer, the newest preferences are used. Confirming and forgetting never wait for it.
-- Settings: `PINECONE_CONNECTOR_URL`, or `PINECONE_INDEX_URL` with `PINECONE_API_KEY`. What is remembered about somebody's [data](ai/personal-memory.md) is never copied: nobody has approved that, and it names their columns.
+- Settings: `PINECONE_CONNECTOR_URL`, or `PINECONE_INDEX_URL` with `PINECONE_API_KEY`. If they are incomplete or wrong, only the copy is off: the server starts and says why, without a value. The key goes to hosts of `pinecone.io` only. What is remembered about somebody's [data](ai/personal-memory.md) is never copied: nobody has approved that, and it names their columns.
 - To try it with the real service: `npm run memory:copy` in `apps/api` shows every request, and sends them with `--live`.
 - It knows workspaces and scopes, and nothing about any line of work. A visitor of the demonstration has nothing copied. In the code of #43
   each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.

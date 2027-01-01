@@ -36,11 +36,11 @@ const namespace = createHash("sha256").update(`check ${randomUUID()}`).digest("h
 
 const standIn = isLive ? null : await startFakePinecone();
 const env = loadEnv();
-const address = env.PINECONE_CONNECTOR_URL ?? env.PINECONE_INDEX_URL;
-if (isLive && !address) throw new Error("No index is configured");
+if (isLive && !env.memoryCopy)
+  throw new Error(`No index is configured: ${env.memoryCopyProblem ?? "nothing is set"}`);
 const copy = pineconeMemory({
-  baseUrl: standIn?.url ?? address ?? "",
-  apiKey: standIn ? undefined : env.PINECONE_API_KEY,
+  baseUrl: standIn?.url ?? env.memoryCopy?.url ?? "",
+  apiKey: standIn ? undefined : env.memoryCopy?.apiKey,
 });
 const signal = () => AbortSignal.timeout(10_000);
 const search = (text: string) =>
