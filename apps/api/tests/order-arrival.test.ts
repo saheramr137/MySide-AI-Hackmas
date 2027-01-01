@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { canApply, DEMO_ROLE_HEADER, type ViewResponse, type ViewSpec } from "@myside/contracts";
-import { bakeryOrders, incomingOrder } from "@myside/contracts/fixtures";
+import { exampleOrders, incomingOrder } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { openDatabase, transaction } from "../src/infrastructure/database.js";
 import { openOperations } from "../src/infrastructure/operations.js";
@@ -63,7 +63,7 @@ describe("new orders", () => {
     const before = readRecordsVersion(server.db);
     arrive([incomingOrder, { ...incomingOrder, id: "another" }]);
     expect(readOrders(server.db).map(({ id }) => id)).toEqual([
-      ...bakeryOrders.map(({ id }) => id),
+      ...exampleOrders.map(({ id }) => id),
       incomingOrder.id,
       "another",
     ]);
@@ -83,7 +83,7 @@ describe("new orders", () => {
   test("with an ID that exists are refused, and nothing of them is kept", () => {
     const before = readRecordsVersion(server.db);
     expect(() => arrive([incomingOrder, { ...incomingOrder, id: "sarah-001" }])).toThrow();
-    expect(readOrders(server.db)).toEqual(bakeryOrders);
+    expect(readOrders(server.db)).toEqual(exampleOrders);
     expect(readRecordsVersion(server.db)).toBe(before);
   });
 });
@@ -190,7 +190,7 @@ describe("a view that was safe when it was kept", () => {
 test("the made-up order arrives only in a demonstration, once, and again after a reset", async () => {
   const real = await server.signIn("owner");
   expect((await real.post("/api/demo/order", { actionId: randomUUID() })).status).toBe(404);
-  expect(readOrders(server.db)).toEqual(bakeryOrders);
+  expect(readOrders(server.db)).toEqual(exampleOrders);
 
   const registry = openOperations(":memory:");
   const visitors = visitorDemos({
@@ -217,7 +217,7 @@ test("the made-up order arrives only in a demonstration, once, and again after a
   expect(await post("/api/demo/order", "owner")).toBe(3);
   expect(await post("/api/demo/reset", "owner")).toBe(2);
   expect(await post("/api/demo/order", "owner")).toBe(3);
-  expect(readOrders(demo.db)).toEqual(bakeryOrders);
+  expect(readOrders(demo.db)).toEqual(exampleOrders);
   await demo.stop();
   visitors.close();
   registry.close();

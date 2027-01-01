@@ -1,0 +1,69 @@
+/*
+ * The line of people from the public page, one step closer to the reader. `near-*.webp` is a part of that picture: 1260
+ * by 900 of its units, from 300 and 640. One unit is `--u` wide.
+ */
+.near {
+  --u: max(100cqw / 1130, 100cqh / 852);
+
+  position: absolute;
+  overflow: clip;
+  container-type: size;
+  inset: 0;
+}
+.near-picture {
+  --x: calc(50cqw - 625 * var(--u));
+
+  position: absolute;
+  width: calc(1260 * var(--u));
+  height: calc(900 * var(--u));
+  background: url("./near-tiny.webp") 0 0 / 100% 100%;
+  inset-block-end: 0;
+  inset-inline-start: clamp(100cqw - 1260 * var(--u), var(--x), 0px);
+  transform-origin: 50% 70%;
+}
+.near-picture img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+/* Arabic reads from the right, so the line of people comes from there too. */
+[dir="rtl"] .near-picture img {
+  transform: scaleX(-1);
+}
+/* Whose shadow it is. */
+.near-name {
+  position: absolute;
+  color: #080712;
+  font-size: max(0.875rem, 44 * var(--u));
+  font-stretch: 86%;
+  font-weight: 640;
+  inset-block-start: calc(622 * var(--u));
+  inset-inline-start: calc(700 * var(--u));
+  line-height: 1;
+  transform: translate(-50%, -50%) rotate(50.6deg);
+  white-space: nowrap;
+}
+[dir="rtl"] .near-name {
+  transform: translate(50%, -50%) rotate(-50.6deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* From where the public page shows the line, the eye goes to the one person in it. */
+  .near-picture {
+    animation: near-closer 1100ms cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+  .near-name > span {
+    display: block;
+    animation: near-named 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes near-closer {
+  from {
+    transform: scale(1.12);
+  }
+}
+@keyframes near-named {
+  from {
+    opacity: 0;
+    translate: -0.5em 0;
+  }
+}

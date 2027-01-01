@@ -13,6 +13,261 @@ Everything of this area is on `main`. The sections below were written while the 
 | MS-D01-05 | Implemented | A person's pass with a screen reader |
 | MS-D01-06 | Implemented | The recorded demonstration           |
 
+> **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
+> and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-is-the-default).
+
+## A page for a situation, and pictures of what stands out
+
+2027-01-01 (MS-D02-11), on top of `9e5d67f`. **Not merged or deployed.** [What the agent does](../ai/progress.md#situations-insights-and-who-made-the-difference).
+
+- **A page for a situation.** `?now=` in the address holds it, so Back, a reload and a link lead to it. A frame above the page says which situation it follows and leads back to the usual one. "What I remember" has the situations, what can be changed about them, and "Use it now".
+- **"Worth a closer look"** stands once on the briefing, with its reason and the two ways into it. The first page says it as well.
+- **Exceptions** have the rate of each line and its share of all of them, and say where they come together.
+- **Compare** draws the way from one total to the other. Where the changes are too small to see beside the totals, there is no picture, and the sentence stays.
+- **Two divisions** are a grid with the exact number in every place.
+- What has just been answered is not offered again beside what the answer itself offers.
+- An animation that another one ends is no error in the console any more.
+- Checked in both languages and themes, from 320 to 1440 px, with axe, in the browser tests.
+
+## A scale that stands still, and words that stay whole
+
+2027-01-01 (MS-D02-11), on top of `3fa37e9`. **Not merged or deployed.** Found while the demonstration was filmed. [What changed in the agent](../ai/progress.md#long-sentences-orders-by-name-and-nothing-lost-in-silence).
+
+- **Another target ran away under the hand.** The end of the scale was twice the amount that was being tried, so every pause while pulling carried it further: on the way to 350 it stood at 380. The scale now keeps its end from the first step on
+  (`TryAmount`), for targets and limits. An amount that is typed, or asked for in words, makes room behind it.
+- **The card before something is remembered** says what it does not include, in the person's own words.
+- **Words in tables were cut in two** in narrow columns. Now a column is as wide as its longest word, and the table scrolls in its own box.
+- **Rounded results** had six digits after the point, and the sentence beside them two. Both have two now. Exact results are not shortened.
+- Three sentences read better: "Records without a value in Days", "the same for both", and "has risen 2 months in a row, up to November 2026", which seemed to contradict the open month above it.
+- Each of these has a test that fails with the code of before, the first three also in a browser, where a real mouse pulls the scale.
+- A complete run passed: every part of `npm run check`, with 268 contract, 3,837 API and 242 web tests, and all 486 browser tests.
+
+## Six views, a first page with an agent, and what MySide remembers
+
+2027-01-01, task 2P (MS-D02-11). **Not merged or deployed.** [How it works](../ai/personal-memory.md), and the [rules for the views](design-system.md#the-six-compositions).
+
+- Briefing, Goal, Compare, Exceptions, Timeline and Records are in `features/focus/views`. "Change view" offers those that fit, and says why the others do not. The open one is in the address. Back leads to the same place and control.
+- The first page has the agent, "My Side" with the first finding of the data that somebody has spoken of last, and for an empty account three things to begin with.
+- "What I remember" (`/memory`) is a page of its own, in the sidebar, the search, the bar on phones, beside the agent and in "Why this?".
+- Orders and tasks stand under "Team workspace" in the sidebar, the search, the first page and the bar on phones, for people who may see them.
+- Seen at 1440, 390 and 320 px, in both themes and both languages. Accessibility is checked for all six views and both new pages.
+- A complete run passed: `npm run check` with 268 contract, 3,710 API and 219 web tests, and all 480 browser tests. The last look at the pictures then
+  found three blemishes: an empty tile, a place kept on the first page of an empty account, and a suggested question that nobody would ask. Repeated runs found two
+  rare faults of the focus: it was lost when somebody went back at once, and the title took it from somebody who was writing the next request while a view was being
+  kept. All five are corrected, each with a test that fails without it.
+
+## A page for each person
+
+2027-01-01, task 2N (MS-D02-11). **Not merged or deployed.** [How it works](../ai/personal-memory.md).
+
+- `features/focus`: the briefing, the card that asks before anything is remembered, the list of what is known with "Change" and "Forget" (also in the settings), the invitation for somebody new, and the briefing on the first page.
+- "For you" and "Standard" stand above the page, so that nobody loses the overview that everybody has.
+- The agent's suggestions follow what matters to the person. The message box is there without a model too, because this needs none.
+- Checked in English, light and dark, and in Arabic at 1440, 1024, 390 and 320 px: no finding of axe, and nothing scrolls sideways.
+- Beside the microphone stands the language that somebody speaks (task 2M).
+
+## Speaking and listening, completed
+
+2027-01-01, task 2K (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** What may be heard, and by which voice: [voice intelligence](../ai/voice-intelligence.md#in-the-app).
+
+- **"Stop" stops.** With a real click, it did not: the button became "Send" under the pointer, and the browser pressed that. So stopping a question asked it a second time, and that had been so since the two buttons share a
+  place. Found by a new browser test. They are two buttons now.
+- **Turning a recording into text can be stopped,** and what was typed stays. Before, one had to wait.
+- **A recording ends what is being read,** and "Listen" waits until it is over. MySide would otherwise hear itself.
+- **An answer is heard in its own language,** not in that of the page. In the settings this is "Same as the answer".
+- **What somebody has imported** can be read by a voice of their device after a press. If there is none, the page says why.
+- A microphone from which the browser cannot record is released, a voice that never begins is given up, and a voice that has gone is not replaced by whichever the browser likes.
+
+Evidence: `speech.test.tsx`, `agent.test.tsx`, `speech.spec.ts` and `data-questions.spec.ts`, with stand-ins for the providers, and 20 rules broken on purpose. **Not tested:** a real microphone, a real provider, and how anything sounds.
+
+## The answer itself, instead of a pointer to it
+
+2026-12-31, task 2J (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** What the agent says and checks: [AI progress](../ai/progress.md#answers-in-words-and-plans-with-a-reason).
+
+- **The agent answers in sentences** (`AnswerWords`), in the language of the question, also if the page is in the other one. It no longer says "The answer is in your workspace." Notes about what is missing stand apart
+  with their own sign. Where the agent is out of sight, on a phone or put away, the first sentences stand above the answer on the page.
+- **"Go on from here"** offers up to three questions that follow from the answer. The first suggestions stay below them.
+- **A chart shows what the lines are ranked by.** Before, it drew the first result, whatever decided about the order. "Show in the chart" chooses another one, and then a line says by what the lines are still ranked. The table
+  marks the ranked column with an arrow and `aria-sort`, and the column that is drawn with a sign.
+- **Results have names of the data:** "Total Profit" instead of the name that a model had given it (`total_profit`).
+- An older answer in the conversation can be shown again, and the panel stops at the beginning of the newest question.
+
+Evidence: `data-answers.spec.ts` (four tests, in both ways of serving), `datasets.test.tsx`, `data-page.test.tsx`. One line of an existing browser test had to change: it looked for "5,435.70 EUR" anywhere on the page, and the
+agent now says this as well, so it looks for the figure alone.
+
+Task 2J.1, 2027-01-01: a warning in both languages for amounts that were added up over several moments, such as a balance. In `data-questions.spec.ts` the scripted model had answered "Leads for each channel" with the
+sum of the money spent. The server now refuses that ([why](../ai/progress.md#named-amounts-balances-and-the-owners-own-file)), so the script adds up the leads, and the test also checks the number.
+
+## An account for anyone
+
+2026-12-31, task 2I.4 (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** The server's side: [registration without an invitation](../api/progress.md#registration-without-an-invitation).
+
+- The sign-in page says whether an invitation is needed, as the server tells it, and that the new workspace is empty and private. It explains two more reasons why somebody cannot come in: an address
+  that is not confirmed, and no room for new accounts. In English and Arabic.
+- The introduction of the landing page says that MySide is for individuals and teams. Its design, its animations and the price have not changed.
+
+Evidence: `account-entry.test.tsx`, and `new-account.spec.ts` with and without an invitation, in both languages, from the landing page to a kept view, with the check for accessibility and widths from 320 to 1280.
+
+## No line of work is the default
+
+2026-12-31, task 2I.3 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. The project owner decided that the bakery is no example any more, anywhere: [product](../product.md).
+
+| Part                                                                                   | Evidence                                                                         |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Every text in English and Arabic: units, batches, capacity, deadlines, "Team operator" | `neutral-words.test.ts` reads all of them, and the older words fail it           |
+| Every suggested request is understood, also without a model                            | `neutral-words.test.ts` asks the server's own rules                              |
+| Landing page, accounts, demonstration and orders, in both languages                    | `neutral-words.spec.ts`: words, names for screen readers, direction, no overflow |
+| A new account has nothing: no example, person, order, view, memory or preference       | `neutral-words.spec.ts`, `new-account.spec.ts`                                   |
+| What a person imports keeps its words, also if they are about baking                   | `neutral-words.spec.ts`, and `neutral-accounts.test.ts` for the stored file      |
+| `/bakery` leads to `/`, and nothing behind it in the address is used                   | `landing.spec.ts`, `neutral-accounts.test.ts`                                    |
+| The pot in two places of the workspace became a checked parcel and a checked list      | By eye, in both themes. No photograph or drawing showed anything of a bakery     |
+
+Names in the code, the API and stored data that stay as they were: [older names](../contracts.md#older-names). **For the project owner:** the pilot price is still "per location, per month",
+which fits shops better than people. The words of the price were not changed.
+
+`npm run check` passed (contracts 265, API 3,093 with 1 skipped outside Linux, web 164), and the browser tests in both ways of serving (406), with the pinned Chromium. Ten rules broken on purpose, such as an old word in a text, a
+missing redirect or a role that gets more: each made a test fail. By eye: every page before and after in both languages, on a phone and in the dark theme.
+**Not tested:** a real model or voice with the new words, a screen reader, Safari and Firefox.
+
+## Creating an account
+
+2026-12-31, task 2I.2 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. Where the server offers it, the sign-in page has "Create an account", which leads to the hosted
+page. Nobody types a password here. An account without data sees the import and no examples, and an owner without orders reads "No orders yet." and no longer "Everything is baked." Evidence:
+`account-entry.test.tsx`, `many-orders.test.tsx` and `new-account.spec.ts`, with the check for accessibility and widths from 320 to 1280 in both languages.
+
+## The application, redesigned, with a voice
+
+2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. The landing page is unchanged. The idea and
+the rules: [design system](design-system.md).
+
+| Part                                                                                      | Evidence                                                                         |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Every page, sign-in, the agent, the sheets and the states of loading, nothing and failure | All browser tests in both themes and languages, and 208 pictures of rare states  |
+| Asking, previewing, deciding and "in use" cannot be mistaken for each other               | `proposal.spec.ts`, `workspace.spec.ts`, and by eye                              |
+| Search and commands (Ctrl K), a sidebar with kept views and one's own data                | `shell.spec.ts`                                                                  |
+| One key for two children: a version and a turn with the same number                       | `data-page.test.tsx`: React's warning is reproduced with the earlier keys        |
+| Listen, stop, silence with a reason, failure of a provider, settings, reading on its own  | `speech.test.tsx`, `speech.spec.ts`; voices of Windows in both languages, silent |
+| Plain numbers are added up once somebody says that they can be                            | `personal-workspace.spec.ts`, in English and in Arabic on a phone                |
+| A kept view gets another name, and is where the next question begins                      | `personal-workspace.spec.ts`, `data-questions.spec.ts`                           |
+
+| Check on the finished state, run part by part                             | Result                                                                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format, lint, types and build                                             | Passed                                                                                                                                                   |
+| Contract, API and web tests                                               | 265, 2,287 (1 skipped outside Linux) and 132 passed                                                                                                      |
+| Browser tests against the build, in Chromium 161 and in Chrome 159        | 185 of 185 in each                                                                                                                                       |
+| Browser tests against the development server, in Chromium 161             | 181 of 185 beside lint and types: four landing pages took longer than 5 s to build. Alone, all 32 landing tests passed                                   |
+| Eight journeys by script in Chrome, from the landing page to deleted data | No message in the console, no failed request, and nothing left the computer                                                                              |
+| Contrast of 2,998 lines of text on 80 screens, with what is behind them   | All meet WCAG AA. One label was half under the bar that floats on a phone                                                                                |
+| The landing page beside the approved one, in 4 windows                    | The same words and heights. At most 2 points of a picture differ                                                                                         |
+| A dataset opened directly, desktop and phone, before and now              | What jumps while it loads (CLS): 0.56 and 0.32 before, 0 now. The largest part of the page is there after 0.96 and 3.38 s, and was after 0.80 and 3.10 s |
+
+The last look at the pictures found three things on phones, now corrected and held by tests in `stability.spec.ts` and `proposal.spec.ts`: the header of the page covered the first line
+of a preview and the title of a new answer, and the columns of a table jumped down when its overview came.
+
+Two API tests failed once while three sets of tests ran at the same time, and never again alone. Which ones was not recorded.
+
+Known limits: the owner has not seen the application yet. Nobody has used it with a screen reader or a real phone. Voices of providers were only tried with
+stand-ins. What a person prefers for the voice stays in one browser.
+
+## The landing page, redesigned
+
+2026-12-30, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. It takes the place of the page in the
+next section, from the header to the footer. Sign-in keeps its scene. The idea and the rules: [design system](design-system.md#public-pages).
+
+After a first review it was refined: smaller titles, a shorter page, one message where lines were crossed out, larger text in the examples, all roles in sight on
+a phone, and the profiles on X and Instagram.
+
+| Part                                                                        | Evidence                                                                                            |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| A shadow in the first picture leads to what that person sees                | `landing.spec.ts`. Every name in sight is whole and can be pressed, in 7 windows and both languages |
+| Eight roles, each with a question and an answer                             | `role-data.test.ts` asks the real engine the same questions. `landing.spec.ts`: all are whole       |
+| A request becomes a proposal and a preview, and only the reader keeps it    | `landing.spec.ts`. The real renderer and the product's words, with prepared tasks                   |
+| The steps lead to every part of the example, and quick presses count        | `landing.spec.ts`. What the example says follows the language of the page                           |
+| One record in the views of two people, each with what they may see          | `landing.spec.ts`, `role-data.test.ts`. On a phone the two views take turns                         |
+| A view that hides urgent work can't be kept                                 | `landing.spec.ts`. Prepared results of the product's rules: 12 of 14 visible, then 14 of 14         |
+| Proposed pilot price, questions, ways into the workspace, `/bakery`         | `landing.spec.ts`, `personal-account.spec.ts`, `visitor-demo.spec.ts`. The words of the price stay  |
+| The header has a ground as soon as words come under it. The menu on a phone | `landing.spec.ts`. On a phone the header takes over the way into the workspace                      |
+| Profiles on X, Instagram and GitHub                                         | `landing.spec.ts`: names and addresses                                                              |
+| What starts by itself ends, and with reduced motion nothing moves           | `landing.spec.ts`                                                                                   |
+| The opening doesn't wait for the chapters, and a link to one leads to it    | `landing.spec.ts`. If the chapters don't arrive, the page says so: `stability.spec.ts`              |
+| English and Arabic, light and dark, from 320 to 1280 px                     | axe and overflow in `landing.spec.ts`. Up to 2560 px measured and looked at by hand                 |
+
+`npm run check` passed, run part by part (contracts 264, API 2,221 with 1 skipped, web 113), and the browser tests in both configurations (324), once with
+Chromium 161 and once with Chrome 159, one set after another. Two tests about the sculpture of the earlier page went with it: the views that took turns, and
+the picture that followed the reading.
+
+What the review of the pages and the tests found, now corrected and held by tests:
+
+- A link that was pressed while the page was still being drawn could lead too far down. Links now slide only once the page is whole.
+- "Accountant" was cut off in windows about 1024 px wide, and on small phones the last name on the shadows reached the edge.
+- The header had no ground while the words of the opening went under it.
+- After a change of the page's language, the example still said its last sentence in the other one.
+
+One case of the first round is not explained: "a typed question goes on from a suggestion" in `personal-workspace.spec.ts` waited 4 to 9 seconds longer than usual
+for its own server in 4 of about 20 runs against the build, always beside another set of tests, and failed in 2 of them. Alone it passed 40 of 40 times, and in
+the last round it passed in all four sets. No code of the API or the workspace was changed here.
+
+The page is 10,295 px long in a window of 1440 × 900 (13,143 before it was refined) and 11,950 px at 390 × 844 (14,017).
+
+First visit with an empty cache, on the production build and one Windows 11 machine:
+
+| Measure                                                     | Earlier page   | This page      |
+| ----------------------------------------------------------- | -------------- | -------------- |
+| Lighthouse performance and accessibility, phone (simulated) | 98 to 100, 100 | 96 to 97, 100  |
+| Lighthouse performance and accessibility, desktop           | 100, 100       | 100, 100       |
+| LCP, desktop with 10 Mbit/s                                 | 0.45 s         | 0.54 s         |
+| LCP, phone with 1.6 Mbit/s and a 4 times slower CPU         | 1.95 s         | 2.31 s         |
+| CLS, at most                                                | 0.019          | 0              |
+| Files, desktop and phone                                    | 280 kB         | 711 and 583 kB |
+| Work of the processor at rest, desktop                      | 15% of a core  | none           |
+
+The words are there after 1.98 s on that phone, and the picture is what the LCP measures. With the simulated connection of Lighthouse it comes after 2.4 to 2.5 s.
+Measured on the same day, the page as it was before the refinement has the same scores and times.
+
+`robots.txt` does not exist, so the server answers with the app's page, and Lighthouse counts that against the page (SEO 92). It was so before.
+
+Not tested: a screen reader, a real phone, Safari and Firefox.
+
+## The original first page and sign-in scene
+
+2026-12-29, on `local/ms-d02-11-integration-hardening`. Not merged or deployed. The project's owner confirmed the landing page of `4f88761` as the approved
+design, so it is the first page again.
+
+| Part                                                                             | Evidence                                                                                           |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `/` shows the original landing page. For now `/bakery` shows the same            | `landing.spec.ts`. 232 windows, taken while scrolling, are the same as the original's to the pixel |
+| What moves, and what answers a person, is the same                               | 19 parts compared with normal motion: turns, choice, pause, story, steps, links, keyboard, theme   |
+| Its ways in lead to `/data`                                                      | `landing.spec.ts`, `personal-account.spec.ts`, `visitor-demo.spec.ts`                              |
+| Sign-in shows the original scene, whatever page was asked for, and leads to it   | `people.spec.ts`. With a real account the server always returns to `/data`, as before              |
+| The page about one person's own data has no address, and its examples still work | `welcome-page.test.tsx`                                                                            |
+
+`npm run check` passed (contracts 264, API 2,221 with 1 skipped, web 105), and the browser tests in both configurations (276), once with Chromium 161 and once with
+Chrome 159. Run at the same time on one computer, the two sets slowed each other down until a few waits ran out, so Chrome's set was run alone.
+
+Sign-in keeps its newer words about accounts and data; only the scene is the original one. The words and examples of the landing page are still the bakery's.
+
+Not tested: a screen reader, a real phone, Safari and Firefox.
+
+## Stability of the workspace
+
+2026-12-29, on `local/ms-d02-11-integration-hardening`. Not merged or deployed. Nothing that worked looks different.
+
+| Part                                                                               | Evidence                                                                                              |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| An answer about a dataset can be left. It ended the app in Chrome 159 and later    | `stability.spec.ts`. An effect returned what `scrollIntoView` returns, which is a promise there       |
+| From 1024 px the window never scrolls, only the panels, each on its own            | `stability.spec.ts`, at 1440, 1280 and 1024 px. Hidden texts were placed in the window, not the panel |
+| A long conversation stays in its panel, for views and for data                     | `stability.spec.ts`. The first one had the same fault before datasets existed                         |
+| A page that fails, or whose files do not arrive, says so and offers two ways on    | `error-page.tsx`, `stability.spec.ts`, with axe, focus, and no technical details                      |
+| English and Arabic, desktop, laptop, tablet and phone, compared with the old pages | 88 pairs of pictures. The pages without these faults are the same                                     |
+
+`npm run check` passed (contracts 264, API 2,221 with 1 skipped, web 104), and the browser tests in both configurations (280), once with the browser that
+Playwright asks for (Chromium 161) and once with Chrome 159. Earlier runs on this computer used Chromium 148, which hides the first fault.
+
+Left as it is: since it has three links, the rail needs about 505 px of height. In a lower window, or in one of 720 px with text at 150%, the
+window still scrolls by the few pixels that the rail lacks.
+
+Not tested: a screen reader, a real phone, Safari and Firefox.
+
 ## Orders from a file, and a report
 
 2026-12-28, on `main` since #56, deployed as `e00c55a`, and checked there by a person. How it works: [Box](../api/box.md). The pages were looked at in English and Arabic, light and dark, at 390 and 1280 px, and are tested with axe at 320 and 1280 px.
@@ -50,6 +305,19 @@ in both configurations (130). With the real model, through the API on the Sprite
 | Apart from other visitors and real accounts, limits, end and clean-up            | `apps/api/tests/visitor-demos.test.ts`                                |
 
 Not tested: the Sprite's proxy and its address header, many visitors at once on a Sprite, and a screen reader.
+
+## Datasets
+
+2026-12-28, on `feature/ms-d03-07-dataset-web`. Not merged or deployed. How it works: [datasets](../api/datasets.md).
+
+| Part                                                                                    | Evidence                                                                                       |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Importing a file, refusals, a new version, what others see, a server without the engine | `data-import.spec.ts`                                                                          |
+| The choice of a chart, every digit, currencies, missing values, follow-ups, failures    | `datasets.test.tsx`, with typed fixtures                                                       |
+| Asking, going on, choices, voice, hidden fields, a failing model                        | `data-questions.spec.ts`. Skipped here, passed in a copy of both branches with the real engine |
+| Accessible, and fits 320 px, in Arabic and English, light and dark                      | axe in both files, and screens looked at from 320 to 1440                                      |
+
+Not tested: a screen reader, a real phone, and how well the model understands questions.
 
 ## Memory and the last integration
 

@@ -20,7 +20,9 @@ const files = box({
 });
 const demo = await startBoxDemo({ files, ownerPort: 8090, bakerPort: 8091 });
 // Two names of this machine, because a browser shares cookies between ports.
-console.log(`Owner: http://127.0.0.1:${demo.ownerPort}  Baker: http://localhost:${demo.bakerPort}`);
+console.log(
+  `Owner: http://127.0.0.1:${demo.ownerPort}  Team operator: http://localhost:${demo.bakerPort}`,
+);
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void demo.stop().then(() => process.exit(0)));
 }

@@ -418,7 +418,7 @@ describe("resetting from the app", () => {
 
 test("the server says what it has", async () => {
   expect((await baker.get("/api/agent/status")).body).toEqual({ model: true, speech: false });
-  const plain = await startServer({ transcribe: () => Promise.resolve("") });
+  const plain = await startServer({ transcribe: () => Promise.resolve({ text: "", unsure: [] }) });
   const person = await plain.signIn("owner");
   expect((await person.get("/api/agent/status")).body).toEqual({ model: false, speech: true });
   expect((await plain.anonymous.get("/api/agent/status")).status).toBe(401);

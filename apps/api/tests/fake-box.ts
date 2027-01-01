@@ -31,6 +31,8 @@ export async function startFakeBox() {
     corrupts: false,
     /** Never answers. */
     hangs: false,
+    /** What a connector does when it is not itself: a web page with status 200, or an answer that ends in the middle. */
+    breaks: null as "page" | "cut" | null,
     /** Runs once, after the next file was described and before its content is sent. */
     beforeDownload: null as (() => void) | null,
     /** Accepts the next upload and loses the answer. */
@@ -52,6 +54,16 @@ export async function startFakeBox() {
         res.end(JSON.stringify(value));
       };
       if (state.hangs) return;
+      if (state.breaks === "page") {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<!doctype html><title>secret detail</title>");
+        return;
+      }
+      if (state.breaks === "cut") {
+        res.writeHead(200, { "content-type": "application/json", "content-length": "9999" });
+        res.write('{"secret detail": ', () => req.socket.destroy());
+        return;
+      }
       if (state.failure) {
         const { status, retryAfter } = state.failure;
         json(status, { message: "secret detail" }, retryAfter && { "retry-after": retryAfter });

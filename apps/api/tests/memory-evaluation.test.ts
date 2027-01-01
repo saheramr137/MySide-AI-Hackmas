@@ -42,7 +42,7 @@ const sortedCards = (asked: string[]) => sorted("cards", asked);
 function understands(request: string, { preferences }: Task, turn: number): unknown {
   const preferred = preferences.find(({ inUse }) => inUse);
   if (/salary/.test(request)) return call("decline", { reason: "not_permitted" });
-  if (/full trays/.test(request)) {
+  if (/full batches/.test(request)) {
     const { view: proposed } = turn === 1 ? fullTraysPreview.requested : saferTraysView;
     return orders({ ...proposed, layout: preferred?.layout ?? proposed.layout });
   }

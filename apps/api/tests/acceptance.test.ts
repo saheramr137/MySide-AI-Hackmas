@@ -9,7 +9,7 @@ import {
   type AssessedView,
   type WorkspaceId,
 } from "@myside/contracts";
-import { bakeryOrders, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, genericTasks } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { startServer, type Client, type TestServer } from "./server.js";
 
@@ -59,7 +59,7 @@ test("two people arrange the bakery differently and still work on the same order
   if (risky.status !== "warning") throw new Error("expected a warning");
   expect(risky.requested.simulation).toMatchObject({ total: 14, shown: 12 });
   expect(risky.alternative?.simulation).toMatchObject({ total: 14, shown: 14, hidden: [] });
-  expect(await readOrders(baker)).toMatchObject({ recordsVersion: 1, orders: bakeryOrders });
+  expect(await readOrders(baker)).toMatchObject({ recordsVersion: 1, orders: exampleOrders });
 
   // The owner's approval is worth nothing in the baker's hands, not even as an exact copy.
   const approval = approving(fromSix.previewId);

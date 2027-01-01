@@ -1,6 +1,6 @@
-/* The hero's sculpture: one plate of shared records, and three glass views floating above it.
-   Lengths are in em, and one em is one unit of the arrangement. The hero is always dark, so the light
-   and the glass have one set of values. */
+/* The sculpture beside the choice of an account: one plate of shared records, and three glass views
+   floating above it. Lengths are in em, and one em is one unit of the arrangement. It always stands on a
+   dark ground, so the light and the glass have one set of values. */
 .worlds {
   --dir: 1;
   --glass: rgb(196 190 255 / 0.07);
@@ -180,49 +180,7 @@
   }
 }
 
-/* The shared source glows, and lights what stands on it. A gradient, because filters on a moving
-   drawing are painted again on every frame. */
-.source-stage {
-  position: relative;
-  isolation: isolate;
-}
-.source-stage::before {
-  position: absolute;
-  z-index: -1;
-  inset: 45% -10% -22%;
-  background: radial-gradient(closest-side, rgb(86 66 255 / 0.55), transparent);
-  content: "";
-}
-.source-plate {
-  fill: #17161f;
-  stroke: rgb(150 140 255 / 0.55);
-  stroke-width: 0.3;
-}
-
-/* The last screen: the same light, low on the horizon. */
-.landing-horizon {
-  position: absolute;
-  z-index: -1;
-  inset: 20% -10% -45%;
-  background: radial-gradient(50% 50% at 50% 70%, rgb(86 66 255 / 0.5), transparent);
-}
-
-/* The product comes forward and lies flat as it is scrolled into reading position. */
-@supports (animation-timeline: view()) {
-  .come-forward {
-    animation: come-forward linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 85%;
-  }
-}
-@keyframes come-forward {
-  from {
-    transform: perspective(90rem) rotateX(16deg) translateY(3rem) scale(0.95);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .come-forward,
   .worlds *,
   .worlds-scene {
     transition: none !important;

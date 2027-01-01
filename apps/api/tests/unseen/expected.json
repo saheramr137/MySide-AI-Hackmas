@@ -1,0 +1,908 @@
+{
+  "aviation": {
+    "title": "Aircraft findings",
+    "rows": 46,
+    "questions": [
+      {
+        "name": "most hours",
+        "text": "Which aircraft needed the most labour hours?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Aircraft"
+            }
+          ],
+          "measures": [
+            {
+              "as": "hours",
+              "op": "sum",
+              "field": "Labour hours"
+            }
+          ],
+          "sort": [
+            {
+              "by": "hours",
+              "direction": "desc"
+            }
+          ]
+        },
+        "groups": [
+          [["SU-GEA"], "95.75"],
+          [["SU-GEB"], "310.25"],
+          [["SU-GEC"], "273.50"],
+          [["SU-GED"], "251.00"]
+        ]
+      },
+      {
+        "name": "still open",
+        "text": "كام عيب لسه مفتوح؟",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Closed",
+              "op": "is_missing"
+            }
+          ],
+          "measures": [
+            {
+              "as": "open",
+              "op": "count"
+            }
+          ]
+        },
+        "groups": [[[], "16"]]
+      },
+      {
+        "name": "grounded in March",
+        "text": "What did parts cost for grounded aircraft in March?",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Grounded",
+              "op": "equals",
+              "value": true
+            },
+            {
+              "field": "Found",
+              "op": "between",
+              "from": "2026-03-01",
+              "to": "2026-03-31"
+            }
+          ],
+          "measures": [
+            {
+              "as": "parts",
+              "op": "sum",
+              "field": "Parts (USD)"
+            }
+          ]
+        },
+        "groups": [[[], "15746.50"]]
+      },
+      {
+        "name": "follow-up: April",
+        "follows": "grounded in March",
+        "text": "and in April?",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Grounded",
+              "op": "equals",
+              "value": true
+            },
+            {
+              "field": "Found",
+              "op": "between",
+              "from": "2026-04-01",
+              "to": "2026-04-30"
+            }
+          ],
+          "measures": [
+            {
+              "as": "parts",
+              "op": "sum",
+              "field": "Parts (USD)"
+            }
+          ]
+        },
+        "groups": [[[], "15531.91"]]
+      }
+    ],
+    "amounts": {
+      "Labour hours": "930.50"
+    },
+    "codes": ["ATA chapter"]
+  },
+  "hotel": {
+    "title": "Stays",
+    "rows": 52,
+    "questions": [
+      {
+        "name": "paid in all",
+        "text": "How much was paid in total?",
+        "plan": {
+          "kind": "summary",
+          "measures": [
+            {
+              "as": "paid",
+              "op": "sum",
+              "field": "Paid"
+            }
+          ]
+        },
+        "currencies": {
+          "EGP": "251247.97",
+          "EUR": "3011.89",
+          "USD": "3955.16"
+        }
+      },
+      {
+        "name": "nights by room",
+        "text": "kam leila le kol no3 oda?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Room",
+              "said": "kol no3 oda",
+              "names": ["room", "نوع أوضة", "oda"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "nights",
+              "op": "sum",
+              "field": "Nights"
+            }
+          ]
+        },
+        "groups": [
+          [["Double"], "72"],
+          [["Family"], "91"],
+          [["Single"], "41"],
+          [["Suite"], "53"]
+        ]
+      },
+      {
+        "name": "pounds by room",
+        "text": "كام دفعوا بالجنيه لكل نوع أوضة؟",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Room",
+              "said": "لكل نوع أوضة",
+              "names": ["room", "نوع أوضة"]
+            }
+          ],
+          "where": [
+            {
+              "field": "Paid",
+              "op": "more_than",
+              "value": 0,
+              "currency": "EGP"
+            }
+          ],
+          "measures": [
+            {
+              "as": "paid",
+              "op": "sum",
+              "field": "Paid"
+            }
+          ]
+        },
+        "groups": [
+          [["Double"], "84966.11"],
+          [["Family"], "59442.96"],
+          [["Single"], "51250.90"],
+          [["Suite"], "55588.00"]
+        ]
+      },
+      {
+        "name": "highest of several currencies",
+        "text": "Which room type earned the most?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Room"
+            }
+          ],
+          "measures": [
+            {
+              "as": "paid",
+              "op": "sum",
+              "field": "Paid"
+            }
+          ],
+          "sort": [
+            {
+              "by": "paid",
+              "direction": "desc"
+            }
+          ]
+        },
+        "refused": "Which currency do you mean?"
+      },
+      {
+        "name": "each month",
+        "text": "How many stays began in each month?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Arrived",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "as": "stays",
+              "op": "count"
+            }
+          ]
+        },
+        "groups": [
+          [["2026-05"], "10"],
+          [["2026-06"], "15"],
+          [["2026-07"], "15"],
+          [["2026-08"], "12"]
+        ]
+      }
+    ],
+    "amounts": {
+      "Nights": "257"
+    }
+  },
+  "attendance": {
+    "title": "حضور الدورات",
+    "rows": 40,
+    "questions": [
+      {
+        "name": "rate by course",
+        "text": "إيه نسبة الحضور لكل دورة؟",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "الدورة",
+              "said": "لكل دورة",
+              "names": ["course", "دورة"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "rate",
+              "op": "ratio",
+              "of": {
+                "op": "sum",
+                "field": "الحاضرون"
+              },
+              "per": {
+                "op": "sum",
+                "field": "المسجلون"
+              }
+            }
+          ]
+        },
+        "groups": [
+          [["برمجة"], "0.4797507788161993769470404984"],
+          [["تصميم"], "0.4208633093525179856115107914"],
+          [["لغة ألمانية"], "0.2280701754385964912280701754"],
+          [["محاسبة"], "0.7106918238993710691823899371"]
+        ]
+      },
+      {
+        "name": "evening only",
+        "text": "How many people came to evening classes?",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "الفترة",
+              "op": "equals",
+              "value": "مسائي"
+            }
+          ],
+          "measures": [
+            {
+              "as": "came",
+              "op": "sum",
+              "field": "الحاضرون"
+            }
+          ]
+        },
+        "groups": [[[], "217"]]
+      }
+    ],
+    "amounts": {
+      "المسجلون": "1038",
+      "الحاضرون": "510"
+    }
+  },
+  "rental": {
+    "title": "Machines on hire",
+    "rows": 36,
+    "questions": [
+      {
+        "name": "by month, before it is settled",
+        "text": "How many went out each month?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Out",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "as": "hires",
+              "op": "count"
+            }
+          ]
+        },
+        "refused": "Is 3/4 the third of April or the fourth of March?"
+      },
+      {
+        "name": "days by machine",
+        "text": "Total days out for each machine",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Machine"
+            }
+          ],
+          "measures": [
+            {
+              "as": "days",
+              "op": "sum",
+              "field": "Days out"
+            }
+          ]
+        },
+        "groups": [
+          [["Crane"], "254"],
+          [["Excavator"], "151"],
+          [["Generator"], "96"]
+        ]
+      }
+    ],
+    "open": {
+      "Out": ["date_order"],
+      "Rate": ["currency_symbol"]
+    },
+    "settle": [
+      {
+        "name": "Out",
+        "reading": "day_first"
+      },
+      {
+        "name": "Rate",
+        "reading": "money",
+        "currency": "GBP"
+      }
+    ],
+    "settled": [
+      {
+        "name": "by month",
+        "text": "How many went out each month?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Out",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "as": "hires",
+              "op": "count"
+            }
+          ]
+        },
+        "groups": [
+          [["2026-01"], "2"],
+          [["2026-02"], "6"],
+          [["2026-03"], "1"],
+          [["2026-04"], "3"],
+          [["2026-05"], "3"],
+          [["2026-06"], "2"],
+          [["2026-07"], "2"],
+          [["2026-09"], "5"],
+          [["2026-10"], "1"],
+          [["2026-11"], "8"],
+          [["2026-12"], "3"]
+        ]
+      },
+      {
+        "name": "average rate",
+        "text": "What is the average rate in Harbour?",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Site",
+              "op": "equals",
+              "value": "Harbour"
+            }
+          ],
+          "measures": [
+            {
+              "as": "rate",
+              "op": "avg",
+              "field": "Rate"
+            }
+          ]
+        },
+        "groups": [[[], "492.0714285714285714285714286"]]
+      }
+    ],
+    "amounts": {
+      "Days out": "501"
+    }
+  },
+  "quality": {
+    "title": "Batches checked",
+    "rows": 44,
+    "questions": [
+      {
+        "name": "defects for each unit",
+        "text": "What is the defect rate of each line?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Line"
+            }
+          ],
+          "measures": [
+            {
+              "as": "rate",
+              "op": "ratio",
+              "of": {
+                "op": "sum",
+                "field": "Defects"
+              },
+              "per": {
+                "op": "sum",
+                "field": "Units"
+              }
+            }
+          ]
+        },
+        "groups": [
+          [["Line A"], "0.02410036315615714757345658633"],
+          [["Line B"], "0.01844287659363782646367124644"],
+          [["Line C"], "0.02019858798655944425567259410"]
+        ]
+      },
+      {
+        "name": "average yield at night",
+        "text": "متوسط الـ yield في وردية الليل كام؟",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Shift",
+              "op": "equals",
+              "value": "Night"
+            }
+          ],
+          "measures": [
+            {
+              "as": "yield",
+              "op": "avg",
+              "field": "Yield"
+            }
+          ]
+        },
+        "groups": [[[], "93.535"]]
+      },
+      {
+        "name": "a model that adds percentages",
+        "text": "Total yield",
+        "plan": {
+          "kind": "summary",
+          "measures": [
+            {
+              "as": "yield",
+              "op": "sum",
+              "field": "Yield"
+            }
+          ]
+        },
+        "refused": "Percentages cannot be added. Do you want the average?"
+      },
+      {
+        "name": "a model that adds up names",
+        "text": "Sum of batch",
+        "plan": {
+          "kind": "summary",
+          "measures": [
+            {
+              "as": "batch",
+              "op": "sum",
+              "field": "Batch"
+            }
+          ]
+        },
+        "refused": "Are these numbers names or amounts?"
+      }
+    ],
+    "open": {
+      "Batch": ["quantity_or_identifier"]
+    },
+    "amounts": {
+      "Units": "54761",
+      "Defects": "1125"
+    },
+    "codes": ["Batch"]
+  },
+  "cancellations": {
+    "title": "Subscriptions that ended",
+    "rows": 48,
+    "questions": [
+      {
+        "name": "average stay by reason",
+        "text": "On average, how many months did people stay, by reason?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Why",
+              "said": "by reason",
+              "names": ["reason", "why"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "months",
+              "op": "avg",
+              "field": "Months"
+            }
+          ]
+        },
+        "groups": [
+          [["Moved away"], "15"],
+          [["Not used"], "14.5"],
+          [["Other offer"], "15.92307692307692307692307692"],
+          [["Too expensive"], "15.90909090909090909090909091"]
+        ]
+      },
+      {
+        "name": "lost by plan",
+        "text": "إيه إجمالي الأسعار اللي راحت لكل باقة؟",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Plan",
+              "said": "لكل باقة",
+              "names": ["plan", "package", "باقة"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "price",
+              "op": "sum",
+              "field": "Price"
+            }
+          ]
+        },
+        "groups": [
+          [["Basic"], "27212.96"],
+          [["Family"], "16609.55"],
+          [["Studio"], "13618.10"]
+        ]
+      },
+      {
+        "name": "November against October",
+        "text": "Compare November with October",
+        "plan": {
+          "kind": "summary",
+          "measures": [
+            {
+              "as": "ended",
+              "op": "count"
+            }
+          ],
+          "compare": {
+            "field": "Ended",
+            "current": {
+              "from": "2026-11-01",
+              "to": "2026-11-30"
+            },
+            "previous": {
+              "from": "2026-10-01",
+              "to": "2026-10-31"
+            }
+          }
+        },
+        "compared": {
+          "previous": "26",
+          "current": "22"
+        }
+      },
+      {
+        "name": "a model that invents a column",
+        "text": "Which customers are the most loyal?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Customer"
+            }
+          ],
+          "measures": [
+            {
+              "as": "months",
+              "op": "sum",
+              "field": "Months"
+            }
+          ]
+        },
+        "refused": "What does loyal mean here?"
+      }
+    ],
+    "amounts": {
+      "Months": "546"
+    }
+  },
+  "flats": {
+    "title": "Flats to let",
+    "rows": 42,
+    "questions": [
+      {
+        "name": "most rent",
+        "text": "Which building brings in the most?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Building"
+            }
+          ],
+          "measures": [
+            {
+              "as": "rent",
+              "op": "sum",
+              "field": "Rent"
+            }
+          ],
+          "sort": [
+            {
+              "by": "rent",
+              "direction": "desc"
+            }
+          ]
+        },
+        "groups": [
+          [["Garden House"], "173068.00"],
+          [["Nile Court"], "143596.00"],
+          [["Tower 9"], "121640.00"]
+        ]
+      },
+      {
+        "name": "for each square metre",
+        "text": "الإيجار للمتر كام في كل عمارة؟",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "Building",
+              "said": "كل عمارة",
+              "names": ["building", "عمارة"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "rate",
+              "op": "ratio",
+              "of": {
+                "op": "sum",
+                "field": "Rent"
+              },
+              "per": {
+                "op": "sum",
+                "field": "Area"
+              }
+            }
+          ]
+        },
+        "groups": [
+          [["Garden House"], "107.2957222566646001239925604"],
+          [["Nile Court"], "110.0352490421455938697318008"],
+          [["Tower 9"], "112.9433611884865366759517177"]
+        ]
+      },
+      {
+        "name": "paid until December",
+        "text": "kam sha2a edaf3et le7ad december bas?",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Paid until",
+              "op": "between",
+              "from": "2026-12-01",
+              "to": "2026-12-31"
+            }
+          ],
+          "measures": [
+            {
+              "as": "flats",
+              "op": "count"
+            }
+          ]
+        },
+        "groups": [[[], "6"]]
+      },
+      {
+        "name": "follow-up: furnished ones",
+        "text": "والمفروش منهم بس؟",
+        "follows": "paid until December",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "Paid until",
+              "op": "between",
+              "from": "2026-12-01",
+              "to": "2026-12-31"
+            },
+            {
+              "field": "Furnished",
+              "op": "equals",
+              "value": "yes"
+            }
+          ],
+          "measures": [
+            {
+              "as": "flats",
+              "op": "count"
+            }
+          ]
+        },
+        "groups": [[[], "4"]]
+      },
+      {
+        "name": "a model that forecasts",
+        "text": "What will the rent be next year?",
+        "plan": {
+          "kind": "forecast",
+          "measures": [
+            {
+              "as": "rent",
+              "op": "predict",
+              "field": "Rent"
+            }
+          ]
+        },
+        "refused": "I cannot predict. Do you want the rent of this year?"
+      }
+    ],
+    "amounts": {
+      "Area": "3995"
+    },
+    "codes": ["Flat"]
+  },
+  "harvest": {
+    "title": "مخزون المحصول",
+    "rows": 38,
+    "questions": [
+      {
+        "name": "weight in each place",
+        "text": "كام كيلو في كل مخزن؟",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "المكان",
+              "said": "كل مخزن",
+              "names": ["place", "store", "مكان", "مخزن"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "weight",
+              "op": "sum",
+              "field": "الكيلوات"
+            }
+          ]
+        },
+        "groups": [
+          [["مخزن 1"], "53247"],
+          [["مخزن 2"], "47882"]
+        ]
+      },
+      {
+        "name": "damp crops",
+        "text": "Average moisture by crop, the dampest first",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "الصنف",
+              "said": "by crop",
+              "names": ["crop", "صنف", "محصول"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "damp",
+              "op": "avg",
+              "field": "الرطوبة"
+            }
+          ],
+          "sort": [
+            {
+              "by": "damp",
+              "direction": "desc"
+            }
+          ]
+        },
+        "groups": [
+          [["ذرة"], "12.97142857142857142857142857"],
+          [["سمسم"], "16.14285714285714285714285714"],
+          [["عدس"], "15.3625"],
+          [["قمح"], "18.28888888888888888888888889"]
+        ]
+      },
+      {
+        "name": "goes off in January",
+        "text": "إيه اللي صلاحيته هتخلص في يناير؟ كام كيلو؟",
+        "plan": {
+          "kind": "summary",
+          "where": [
+            {
+              "field": "الصلاحية",
+              "op": "between",
+              "from": "2027-01-01",
+              "to": "2027-01-31"
+            }
+          ],
+          "measures": [
+            {
+              "as": "weight",
+              "op": "sum",
+              "field": "الكيلوات"
+            }
+          ]
+        },
+        "groups": [[[], "14124"]]
+      },
+      {
+        "name": "a model that joins another table",
+        "text": "What did we earn with each crop?",
+        "plan": {
+          "kind": "summary",
+          "groupBy": [
+            {
+              "field": "الصنف",
+              "said": "each crop",
+              "names": ["crop", "صنف"]
+            }
+          ],
+          "measures": [
+            {
+              "as": "earned",
+              "op": "sum",
+              "field": "sales.amount"
+            }
+          ]
+        },
+        "refused": "There are no sales in this data. Shall I show the weight?"
+      }
+    ],
+    "amounts": {
+      "الكيلوات": "101129"
+    }
+  }
+}

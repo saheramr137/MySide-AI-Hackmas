@@ -8,7 +8,11 @@ afterEach(() => {
 
 // WebKit, and so every browser on an iPhone, crashed when a proposal arrived while the sheet closed.
 test("a change behind an open sheet is applied without a transition", () => {
-  const startViewTransition = vi.fn((update: () => void) => update());
+  const startViewTransition = vi.fn((update: () => void) => {
+    update();
+    // As a browser reports one that another has ended. Nobody has to hear of it.
+    return { ready: Promise.reject(new DOMException("Transition was skipped", "AbortError")) };
+  });
   Object.assign(document, { startViewTransition });
   const update = vi.fn();
 

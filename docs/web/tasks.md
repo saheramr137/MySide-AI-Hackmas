@@ -20,7 +20,7 @@ Depends on: MS-00.
 
 Depends on: MS-D01-01.
 
-- [x] One renderer displays tasks and bakery orders through separate adapters, with no bakery logic in it (A11).
+- [x] One renderer displays tasks and orders through separate adapters, with no logic of either in it (A11).
 - [x] Configuration is validated before rendering. Components come from a fixed registry.
 - [x] An unknown component or invalid configuration shows a contained fallback and the rest stays usable (A12).
 - [x] No generated markup or code is ever executed.
@@ -66,6 +66,6 @@ Depends on: MS-D01-04. Independent parts are done early; each later screen must 
 
 Depends on: MS-D01-05, MS-D02-06, MS-D03-05.
 
-- [x] End-to-end tests cover the owner and baker demonstration and the generic task view.
+- [x] End-to-end tests cover the demonstration with an owner and a team operator and the generic task view.
 - [x] A1–A14 each have recorded evidence, or a named gap.
 - [x] CI passes, documentation matches the product, and the demonstration steps are written down.

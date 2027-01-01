@@ -167,7 +167,7 @@ export type Judgement =
 
 const COMPARED = ["customer", "quantity", "pickupTime"] as const;
 
-/** What the rows would do to the orders that are here. What is baked is never compared, because it is work done here. */
+/** What the rows would do to the orders that are here. What is completed is never compared, because it is work done here. */
 export function judge(
   rows: readonly OrderRow[],
   stored: readonly Order[],

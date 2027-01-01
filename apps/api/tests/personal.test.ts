@@ -1,6 +1,6 @@
 import type { PreferencesResponse, PreviewRequest, ViewSpec, WorkspaceId } from "@myside/contracts";
 import {
-  bakeryOrders,
+  exampleOrders,
   DEMO_CLOCK,
   fullTraysPreview,
   genericTasks,
@@ -96,7 +96,7 @@ async function ask(
   const result = await runViewAgent(model, input, {
     role: "baker",
     currentView: null,
-    situation: { tasks: genericTasks, orders: bakeryOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
+    situation: { tasks: genericTasks, orders: exampleOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
     personal: { memories, settings },
     ...context,
   });
@@ -735,7 +735,7 @@ test.each([
     });
     const situation = {
       tasks: genericTasks,
-      orders: bakeryOrders,
+      orders: exampleOrders,
       clock: DEMO_CLOCK,
       ovenCapacity: 6,
     };

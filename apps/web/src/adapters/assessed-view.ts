@@ -6,22 +6,27 @@ import {
   resolvePlan,
   type ResolvedPlan,
 } from "@/features/renderer/render-plan";
+import type { Messages } from "@/i18n/en";
 import type { I18n } from "@/i18n/i18n";
+import { batchesToDataset } from "./batches";
 import { ordersToDataset } from "./orders";
 import { tasksToDataset } from "./tasks";
-import { traysToDataset } from "./trays";
 
 type Wording = Pick<I18n, "t" | "formatNumber">;
 
 /** A view that is ready to render, whatever kind of record it holds. */
 export interface PresentedView {
-  /** In plain words, e.g. "Full trays only". */
+  /** In plain words, e.g. "Full batches only". */
   title: string;
   dataset: Dataset;
   resolved: ResolvedPlan;
   /** What it shows and hides. Null for the original view, which hides nothing. */
   simulation: Simulation | null;
 }
+
+/** What a view is counted in, in words. The contract calls the units of orders "cookies": see its trays.ts. */
+export const countedIn = ({ unit }: Simulation, t: Messages) =>
+  t.units[unit === "cookies" ? "units" : unit];
 
 /** The only place where ViewSpec becomes something the renderer understands. */
 export function presentView(
@@ -62,7 +67,7 @@ function toDataset(
     case "orders":
       return ordersToDataset(data.orders, clock, i18n);
     case "trays":
-      return traysToDataset(
+      return batchesToDataset(
         data.trays,
         hidden,
         source?.records.map(({ id }) => id) ?? [],
@@ -79,7 +84,7 @@ function describeView(
   { t, formatNumber }: Wording,
 ): string {
   if (view.source !== "trays") return describePlan(plan, dataset, t);
-  if (view.visibility.rule === "all") return t.trays.all(formatNumber(view.capacity));
+  if (view.visibility.rule === "all") return t.batches.all(formatNumber(view.capacity));
   const { keepPickupsWithinMinutes: minutes } = view.visibility;
-  return minutes === undefined ? t.trays.fullOnly : t.trays.fullPlusSoon(formatNumber(minutes));
+  return minutes === undefined ? t.batches.fullOnly : t.batches.fullPlusSoon(formatNumber(minutes));
 }

@@ -16,7 +16,7 @@ const ACCOUNTS = { owner, baker };
 
 const personIn = (expiresAt: number, role: DemoRole) => {
   const { user } = ACCOUNTS[role];
-  return { ...toPerson({ ...user, role }), demo: { expiresAt: new Date(expiresAt).toISOString() } };
+  return toPerson({ ...user, role }, { expiresAt: new Date(expiresAt).toISOString() });
 };
 
 /**
@@ -64,7 +64,7 @@ export function visitorRoutes(demos: VisitorDemos | undefined, secureCookies: bo
       res.json(MeResponseSchema.parse(person));
       return;
     }
-    actAs(req, person);
+    actAs(req, { person }, () => Promise.resolve(demos?.find(token) && { person }));
     void demo.api(req, res, next);
   });
   return router;

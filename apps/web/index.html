@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A personal AI workspace over shared business data." />
+    <meta
+      name="description"
+      content="An AI workspace for individuals and teams: bring your data, ask, and keep the views that help."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       // Apply the theme and language before first paint.
@@ -19,18 +22,17 @@
       if (saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches) {
         document.documentElement.classList.add("dark");
       }
-      // Everything but the public page needs these. A build fills in the names: vite-preload.ts.
+      // Each page asks for its own files now, with the main script. A build fills in the names: vite-preload.ts.
+      var landingFiles = [];
       var workspaceFiles = [];
-      if (location.pathname !== "/") {
-        workspaceFiles.forEach(function (href) {
-          var link = document.createElement("link");
-          var isStyle = href.endsWith(".css");
-          link.rel = isStyle ? "preload" : "modulepreload";
-          if (isStyle) link.as = "style";
-          link.crossOrigin = ""; // As the build asks for them. Otherwise each would load twice.
-          link.href = href;
-          document.head.append(link);
-        });
+      var isLanding = location.pathname === "/";
+      (isLanding ? landingFiles : workspaceFiles).forEach(function ask(file) {
+        if (file.hreflang && file.hreflang !== document.documentElement.lang) return;
+        var link = Object.assign(document.createElement("link"), file);
+        if (file.next) link.onload = ask.bind(null, file.next);
+        document.head.append(link);
+      });
+      if (!isLanding) {
         // Whether somebody is signed in decides what to show first. Used once, in src/lib/queries.ts.
         // Shared with src/lib/demo.ts: which role of a visitor's demonstration this tab shows, if any.
         var demo = null;

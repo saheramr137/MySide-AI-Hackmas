@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, signIn, test } from "./app";
 
-const trays = (page: Page) => page.getByRole("list", { name: "Trays" }).getByRole("heading");
+const batches = (page: Page) => page.getByRole("list", { name: "Batches" }).getByRole("heading");
 const row = (page: Page, name: string) =>
   page.getByRole("table", { name: "Orders" }).getByRole("row").filter({ hasText: name });
 
@@ -17,20 +17,56 @@ test.describe("without a session", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Open the workspace" }).first().click();
+    await page.getByRole("link", { name: "Open workspace" }).first().click();
     await expect(page.getByRole("table")).toHaveCount(0);
-    await page.getByRole("button", { name: /^Baker/ }).click();
-    await ask(page, "trays of 6");
+    await page.getByRole("button", { name: /^Team operator/ }).click();
+    await page.getByRole("link", { name: "Orders", exact: true }).click();
+    // The first page has an agent of its own, with a box of its own.
+    await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+    await ask(page, "batches of 6");
     await page.getByRole("button", { name: "Keep this view" }).click();
-    await expect(trays(page)).toHaveCount(3);
+    await expect(batches(page)).toHaveCount(3);
     await page.reload();
-    await expect(trays(page)).toHaveCount(3);
+    await expect(batches(page)).toHaveCount(3);
 
     await page.getByRole("button", { name: "Sign out Omar" }).click();
     await expect(page.getByRole("heading", { name: "Choose an account" })).toBeVisible();
     await page.getByRole("button", { name: /^Owner/ }).click();
     await expect(row(page, "Sarah")).toBeVisible();
     await expect(page.getByText("You kept a view")).toHaveCount(0);
+  });
+
+  test("every way in shows the same scene, and leads to the page that was asked for", async ({
+    page,
+    context,
+  }) => {
+    const scene = page.getByRole("complementary", { name: "Same data. Different worlds." });
+    for (const [path, heading] of [
+      ["/data", "Your workspace"],
+      ["/data/example-campaigns", "Marketing campaigns"],
+      ["/data/import", "Import a CSV file"],
+      ["/orders", "Orders"],
+      ["/tasks", "Tasks"],
+      ["/settings", "Settings"],
+    ] as const) {
+      await context.clearCookies();
+      await page.goto(path);
+      // The scene is about the account being considered.
+      await expect(scene).toContainText("What the owner promises customers");
+      await page.getByRole("button", { name: /^Team operator/ }).focus();
+      await expect(scene).toContainText("What the team operator completes next");
+      await expect(scene.locator(".piece")).toHaveCount(14);
+      // Its photograph is there, and not only the place for it.
+      const photograph = scene.locator("img");
+      await expect(photograph).toBeVisible();
+      await expect
+        .poll(() => photograph.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
+      await page.getByRole("button", { name: /^Owner/ }).press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(scene).toHaveCount(0);
+    }
   });
 });
 
@@ -43,10 +79,10 @@ test("when a session ends, the app returns to sign-in", async ({ page, context }
   });
 });
 
-test.describe("the baker", () => {
+test.describe("the team operator", () => {
   test.use({ as: "baker" });
 
-  test("a tray the baker records appears for the owner, whose own view stays the same", async ({
+  test("a batch the operator records appears for the owner, whose own view stays the same", async ({
     page,
     browser,
     baseURL,
@@ -58,37 +94,37 @@ test.describe("the baker", () => {
     await expect(row(owner, "Sarah")).toContainText("0 of 4");
 
     await page.goto("/orders");
-    await ask(page, "trays of 6");
+    await ask(page, "batches of 6");
     // A preview is not a place to change orders from.
-    await expect(page.getByRole("button", { name: "Mark as baked" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Mark as completed" })).toHaveCount(0);
     await page.getByRole("button", { name: "Keep this view" }).click();
-    await page.getByRole("button", { name: "Mark as baked" }).first().click();
+    await page.getByRole("button", { name: "Mark as completed" }).first().click();
     await page.getByRole("button", { name: "Not yet" }).click();
-    await expect(page.getByRole("button", { name: "Mark as baked" }).first()).toBeFocused();
+    await expect(page.getByRole("button", { name: "Mark as completed" }).first()).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "Record as baked" }).click();
-    await expect(trays(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Record as completed" }).click();
+    await expect(batches(page)).toHaveCount(2);
     await expect(page.getByRole("heading", { name: "Orders", level: 1 })).toBeFocused();
-    const justBaked = "Just baked: 4 cookies for Sarah and 2 cookies for John.";
-    await expect(page.getByText(justBaked)).toBeVisible();
-    // John's cookies keep their color, although Sarah's are no longer there.
+    const justCompleted = "Just completed: 4 units for Sarah and 2 units for John.";
+    await expect(page.getByText(justCompleted)).toBeVisible();
+    // John's units keep their color, although Sarah's are no longer there.
     await expect(
-      page.getByRole("list", { name: "Trays" }).locator(".bg-unit-2").first(),
+      page.getByRole("list", { name: "Batches" }).locator(".bg-unit-2").first(),
     ).toBeVisible();
     await expect(page.locator(".bg-unit-1")).toHaveCount(0);
 
     // Sarah's order is finished, and John's has two of its ten.
     await expect(row(owner, "John")).toContainText("2 of 10", { timeout: 10_000 });
-    await expect(owner.getByText(justBaked)).toBeVisible();
-    await expect(owner.getByRole("button", { name: "Mark as baked" })).toHaveCount(0);
+    await expect(owner.getByText(justCompleted)).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Mark as completed" })).toHaveCount(0);
     await ownerContext.close();
   });
 
-  test("a retry after a lost answer records the tray once", async ({ page }) => {
+  test("a retry after a lost answer records the batch once", async ({ page }) => {
     await page.goto("/orders");
-    await ask(page, "trays of 6");
+    await ask(page, "batches of 6");
     await page.getByRole("button", { name: "Keep this view" }).click();
-    // Freezes the screen's own updates, so that the retry is sent for the same tray.
+    // Freezes the screen's own updates, so that the retry is sent for the same batch.
     await page.route("**/api/orders", (route) => route.abort());
     await page.route("**/api/view?*", (route) => route.abort());
     await page.route(
@@ -99,20 +135,20 @@ test.describe("the baker", () => {
       },
       { times: 1 },
     );
-    await page.getByRole("button", { name: "Mark as baked" }).first().click();
-    await page.getByRole("button", { name: "Record as baked" }).click();
+    await page.getByRole("button", { name: "Mark as completed" }).first().click();
+    await page.getByRole("button", { name: "Record as completed" }).click();
     await expect(page.getByText("Trying again won't count it twice.")).toBeVisible();
     await page.unroute("**/api/orders");
     await page.unroute("**/api/view?*");
-    await page.getByRole("button", { name: "Record as baked" }).click();
-    await expect(trays(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "Record as completed" }).click();
+    await expect(batches(page)).toHaveCount(2);
   });
 
   test("a preview is not kept once the orders have changed, and can be made again", async ({
     page,
   }) => {
     await page.goto("/orders");
-    await ask(page, "trays of 5");
+    await ask(page, "batches of 5");
     await expect(page.getByRole("button", { name: "Keep this view" })).toBeVisible();
     await page.request.post("/api/trays/complete", {
       data: {
@@ -127,7 +163,7 @@ test.describe("the baker", () => {
     });
     await page.getByRole("button", { name: "Preview again" }).click();
     await page.getByRole("button", { name: "Keep this view" }).click();
-    await expect(trays(page)).toHaveCount(2);
+    await expect(batches(page)).toHaveCount(2);
   });
 });
 
@@ -144,7 +180,7 @@ test("on a 320 px phone, settings hold what the bar has no room for", async ({ p
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   // It says so, instead of losing a value.
-  await expect(page.getByText("Your oven size can't be saved yet.")).toBeVisible();
+  await expect(page.getByText("Your batch capacity can't be saved yet.")).toBeVisible();
   await expect(page.getByRole("spinbutton")).toHaveCount(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

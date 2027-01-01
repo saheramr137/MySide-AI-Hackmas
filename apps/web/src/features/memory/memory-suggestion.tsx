@@ -24,7 +24,7 @@ export function MemorySuggestionCard({ suggestion, isHabit = false }: MemorySugg
     <div
       role="group"
       aria-label={title}
-      className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground"
     >
       <p className="flex items-start gap-2 font-semibold">
         <Lightbulb aria-hidden className="mt-0.5 size-4.5 shrink-0 text-primary" />
@@ -75,7 +75,7 @@ function Change({ change }: { change: MemoryChange }) {
     return (
       <>
         {ovenCapacity !== undefined && (
-          <p>{t.memory.oven(ovenCapacity === null ? null : formatNumber(ovenCapacity))}</p>
+          <p>{t.memory.capacity(ovenCapacity === null ? null : formatNumber(ovenCapacity))}</p>
         )}
         {locale !== undefined && <p>{t.memory.language(locale)}</p>}
       </>

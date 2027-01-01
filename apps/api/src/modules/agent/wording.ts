@@ -1,7 +1,7 @@
 import { normalize, WORDS } from "./phrases.js";
 
 /*
- * Finds the few facts in a person's words that an answer must not contradict: oven capacities, durations,
+ * Finds the few facts in a person's words that an answer must not contradict: how much fits at once, durations,
  * urgent work first, and whether they speak of all their workspaces or of what is remembered.
  * The model does the understanding; this checks it, and reads only small vocabularies, never sentences.
  * What it does not know, it does not report, so the worst result is a question that was not needed.
@@ -25,11 +25,23 @@ const PARTS: Record<string, number> = {
   ...{ nos: 30, noss: 30, rob3: 15, telt: 20 },
 };
 
-const OVEN = /^ovens?$|^(?:el|al)?f[ou]rn\w*$|فرن/;
-const TRAY = /^trays?$|^(?:el|al)?s[aei]n[ei]y\w*$|^(?:el|al)?sawan\w*$|صيني|صني[ةه]|صوان/;
+/*
+ * People name a batch, and what it goes into, in the words of their own work. These are the names that are known, and none of
+ * them is assumed. "Holds 6" needs neither.
+ */
+const MACHINE =
+  /^(?:machines?|ovens?)$|^(?:el|al)?(?:f[ou]rn|makan[ae]|makin[ae])\w*$|ماكين|مكن[ةه]|فرن/;
+const BATCH = new RegExp(
+  [
+    "^(?:batch(?:es)?|box(?:es)?|crates?|pallets?|cartons?|containers?|packs?|groups?|trays?)$",
+    "^(?:el|al)?(?:d[aou]f3|karton|karat[ei]n|s[ao]ndo[2q]|s[ae]nad[ei]+[2q]|s[aei]n[ei]y|sawan)\\w*$",
+    "دفع(?:[ةه]$|ات|تين)|صندوق|صناديق|كرتون|كراتين|علب(?:[ةه]$|ت|$)|مجموع(?:[ةه]$|ات|تين)",
+    "صيني|صني[ةه]|صوان",
+  ].join("|"),
+);
 /** Says a capacity by itself: "holds 6", "سعته ٦". */
-const HOLDS = /^(?:fits?|holds?|capacity|batch|\w*ysa3)$|^(?:ال|و|ب)?سع(?:[ةه]$|ت)|يتسع|[يت]ساع$/;
-/** Says a capacity only of an oven: "takes 6", "بيشيل ٦". */
+const HOLDS = /^(?:fits?|holds?|capacity|\w*ysa3)$|^(?:ال|و|ب)?سع(?:[ةه]$|ت)|يتسع|[يت]ساع$/;
+/** Says a capacity only of a machine or a batch: "takes 6", "بيشيل ٦". */
 const TAKES = /^takes?$|(?:khod|5od|sh[ei]+l)$|(?:[يت]اخ[دذ]|[يت]شيل|[يت]حمل)$/;
 /** After a number, these make it a count of something else. */
 const COUNTED =
@@ -37,19 +49,22 @@ const COUNTED =
 const ORDERED = /^order(?:s|ed)?$|طلب|talab/;
 const DESCRIBES = /^(?:full|late|open|urgent|new|big|small)$/;
 
-/** The pieces that a tray holds. Other nouns, such as "fields", say nothing about its size. */
+/** What a batch holds. Another noun may be that too: see `isOtherPiece`. */
 const PIECE =
-  /^(?:cookies?|biscuits?|pieces?|pcs|items?|[2q][aei]t[ae]?3[ae]?)$|^قطع[ةه]?$|^كوكيز?$|^بسكوي?ت$|^حت(?:[ةه]|ت)$/;
+  /^(?:units?|pieces?|pcs|items?|cookies?|biscuits?|[2q][aei]t[ae]?3[ae]?|we7d\w*)$|^وحد(?:[ةه]|ات)$|^قطع[ةه]?$|^كوكيز?$|^بسكوي?ت$|^حت(?:[ةه]|ت)$/;
+/** Parts of a view. "3 fields for each box" says nothing about how much a box holds. */
+const VIEW_PART =
+  /^(?:fields?|columns?|details?|rows?|lines?|cards?|tables?|names?|views?|\w*tafas[ie]l)$|تفاصيل|تفصيل|عمود|أعمد|اعمد|حقل|حقول|صف(?:وف)?$|سطر|سطور|بطاق|كارت|كروت|اسماء/;
 const ONLY = /^(?:only|just|bas+|بس|فقط)$/;
-/** Leads from the pieces to their tray: "6 in each tray", "٦ لكل صينية", "6 fel seneya". */
-const IN_TRAY =
+/** Leads from the pieces to their batch: "6 in each box", "٦ لكل صندوق", "6 fel dof3a". */
+const IN_BATCH =
   /^(?:in|on|per|to|for|a|each|every|f|f[ei]l?|l[ei]l?|b[ei]l|(?:l[ei]?|b)?k[ou]l+|ف|ف[يى]|علي|على|[لب]?كل)(?: (?:the|a|an|my|of|each|every|one|single|full|el|k[ou]l+|كل))*$/;
-/** The same in one word with the tray: "للصينية". */
-const JOINED_TO_TRAY = /^(?:[فب]ال|لل)/;
-const PER_TRAY = /(?:^| )(?:per|each|every|\w?[ei]?k[ou]l+|[لب]?كل)(?: |$)/;
-/** Between a tray and its size: "trays of 6", "صينية فيها ٦". */
+/** The same in one word with the batch: "للدفعة". */
+const JOINED_TO_BATCH = /^(?:[فب]ال|لل)/;
+const PER_BATCH = /(?:^| )(?:per|each|every|\w?[ei]?k[ou]l+|[لب]?كل)(?: |$)/;
+/** Between a batch and its size: "batches of 6", "دفعة فيها ٦". */
 const OF_SIZE = /^(?:of|with|has|have|size|f[ei]ha|فيها|بها|من)$/;
-/** Between two numbers that are said of the same tray: "5 or 6", "5 not 6". */
+/** Between two numbers that are said of the same batch: "5 or 6", "5 not 6". */
 const BETWEEN = /^(?:or|and|to|not|but not|aw|wala|w|m[eio]?sh|او|ولا|و|ل|الى|الي|مش)?$/;
 /** Denies a statement, also in one word with the verb: "مبياخدش", "mabyakhodsh". */
 const DENIES_VERB =
@@ -78,10 +93,10 @@ const LABELS = /^(?:order|number|first|last|next|رقم|اول|اخر|ra[2q]am|a
 /** With one of these, pieces are counted that are there, not those that fit. */
 const COUNTS_PIECES =
   /^(?:ordered|left|remain\w*|missing|طلب(?:ت|وا)?|فاضل|باقي|ناقص|talab(?:et)?|fad[ei]l|ba2[iy])$/;
-/** So do these, unless they speak of every tray: "put 6 on each tray". */
+/** So do these, unless they speak of every batch: "put 6 in each box". */
 const PLACES_PIECES =
   /^(?:there|have|has|put|placed?|baked?|فيه|عندي|حط(?:يت|ينا)?|خبز(?:ت|نا)?|3and[iy]|7at+(?:et|eit)?)$/;
-/** Speaks of trays of another size, perhaps without saying which. */
+/** Speaks of batches of another size, perhaps without saying which. */
 const OTHER_SIZE =
   /^(?:sizes?|big\w*|large\w*|small\w*|more|less|fewer|different|another|other|new|change\w*|\w*7agm\w*|\w*akbar|\w*asghar|\w*[kg]ed[ie]d\w*|\w*gha?y+ar\w*)$|حجم|مقاس|كبر|كبير|صغر|صغير|غير|تاني|جديد|اقل|اكتر|اكثر/;
 
@@ -99,7 +114,7 @@ const ABOUT_PICKUP =
 const SOON = /^(?:urgent|soon|late|overdue|mest\w*3g\w*|\w*orayeb\w*)$|عاجل|مستعجل|متاخر|قريب/;
 
 const CORRECTS = /^(?:sorry|actually|mean|meant|rather|2?a[sq]e?d[iy]|قصدي|اقصد|عفوا|معلش)$/;
-/** Correct only right before a number or a pause: "6, no 5", but not "no trays". */
+/** Correct only right before a number or a pause: "6, no 5", but not "no batches". */
 const NO = /^(?:no|la2?|لا|لأ)$/;
 
 interface Clause {
@@ -186,17 +201,34 @@ function plainNumbersIn(words: readonly string[]) {
       !isUnitOfTime(next) &&
       !BEFORE_TIME.test(words[start - 1] ?? "") &&
       !COUNTED.test(counted) &&
-      (!TRAY.test(counted) || JOINED_TO_TRAY.test(counted)) &&
-      // صينية واحدة
-      !(/^واحد[ةه]$/.test(words[start] ?? "") && TRAY.test(words[start - 1] ?? ""))
+      (!BATCH.test(counted) || JOINED_TO_BATCH.test(counted)) &&
+      // دفعة واحدة
+      !(/^واحد[ةه]$/.test(words[start] ?? "") && BATCH.test(words[start - 1] ?? ""))
     );
   });
 }
 
 type Found = ReturnType<typeof numbersIn>[number];
 
+/** Whatever people make, pack or send may stand after a number. It is no word that is known here, and no part of a view. */
+const isOtherPiece = (word: string) =>
+  /^\p{L}{3,}$/u.test(word) &&
+  numberOf(word) === null &&
+  !isUnitOfTime(word) &&
+  !isAbout(word) &&
+  ![
+    PIECE,
+    VIEW_PART,
+    COUNTED,
+    DESCRIBES,
+    IN_BATCH,
+    BETWEEN,
+    AUXILIARY,
+    DENIES_VERB,
+    COUNTS_PIECES,
+  ].some((known) => known.test(word));
 const isFiller = (word: string) => [PIECE, ONLY, JUST_NUMBER].some((one) => one.test(word));
-const isAbout = (word: string) => [HOLDS, TAKES, OVEN, TRAY].some((one) => one.test(word));
+const isAbout = (word: string) => [HOLDS, TAKES, MACHINE, BATCH].some((one) => one.test(word));
 
 /** Whether these words, which lead to a number, deny that so many fit. */
 function denies(words: readonly string[]): boolean {
@@ -209,13 +241,13 @@ function denies(words: readonly string[]): boolean {
     const at = after.findIndex(isAbout);
     const about = after[at] ?? "";
     if ([word, after[0] ?? ""].some((one) => NOT_ABOUT_CAPACITY.test(one))) {
-      return at < 0 || TRAY.test(about);
+      return at < 0 || BATCH.test(about);
     }
-    // "Not big, it fits 6" speaks of the oven. "Not big enough to fit 6" denies.
+    // "Not big, it fits 6" speaks of the machine. "Not big enough to fit 6" denies.
     const between = after.slice(0, Math.max(at, 0));
     const isRemark =
-      !OVEN.test(about) &&
-      !TRAY.test(about) &&
+      !MACHINE.test(about) &&
+      !BATCH.test(about) &&
       between.some((one) => OTHER_SIZE.test(one)) &&
       !between.some((one) => ENOUGH.test(one));
     return !isRemark;
@@ -227,8 +259,8 @@ function deniesFit(words: readonly string[]): boolean {
   const no = words.findLastIndex((word) => DENIES_VERB.test(word));
   const after = words.slice(no + 1);
   if (after.every((word) => /^(?:be|an?)$/.test(word))) return VERB_WITH_NO.test(words[no] ?? "");
-  // "I do not want trays of 6"
-  const isOnlyNamed = after.some((word) => OVEN.test(word) || TRAY.test(word));
+  // "I do not want batches of 6"
+  const isOnlyNamed = after.some((word) => MACHINE.test(word) || BATCH.test(word));
   return !isOnlyNamed || after.some((word) => [HOLDS, TAKES, ENOUGH].some((one) => one.test(word)));
 }
 
@@ -253,12 +285,14 @@ function inexactIn(words: readonly string[]): Map<number, keyof typeof RULED_OUT
     const before = words.slice(previous?.end ?? 0, start);
     const after = words.slice(end, all[index + 1]?.start).filter((word) => !PIECE.test(word));
     const link = before.filter((word) => !PIECE.test(word)).join(" ");
-    // "6 cookies do not fit in my oven"
+    // "6 parcels do not fit in my box"
     const no = after.findIndex((word) => DENIES_VERB.test(word));
     const isDeniedAfter =
       !before.some(isAbout) &&
       no >= 0 &&
-      after.slice(0, no).every((word) => AUXILIARY.test(word)) &&
+      after
+        .slice(0, no)
+        .every((word, at) => AUXILIARY.test(word) || (at === 0 && isOtherPiece(word))) &&
       after.slice(no + 1).some(isAbout);
     const isDenied = denies(before);
     const isLeast = AT_LEAST.test(link) || OR_MORE.test(after.join(" "));
@@ -278,39 +312,47 @@ function inexactIn(words: readonly string[]): Map<number, keyof typeof RULED_OUT
 }
 
 /**
- * The numbers said to be the size of a tray that follows them, as in "6 pieces in each tray", each with the
- * index of its tray. `numbers` are the plain ones of the same words. Whether it is denied is for `inexactIn`.
+ * The numbers said to be the size of a batch that follows them, as in "6 pieces in each box", each with the
+ * index of its batch. `numbers` are the plain ones of the same words. Whether it is denied is for `inexactIn`.
+ * "6 parcels in the box" may say what is in it or what fits, so that number is among the `unsure`.
  */
-function sizesBeforeTray(words: readonly string[], numbers: readonly Found[]): Map<Found, number> {
+function sizesBeforeBatch(words: readonly string[], numbers: readonly Found[]) {
   const startsAt = (index: number) => numbers.some(({ start }) => start === index);
   const afterPieces = (index: number) => {
     while (PIECE.test(words[index] ?? "") || ONLY.test(words[index] ?? "")) index++;
     return index;
   };
   const sizes = new Map<Found, number>();
-  // From the last to the first, because "5 or 6 per tray" says of the 5 what it says of the 6.
+  const unsure = new Set<Found>();
+  // From the last to the first, because "5 or 6 per box" says of the 5 what it says of the 6.
   numbers.toReversed().forEach((number, index, reversed) => {
     const next = reversed[index - 1];
     const from = afterPieces(number.end);
     const shared = next && sizes.get(next);
     const isShared = shared !== undefined && BETWEEN.test(words.slice(from, next?.start).join(" "));
-    const tray = isShared ? shared : words.findIndex((word, at) => at >= from && TRAY.test(word));
-    if (tray < 0) return;
+    const batch = isShared ? shared : words.findIndex((word, at) => at >= from && BATCH.test(word));
+    if (batch < 0) return;
 
-    const link = words.slice(isShared ? afterPieces(next?.end ?? 0) : from, tray).join(" ");
-    if (!(link ? IN_TRAY.test(link) : JOINED_TO_TRAY.test(words[tray] ?? ""))) return;
-    const isEach = PER_TRAY.test(link);
-    // "10 cookies on trays of 6", "in tray 2"
-    const hasOwn = !isEach && OF_SIZE.test(words[tray + 1] ?? "") && startsAt(tray + 2);
-    if (hasOwn || startsAt(tray + 1)) return;
+    const between = words.slice(isShared ? afterPieces(next?.end ?? 0) : from, batch);
+    const others = between.slice(1).join(" ");
+    const isOther = isOtherPiece(between[0] ?? "") && IN_BATCH.test(others);
+    const link = isOther ? others : between.join(" ");
+    if (!(link ? IN_BATCH.test(link) : JOINED_TO_BATCH.test(words[batch] ?? ""))) return;
+    const isEach = PER_BATCH.test(link);
+    // "10 units in batches of 6", "in batch 2"
+    const hasOwn = !isEach && OF_SIZE.test(words[batch + 1] ?? "") && startsAt(batch + 2);
+    if (hasOwn || startsAt(batch + 1)) return;
 
     const before = words.slice(0, number.start);
     const isCount = before.some(
       (word) => COUNTS_PIECES.test(word) || (!isEach && PLACES_PIECES.test(word)),
     );
-    if (!isCount && !LABELS.test(before.at(-1) ?? "")) sizes.set(number, tray);
+    if (isCount || LABELS.test(before.at(-1) ?? "")) return;
+    // Whatever they are, so many are in every one.
+    if (isEach || !isOther) sizes.set(number, batch);
+    else unsure.add(number);
   });
-  return sizes;
+  return { sizes, unsure };
 }
 
 export interface Capacities {
@@ -325,6 +367,12 @@ interface Answer {
   isAnswer?: boolean;
 }
 
+/** "The batch size is 6", "my box should be 6". */
+const isSize = (words: readonly string[], batch: number, start: number) =>
+  words
+    .slice(batch + 1, start)
+    .every((word) => /^(?:sizes?|is|are|of|now|should|must|be|only|just)$/.test(word));
+
 function readCapacities(text: string, { isAnswer = false }: Answer) {
   type RulesOut = (capacity: number) => boolean;
   let result = { certain: [] as number[], possible: [] as number[], ruledOut: [] as RulesOut[] };
@@ -333,8 +381,8 @@ function readCapacities(text: string, { isAnswer = false }: Answer) {
   for (const { words, corrects } of clausesOf(text)) {
     const all = numbersIn(words);
     const plain = plainNumbersIn(words);
-    const sizes = sizesBeforeTray(words, plain);
-    const trays = [...sizes.values()];
+    const { sizes, unsure } = sizesBeforeBatch(words, plain);
+    const batches = [...sizes.values()];
     const inexact = inexactIn(words);
     const numbers = plain.filter(({ start }) => (inexact.get(start) ?? "most") === "most");
     const has = (pattern: RegExp) => words.some((word) => pattern.test(word));
@@ -343,19 +391,24 @@ function readCapacities(text: string, { isAnswer = false }: Answer) {
     const replaces = corrects && result.possible.length > 0 && numbers.length > 0;
     if (replaces) result = { ...result, certain: [], possible: [] };
 
-    // "Trays with less than 6 pieces" limits what is shown and not a capacity.
+    // "Batches with less than 6 pieces" limits what is shown and not a capacity.
     const [only] = plain;
-    // "It fits 6, sorry, less than 6": nothing but the limit, so it is still about the oven.
+    // "It fits 6, sorry, less than 6": nothing but the limit, so it is still about how much fits.
     const isAddition =
       result.possible.length > 0 &&
       (corrects || (only && only.start <= 3 && words.slice(only.end).every((w) => PIECE.test(w))));
     const isLimitOfCapacity =
-      isAnswer || mayCorrect || isAddition || has(OVEN) || has(HOLDS) || (has(TRAY) && has(TAKES));
+      isAnswer ||
+      mayCorrect ||
+      isAddition ||
+      has(MACHINE) ||
+      has(HOLDS) ||
+      (has(BATCH) && has(TAKES));
     const ruledOut = plain.flatMap((number): RulesOut[] => {
       const kind = inexact.get(number.start);
-      const ofTray = words[lastBefore(TRAY, number.start) + 1] === "of" && has(TRAY);
+      const ofBatch = words[lastBefore(BATCH, number.start) + 1] === "of" && has(BATCH);
       return kind &&
-        (isLimitOfCapacity || sizes.has(number) || ofTray || (kind === "denied" && has(TRAY)))
+        (isLimitOfCapacity || sizes.has(number) || ofBatch || (kind === "denied" && has(BATCH)))
         ? [RULED_OUT[kind](number.value)]
         : [];
     });
@@ -379,19 +432,25 @@ function readCapacities(text: string, { isAnswer = false }: Answer) {
         before.some((word) => HOLDS.test(word) || TAKES.test(word)) ||
         before.every(isFiller);
       if (!isStated && result.ruledOut.some((rulesOut) => rulesOut(value))) continue;
-      const oven = lastBefore(OVEN, start);
-      const tray = lastBefore(TRAY, start);
+      const machine = lastBefore(MACHINE, start);
+      const batch = lastBefore(BATCH, start);
       const certain =
         isAnswer ||
         replaces ||
         isCorrection ||
         has(HOLDS) ||
-        (has(OVEN) && has(TAKES)) ||
-        (oven >= 0 && start - oven <= 3) ||
+        (has(MACHINE) && has(TAKES)) ||
+        (machine >= 0 && start - machine <= 3) ||
         sizes.has(number) ||
-        (tray >= 0 && start - tray <= 2 && !trays.includes(tray));
+        (batch >= 0 &&
+          !batches.includes(batch) &&
+          (start - batch <= 2 || isSize(words, batch, start)));
       if (certain) result.certain.push(value);
-      if (certain || (oven >= 0 && !words.slice(oven, start).some((word) => ORDERED.test(word)))) {
+      if (
+        certain ||
+        unsure.has(number) ||
+        (machine >= 0 && !words.slice(machine, start).some((word) => ORDERED.test(word)))
+      ) {
         result.possible.push(value);
         result.ruledOut = result.ruledOut.filter((rulesOut) => !rulesOut(value));
       }
@@ -462,8 +521,8 @@ export function durationsIn(text: string): Duration[] {
 const someWord = (text: string, pattern: RegExp) =>
   clausesOf(text).some(({ words }) => words.some((word) => pattern.test(word)));
 
-/** Speaks of an oven or of how much fits, without giving a number that would be a capacity. */
-export const mentionsCapacity = (text: string) => someWord(text, OVEN) || someWord(text, HOLDS);
+/** Speaks of a machine or of how much fits, without giving a number that would be a capacity. */
+export const mentionsCapacity = (text: string) => someWord(text, MACHINE) || someWord(text, HOLDS);
 
 /** Whether the words leave open that another capacity is meant than the one in use. */
 export const mayChangeCapacity = (text: string) =>
@@ -508,7 +567,7 @@ export const mentionsTimeOfDay = (text: string) =>
 
 const URGENT = /^(?:urgent(?:ly)?|\w*mest\w*3g\w*)$|عاجل|مستعجل/;
 const FIRST =
-  /^(?:first|top|ahead|(?:el|al)?a[wu]+[ae]?l|fo+[2q]|(?:ال|ل|ف)?اول|(?:ل)?فوق|(?:ب?ال)?بداي[هة])$/;
+  /^(?:first|top|ahead|(?:el|al)?a[wu]+[ae]?l|fo+[2q]|(?:ال|ل|ف)?اولا?|(?:ل)?فوق|(?:ب?ال)?بداي[هة])$/;
 /** With one of these, "urgent" and "first" may mean something else. */
 const NOT_SIMPLY_FIRST =
   /^(?:not?|dont|t|never|without|remove|stop|normal|last|bottom|except|la2?|m[ei]?sh|bala\w*|shil\w*|3ad[iy]\w*|a[k5]h?[ei]r|لا|مش|ما|بلاش|بدون|غير|شيل|الغ[يى]?|(?:ال)?عادي[هة]?|(?:ال)?اخر)$/;
@@ -527,6 +586,41 @@ export const asksUrgentFirst = (request: string, earlier = "") =>
   isSimplyUrgentFirst(request) ||
   (isSimplyUrgentFirst(earlier) &&
     ![URGENT, FIRST, ORDERING].some((pattern) => someWord(request, pattern)));
+
+const FULL = /^(?:full(?:er|est)?|maly?an\w*|kamla)$|مليان|ممتلئ|كامل/;
+const EMPTY = /^(?:empt(?:y|ier|iest)|fad[iy]\w*)$|فاضي|فارغ/;
+/** "Half full", "least full" and "almost empty" first are wishes of their own, which the model reads. */
+const HARDLY =
+  /^(?:half|least|less|partly|partially|nearly|almost|hardly|nos+|a2al+|ta2riban)$|^(?:ال)?(?:نص|نصف|اقل|تقريبا)$/;
+/** Then "first" belongs to this word, or it is a filter. */
+const ANOTHER_ORDER =
+  /^(?:only|earl\w+|late\w*|urgent\w*|due|soon\w*|old\w*|new\w*|most|few\w*|big\w*|small\w*|large\w*|bas+|a2rab|ba[ds]ri)$|^(?:ال)?(?:بس|فقط|اقرب|اقدم|احدث|اكبر|اصغر|اكتر|مستعجل\S*|عاجل\S*|بدري)$/;
+
+/** The direction of "full batches first" or "the emptiest on top", if somebody simply says so. */
+function fullnessFirstIn(text: string): "asc" | "desc" | null {
+  const wishes = clausesOf(text).flatMap(({ words }) => {
+    if (words.some((word) => NOT_SIMPLY_FIRST.test(word) || HARDLY.test(word))) return [];
+    return words.flatMap((word, index) => {
+      const wish: "asc" | "desc" | null = FULL.test(word)
+        ? "asc"
+        : EMPTY.test(word)
+          ? "desc"
+          : null;
+      const after = words.slice(index + 1, index + 7);
+      const first = after.findIndex((one) => FIRST.test(one));
+      const isPlain = first !== -1 && !after.slice(0, first).some((one) => ANOTHER_ORDER.test(one));
+      return wish && isPlain ? [wish] : [];
+    });
+  });
+  const [only, ...others] = new Set(wishes);
+  return only !== undefined && others.length === 0 ? only : null;
+}
+/** The same in an earlier request, unless the later answer speaks of the order again. */
+export const asksFullnessFirst = (request: string, earlier = "") =>
+  fullnessFirstIn(request) ??
+  ([FULL, EMPTY, FIRST, ORDERING].some((pattern) => someWord(request, pattern))
+    ? null
+    : fullnessFirstIn(earlier));
 
 const LIMITED_TIME =
   /^(?:now|today|tonight|tomorrow|once|temporar\w*|moment|meanwhile|time|until|till|during|while|session|minutes?|hours?|day|week|month|morning|evening|\w*na?hard[ae]\w*|d[ei]lwa2\w*|(?:el)?mar+a\w*|mo2a[2q]\w*|la7ad|le?gha+yet|7al[iy]+an|(?:el)?(?:yo+m|sa3a|osbo+3|sha[7h]r))$|نهارد|دلوقت|الان$|حاليا|م[ؤو]قت|^(?:ال|ل|ب|ف)*(?:مر[ةه]|يوم|ليل[ةه]|ساع[ةه]|اسبوع|شهر)$|^لحد$|^لغاي[ةه]$/;
@@ -634,9 +728,9 @@ export const mentionsUrgency = (text: string) => someWord(text, SOON);
 export function askedFor(question: string): "capacity" | "minutes" | "hours" | null {
   if (someWord(question, MINUTE)) return "minutes";
   if (someWord(question, HOUR)) return "hours";
-  if (someWord(question, OVEN) || someWord(question, HOLDS)) return "capacity";
+  if (someWord(question, MACHINE) || someWord(question, HOLDS)) return "capacity";
   const isHowMany = someWord(question, /^(?:many|size|kam|ka+m)$|كم|كام|حجم/);
-  return isHowMany && someWord(question, TRAY) ? "capacity" : null;
+  return isHowMany && someWord(question, BATCH) ? "capacity" : null;
 }
 
 /** The only number in a short answer, or null. */

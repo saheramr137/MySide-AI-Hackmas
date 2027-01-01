@@ -81,6 +81,8 @@ export interface Tool<Result> {
   name: string;
   description: string;
   input: z.ZodType;
+  /** What the model is told to give, where that is more than what is accepted from it. */
+  declared?: z.ZodType | undefined;
   /** Set when using it again with the same input means something, unless it was refused. */
   repeatable?: boolean;
   use: (input: unknown) => ToolOutcome<Result>;
@@ -91,14 +93,16 @@ export function defineTool<Input, Result>(tool: {
   name: string;
   description: string;
   input: z.ZodType<Input>;
+  declared?: z.ZodType;
   repeatable?: boolean;
   run: (input: Input) => ToolOutcome<Result>;
 }): Tool<Result> {
-  const { name, description, input, repeatable, run } = tool;
+  const { name, description, input, declared, repeatable, run } = tool;
   return {
     name,
     description,
     input,
+    declared,
     repeatable,
     use: (value) => {
       const parsed = input.safeParse(value);
@@ -188,10 +192,10 @@ export async function runWorkflow<Result>(options: {
   const { model, instructions, task, tools, budget, report, trace, traceFailure } = options;
   const deadline = new AbortController();
   const { signal } = deadline;
-  const offered = tools.map(({ name, description, input }) => ({
+  const offered = tools.map(({ name, description, input, declared = input }) => ({
     name,
     description,
-    inputSchema: z.toJSONSchema(input),
+    inputSchema: z.toJSONSchema(declared),
   }));
   const steps: Step[] = [];
   const started = performance.now();

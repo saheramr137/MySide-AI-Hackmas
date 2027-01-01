@@ -1,5 +1,5 @@
 import type { Order, Simulation } from "@myside/contracts";
-import { bakeryOrders, incomingOrder } from "@myside/contracts/fixtures";
+import { exampleOrders, incomingOrder } from "@myside/contracts/fixtures";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NewOrders, useNewOrders } from "@/features/orders/new-orders";
@@ -19,25 +19,25 @@ const page = (props: Props) => (
 );
 const said = () => screen.getByRole("status").textContent;
 const { id: orderId, customer, quantity, pickupTime } = incomingOrder;
-const all = [...bakeryOrders, incomingOrder];
+const all = [...exampleOrders, incomingOrder];
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 test("a new order is announced, then makes way, and the first ones are not", () => {
   const { rerender } = render(page({ value: undefined }));
-  rerender(page({ value: bakeryOrders }));
+  rerender(page({ value: exampleOrders }));
   expect(said()).toBe("");
   rerender(page({ value: all }));
-  expect(said()).toBe("New order: 3 cookies for Layla, pickup at 5:05 PM.");
+  expect(said()).toBe("New order: 3 units for Layla, due at 5:05 PM.");
   act(() => void vi.advanceTimersByTime(20_000));
   expect(said()).toBe("");
-  rerender(page({ value: bakeryOrders }));
+  rerender(page({ value: exampleOrders }));
   expect(said()).toBe("");
 });
 
 test("it says whether the person's own view shows the order", () => {
-  const { rerender } = render(page({ value: bakeryOrders }));
+  const { rerender } = render(page({ value: exampleOrders }));
   const simulation = { unit: "cookies" as const, total: 17, shown: 17, hidden: [] };
   rerender(page({ value: all, simulation }));
   expect(said()).toContain("Your view keeps it in sight.");

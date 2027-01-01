@@ -31,9 +31,13 @@ function start(proposal: Proposal, view = saved) {
     return (
       <>
         <button onClick={() => state.propose("My request", proposal)}>Propose</button>
+        <textarea aria-label="Your request" />
         <Workspace
+          id="orders"
           title="Orders"
           state={state}
+          isTrying={false}
+          onAsk={() => undefined}
           onKeep={() => undefined}
           onCancel={state.cancel}
           onRepeat={onRepeat}
@@ -58,6 +62,26 @@ const later: AssessedView = {
   risks: [{ kind: "hides_later_orders", severity: "warning", orderIds: ["john-001"] }],
 };
 
+describe("where the focus is after a review", () => {
+  const end = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  };
+
+  test("is the title, because the button that was used is gone", () => {
+    start(fullTraysPreview);
+    end();
+    expect(document.activeElement?.id).toBe("workspace-title");
+  });
+
+  test("stays in the box if somebody writes there already", () => {
+    start(fullTraysPreview);
+    const box = screen.getByRole("textbox", { name: "Your request" });
+    box.focus();
+    end();
+    expect(document.activeElement).toBe(box);
+  });
+});
+
 describe("what can be kept", () => {
   test("a view that hides urgent work cannot, even without an alternative", () => {
     start({ ...fullTraysPreview, status: "warning", alternative: null });
@@ -72,7 +96,7 @@ describe("what can be kept", () => {
     expect(keepButton()?.textContent).toBe("Keep with 2 hidden");
   });
 
-  test("trays larger than the confirmed oven cannot", () => {
+  test("batches larger than the confirmed capacity cannot", () => {
     start({
       ...traysOfFivePreview,
       status: "warning",
@@ -108,7 +132,7 @@ test("a saved view that has started to hide urgent work says so", () => {
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByText(/now hides urgent work/)).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe(
-    "Current view: full trays only. 12 of 14 visible — 2 hidden.",
+    "Current view: full batches only. 12 of 14 visible — 2 hidden.",
   );
 });
 
@@ -117,10 +141,10 @@ test("with a safer version from the server, it is offered beside the warning and
   start(traysOfFivePreview, { ...saved, viewVersion: 1, current, safer: saferTraysView });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   const warning = screen.getByRole("alert");
-  expect(warning.textContent).toContain("Out of sight: 2 cookies for John");
+  expect(warning.textContent).toContain("Out of sight: 2 units for John");
   expect(warning.textContent).toContain("14 of 14 visible");
   expect(screen.getByRole("button", { name: "Use the safer version" })).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("Current view: full trays only.");
+  expect(screen.getByRole("status").textContent).toContain("Current view: full batches only.");
 });
 
 const i18n = (t: I18n["t"]) => ({ t, formatNumber: String });
@@ -129,8 +153,8 @@ describe("ViewSpec becomes a view", () => {
   test.each([
     ["tasks", urgentTasksPreview, ["Review proposal", "Prepare notes", "Update tracker"], []],
     ["orders", biggestOrdersPreview, ["John", "Sarah"], []],
-    ["trays of five", traysOfFivePreview, ["Tray 1", "Tray 2", "Tray 3"], []],
-    ["full trays", fullTraysPreview, ["Tray 1", "Tray 2"], ["Cookies for John"]],
+    ["batches of five", traysOfFivePreview, ["Batch 1", "Batch 2", "Batch 3"], []],
+    ["full batches", fullTraysPreview, ["Batch 1", "Batch 2"], ["Units for John"]],
   ])("%s", (_name, { requested, basedOn }, titles, omitted) => {
     const { dataset, resolved } = presentView(requested, basedOn.clock, i18n(en));
     expect(resolved.problem).toBeNull();
@@ -139,8 +163,8 @@ describe("ViewSpec becomes a view", () => {
   });
 
   test.each([
-    [en, "full trays only"],
-    [ar, "الصواني الممتلئة فقط"],
+    [en, "full batches only"],
+    [ar, "الدفعات الممتلئة فقط"],
   ])("a view is named in the reader's language", (messages, title) => {
     const { requested, basedOn } = fullTraysPreview;
     expect(presentView(requested, basedOn.clock, i18n(messages)).title).toBe(title);

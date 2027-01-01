@@ -5,18 +5,18 @@ test("an owner returns the demonstration to its start, for everyone", async ({
   browser,
   baseURL,
 }) => {
-  const bakerContext = await browser.newContext({ baseURL });
-  await signIn(bakerContext, "baker");
-  const baked = await bakerContext.request.post("/api/trays/complete", {
+  const operatorContext = await browser.newContext({ baseURL });
+  await signIn(operatorContext, "baker");
+  const completed = await operatorContext.request.post("/api/trays/complete", {
     data: {
       ...{ actionId: crypto.randomUUID(), expectedRecordsVersion: 1 },
       ...{ capacity: 6, trayNumber: 1 },
     },
   });
-  expect(baked.ok()).toBe(true);
-  const baker = await bakerContext.newPage();
-  await baker.goto("/orders");
-  await expect(baker.getByRole("row").filter({ hasText: "Sarah" })).toContainText("4 of 4");
+  expect(completed.ok()).toBe(true);
+  const operator = await operatorContext.newPage();
+  await operator.goto("/orders");
+  await expect(operator.getByRole("row").filter({ hasText: "Sarah" })).toContainText("4 of 4");
 
   await page.goto("/settings");
   await page.getByRole("button", { name: "Reset the example records" }).click();
@@ -24,14 +24,14 @@ test("an owner returns the demonstration to its start, for everyone", async ({
   await page.getByRole("button", { name: "Reset the example records" }).click();
   await page.getByRole("button", { name: "Reset for everyone" }).click();
   await expect(page.getByText(/^Done\./)).toBeVisible();
-  await expect(baker.getByRole("row").filter({ hasText: "Sarah" })).toContainText("0 of 4", {
+  await expect(operator.getByRole("row").filter({ hasText: "Sarah" })).toContainText("0 of 4", {
     timeout: 10_000,
   });
 
-  await baker.goto("/settings");
-  await expect(baker.getByRole("heading", { name: "What MySide remembers" })).toBeVisible();
-  await expect(baker.getByRole("button", { name: "Reset the example records" })).toHaveCount(0);
-  await bakerContext.close();
+  await operator.goto("/settings");
+  await expect(operator.getByRole("heading", { name: "What MySide remembers" })).toBeVisible();
+  await expect(operator.getByRole("button", { name: "Reset the example records" })).toHaveCount(0);
+  await operatorContext.close();
 });
 
 test.describe("without a session", () => {

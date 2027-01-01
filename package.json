@@ -2,7 +2,7 @@
   "name": "myside-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "MySide AI - a personal AI workspace over shared business data.",
+  "description": "MySide AI - a personal and team AI workspace that adapts to people's own data and work.",
   "type": "module",
   "workspaces": [
     "packages/*",

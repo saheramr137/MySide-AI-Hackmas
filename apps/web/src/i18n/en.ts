@@ -1,4 +1,8 @@
+import { datasetsEn } from "./datasets";
 import { exchangeEn } from "./exchange";
+import { shellEn } from "./shell";
+import { focusEn } from "./focus";
+import { speechEn } from "./speech";
 
 type Format = (value: number) => string;
 
@@ -8,18 +12,24 @@ const minutes = count("minute", "minutes");
 
 /** The English text, which also defines the shape every other language must match. */
 export const en = {
+  data: datasetsEn,
   exchange: exchangeEn,
+  shell: shellEn,
+  speech: speechEn,
+  focus: focusEn,
   nav: { label: "Workspaces" },
   session: {
     title: "Choose an account",
+    /** Whoever is about to sign in, as the public page says it. */
+    you: "You",
     intro:
-      "Everyone works on the same orders. Each account has its own view and permissions. These demo accounts need no password.",
+      "Each account has data and views of its own. The example orders and tasks are made up and shared. These demo accounts need no password.",
     loading: "Loading accounts…",
     accounts: "Demo accounts",
-    roles: { owner: "Owner", baker: "Baker" },
+    roles: { owner: "Owner", baker: "Team operator", personal: "Personal account" },
     duties: {
-      owner: "Follows customer orders and pickup times",
-      baker: "Plans trays and records what is baked",
+      owner: "Can import data, and follows the shared example orders",
+      baker: "Sees examples and what is shared, and plans the example orders in batches",
     },
     failed: "Signing in didn't work. Try again.",
     unavailable: "Sign-in isn't connected on this server.",
@@ -29,29 +39,35 @@ export const en = {
     home: "MySide home",
     signIn: {
       title: "Sign in to MySide",
-      intro:
-        "Everyone works on the same records. Your account decides what you can do, and your view is yours alone.",
+      intro: "Your data and your views are yours alone, unless you share them.",
       action: "Continue to sign in",
+      create: "Create an account",
+      invitation: "Access is by invitation. Use the email address your invitation was sent to.",
+      open: "Anyone can register, without an invitation. You start with an empty workspace that only you can see.",
       failed: "Signing in didn't work.",
       failedHelp: "Nothing was changed. You can try again.",
       denied: "This account has no access to MySide.",
       deniedHelp: "Ask the owner to add you, or sign in with another account.",
+      unverified: "Your email address isn't confirmed yet.",
+      unverifiedHelp: "Sign in again and enter the code that was sent to you.",
+      full: "New accounts aren't available right now.",
+      fullHelp: "All places are taken. If you already have an account, you can still sign in.",
     },
   },
   demo: {
     label: "About this demo",
     badge: "Demo",
     about: (time: string) =>
-      `These orders are made up and only yours. No account is involved, and everything here is deleted at ${time}.`,
+      `Everything here is made up and only yours. No account is involved, and everything here is deleted at ${time}.`,
     seeAs: "See the workspace as",
     beside: {
       owner: "Open the owner's screen in a new tab",
-      baker: "Open the baker's screen in a new tab",
+      baker: "Open the team operator's screen in a new tab",
     },
     start: "Try the live demo",
     starting: "Preparing your workspace…",
     startHint:
-      "No account needed. You get a bakery of your own with made-up orders, and can be its owner and its baker.",
+      "No account needed. You get a workspace of your own with made-up data, which you can also see as a second person.",
     busy: "Many people are trying MySide right now. Try again in a while.",
     failed: "The demo didn't start. Try again.",
     over: "The demo has ended.",
@@ -79,18 +95,18 @@ export const en = {
     save: "Save",
     notSaved: "That couldn't be saved. Try again.",
     changed: "Your settings changed somewhere else. Check the number, then save again.",
-    oven: {
-      label: "How many cookies fit in your oven at once?",
-      hint: "From 1 to 48. Views that need larger trays can't be kept. Leave it empty if it doesn't apply.",
+    capacity: {
+      label: "How many units fit in one batch?",
+      hint: "From 1 to 48. Views that need larger batches can't be kept. Leave it empty if it doesn't apply.",
       invalid: "Enter a whole number from 1 to 48, or leave it empty.",
-      saved: (count: string) => `Saved. Your oven fits ${count}.`,
-      cleared: "Saved. No oven size is set.",
-      unavailable: "Your oven size can't be saved yet.",
+      saved: (count: string) => `Saved. A batch fits ${count}.`,
+      cleared: "Saved. No batch capacity is set.",
+      unavailable: "Your batch capacity can't be saved yet.",
       unavailableHelp: "This server doesn't store personal preferences.",
     },
     reset: {
       title: "Start the demonstration again",
-      hint: "Everyone's screens return to the first example orders and tasks. What people confirmed in their settings is kept.",
+      hint: "The example orders and tasks return to their start for everyone, and your own view of them does too. Everyone's settings, data and kept views stay.",
       start: "Reset the example records",
       confirm: "Reset for everyone",
       cancel: "Cancel",
@@ -98,106 +114,87 @@ export const en = {
       failed: "That didn't work. Try again.",
       protected: "Imported orders are protected",
       protectedHelp:
-        "The reset is off while there are orders from outside MySide. It would delete them and what is already baked.",
+        "The reset is off while there are orders from outside MySide. It would delete them and what is already completed.",
     },
+  },
+  welcome: {
+    title: "Your data. Your answers.",
+    yours: "Your data.",
+    answers: "Your answers.",
+    intro:
+      "Bring a table from anything you do: expenses, clients, projects, listings. MySide shows what is in it, answers your questions, and keeps the views that help.",
+    examples: {
+      label: "Choose an example",
+      caption:
+        "Made-up data, shown in the product's own charts. You can open the same examples in the workspace.",
+      kinds: {
+        expenses: {
+          name: "Expenses",
+          question: "Where does my money go?",
+          measure: "Amount by category",
+        },
+        projects: {
+          name: "Clients",
+          question: "Which clients bring in the most?",
+          measure: "Fee by client",
+        },
+        campaigns: {
+          name: "Campaigns",
+          question: "What did we spend each month?",
+          measure: "Spend by month",
+        },
+      },
+    },
+    steps: {
+      title: "From a file to an answer you can use again.",
+      bring: {
+        title: "Bring a file",
+        text: "Import a CSV. You decide which columns to keep and how to read them, before anything is saved.",
+      },
+      look: {
+        title: "See what matters",
+        text: "MySide finds totals, trends and groups worth a look, from the columns alone.",
+      },
+      ask: {
+        title: "Ask in your words",
+        text: "Type or speak, in English or Arabic. Every answer shows how it was calculated.",
+      },
+      keep: {
+        title: "Keep your views",
+        text: "Save an answer the way you like to see it. It is calculated again each time you open it.",
+      },
+    },
+    trust: {
+      title: "It's yours, and it's exact.",
+      points: [
+        "What you import is only for you, unless you choose to share it.",
+        "The numbers are calculated by MySide. The AI only works out what you are asking.",
+        "If a currency or a date can mean two things, MySide asks you instead of guessing.",
+      ],
+    },
+    team: {
+      title: "On your own, or with others.",
+      text: "You need no team to use MySide. If you have one, everybody can share the same records and still see them in their own way.",
+    },
+    status:
+      "MySide is an early prototype. Use made-up data only. On a server without an AI model, you can't type or speak questions, and everything else still works.",
   },
   landing: {
     title: "Same data. Different worlds.",
     sameData: "Same data.",
     differentWorlds: "Different worlds.",
-    intro:
-      "Everyone shares the same records. MySide lets each person describe how they want to see them, then tests the change before it's kept.",
     open: "Open the workspace",
     signIn: "Sign in",
-    seeSafety: "See how a change is tested",
     example: "Example",
-    nav: { label: "On this page", safety: "How it stays safe", pilot: "Pilot pricing" },
     worlds: {
-      label: "Choose a view",
       shared: "One set of records, shared by everyone",
-      names: {
-        pickup: "By pickup time",
-        trays: "Packed into trays",
-        largest: "Largest order first",
-      },
       whose: {
-        pickup: "What the owner promises customers",
-        trays: "What the baker puts in the oven",
+        due: "What the owner promises customers",
+        batches: "What the team operator completes next",
         largest: "What needs the most work",
       },
-      caption:
-        "Illustration: 14 cookies for two customers. Only the view changes, never the orders.",
-      pause: "Pause the motion",
-      play: "Play the motion",
+      caption: "Illustration: 14 units for two customers. Only the view changes, never the orders.",
     },
-    source: {
-      title: "One source. Every way of working.",
-      intro: "Follow 14 cookies from one shared list into two people's workspaces.",
-      caption: "An illustration with example orders, not a live answer.",
-      frames: { source: "Shared orders", owner: "The owner's view", baker: "The baker's view" },
-      chapters: {
-        source: {
-          title: "It starts as one shared list",
-          text: "Two orders, 14 cookies, and one record of each. Everyone works from this.",
-          request: null as string | null,
-        },
-        owner: {
-          title: "The owner sees who comes next",
-          text: "The rows become cards in the order customers arrive. The threads show where each cookie is really kept.",
-          request: "Show the next pickup first, as cards" as string | null,
-        },
-        baker: {
-          title: "The baker sees what fits the oven",
-          text: "The same 14 cookies, grouped the way they are baked. The last tray still has room for four.",
-          request: "My oven fits six at a time" as string | null,
-        },
-        kept: {
-          title: "The records never moved",
-          text: "Each person keeps their own view. Underneath, nothing was copied and no order changed.",
-          request: null as string | null,
-        },
-      },
-    },
-    story: {
-      title:
-        "A view can hide something that matters. MySide checks before you find out the hard way.",
-      intro: "Follow one request from a bakery at 4:40 PM. Choose a step to see its effect.",
-      steps: "Steps of the example",
-      today: {
-        title: "Today, everything is in sight",
-        text: "14 cookies are due by 5:00 PM.",
-      },
-      asked: {
-        title: "The baker asks for full trays only",
-        text: "It sounds tidy. But John's last 2 cookies don't fill a tray, so 12 stay visible and 2 disappear, 20 minutes before pickup.",
-      },
-      safer: {
-        title: "A safer rule keeps all 14",
-        text: "Partial trays stay when pickup is within 30 minutes. This version can be approved, and the orders stay exactly as they were.",
-      },
-      todayNotice: "This is the view before anyone asks for a change.",
-      caption: "Prepared results shown in the product's own interface. Not a live answer.",
-    },
-    tasks: {
-      title: "A bakery is only the first example.",
-      intro:
-        "The same workspace arranges any shared list. Here, three tasks move from a table to cards with the urgent one first.",
-      label: "Choose a layout",
-      table: "Table",
-      cards: "Cards, urgent first",
-    },
-    start: {
-      title: "See your side of it.",
-      text: "Open the workspace, ask for a view, and compare it before you decide. Nothing changes until you keep it.",
-    },
-    pilot: {
-      title: "Proposed pilot price",
-      price: "$29",
-      per: "per location, per month",
-      note: "A proposal for early pilots, not a subscription you can buy. Nothing here takes a payment.",
-    },
-    status:
-      "MySide is an early prototype that runs on made-up records. On a server without an AI model, the agent answers a small set of example requests.",
   },
   memory: {
     title: "What MySide remembers",
@@ -225,7 +222,7 @@ export const en = {
     everywhere: "In every workspace",
     inWorkspace: (name: string) => `In ${name}`,
     onlyWhen: "Only for:",
-    oven: (count: string | null) => (count ? `Oven size: ${count}` : "No oven size"),
+    capacity: (count: string | null) => (count ? `Batch capacity: ${count}` : "No batch capacity"),
     language: (locale: "en" | "ar" | null) =>
       locale === null
         ? "No language of your own"
@@ -247,8 +244,8 @@ export const en = {
     },
     requests: {
       orders: [
-        "Only show full trays",
-        "My oven only fits five at a time",
+        "Only show full batches",
+        "My capacity is five at a time",
         "Help me focus",
         "Show the biggest orders first, as cards",
       ],
@@ -267,7 +264,7 @@ export const en = {
       title: "The AI is unavailable right now",
       matched:
         "No AI answered this. MySide matched a set phrase, and calculated the result from your live records.",
-      unanswered: "Your request is saved here. Orders, views and trays still work.",
+      unanswered: "Your request is saved here. Orders, views and batches still work.",
       examples: "These set phrases work without AI",
       retry: "Ask the AI again",
     },
@@ -303,7 +300,13 @@ export const en = {
     discard: "Discard",
     done: "Done",
     transcribing: "Turning your recording into text…",
+    stopTranscribing: "Stop, and forget this recording",
     check: "Check the text, then send it.",
+    checkWords: (words: string) =>
+      `Check the text, then send it. These words were hard to hear: ${words}.`,
+    quoted: (word: string) => `“${word}”`,
+    language: "Language you speak",
+    languages: { "ar-EG": "Egyptian Arabic", en: "English", mixed: "Arabic and English" },
     denied:
       "Your browser is blocking the microphone. Allow it in the site settings, or type your request.",
     unsupported: "This browser can't record audio. Type your request instead.",
@@ -325,6 +328,8 @@ export const en = {
       `${shown} of ${total} visible${hidden ? ` — ${hidden} hidden` : ""}`,
     actions: "Actions",
     hidden: "Hidden by this view",
+    preview: "Preview",
+    inUse: "In use",
     temporary: "Only for now",
     returnToSaved: "Back to my view",
     full: "Full",
@@ -332,13 +337,37 @@ export const en = {
     timeLeft: (left: number, format: Format) =>
       left < 0 ? "overdue" : left === 0 ? "now" : `in ${format(left)} min`,
   },
+  /** Each `request` is one that the agent also understands without a model. */
+  readyViews: {
+    open: "Change view",
+    title: "Ready-made views",
+    help: "You see a preview first. Nothing changes until you keep it.",
+    orders: [
+      { name: "Cards, earliest deadline first", request: "Show the earliest deadlines first" },
+      { name: "Cards, biggest orders first", request: "Show the biggest orders first, as cards" },
+      { name: "Every batch", request: "Show all the batches" },
+      { name: "Full batches only", request: "Only show full batches" },
+      {
+        name: "Full batches, and what is due within 30 minutes",
+        request: "Show full batches and anything due within 30 minutes",
+      },
+    ],
+    tasks: [{ name: "Cards, urgent first", request: "Show my tasks as cards, urgent ones first" }],
+  },
   units: {
     tasks: count("task", "tasks"),
-    cookies: count("cookie", "cookies"),
+    units: count("unit", "units"),
     minutes,
   },
   proposal: {
     label: "Proposed view",
+    steps: {
+      label: "Where this stands",
+      asked: "You asked",
+      preview: "Preview",
+      decide: "You decide",
+      inUse: "In use",
+    },
     versions: "Compare versions",
     stages: { now: "Your view now", requested: "As you asked", alternative: "Safer version" },
     nowTitle: "This is your view today. It stays like this unless you keep another version.",
@@ -348,9 +377,9 @@ export const en = {
     blockedTitle: "This view can't be kept. It hides urgent work.",
     warningTitle: "This view hides work that is due later.",
     outOfSight: (amount: string, customer: string, time: string) =>
-      `${amount} for ${customer} would be out of sight, with pickup at ${time}.`,
-    ovenTooSmall: (capacity: string) =>
-      `These trays are larger than the ${capacity} you confirmed for your oven.`,
+      `${amount} for ${customer} would be out of sight, due at ${time}.`,
+    overCapacity: (capacity: string) =>
+      `These batches are larger than the ${capacity} you confirmed as your capacity.`,
     outdatedTitle: "Something changed since this preview.",
     outdatedHelp: "Preview it again to see the effect on the records as they are now.",
     repeat: "Preview again",
@@ -367,9 +396,9 @@ export const en = {
   },
   savedRisk: {
     hidesUrgent: "Your view now hides urgent work.",
-    ovenTooSmall: "Your view no longer fits your oven.",
+    overCapacity: "Your view no longer fits your batch capacity.",
     outOfSight: (amount: string, customer: string, time: string) =>
-      `Out of sight: ${amount} for ${customer}, pickup at ${time}.`,
+      `Out of sight: ${amount} for ${customer}, due at ${time}.`,
     elsewhere: "Your view of the orders can't be used safely any more.",
     open: "Open the orders",
     saferTitle: "MySide has tested a safer version of it",
@@ -379,7 +408,10 @@ export const en = {
   },
   failure: {
     stale: "MySide can't reach the server. You're seeing the last records it loaded.",
-    help: "MySide can't reach the server. Check your connection, then try again.",
+    title: "MySide can't reach the server",
+    help: "Check your connection, then try again.",
+    page: "This page stopped working.",
+    pageHelp: "What you saved is still there. Try again, or go to your workspace.",
     retry: "Try again",
     retrying: "Trying again…",
   },
@@ -398,20 +430,22 @@ export const en = {
   },
   orders: {
     label: "Orders",
-    brief: (cookies: string, left: number, format: Format) =>
-      `${cookies} left to bake. ${
+    brief: (units: string, left: number, format: Format) =>
+      `${units} left to complete. ${
         left < 0
-          ? "A pickup is overdue."
+          ? "A deadline has passed."
           : left === 0
-            ? "The next pickup is now."
-            : `Next pickup in ${minutes(left, format)}.`
+            ? "The next deadline is now."
+            : `Next deadline in ${minutes(left, format)}.`
       }`,
-    allBaked: "Everything is baked.",
-    cookiesFor: (cookies: string, customer: string) => `${cookies} for ${customer}`,
-    justBaked: (what: string) => `Just baked: ${what}.`,
-    justBakedHelp: "The shared orders are updated for everyone. Each person keeps their own view.",
-    arrivedFor: (cookies: string, customer: string, time: string) =>
-      `${cookies} for ${customer}, pickup at ${time}`,
+    allCompleted: "Everything is completed.",
+    noneYet: "No orders yet.",
+    unitsFor: (units: string, customer: string) => `${units} for ${customer}`,
+    justCompleted: (what: string) => `Just completed: ${what}.`,
+    justCompletedHelp:
+      "The shared orders are updated for everyone. Each person keeps their own view.",
+    arrivedFor: (units: string, customer: string, time: string) =>
+      `${units} for ${customer}, due at ${time}`,
     justArrived: (what: string) => `New order: ${what}.`,
     /** More than can be named one by one, such as after an import. */
     manyArrived: (orders: string) => `${orders} have just arrived.`,
@@ -421,39 +455,39 @@ export const en = {
     manyVisible: "Your view keeps them all in sight.",
     manyHidden: "Your view leaves some of them out.",
     arrivedHidden: "Your view leaves it out.",
-    schedule: "Upcoming pickups",
+    schedule: "Upcoming deadlines",
     now: "Now",
     alsoDue: (what: string) => `Also due: ${what}.`,
     record: "Customer",
     empty: "There are no open orders.",
     loading: "Loading your orders…",
     failed: "Your orders could not be loaded.",
-    pickup: "Pickup",
-    earliestFirst: "earliest pickup first",
-    latestFirst: "latest pickup first",
-    baked: "Baked",
-    fewestLeftFirst: "fewest left to bake first",
-    mostLeftFirst: "most left to bake first",
+    due: "Due",
+    earliestFirst: "earliest deadline first",
+    latestFirst: "latest deadline first",
+    completed: "Completed",
+    fewestLeftFirst: "fewest left first",
+    mostLeftFirst: "most left first",
   },
-  trays: {
-    label: "Trays",
-    record: "Tray",
-    empty: "There are no trays to bake.",
-    name: (number: string) => `Tray ${number}`,
-    portion: (customer: string) => `Cookies for ${customer}`,
+  batches: {
+    label: "Batches",
+    record: "Batch",
+    empty: "There are no batches to complete.",
+    name: (number: string) => `Batch ${number}`,
+    portion: (customer: string) => `Units for ${customer}`,
     contents: "Contents",
     filled: "Filled",
     fullestFirst: "fullest first",
     emptiestFirst: "emptiest first",
-    all: (capacity: string) => `trays of ${capacity}`,
-    fullOnly: "full trays only",
-    fullPlusSoon: (left: string) => `Show partial trays when pickup is within ${left} min`,
-    markBaked: "Mark as baked",
-    confirmBaked: (cookies: string) =>
-      `Record ${cookies} as baked for everyone? This can't be undone.`,
-    confirm: "Record as baked",
+    all: (capacity: string) => `batches of ${capacity}`,
+    fullOnly: "full batches only",
+    fullPlusSoon: (left: string) => `Show partial batches when the deadline is within ${left} min`,
+    markCompleted: "Mark as completed",
+    confirmCompleted: (units: string) =>
+      `Record ${units} as completed for everyone? This can't be undone.`,
+    confirm: "Record as completed",
     notYet: "Not yet",
-    changed: "The orders changed. Check the trays, then try again.",
+    changed: "The orders changed. Check the batches, then try again.",
     failed: "MySide couldn't confirm that. Trying again won't count it twice.",
   },
 };

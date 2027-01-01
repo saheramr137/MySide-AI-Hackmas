@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { MeResponse, OrdersResponse } from "@myside/contracts";
+import type { DatasetListResponse, MeResponse, OrdersResponse } from "@myside/contracts";
 import { DEMO_ROLE_HEADER } from "@myside/contracts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openDatabase } from "../src/infrastructure/database.js";
@@ -12,6 +12,7 @@ import { providerBudget, speechWithinBudget } from "../src/modules/agent/provide
 import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
 import { visitorDemos, type VisitorDemos } from "../src/modules/visitors/visitors.service.js";
 import { workspaceApi } from "../src/workspace-api.js";
+import { createOldDatabase } from "./old-databases.js";
 import { startServer, type TestServer } from "./server.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -145,6 +146,21 @@ describe("one visitor", () => {
     expect(registry.prepare("SELECT 1 FROM visitor_demos").all()).toHaveLength(1);
   });
 
+  test("goes on with the same records if the database was upgraded in the meantime", async () => {
+    const { cookie } = await begin();
+    await server.stop();
+    visitors.close();
+    const demos = join(directory, "demos");
+    const [file = ""] = readdirSync(demos);
+    rmSync(join(demos, file));
+    createOldDatabase(join(demos, file), 6);
+    visitors = createVisitors();
+    await start();
+    // Three of Mona's five, as the version before had stored them.
+    expect(await baked(browser(cookie, "owner"))).toBe(3);
+    expect((await browser(cookie, "owner").get("/api/saved-views")).body).toEqual({ views: [] });
+  });
+
   test("ends it by signing out, which deletes the records", async () => {
     const { cookie } = await begin();
     const demos = join(directory, "demos");
@@ -156,6 +172,35 @@ describe("one visitor", () => {
 });
 
 describe("apart from everything else", () => {
+  test("a visitor can look at the example datasets, and upload nothing in either role", async () => {
+    const response = await fetch(`${server.url}/api/demo/start`, { method: "POST" });
+    const cookie = response.headers.get("set-cookie")?.split(";")[0] ?? "";
+    for (const role of ["owner", "baker"]) {
+      const { body } = await browser(cookie, role).get("/api/datasets");
+      const { datasets, canImport } = body as DatasetListResponse;
+      expect(datasets.length).toBeGreaterThan(0);
+      expect(canImport).toBe(false);
+      const upload = await fetch(`${server.url}/api/datasets/imports`, {
+        method: "POST",
+        headers: { cookie, [DEMO_ROLE_HEADER]: role, "content-type": "text/csv" },
+        body: "Name,Amount\nA,1\n",
+      });
+      expect(upload.status).toBe(403);
+      const confirm = {
+        actionId: randomUUID(),
+        title: "Mine",
+        replaces: null,
+        shared: false,
+        columns: [{ index: 0, name: "Name", reading: "auto", fieldClass: "personal" }],
+      };
+      const confirmed = await browser(cookie, role).post(
+        "/api/datasets/imports/any/confirm",
+        confirm,
+      );
+      expect(confirmed.status).toBe(403);
+    }
+  });
+
   test("two visitors never see each other's records", async () => {
     const [first, second] = [await begin(), await begin()];
     await browser(first.cookie, "baker").post("/api/trays/complete", bakeFirstTray());
@@ -330,8 +375,12 @@ describe("limits", () => {
   test("recordings in demonstrations have a share of their own", () => {
     const limits = { callsPerMinute: 5, callsPerDay: 5, demoCallsPerDay: 1 };
     const budget = providerBudget(registry, limits);
-    const transcribe = speechWithinBudget(() => Promise.resolve("text"), budget, "demo");
-    const recording = { audio: Buffer.from(""), type: "audio/webm" as const };
+    const transcribe = speechWithinBudget(
+      () => Promise.resolve({ text: "text", unsure: [] }),
+      budget,
+      "demo",
+    );
+    const recording = { audio: Buffer.from(""), type: "audio/webm", language: "mixed" as const };
     const { signal } = new AbortController();
     void transcribe(recording, signal);
     expect(() => transcribe(recording, signal)).toThrow("Too many recordings");

@@ -11,7 +11,7 @@ export function CardsBlock({ dataset, fields, records, renderAction }: BlockProp
     // Columns follow the space the workspace has, not the size of the screen.
     <ul
       aria-label={dataset.label}
-      className="grid gap-4 p-4 sm:p-5 @md:grid-cols-2 @2xl:grid-cols-3"
+      className="grid gap-4 p-[var(--gutter,1rem)] sm:p-[var(--gutter,1.25rem)] @md:grid-cols-2 @2xl:grid-cols-3"
     >
       {records.map((record) => (
         <Card

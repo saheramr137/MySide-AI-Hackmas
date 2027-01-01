@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
-import type { Identity, IdentityProvider } from "../src/modules/session/identity-provider.js";
+import type { IdentityProvider, Member } from "../src/modules/session/identity-provider.js";
 
-export const realOwner: Identity = { id: "user_real_owner", name: "Nadia", role: "owner" };
-export const realBaker: Identity = { id: "user_real_baker", name: "Karim", role: "baker" };
+export const realOwner: Member = { id: "user_real_owner", name: "Nadia", role: "owner" };
+export const realBaker: Member = { id: "user_real_baker", name: "Karim", role: "baker" };
+export const realPerson: Member = { id: "user_real_person", name: "Salma", role: "personal" };
 
-/** Signs in whoever is next, without a page of its own. For tests about what real accounts may do. */
-export function fakeIdentity(first: Identity = realOwner) {
-  const sessions = new Map<string, Identity>();
-  const provider: IdentityProvider & { next: Identity; sessions: Map<string, Identity> } = {
+/**
+ * Signs in whoever is next, without a page of its own. For tests about what members of an organization may do. People without one
+ * come from the real integration instead: see `self-service.test.ts`.
+ */
+export function fakeIdentity(first: Member = realOwner) {
+  const sessions = new Map<string, Member>();
+  const provider: IdentityProvider & { next: Member; sessions: Map<string, Member> } = {
     next: first,
     sessions,
     begin: () => {

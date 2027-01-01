@@ -6,7 +6,7 @@ import {
   type OrderReport,
   type ViewResponse,
 } from "@myside/contracts";
-import { bakeryOrders } from "@myside/contracts/fixtures";
+import { exampleOrders } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
 import { openDatabase, type Database } from "../src/infrastructure/database.js";
 import { openOperations } from "../src/infrastructure/operations.js";
@@ -177,7 +177,7 @@ describe("bringing in orders", () => {
     for (const seen of [wrong, large]) {
       expect(code(await confirm(owner, requestFor(seen)))).toEqual([409, "STALE_VERSION"]);
     }
-    expect(contents(server.db)).toEqual([bakeryOrders, 1]);
+    expect(contents(server.db)).toEqual([exampleOrders, 1]);
   });
 
   test("a file that changed after the preview is not imported", async () => {
@@ -186,7 +186,7 @@ describe("bringing in orders", () => {
     const seen = await preview(owner, id);
     fake.put("today.csv", `${TWO}44,Lina,1,19:00\n`);
     expect(code(await confirm(owner, requestFor(seen)))).toEqual([409, "STALE_VERSION"]);
-    expect(contents(server.db)).toEqual([bakeryOrders, 1]);
+    expect(contents(server.db)).toEqual([exampleOrders, 1]);
   });
 
   test("an order that changed after the preview is judged again", async () => {
@@ -227,7 +227,7 @@ describe("bringing in orders", () => {
     server.db.exec(`CREATE TRIGGER fails BEFORE INSERT ON orders WHEN NEW.customer = 'عمر'
       BEGIN SELECT RAISE(ABORT, 'disk'); END`);
     expect((await confirm(owner, request)).status).toBe(500);
-    expect(contents(server.db)).toEqual([bakeryOrders, 1]);
+    expect(contents(server.db)).toEqual([exampleOrders, 1]);
     server.db.exec("DROP TRIGGER fails");
     expect(await confirm(owner, request)).toMatchObject({ status: 200, body: { added: 2 } });
   });
@@ -272,7 +272,14 @@ describe("the report", () => {
     const report = body as OrderReport;
     expect(report).toMatchObject({ recordsVersion: 2, canSend: true });
     expect(report.rows[2]).toEqual({
-      ...{ number: "42", customer: "Mona", quantity: 6, baked: 4, left: 2, pickupTime: "18:00" },
+      ...{
+        number: "42",
+        customer: "Mona",
+        quantity: 6,
+        completed: 4,
+        left: 2,
+        pickupTime: "18:00",
+      },
     });
     const file = await owner("GET", "/api/reports/orders.csv");
     expect(file.body).toContain("42,Mona,6,4,2,18:00\r\n43,عمر,2,0,2,18:30\r\n");

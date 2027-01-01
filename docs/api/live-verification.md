@@ -3,6 +3,9 @@
 For the person who tests the deployed app with real accounts. Nothing here can be shown by an automated test: those use stand-ins for
 WorkOS, Gemini and Deepgram. It takes about 40 minutes. Use synthetic data only.
 
+> **Older words.** The steps below quote what was asked on the versions that were tried, up to `cf7b08f`. On a version with the change of 2026-12-31, read "Team operator" for baker, "batch" for tray (دفعة for
+> صينية), "unit" for cookie, "batch capacity" for oven, and "Mark as completed" for "Mark as baked". The older requests are still understood. **No step has been repeated on such a version.**
+
 **Needed:** the version you want to submit, [running on the Sprite](deployment.md#update-a-running-sprite); an owner, a baker, and an account
 without a role; two browser profiles; a phone with a microphone. Keep `sprite-env service logs http` open in a console.
 
@@ -87,6 +90,22 @@ On the phone, over HTTPS. Repeat a failed line once before noting it.
 | Nothing, for three seconds                           | "That recording didn't work", and typing still works           | Copy                                                              |
 | Deny the microphone                                  | An explanation, and typing still works                         |                                                                   |
 
+**With a key of your own, on your computer.** Give `DEEPGRAM_API_KEY` to the server's process alone, from a prompt that does not show it or from the private `.env`. Never write it into a command, which the
+console remembers. `SPEECH_OUTPUT=deepgram` also lets it read examples aloud.
+
+Use an example, such as Shipments. Each recording and each line that Deepgram reads costs a little of your account.
+
+| Do                                                                                         | Expected                                                                                           | Result |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ------ |
+| Speak: "How many shipments does each carrier have?", then "Done"                           | The text in the box. Nothing is asked before you press "Send"                                      |        |
+| The same in Egyptian Arabic: "كام شحنة لكل شركة؟"                                          | Arabic letters, and after "Send" an answer in Arabic                                               |        |
+| Speak, press "Done", and at once "Stop, and forget this recording"                         | What was in the box before, and nothing is sent                                                    |        |
+| Press "Listen" under an answer, and "Speak" while it reads                                 | It falls silent, and "Listen" cannot be pressed until the recording is over                        |        |
+| Start with `SPEECH_OUTPUT=deepgram` as well, and press "Listen" under an answer in English | "Athena, by Deepgram", and figures, dates and currencies said as words                             |        |
+| Import a file of your own, ask, and press "Listen"                                         | "a voice of this device", or the reason why none may read it. The usage at Deepgram does not go up |        |
+| Switch "Read new answers aloud" on, and ask about your own file                            | Silence, and the sentence that it is never read on its own                                         |        |
+| Turn Wi-Fi off, and press "Listen" under the answer about your own file                    | It is read all the same: MySide runs on this computer, and the voice needs no internet             |        |
+
 ## 6. Memory and temporary views
 
 As the baker, in Tasks.
@@ -134,3 +153,64 @@ The AI area's own [live cases](../ai/progress.md#live-check-of-memory): 8 of 13 
 **Live,** 2026-12-28, after the checks by hand: starts of the server and `Agent run` lines with counts. Nothing else.
 
 `sprite-env service logs http` has no key, token, cookie, email address, customer's name, request or transcript.
+
+## 10. Registration without an invitation
+
+About 10 minutes, for a server with `WORKOS_SIGN_UP=open` ([how to set it up](deployment.md#registration-for-anyone)). On 2026-12-31 the project owner tried registration, personal accounts
+and the separation between accounts with the real WorkOS, and reported that they work. The steps below have not been recorded one by one. All tests use a stand-in.
+
+**Needed:** two email addresses that you can read and that have never been used in this environment of WorkOS, called A and B here. Two private browser windows. One small CSV file with made-up records.
+In the dashboard, look only: before the test, neither address is in **Users**.
+
+| Step                                                                                            | Expected                                                                                                               | Result |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
+| `curl -s <APP_URL>/api/session/options`                                                         | `"workos":true`, `"signUp":true`, `"openSignUp":true`, `"demoUsers":[]`                                                |        |
+| Window 1: open the address, "Open workspace"                                                    | "Create an account", and that no invitation is needed                                                                  |        |
+| "Create an account" with address A and a password                                               | The page of WorkOS asks for a code from an email. With the code: "Your workspace", and "Nothing of your own here yet." |        |
+| Look at A in the dashboard, under **Users**                                                     | The user exists, **without any organization**                                                                          |        |
+| Open `<APP_URL>/api/me`, then `<APP_URL>/api/orders`                                            | The role is `personal`, with one permission, `datasets.import`. The orders are `FORBIDDEN`                             |        |
+| Import the file, choose a suggested question, "Keep this view"                                  | An answer from your records, and the view in the workspace                                                             |        |
+| With a Gemini key only: ask a question of your own                                              | An answer, or a reason why there is none                                                                               |        |
+| Window 2: "Create an account" with address B, or with Google                                    | A workspace of its own, empty. The address of the table from window 1 opens nothing                                    |        |
+| Window 1: sign out in the settings, then "Continue to sign in" as A                             | WorkOS asks who you are, and the table and the view are there again                                                    |        |
+| Window 2: sign out, then sign in as the owner                                                   | "Owner", with the same orders, tables and views as before                                                              |        |
+| In the settings: Arabic, then sign out and in again                                             | From right to left, and still Arabic afterwards                                                                        |        |
+| In the dashboard: revoke the session of A. Wait until the access token has expired, then reload | Sign-in, not the workspace                                                                                             |        |
+
+**If WorkOS stops with an error on its own page** instead of coming back, the server is still set to `1`, or a redirect address differs by a character. If MySide says "Signing in didn't work.", look for `WorkOS failed:`
+in its log. It names the kind of failure only.
+
+## 11. What matters to a person, and speech in a chosen language
+
+Tasks 2M and 2N. About 10 minutes, with the real Gemini and Deepgram on your computer, and the file of the [demonstration](../demo/README.md) or one of your own. The sentences marked "no model" cost nothing.
+
+| Do                                                                                                                      | Expected                                                                                                              | Result |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------ |
+| The three sentences of the demonstration, "Remember" (no model)                                                         | The page changes at once. After signing out and in, the briefing is on the first page                                 |        |
+| "Honestly, what we keep at the end of the month is what counts for me"                                                  | A question whether to remember Profit, or which column is meant. Nothing is stored before "Remember"                  |        |
+| "أنا يهمني الربح أكتر من الإيراد، وهدفي 150 ألف جنيه في الشهر"                                                          | The same as in English, with 150,000 EGP                                                                              |        |
+| "Which sales channel is the best?"                                                                                      | Ranked by Profit, without asking by what                                                                              |        |
+| Arabic page, "Egyptian Arabic" beside the microphone: "عايز أعرف إجمالي الأرباح في نوفمبر 2026، وقسمهم حسب كل قناة بيع" | Fewer wrong words than with "Arabic and English". Then the same sentence with that choice, to compare                 |        |
+| Send a badly heard sentence as it is                                                                                    | The right column and a line that says how it was understood, or a question with the columns. **Never** another column |        |
+| `npm run agent:conversations -- rpm=12 max=40` in `apps/api`                                                            | No "incorrect confident answer", and hardly any "unnecessary question". It costs about 30 requests of the free quota  |        |
+
+**Without a model first.** `npm run agent:focus` in `apps/api` shows which sentences the rules understand alone and which would go to Gemini. With `-- --live rpm=10` it asks Gemini about those, in about 20 requests, and compares each proposal with what was meant.
+
+## 12. Each person's page, in six views
+
+Task 2P. About 10 minutes, on your computer, without any provider except where it says so. Two accounts that have nothing to do with each other, each with a file of their own.
+
+| Do                                                                                               | Expected                                                                                                                          | Result |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| A new account: choose "Reach a target" on the empty first page, then import a file               | The form for a target is open. It has no amount in it                                                                             |        |
+| Say or fill in a target for one month. "Just this time", then "Back to how it was"               | The page changes, a bar at its foot says that nothing is stored, and everything is as before                                      |        |
+| "Remember and apply", with "Not yet" for the month                                               | Every result says "So far", and none that the target was missed                                                                   |        |
+| Bring a changed file as "A new version"                                                          | "New", with what changed since the earlier file, apart from the change since the month before. Not new again after a second visit |        |
+| "Show me the change", "What if I raise my goal to …?", "Show the records behind that" (no model) | Compare, a try that says so, and the records. Back leads to where you were                                                        |        |
+| "What I remember": edit, pause, stop watching, forget one                                        | Each works at once, and the data stays                                                                                            |        |
+| The second account with the same file                                                            | Nothing of the first one                                                                                                          |        |
+
+## 13. The search copy of memory
+
+Only with a real index, and only with made-up conditions. `npm run memory:copy` in `apps/api` shows what would be sent and sends nothing. With `-- --live` it writes seven conditions into a namespace that no person has, searches, corrects and deletes them, in about 25 small requests. **Expected:** nine lines with "ok", the last one
+"everything is deleted again". If it is not, delete the namespace that the dry run names in the dashboard. How well it finds a meaning in both languages has to be read from the three searches: the tests cannot show it.

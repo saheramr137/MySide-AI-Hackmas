@@ -1,4 +1,4 @@
-import type { PersonalPreviewResponse } from "@myside/contracts";
+import type { PersonalPreviewResponse, SpokenInput, TranscribeResponse } from "@myside/contracts";
 
 export interface AgentQuery {
   request: string;
@@ -18,7 +18,11 @@ export interface AgentPort {
   canHear?: boolean | undefined;
   preview: (query: AgentQuery, signal: AbortSignal) => Promise<PersonalPreviewResponse>;
   /** Rejects with `VoiceUnavailableError` when there is no transcription service. */
-  transcribe: (recording: Blob, signal: AbortSignal) => Promise<string>;
+  transcribe: (
+    recording: Blob,
+    signal: AbortSignal,
+    language: SpokenInput,
+  ) => Promise<TranscribeResponse>;
 }
 
 export class VoiceUnavailableError extends Error {}

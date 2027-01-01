@@ -28,7 +28,7 @@ export function SimulateOrder({ orders }: { orders: readonly Order[] }) {
   if (!demo || orders.some(({ id }) => id === incomingOrder.id)) return null;
 
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
+    <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
       <Button variant="outline" disabled={arrive.isPending} onClick={() => arrive.mutate()}>
         <PackagePlus aria-hidden />
         {t.demo.order.action}

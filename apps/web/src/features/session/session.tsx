@@ -58,8 +58,8 @@ export function useSwitchRole() {
     mutationFn: (role: DemoRole) =>
       apiRequest("/api/me", MeResponseSchema, { headers: { [DEMO_ROLE_HEADER]: role } }),
     // Only now, so that a switch that fails leaves the tab as the person whose screen it still shows.
-    onSuccess: (me) => {
-      enterDemo(me.role);
+    onSuccess: (me, role) => {
+      enterDemo(role);
       switchPerson(queryClient, me);
     },
   });

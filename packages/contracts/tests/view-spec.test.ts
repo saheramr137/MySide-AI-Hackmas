@@ -160,7 +160,7 @@ describe("fixtures are isolated", () => {
     if (orderData.source !== "orders" || taskData.source !== "tasks") {
       throw new Error("expected orders and tasks");
     }
-    expect(orderData.orders[0]).not.toBe(fixtures.bakeryOrders[0]);
+    expect(orderData.orders[0]).not.toBe(fixtures.exampleOrders[0]);
     expect(taskData.tasks[0]).not.toBe(fixtures.genericTasks[0]);
   });
 });

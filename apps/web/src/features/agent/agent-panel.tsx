@@ -30,13 +30,14 @@ export function AgentPanel({ agent, conversation }: AgentPanelProps) {
         role="region"
         aria-label={t.agent.conversation}
         tabIndex={0}
-        className="focus-ring min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-6 -outline-offset-2!"
+        data-scrolls
+        className="focus-ring relative min-h-0 flex-1 overflow-y-auto px-5 pt-2 pb-6 -outline-offset-2!"
       >
         {turns.length === 0 ? (
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
-              <p className="text-xl font-semibold text-balance">{t.agent.welcome}</p>
-              <p className="text-muted-foreground">{t.agent.promise}</p>
+              <p className="heading-lead text-balance">{t.agent.welcome}</p>
+              <p className="text-pretty text-muted-foreground">{t.agent.promise}</p>
             </div>
             <Suggestions
               label={t.agent.examples}
@@ -58,7 +59,7 @@ export function AgentPanel({ agent, conversation }: AgentPanelProps) {
           </div>
         )}
       </div>
-      <div className="px-4 pb-4">
+      <div className="px-3 pb-3">
         <Composer agent={agent} conversation={conversation} />
       </div>
     </div>

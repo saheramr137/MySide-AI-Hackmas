@@ -1,8 +1,10 @@
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
+import { openDatabase } from "../src/infrastructure/database.js";
 import { authKit } from "../src/integrations/workos/authkit.js";
 import { sqlitePreferences } from "../src/modules/preferences/preferences.store.js";
 import { startServer, type TestServer } from "./server.js";
+import { slowService } from "./slow-service.js";
 import {
   API_KEY,
   CLIENT_ID,
@@ -22,12 +24,13 @@ let workos: FakeWorkOS;
 let server: TestServer;
 let log: MockInstance<typeof console.error>;
 
-const provider = (cookiePassword = "a-test-password-of-32-characters") =>
+const provider = (cookiePassword = "a-test-password-of-32-characters", offersSignUp = false) =>
   authKit({
     apiKey: API_KEY,
     clientId: CLIENT_ID,
     organizationId: ORGANIZATION_ID,
     cookiePassword,
+    offersSignUp,
     redirectUri: `${ORIGIN}/api/session/callback`,
     api: workos.api,
   });
@@ -106,13 +109,13 @@ function revealed(text: string): string[] {
  */
 async function signInAndExpire(person: ReturnType<typeof browser>, member: Member) {
   workos.state.tokenLife = 2;
-  expect(await person.signIn(member)).toMatchObject({ status: 302, location: "/orders" });
+  expect(await person.signIn(member)).toMatchObject({ status: 302, location: "/data" });
   workos.state.tokenLife = 300;
   await new Promise((resolve) => setTimeout(resolve, 2100));
 }
 /** Every failure leads back to the app, in the same way and without any detail. */
-const FAILED = { status: 302, location: "/orders?signin=failed" };
-const DENIED = { status: 302, location: "/orders?signin=denied" };
+const FAILED = { status: 302, location: "/data?signin=failed" };
+const DENIED = { status: 302, location: "/data?signin=denied" };
 const code = ({ body }: { body: unknown }) => (body as { error: { code: string } }).error.code;
 const count = (table: string) =>
   server.db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number };
@@ -134,7 +137,7 @@ describe("signing in", () => {
 
     const { code, state } = workos.approve(url.href, layla);
     const done = await person.get(`/api/session/callback?code=${code}&state=${state}`);
-    expect([done.status, done.location]).toEqual([302, "/orders"]);
+    expect([done.status, done.location]).toEqual([302, "/data"]);
     const cookie = done.set.find((line) => line.startsWith(SESSION)) ?? "";
     for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) {
       expect(cookie).toContain(part);
@@ -187,7 +190,7 @@ describe("signing in", () => {
     expect(count("sessions").n).toBe(0);
 
     const stateCookie = victim.cookies.get(STATE) ?? "";
-    expect((await victim.get(callback)).location).toBe("/orders");
+    expect((await victim.get(callback)).location).toBe("/data");
     victim.cookies.set(STATE, stateCookie);
     expect(await victim.get(callback)).toMatchObject(FAILED);
     expect(count("sessions").n).toBe(1);
@@ -216,7 +219,7 @@ describe("signing in", () => {
     const person = browser();
     const callback = await person.begin(layla);
     const res = await person.get(`${callback}&returnTo=https://evil.test&redirect=//evil.test`);
-    expect(res.location).toBe("/orders");
+    expect(res.location).toBe("/data");
   });
 
   test("never adopts a session that was already in the browser", async () => {
@@ -251,6 +254,20 @@ describe("who may sign in", () => {
     expect(person.cookies.size).toBe(0);
     expect([count("sessions").n, count("users").n]).toEqual([0, 2]);
     expect(workos.state.revoked).toHaveLength(1);
+  });
+
+  test("a personal account gets in with its own role, and is stored with it", async () => {
+    const person = browser();
+    expect(await person.signIn({ ...layla, role: "personal" })).toMatchObject({
+      ...{ status: 302, location: "/data" },
+    });
+    expect((await person.get("/api/me")).body).toMatchObject({
+      ...{ user: { id: layla.id }, role: "personal", permissions: ["datasets.import"] },
+    });
+    expect((await person.get("/api/orders")).status).toBe(403);
+    expect(server.db.prepare("SELECT role FROM users WHERE id = ?").get(layla.id)).toEqual({
+      role: "personal",
+    });
   });
 
   test("permissions come from the verified role, never from the request", async () => {
@@ -315,6 +332,17 @@ describe("a session", () => {
     const { tokenRequests } = workos.state;
     expect((await person.get("/api/me")).status).toBe(200);
     expect(workos.state.tokenRequests).toBe(tokenRequests);
+  });
+
+  test("ends when it is renewed with a role that MySide does not have", async () => {
+    const person = browser();
+    await signInAndExpire(person, { ...ziad, role: "personal" });
+    const [sessionId] = [...workos.sessions.keys()];
+    if (!sessionId) throw new Error("There is no session");
+    workos.sessions.set(sessionId, { ...ziad, role: "member" });
+    expect((await person.get("/api/me")).status).toBe(401);
+    expect((await person.get("/api/datasets")).status).toBe(401);
+    expect(count("sessions").n).toBe(0);
   });
 
   test("survives a page that sends several requests just after the access token expired", async () => {
@@ -388,6 +416,137 @@ describe("a session", () => {
   });
 });
 
+/*
+ * WorkOS states the role in an access token, which is valid for minutes. Until it expires, MySide reads it without asking, so
+ * these tests also say what the server cannot know yet. The clock is moved instead of waiting for that.
+ */
+describe("a change at WorkOS while a model is working", () => {
+  const view = {
+    ...{ kind: "view" as const },
+    view: { schemaVersion: 1, source: "tasks", layout: "cards", fields: ["priority"] },
+  };
+  let model: ReturnType<typeof slowService>;
+  let person: ReturnType<typeof browser>;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    model = slowService();
+    await server.stop();
+    const { db } = server;
+    server = await startServer({
+      ...{ db, demoSignIn: false, identity: provider(), origin: ORIGIN },
+      interpret: () => model.ask(),
+    });
+    person = browser();
+    await person.signIn(ziad);
+    workos.state.tokenRequests = 0;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
+  /** Asks for a preview, and changes something before the model answers. */
+  const askDuring = (meanwhile: () => unknown) =>
+    model.during(
+      () =>
+        person.send("POST", "/api/agent/preview", {
+          ...{ workspace: "tasks", request: "Show cards", locale: "en" },
+        }),
+      meanwhile,
+      view,
+    );
+  const change = (role: string) => {
+    for (const [id, member] of workos.sessions) workos.sessions.set(id, { ...member, role });
+  };
+
+  test("is noticed if the access token has expired by the end, with one renewal", async () => {
+    const res = await askDuring(() => {
+      change("personal");
+      later(301);
+    });
+    expect([res.status, code(res)]).toEqual([403, "FORBIDDEN"]);
+    expect(count("previews").n).toBe(0);
+    expect([workos.state.tokenRequests, model.calls.count]).toEqual([1, 1]);
+    // The session goes on with the new role, and without another renewal.
+    expect((await person.get("/api/me")).body).toMatchObject({ role: "personal" });
+    expect(workos.state.tokenRequests).toBe(1);
+  });
+
+  test("a membership that ended is noticed in the same way, and ends the session", async () => {
+    const res = await askDuring(() => {
+      workos.sessions.clear();
+      later(301);
+    });
+    expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
+    expect([count("previews").n, count("sessions").n]).toEqual([0, 0]);
+  });
+
+  test("is noticed as soon as another request of this session has renewed it", async () => {
+    const res = await askDuring(async () => {
+      change("personal");
+      later(301);
+      expect((await person.get("/api/orders")).status).toBe(403);
+    });
+    expect(res.status).toBe(403);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([1, 0]);
+  });
+
+  test("if WorkOS cannot be reached then, nothing is shown or stored, and the session stays", async () => {
+    const res = await askDuring(() => {
+      later(301);
+      workos.state.failure = { status: 500, body: "{}" };
+    });
+    expect([res.status, code(res)]).toEqual([503, "PROVIDER_UNAVAILABLE"]);
+    expect([count("previews").n, count("sessions").n]).toEqual([0, 1]);
+    workos.state.failure = null;
+    expect((await askDuring(() => undefined)).status).toBe(200);
+  }, 15_000);
+
+  test("an expired token of somebody whose role is the same is renewed, and they get their answer", async () => {
+    expect((await askDuring(() => later(301))).status).toBe(200);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([1, 1]);
+  });
+
+  test("cannot be known before that: the token still holds, and nobody is asked", async () => {
+    const res = await askDuring(() => {
+      change("personal");
+      later(200);
+    });
+    expect(res.status).toBe(200);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([0, 1]);
+    // From then on it is the same as for every other request.
+    later(101);
+    expect((await person.get("/api/orders")).status).toBe(403);
+  });
+
+  test("each session has a token of its own, so one can know before the other", async () => {
+    const other = browser();
+    await other.signIn(ziad);
+    later(200);
+    await person.signIn(ziad);
+    workos.state.tokenRequests = 0;
+    const res = await askDuring(async () => {
+      change("personal");
+      later(101);
+      expect((await other.get("/api/me")).body).toMatchObject({ role: "personal" });
+    });
+    // Signed in later, so that this token holds for longer.
+    expect(res.status).toBe(200);
+    later(200);
+    expect((await person.get("/api/me")).body).toMatchObject({ role: "personal" });
+  });
+
+  test("signing out counts at once, whatever the token says", async () => {
+    const token = person.cookies.get(SESSION) ?? "";
+    const res = await askDuring(() =>
+      fetch(`${server.url}/api/session`, {
+        ...{ method: "DELETE", headers: { cookie: `${SESSION}=${token}`, origin: ORIGIN } },
+      }),
+    );
+    expect([res.status, code(res)]).toEqual([401, "UNAUTHENTICATED"]);
+    expect([workos.state.tokenRequests, count("previews").n]).toEqual([0, 0]);
+  });
+});
+
 describe("answers from WorkOS that cannot be trusted", () => {
   test.each<[string, () => void]>([
     ["not JSON", () => (workos.state.failure = { status: 200, body: "<html>secret" })],
@@ -420,7 +579,7 @@ test("a failure of our own while signing in is logged and leads back to the app 
   expect(res).toMatchObject(FAILED);
   expect(person.cookies.size).toBe(0);
   expect(JSON.stringify(res)).not.toContain("broken");
-  expect(inspect(log.mock.calls)).toContain("broken storage");
+  expect(log.mock.calls).toEqual([["Signing in failed: SQLite constraint"]]);
 });
 
 describe("requests from other sites", () => {
@@ -478,5 +637,78 @@ describe("demo accounts", () => {
       expect((await demo.anonymous.get(path)).status).toBe(404);
     }
     await demo.stop();
+  });
+});
+
+describe("hosted registration", () => {
+  test("is unavailable unless explicitly enabled", async () => {
+    const person = browser();
+    expect((await person.get("/api/session/options")).body).not.toHaveProperty("signUp");
+    expect((await person.get("/api/session/sign-up")).status).toBe(404);
+    expect(person.cookies.has(STATE)).toBe(false);
+  });
+
+  async function register(member: Member) {
+    const db = openDatabase(":memory:", undefined, "accounts");
+    const accounts = await startServer({
+      db,
+      demoSignIn: false,
+      identity: provider(undefined, true),
+      origin: ORIGIN,
+    });
+    try {
+      const person = browser(accounts);
+      expect((await person.get("/api/session/options")).body).toEqual({
+        workos: true,
+        signUp: true,
+        demoUsers: [],
+        visitorDemo: false,
+      });
+      const started = await person.get("/api/session/sign-up?role=owner");
+      const url = new URL(started.location ?? "");
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        screen_hint: "sign-up",
+        organization_id: ORGANIZATION_ID,
+        code_challenge_method: "S256",
+        provider: "authkit",
+        redirect_uri: ORIGIN + "/api/session/callback",
+        state: person.cookies.get(STATE),
+      });
+      const { code, state } = workos.approve(url.href, member);
+      const callback = "/api/session/callback?code=" + code + "&state=" + state;
+      const done = await person.get(callback);
+      const me = await person.get("/api/me");
+      const listing = await person.get("/api/datasets");
+      const repeat = await person.get(callback);
+      expect(repeat.location).toBe("/data?signin=failed");
+      return { done, me, listing };
+    } finally {
+      await accounts.stop();
+      db.close();
+    }
+  }
+
+  test("a personal member sees a blank workspace and the import action", async () => {
+    const { done, me, listing } = await register({ ...layla, role: "personal" });
+    expect(done.location).toBe("/data");
+    expect(me.body).toMatchObject({ role: "personal", permissions: ["datasets.import"] });
+    expect(listing.body).toMatchObject({ canImport: true, datasets: [] });
+  });
+  test("an owner starts without a reset permission or example tables", async () => {
+    const { me, listing } = await register(ziad);
+    expect(me.body).toMatchObject({
+      role: "owner",
+      permissions: ["orders.read", "finance.read", "datasets.import", "datasets.share"],
+    });
+    expect(listing.body).toMatchObject({ canImport: true, datasets: [] });
+  });
+  test.each([
+    { ...layla, role: "member" },
+    { ...layla, organizationId: "org_other", role: "personal" },
+  ])("does not grant access to %o", async (member) => {
+    const { done, me, listing } = await register(member);
+    expect(done.location).toBe("/data?signin=denied");
+    expect(me.status).toBe(401);
+    expect(listing.status).toBe(401);
   });
 });

@@ -5,7 +5,7 @@ import { isComponentName, type ComponentName } from "./registry";
 
 /**
  * The renderer's own input: which component, which fields, what order. It is internal to the web app.
- * `adapters/assessed-view.ts` maps ViewSpec to it. Visibility rules and trays never appear here: the
+ * `adapters/assessed-view.ts` maps ViewSpec to it. Visibility rules and batches never appear here: the
  * server applies them before the data arrives.
  */
 const RenderPlanSchema = z.strictObject({

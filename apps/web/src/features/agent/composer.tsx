@@ -1,6 +1,11 @@
+import { cn } from "cn";
 import { ArrowUp, Check, Mic, Square, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, Point } from "@/components/ui/button";
+import { quietSelect } from "@/components/ui/field";
+import { WorkingLight } from "@/components/working-light";
+import { changeVoice, INPUTS, useVoicePreferences } from "@/features/speech/preferences";
+import { setRecording } from "@/features/speech/use-listen";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
 import { VoiceUnavailableError, type AgentPort } from "./agent-port";
@@ -11,13 +16,23 @@ import { useRecorder } from "./use-recorder";
 type Transcription = "idle" | "working" | "done" | "failed" | "limited" | "unavailable";
 
 interface ComposerProps {
-  agent: AgentPort;
-  conversation: Conversation;
+  agent: Pick<AgentPort, "canHear" | "transcribe">;
+  conversation: Pick<Conversation, "draft" | "setDraft" | "isThinking" | "stop"> & {
+    /** `heard` if it was spoken, with the words in it that are doubtful. */
+    send: (text: string, heard?: { unsure: string[] }) => void;
+  };
+  /** What the box is for, if it is not for a view. */
+  text?: { label: string; placeholder: string } | undefined;
 }
 
 /** Type or speak a request. Whatever happens to the microphone, typing always works. */
-export function Composer({ agent, conversation }: ComposerProps) {
-  const { t } = useI18n();
+export function Composer({ agent, conversation, text }: ComposerProps) {
+  const { t, locale } = useI18n();
+  // Whoever reads English here can still speak Arabic, so that only an Arabic page is a reason to expect one language.
+  const speaks = useVoicePreferences().speaks ?? (locale === "ar" ? "ar-EG" : "mixed");
+  /** What is in the box was spoken. */
+  const [heard, setHeard] = useState<{ unsure: string[] } | null>(null);
+  const { label, placeholder } = text ?? t.agent;
   const id = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const recorder = useRecorder();
@@ -31,6 +46,8 @@ export function Composer({ agent, conversation }: ComposerProps) {
   useEffect(() => {
     if (phase === "idle" && wasRecording.current) textRef.current?.focus();
     wasRecording.current = phase !== "idle";
+    setRecording(phase !== "idle");
+    return () => setRecording(false);
   }, [phase]);
 
   const { draft, setDraft, isThinking } = conversation;
@@ -41,15 +58,30 @@ export function Composer({ agent, conversation }: ComposerProps) {
     active.current = controller;
     setTranscription("working");
     try {
-      const text = (await agent.transcribe(recording, controller.signal)).trim();
+      const { text: said, unsure = [] } = await agent.transcribe(
+        recording,
+        controller.signal,
+        speaks,
+      );
+      const text = said.trim();
       if (controller.signal.aborted) return;
-      if (text) setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
+      if (text) {
+        setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
+        setHeard((before) => ({ unsure: [...new Set([...(before?.unsure ?? []), ...unsure])] }));
+      }
       setTranscription(text ? "done" : "failed");
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof VoiceUnavailableError) setTranscription("unavailable");
       else setTranscription(hasCode(error, "RATE_LIMITED") ? "limited" : "failed");
     }
+  }
+
+  /** Ends the request, too, and what is in the box stays as it was. */
+  function stopTranscribing() {
+    active.current?.abort();
+    setTranscription("idle");
+    textRef.current?.focus();
   }
 
   function sendOnEnter(event: KeyboardEvent) {
@@ -59,9 +91,20 @@ export function Composer({ agent, conversation }: ComposerProps) {
     if (!isThinking && !isTranscribing) submit();
   }
 
+  /** Those that the person has not changed or taken out. */
+  const doubtful = heard?.unsure.filter((word) => draft.includes(word)) ?? [];
+
+  function write(value: string) {
+    setDraft(value);
+    if (!value.trim()) setHeard(null);
+  }
+
   function submit() {
     setTranscription("idle");
-    conversation.send(draft);
+    if (!draft.trim()) return;
+    setHeard(null);
+    if (heard) conversation.send(draft, { unsure: doubtful });
+    else conversation.send(draft);
   }
 
   if (recorder.state.phase !== "idle") {
@@ -82,23 +125,28 @@ export function Composer({ agent, conversation }: ComposerProps) {
           : transcription === "failed"
             ? t.voice.failed
             : transcription === "done"
-              ? t.voice.check
+              ? doubtful.length > 0
+                ? t.voice.checkWords(
+                    doubtful.map(t.voice.quoted).join(locale === "ar" ? "، " : ", "),
+                  )
+                : t.voice.check
               : null;
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-2.5"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <p id={`${id}-message`} aria-live="polite" className="px-1 text-sm empty:hidden">
+      <p id={`${id}-message`} aria-live="polite" className="px-2 text-sm text-pretty empty:hidden">
         {message}
       </p>
-      <div className="rounded-lg border border-input bg-card text-card-foreground shadow-raised transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
+      {isTranscribing && <WorkingLight className="mx-2 w-auto!" />}
+      <div className="lit-edge rounded-2xl text-card-foreground shadow-raised">
         <label htmlFor={id} className="sr-only">
-          {t.agent.label}
+          {label}
         </label>
         <textarea
           ref={textRef}
@@ -107,18 +155,18 @@ export function Composer({ agent, conversation }: ComposerProps) {
           rows={2}
           maxLength={500}
           value={draft}
-          placeholder={t.agent.placeholder}
+          placeholder={placeholder}
           readOnly={isTranscribing}
           aria-describedby={`${id}-message`}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => write(event.target.value)}
           onKeyDown={sendOnEnter}
-          className="block field-sizing-content max-h-40 min-h-16 w-full resize-none bg-transparent px-4 pt-3 outline-none placeholder:text-muted-foreground max-lg:text-lg"
+          className="block field-sizing-content max-h-40 min-h-17 w-full resize-none bg-transparent px-4 pt-3.5 outline-none placeholder:text-muted-foreground max-lg:text-lg"
         />
         <div className="flex items-center justify-between p-2">
           <Button
             type="button"
             variant="ghost"
-            className="px-3"
+            className="px-3.5"
             disabled={isThinking || isTranscribing}
             onClick={() => {
               if (agent.canHear === false) {
@@ -132,24 +180,47 @@ export function Composer({ agent, conversation }: ComposerProps) {
             <Mic aria-hidden />
             {t.voice.start}
           </Button>
-          {isThinking ? (
+          {agent.canHear && (
+            <select
+              aria-label={t.voice.language}
+              title={t.voice.language}
+              value={speaks}
+              disabled={isThinking || isTranscribing}
+              className={cn(quietSelect, "me-auto ms-1")}
+              onChange={(event) => {
+                const chosen = INPUTS.find((one) => one === event.target.value);
+                if (chosen) changeVoice({ speaks: chosen });
+              }}
+            >
+              {INPUTS.map((one) => (
+                <option key={one} value={one}>
+                  {t.voice.languages[one]}
+                </option>
+              ))}
+            </select>
+          )}
+          {/* Two buttons, and not one that changes: a press on "Stop" would otherwise end on what has become "Send". */}
+          {isThinking || isTranscribing ? (
             <Button
+              key="stop"
               type="button"
               variant="outline"
               size="icon"
-              aria-label={t.agent.stop}
-              title={t.agent.stop}
-              onClick={conversation.stop}
+              aria-label={isTranscribing ? t.voice.stopTranscribing : t.agent.stop}
+              title={isTranscribing ? t.voice.stopTranscribing : t.agent.stop}
+              onClick={isTranscribing ? stopTranscribing : conversation.stop}
             >
               <Square aria-hidden className="fill-current" />
             </Button>
           ) : (
             <Button
+              key="send"
               type="submit"
               size="icon"
               aria-label={t.agent.send}
               title={t.agent.send}
-              disabled={!draft.trim() || isTranscribing}
+              className="disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100"
+              disabled={!draft.trim()}
             >
               <ArrowUp aria-hidden />
             </Button>
@@ -177,8 +248,11 @@ function Recording({ state, onDone, onDiscard }: RecordingProps) {
   }, [isRecording]);
 
   return (
-    <div className="flex animate-arrive flex-col gap-3 rounded-lg border border-primary bg-proposed p-3 shadow-raised ring-1 ring-primary motion-reduce:animate-none">
-      <div className="flex min-h-10 items-center gap-3 px-1">
+    <div
+      data-lit
+      className="lit-edge flex animate-arrive flex-col gap-3 rounded-2xl p-3 shadow-raised motion-reduce:animate-none"
+    >
+      <div className="flex min-h-13 items-center gap-3 px-1.5">
         <p role="alert" className="font-semibold">
           {isRecording ? t.voice.listening : t.voice.starting}
         </p>
@@ -198,8 +272,8 @@ function Recording({ state, onDone, onDiscard }: RecordingProps) {
         </Button>
         {isRecording && (
           <Button ref={doneRef} onClick={onDone}>
-            <Check aria-hidden />
             {t.voice.done}
+            <Point icon={Check} />
           </Button>
         )}
       </div>

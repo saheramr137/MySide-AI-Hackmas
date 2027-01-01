@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
 import { App } from "./app/app";
-import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/instrument-sans/wdth.css";
 import "@fontsource-variable/readex-pro";
 import "./styles/index.css";
 

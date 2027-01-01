@@ -62,12 +62,27 @@ export function apiPost<T>(
   schema: z.ZodType<T>,
   signal?: AbortSignal,
 ): Promise<T> {
-  return apiRequest(path, schema, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-    ...(signal && { signal }),
-  });
+  return apiRequest(path, schema, posting(body, signal));
+}
+
+const posting = (body: unknown, signal?: AbortSignal): RequestInit => ({
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+  ...(signal && { signal }),
+});
+
+/** Sound from the server, or what it says instead of it. */
+export async function apiSound<T>(
+  path: `/api/${string}`,
+  body: unknown,
+  schema: z.ZodType<T>,
+  signal: AbortSignal,
+): Promise<ArrayBuffer | T> {
+  const response = await fetch(path, withDemoRole(posting(body, signal)));
+  const isSound = response.headers.get("content-type")?.startsWith("audio/") ?? false;
+  if (response.ok && isSound) return response.arrayBuffer();
+  return apiRequest(path, schema, undefined, Promise.resolve(response));
 }
 
 export const hasCode = (error: unknown, ...codes: ErrorCode[]): boolean =>

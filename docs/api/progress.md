@@ -12,6 +12,257 @@ private Sprite. What is left for the whole product: [integration plan](../INTEGR
 | MS-D03-05 | In progress | Opening the address. Box is done                                  |
 | MS-D03-06 | In progress | The remaining checks on the deployed application                  |
 
+> **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
+> and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-in-the-api).
+
+## Words for the person's own device
+
+2027-01-01, task 2K (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.**
+
+- `POST /api/speech/words` takes `onDevice: true` and then has words about what the person imported, marked `onlyOnDevice`. Session, access, version and owner are checked as before. `/api/speech/audio` is unchanged and refuses the new key.
+- **The adapter for speech to text was compared with Deepgram's public documentation** on 2027-01-01, without a request: `nova-3` with `language=multi` still lists English and Arabic, with the codes of Egypt among them. Their
+  voices for reading aloud (Aura-2) have no Arabic, so Arabic stays with Gemini or the device.
+- Kuwaiti and Jordanian dinars, Qatari riyals and Indian rupees are spoken by name.
+
+Evidence: `speech-api.test.ts`, `tests/speech`. No provider was called.
+
+## Box, checked again for the release candidate
+
+2027-01-01, task 2L (MS-D02-11). **Not merged or deployed, and nothing was sent to the real Box.** The last proof with it is of 2026-12-28. [What to do for a new one](box-setup.md#2a-repeat-it-with-the-release-candidate).
+
+- **Corrected:** a page of the gateway with status 200, or an answer that was cut off, counted as a report that had arrived in Box. Now only `201` does.
+- `box-recovery.test.ts` is new: 14 files as people really save them, 10 ways in which a connector fails, each at listing, preview, import and report, with the same requests repeated afterwards, and a personal account at all
+  six endpoints beside an owner who uses Box. Nothing of it reached the records, the log or the stand-in.
+- The commands for the real Box ran against a stand-in, without and with reports, and with the access taken away. 13 rules were broken on purpose, and the tests noticed each.
+
+## What an answer about a table brings with it
+
+2026-12-31, task 2J (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** The schemas: [contracts](../contracts.md#questions-about-datasets).
+
+- An answer has `told`, sentences in both languages, and `followUps`. Both are made on the server from the calculated result. If making them fails, the answer is still given, with a plain sentence, and the log has the kind of the error only.
+- A follow-up is sent as three IDs. Its plan is kept with the answer in the conversation, belongs to one person, needs no model, and is checked against the access and the version of now. It counts as an
+  [overview](../contracts.md#limits) and not as a request to the model.
+- No change of the database, no new dependency, and nothing new in what a provider is sent, except the days of the periods beside those of the answer before.
+
+Evidence: `tests/conversations/{answer-text,follow-ups,plain-text,conversations}.test.ts`.
+
+Task 2J.1, 2027-01-01: `follow-ups-now.test.ts` (conditions, versions, access and newer answers), `hard-results.test.ts` (equal ranks, amounts below zero, gaps, two currencies and no record, in eight made-up tables
+each) and `balances.test.ts`. An answer has the new code `sum_over_time` in its warnings.
+
+## Registration without an invitation
+
+2026-12-31, task 2I.4 (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** How it works: [sessions](../contracts.md#rules). How to turn it on:
+[deployment](deployment.md#registration-for-anyone).
+
+**Why nobody could come in alone:** the address of the sign-in page named our organization, and WorkOS lets nobody through there whom that organization does not know. Such a person never came back to MySide.
+And whoever came back without the organization and one of its three roles was refused here.
+
+| Part                                                                                                                                      | Evidence                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Somebody whom no organization knows registers, imports, asks, keeps a view, signs out and finds it again                                  | `self-service.test.ts`, and `new-account.spec.ts` in English and Arabic    |
+| Always the role `personal`: not the one of a token, of the address, or the default `member`                                               | `self-service.test.ts`                                                     |
+| Two of them, and the organization, share nothing: tables, answers, conversations, views, memories, what a model is told, room for records | `self-service.test.ts`                                                     |
+| Members keep their role and data. Ended access stays ended, also by registering again                                                     | `self-service.test.ts`, and `authkit.test.ts` unchanged                    |
+| The same callback twice, several browsers at once, storage that fails half way, WorkOS that cannot say who is a member                    | `self-service.test.ts`                                                     |
+| Deleted accounts, joining and leaving the organization, closing registration and opening it again                                         | `self-service.test.ts`                                                     |
+| A visitor's demonstration on the same server stays apart, and a file with a demonstration is refused as before                            | `self-service.test.ts`, `registration-start.test.ts` with the real program |
+| No change of the database, and no new dependency                                                                                          | Version 8, as before                                                       |
+
+| Check                                                | Result                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                      | Passed: 265 contract, 3,144 API and 174 web tests, 1 skipped outside Linux                                                                        |
+| `npm run test:e2e`, with the pinned Chromium         | 426 passed, in both ways of serving                                                                                                               |
+| Rules broken on purpose                              | 24, such as another tenant, a role from the token or no question about membership. Each made a test fail, two of them only after a test was added |
+| The same code against WorkOS's own emulator, by hand | 31 steps passed. It found that a member whose access had ended read of an outage instead of being signed out, which is corrected                  |
+
+**With the real WorkOS,** the project owner has tried registration, personal accounts and the separation between accounts on 2026-12-31, on their own computer, and reported that they work. The
+rest of the [steps for that](live-verification.md#10-registration-without-an-invitation) take about 10 minutes and need its settings and a person.
+
+**For the project owner:** strangers share the daily requests to Gemini with everybody. A staging environment of WorkOS is not meant for the public.
+
+## No line of work in the API
+
+2026-12-31, task 2I.3 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. No schema of the database, permission or role changed.
+
+| Part                                                                                             | Evidence                                                                                        |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| A real personal account starts with nothing, also without the examples for data                  | `neutral-accounts.test.ts` asks every list that such an account can open                        |
+| A visitor's demonstration has examples from different kinds of work, and calculated answers      | `neutral-accounts.test.ts` asks every suggested question of each example                        |
+| A database from before, with a view, a capacity and the role `baker`, works as before            | `neutral-accounts.test.ts`: same permissions, the view opens, and older and newer requests work |
+| An imported file is stored and returned byte for byte, whatever its words                        | `neutral-accounts.test.ts`                                                                      |
+| `/bakery` answers with a redirect to `/`, and never to an address from the request               | `neutral-accounts.test.ts`                                                                      |
+| The default role `member` of WorkOS still opens nothing                                          | `authkit.test.ts`, unchanged                                                                    |
+| The report of orders has the column `completed`, which was `baked`. **Files made before differ** | `order-exchange.test.ts`, `order-import.test.ts`                                                |
+
+## Datasets
+
+2026-12-28, on `feature/ms-d03-07-dataset-api`. Not merged or deployed. How it works, and what must be agreed: [datasets](datasets.md).
+
+| Part                                                                                     | Evidence                                                                  |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Reading CSV: quotes, Arabic, formulas, limits, names, broken files                       | `dataset-csv.test.ts`                                                     |
+| Import, versions, organizations and persons apart, hidden fields, conversations, choices | `datasets-api.test.ts`, with a scripted stand-in for the engine           |
+| Database version 7, also from a backup of version 6                                      | `database.test.ts`, `deploy/backup.test.ts`                               |
+| The real engine and agent behind these routes                                            | Only in a throwaway copy of both branches. Gemini's replies were scripted |
+
+Not tested: a real model through these routes, and anything on the Sprite.
+
+MS-D02-11, 2026-12-29, on `local/ms-d02-11-integration-hardening`, not pushed: [overviews are kept](datasets.md#what-is-kept-of-an-overview), and a column parses each different cell
+once. Times in ms on one PC, before and after, in two rounds with a median of 5 each. All of it is time in which the server answers nobody else, except when it is opened again.
+
+| Table                                 | Overview, first time | Opened again | Page, first time | Ten requests together |
+| ------------------------------------- | -------------------- | ------------ | ---------------- | --------------------- |
+| 50 records, 10 columns                | 9, now 7             | 8, now 2     | 12, now 10       | 69, now 23            |
+| 5,000 records, 10 columns             | 317, now 64          | 320, now 2   | 450, now 68      | 3,059, now 75         |
+| 2,000 records, 50 columns             | 602, now 123         | 581, now 2   | 881, now 120     | 5,611, now 137        |
+| 2,650 records, 50 columns, 1 MB       | 732, now 146         | 773, now 2   | 1,117, now 152   | 7,693, now 172        |
+| 5,000 records, 50 columns, short ones | 895, now 155         | 889, now 2   | 1,349, now 167   | 8,932, now 172        |
+
+| Check                                                       | Result                                                                                                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                             | Passed: 255 contract, 1,777 API and 104 web tests, 1 skipped outside Linux                                                                   |
+| `npm run test:e2e`                                          | 236 passed, in both ways of serving                                                                                                          |
+| 31 safeguards broken on purpose                             | 30 made a test fail. The other one changes nothing: a policy already names its organization                                                  |
+| 627 answers of the API, before and after                    | Equal, byte for byte                                                                                                                         |
+| 580,800 random columns, both ways of reading                | Equal                                                                                                                                        |
+| The page when an overview is refused or fails, in a browser | Still shows the fields, and whether their values may go to the AI. Only the overview is missing, and says so. The refused one also in Arabic |
+
+Not measured: anything on the Sprite. **For the web area:** if the limit ends while the page waits, the overview appears, but the kinds of the columns stay "Not analyzed yet" until
+somebody opens the page again or comes back to it. The page could read the dataset again once the overview is there. It also does not say how long to wait, although `Retry-After` is sent.
+
+**What the log says about an error,** on the same branch, 2026-12-29. The shared error handler, a failed sign-in, a rollback that fails and a demonstration that cannot be deleted
+logged the whole error, and Express did when an answer had already begun. Such an error can quote a record, a column or a path. Now each logs a fixed sentence with the kind of
+error from a list (`errorKind`), and the handler also the route as it is in the code: `Unexpected error: SyntaxError in GET /datasets/:id/discovery`. Answers, redirects and limits
+are the same. An error that fails when it is looked at gets the same safe answer and line, and nothing in it is converted.
+
+| Check                                    | Result                                                                                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `error-logging.test.ts`, 22 tests        | 20 failed before: made-up private values or a stack were in the log. The other two are about expected errors, which stay the same |
+| 54 more, with 18 such errors in 3 places | 44 failed before: a second error was logged whole, the answer was a page instead of JSON, or a number was converted               |
+| 32 of these safeguards broken on purpose | All made a test fail                                                                                                              |
+| `npm run check`                          | Passed: 255 contract, 1,853 API and 104 web tests, 1 skipped outside Linux                                                        |
+| `npm run test:e2e`                       | 236 passed, in both ways of serving, before the 54 cases and their fix                                                            |
+
+`authkit.test.ts` asked for the raw message in the log, so that line now asks for the safe one. **Not covered:** an error that ends the server is printed whole by Node.js, and the
+scripts in `deploy` print messages.
+
+**Personal accounts, and a reset that stays with whoever asks,** on the same branch, 2026-12-29. Bringing in data was a part of being an owner. Now it is the permission `datasets.import`, which the
+new role `personal` has and nothing else: [who may do what](../contracts.md#rules). The column `users.role` knew two values, so a personal account was stored as `baker` until version 8 of the database, as described below. The role of a
+real person is never read from there. **The project owner still has to create the role `personal` in WorkOS.** Three things were wrong and are corrected:
+
+- A reset by one owner deleted the views, proposals, unconfirmed files, dataset conversations and suggestions of everybody in the organization. Now it returns the example records, and only the
+  asker's own view of them. Data, files, conversations and suggestions have nothing to do with these examples, so they stay for everyone, also for whoever resets.
+- A repeated request to change a view got its first answer, with orders in it, before the permission was checked. This did no harm while both roles could read the orders.
+- The shared tasks and the views of them needed no permission at all.
+
+| Check                                                      | Result                                                                                                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `reset-isolation.test.ts`, 10 tests                        | All about other people failed before, and so did those about the asker's own files, conversations and suggestions                                                                                                  |
+| `personal-accounts.test.ts`, 47 tests                      | 20 requests straight to the API with three roles each, two people and two owners apart, two organizations with the same IDs, changed roles, deletion, visitors, and files from a clinic, a tutor and a rental shop |
+| 57 safeguards of this part and the next, broken on purpose | All made a test fail. One older check, of the version while a model works, had no test until then                                                                                                                  |
+| 627 answers about datasets to the two demo accounts        | Equal to those from before MS-D02-11, byte for byte                                                                                                                                                                |
+| `npm run check`                                            | Passed: 264 contract, 1,968 API and 104 web tests, 1 skipped outside Linux                                                                                                                                         |
+| `npm run test:e2e`                                         | 246 passed, in both ways of serving                                                                                                                                                                                |
+
+**Not covered:** the role with the real WorkOS. Two things to know: a tab that is open while a role changes keeps its old menu until it is loaded again, although the server refuses at once. And a local
+database that has the examples already does not give them to personal accounts.
+
+`datasets-api.test.ts` expected that a reset ends the asker's own conversations. That was the mistake, so this one test now expects that they go on.
+
+**Access that ends while something is awaited,** on the same branch, 2026-12-29. Who sent a request was looked up once, at its start. A model, Box or a slow upload can take a minute, and whoever had signed out or
+lost the role by then still got the answer, and it was stored. Now the same lookup runs again after such a wait, before anything is shown or stored: [the rule](../contracts.md#rules). No
+transaction is open while a model works, and no request to a model is added.
+
+| Check                                        | Result                                                                                                                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `access-while-waiting.test.ts`, 48 tests     | 30 failed before: typed questions, picked values, previews, suggestions, the three ways to Box, uploads, transcripts, and signing out while the provider is asked. The others say what must go on working |
+| `authkit.test.ts`, 8 more, with the real SDK | 6 failed before. The other two say what MySide cannot know yet                                                                                                                                            |
+
+**What MySide knows, and when:** signing out here, the end of a session after 12 hours, data that is deleted or not shared any more, and a new version of it count at once. A role or membership that is changed at
+WorkOS, and a session that is ended there, are known when the access token of that session expires and any request renews it, also in the middle of another request. Until then the token holds, and nobody
+is asked. If WorkOS cannot be reached at that moment, nothing is shown or stored. **Not checked again:** a report that Box has taken already. A model that asks several times for one answer goes on with the access from its start.
+
+**Version 8 of the database,** on the same branch, 2026-12-29. #48 and the joined branches had different tables under the number 7. A file of #48 was opened as if it were complete, and then kept views and conversations that had
+been begun failed with 500. Now version 8 takes in both, and every file from version 0 on. It also stores the role `personal`. Before anything is written, the structure of a file is compared with that of its version, not
+only the number. How to upgrade and go back: [deployment](deployment.md#upgrade-the-database).
+
+| Check                                                                                      | Result                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `migration.test.ts`, the first 75 tests                                                    | 37 failed before. Every version gives the same database as a new one and keeps every record, six servers can start together, and 17 kinds of wrong file are refused without a changed byte |
+| An upgrade that fails                                                                      | Tried at every statement from versions 0, 6 and both 7, with four kinds of wrong record, and with a process that is killed: the file stays as it was, and the next start succeeds          |
+| 16 files, made by the code of each earlier version                                         | All upgraded to the same structure, no row lost. The frozen tables in `tests/old-databases.ts` are equal to theirs                                                                         |
+| A file filled by the server of #48, then used by this one                                  | The session, the tables, a conversation, keeping its answer and an unconfirmed import go on. Versions 4, 6 and both 7 refuse the upgraded file and leave it as it is                       |
+| The steps to upgrade and to go back, with the built server and a made-up file of version 6 | Work as written. A wrong file ends the server with its reason, and stays as it was                                                                                                         |
+
+Three older tests made their "old" files by taking tables out of a new one, or without most of their rules. Such files never existed, and are now refused. So these tests start from the frozen tables, with the same expectations.
+`authkit.test.ts` expected a personal account to be stored as `baker`, and now expects `personal`. **Not covered:** the live database, of which only the version was known here. The rehearsal in the deployment is its test.
+
+**After a review of version 8,** on the same day. Five things were wrong, and each has tests that failed before:
+
+| What was wrong                                                                                                                     | Now                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The records were checked only after the upgrade. So a role `personal` in a file whose version did not allow it became valid        | They are checked before the first change as well, and again afterwards. A start without an upgrade does not read them                                                                                                                                    |
+| A conversation that is no JSON, no object, or has `answers: null` was passed over or changed                                       | The upgrade stops with "check the stored dataset_conversations", and repeats nothing of what was said. Only a complete conversation without answers gets the empty list                                                                                  |
+| With demo accounts open, a session without the provider's gave a real person the role that is stored. Nothing makes such a session | Only the two example accounts have a role from the database. The tests about people kept apart used such sessions, and 14 failed when this was closed. Their people now sign in through the stand-in for the provider. What the tests expect is the same |
+| An import that #48 had confirmed answered 500 when the request was repeated                                                        | The first answer, with whose the dataset is and whether it is shared as the list says now. Whoever cannot open it any more gets 404. Nothing is made twice                                                                                               |
+| The guide went on after a copy of the database had failed, and rehearsed with a new, empty one                                     | The versions are exchanged only if the copy can be used. `deploy/update-steps.test.ts` runs these steps as they are written, with stand-ins for the commands of the Sprite. The guide also says what a failed upgrade leaves unchanged                   |
+
+| Check                                        | Result                                                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 52 new tests, and one that changed           | 48 failed before                                                                                                                                                   |
+| 48 safeguards of version 8 broken on purpose | 47 made a test fail. The other is a second look at the version, and without it the check of the result still refuses                                               |
+| What the added check costs                   | About 1 ms for a file of 0.2 MB, 40 ms for one of 83 MB, 0.2 s for one of 414 MB, and 30 ms for 10,000 conversations. An ordinary start takes 1 to 2 ms, as before |
+| `npm run check`                              | Passed: 264 contract, 2,096 API and 104 web tests, 1 skipped outside Linux                                                                                         |
+| `npm run test:e2e`                           | 246 passed, in both ways of serving                                                                                                                                |
+
+**Where requests to Gemini go,** on the same branch, 2026-12-29. Google's SDK read the address and the version of Gemini from the environment itself, and nobody checked them. Any address was accepted, a version like
+`../../box/conn_2` led to another connector, and a redirect took the key and the question to wherever it pointed. Now `loadEnv` accepts only Google and its connector, and the server does not start with
+anything else: [the addresses](deployment.md#connect-gemini). The SDK gets them from there and no longer reads them. The address that it makes of them is looked at once more before each request, and a redirect is not followed.
+
+| Check                                                                             | Result                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env.test.ts`, 64 new tests                                                       | 63 of them failed before: other hosts, protocols, ports, paths and versions, names and passwords, questions, fragments, and addresses that are read differently from how they are written |
+| `gemini-address.test.ts`, 21 tests with the real SDK, stand-ins and a made-up key | 16 failed before. They cover redirects, variables that only the SDK knows, and the real server in production, for other machines and without a key                                        |
+| The same requests before and after, for 6 settings that are allowed               | Equal to the byte, with the same headers. Only `redirect` differs                                                                                                                         |
+| 203,000 altered addresses and versions                                            | 888 accepted, and none leads anywhere else                                                                                                                                                |
+| 29 safeguards taken out, one at a time                                            | Each makes a test fail                                                                                                                                                                    |
+| `npm run check`                                                                   | Passed: 264 contract, 2,221 API and 104 web tests, 1 skipped outside Linux                                                                                                                |
+| `npm run test:e2e`                                                                | 246 passed, in both ways of serving                                                                                                                                                       |
+
+**Different now:** versions other than `v1` and `v1beta` are refused, and a stand-in on this machine cannot be used with `NODE_ENV=production` or by a server for other machines. **Not covered:** the address on the live Sprite,
+whose form was taken from Fly.io's documentation. The rehearsal in the deployment is its test.
+
+## Registration, and workspaces that start empty
+
+2026-12-31, task 2I.2 (MS-D02-11), on `feature/ms-d02-11-release-candidate`. Not merged or deployed. How to turn it on: [deployment](deployment.md#optional-registration-for-invited-accounts).
+
+| Part                                                                                               | Evidence                                                                               |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /api/session/sign-up` leads to the hosted page, with PKCE, the state and the same callback    | `authkit.test.ts`, with the real SDK and a stand-in for the service                    |
+| No access without the organization and a role that is known here. A role in the address is ignored | `authkit.test.ts`, `new-account.spec.ts`                                               |
+| A new database has no person, order, task, table or view. A file with a demonstration is refused   | `empty-workspace.test.ts`                                                              |
+| Register, import, keep a view, sign out, come back. Another account finds nothing                  | `new-account.spec.ts`, in English and Arabic, as built and with the development server |
+| The built server on one address: health, options, redirects not followed, a second start           | 19 checks with placeholders for the settings, by hand                                  |
+
+**Not proved:** the real WorkOS. The address and callback, an invitation, the role `personal` and signing out need its settings and a person. An installation without
+registration whose file has examples still shows them.
+
+## Speech, and going on from a kept view
+
+2026-12-31, in a copy of `local/ms-d02-11-integration-hardening`, for the owner's review. Not merged or deployed. No provider was asked, and nobody has heard these voices yet.
+
+- **Three routes** under `/api/speech` list the voices, give the words of an answer, a kept view or a preview, and give their sound. A request names something that the server holds and never
+  has a text. The server checks the person, their access and the version again, before the voice is asked and after it has answered. [How it works](../ai/voice-intelligence.md).
+- **Off by default.** Only a provider that `SPEECH_OUTPUT` names gets anything, and only made-up records with public columns. Each request counts in the budget of the day, nothing is
+  tried again by itself, and no sound or text is kept or logged.
+- **`POST /api/datasets/query` with `viewId`** begins a new conversation with a kept view of the same person. No model is asked, and it needs none.
+
+| Check                                                                                                       | Result                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `speech-api.test.ts`, `speech-providers.test.ts`, with stand-ins                                            | Texts from a browser, foreign and old answers, private columns, stopping, the limit of the day, failing voices |
+| `personal-workspace.test.ts`: a kept view of somebody else, without access, of another dataset, out of date | Refused as "not found" or "changed", the same for all who may not see it                                       |
+| The real server with made-up keys and `SPEECH_OUTPUT=gemini,deepgram`                                       | It lists two voices for each language. No provider was called                                                  |
+
 ## State of each integration
 
 | Integration            | State                                                                                |

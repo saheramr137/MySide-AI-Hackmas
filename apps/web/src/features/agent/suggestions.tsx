@@ -24,14 +24,14 @@ export function Suggestions({ label, items, disabled, onChoose }: SuggestionsPro
               type="button"
               disabled={disabled}
               onClick={() => onChoose(item)}
-              className="group focus-ring flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md border bg-card px-3.5 py-2 text-start transition-colors hover:border-input disabled:pointer-events-none disabled:opacity-60"
+              className="group focus-ring flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border bg-card/80 px-3.5 py-2 text-start transition-colors hover:border-input hover:bg-accent disabled:pointer-events-none disabled:opacity-55"
             >
               <span className="flex-1">
                 <bdi>{item}</bdi>
               </span>
               <CornerDownLeft
                 aria-hidden
-                className="size-4 shrink-0 text-muted-foreground group-hover:text-primary rtl:-scale-x-100"
+                className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary rtl:-scale-x-100"
               />
             </button>
           </li>

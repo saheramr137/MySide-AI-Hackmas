@@ -18,7 +18,12 @@
     "agent:memory": "tsx --env-file-if-exists=../../.env tests/live/memory-live.ts",
     "agent:memory:trace": "npm run agent:memory -- --trace",
     "agent:evaluate": "tsx --env-file-if-exists=../../.env tests/live/evaluation-live.ts",
-    "agent:evaluate:trace": "npm run agent:evaluate -- --trace"
+    "agent:evaluate:trace": "npm run agent:evaluate -- --trace",
+    "agent:datasets": "tsx --env-file-if-exists=../../.env tests/live/dataset-live.ts",
+    "agent:unseen": "tsx --env-file-if-exists=../../.env tests/live/unseen-live.ts",
+    "agent:conversations": "tsx --env-file-if-exists=../../.env tests/live/conversations-live.ts",
+    "agent:focus": "tsx --env-file-if-exists=../../.env tests/live/focus-live.ts",
+    "memory:copy": "tsx --env-file-if-exists=../../.env tests/live/memory-copy-live.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

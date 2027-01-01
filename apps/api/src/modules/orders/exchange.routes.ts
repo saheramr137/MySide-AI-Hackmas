@@ -17,7 +17,7 @@ import { z } from "zod";
 import { findAnswer, performOnce } from "../../infrastructure/actions.js";
 import { readTransaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import { assertPermission, personOf } from "../../middleware/session.js";
+import { assertPermission, personNow, personOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import type { FileContent, FileStore } from "../files/file-store.js";
 import { idsFor, judge, readOrderFile, refuseFile } from "./import.js";
@@ -42,13 +42,16 @@ export function orderExchangeRoutes(db: Database, tenantId: string, files: FileS
 
   router.get("/imports/orders/files", async (req, res) => {
     allowed(req);
-    res.json(OrderFilesResponseSchema.parse(await files.list(whileWaiting(res))));
+    const list = await files.list(whileWaiting(res));
+    await stillAllowed(req);
+    res.json(OrderFilesResponseSchema.parse(list));
   });
 
   router.post("/imports/orders/preview", async (req, res) => {
     allowed(req);
     const { fileId } = parseInput(PreviewOrderImportRequestSchema, req.body);
     const read = await files.read(fileId, ORDER_IMPORT_LIMITS.bytes, whileWaiting(res));
+    await stillAllowed(req);
     const { id, name, version, checksum } = read;
     const file = { id, name, version, checksum };
     const { content, verdict } = judgeFile(read);
@@ -77,6 +80,7 @@ export function orderExchangeRoutes(db: Database, tenantId: string, files: FileS
       return;
     }
     const read = await files.read(request.fileId, ORDER_IMPORT_LIMITS.bytes, whileWaiting(res));
+    await stillAllowed(req);
     if (read.version !== request.version || read.checksum !== request.checksum) throw changed();
     res.json(
       performOnce(db, user.id, request, ConfirmOrderImportResponseSchema, () => {
@@ -136,6 +140,12 @@ function allowed(req: Request): MeResponse {
   const person = personOf(req);
   assertPermission(person, "orders.exchange");
   return person;
+}
+
+/** The same after the service has answered, which can take a while. */
+async function stillAllowed(req: Request): Promise<void> {
+  await personNow(req);
+  allowed(req);
 }
 
 const changed = () =>

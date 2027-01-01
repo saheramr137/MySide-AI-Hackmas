@@ -1,6 +1,6 @@
 import type { PreviewRequest } from "@myside/contracts";
 import {
-  bakeryOrders,
+  exampleOrders,
   DEMO_CLOCK,
   fullTraysPreview,
   genericTasks,
@@ -20,7 +20,7 @@ const KEY = "test-key-not-real";
 const context: AgentContext = {
   role: "baker",
   currentView: null,
-  situation: { tasks: genericTasks, orders: bakeryOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
+  situation: { tasks: genericTasks, orders: exampleOrders, clock: DEMO_CLOCK, ovenCapacity: 6 },
 };
 const request: PreviewRequest = {
   workspace: "orders",
@@ -105,7 +105,9 @@ describe("a request to Gemini", () => {
       "ask_question",
       "decline",
     ]);
-    expect(first?.body.systemInstruction.parts[0]?.text).toMatch(/filled "asc" is fullest first/);
+    expect(first?.body.systemInstruction.parts[0]?.text).toMatch(
+      /"full batches first" is "fullest_first"/,
+    );
     expect(first?.body.contents).toHaveLength(1);
     expect(first?.body.contents[0]?.parts[0]?.text).toContain("Only show full trays");
   });
@@ -115,7 +117,7 @@ describe("a request to Gemini", () => {
     await run(model).result;
     const schemas = JSON.stringify(sent[0]?.body.tools);
     expect(schemas).not.toMatch(/"(\$schema|const|oneOf|minLength|maxLength)"/);
-    expect(schemas).toContain('"enum":["trays"]');
+    expect(schemas).toContain('"enum":["batches"]');
     expect(schemas).toContain('"minimum":1,"maximum":48');
     expect(toGeminiSchema({ oneOf: [{ const: 1, minLength: 1 }] })).toEqual({
       anyOf: [{ enum: [1] }],

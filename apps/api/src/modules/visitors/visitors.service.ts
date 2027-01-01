@@ -4,6 +4,7 @@ import { isIPv6 } from "node:net";
 import { join } from "node:path";
 import type { RequestHandler } from "express";
 import { openDatabase, transaction, type Database } from "../../infrastructure/database.js";
+import { errorKind } from "../../infrastructure/error-kind.js";
 import { HttpError } from "../../middleware/errors.js";
 
 /** Long enough to look around and to come back, short enough to leave nothing behind. */
@@ -89,7 +90,7 @@ export function visitorDemos(options: Options): VisitorDemos {
         rmSync(join(directory, `${id}.db${suffix}`), { force: true });
       }
     } catch (error) {
-      console.error("A demonstration could not be deleted yet:", error);
+      console.error(`A demonstration could not be deleted yet: ${errorKind(error)}`);
     }
   };
 
@@ -152,7 +153,7 @@ export function visitorDemos(options: Options): VisitorDemos {
       sweep();
       removeStrays();
     } catch (error) {
-      console.error("Ended demonstrations could not be cleared up:", error);
+      console.error(`Ended demonstrations could not be cleared up: ${errorKind(error)}`);
     }
   }, SWEEP_MS);
   timer.unref();

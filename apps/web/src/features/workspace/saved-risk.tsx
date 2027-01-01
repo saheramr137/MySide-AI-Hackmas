@@ -29,7 +29,7 @@ export function SavedRisk({ current, safer, isSaving, onUseSafer }: SavedRiskPro
         assessed={current}
         blocked
         isInUse
-        title={hidesUrgent ? t.savedRisk.hidesUrgent : t.savedRisk.ovenTooSmall}
+        title={hidesUrgent ? t.savedRisk.hidesUrgent : t.savedRisk.overCapacity}
       >
         {safer ? (
           <div className="mt-3 flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground">

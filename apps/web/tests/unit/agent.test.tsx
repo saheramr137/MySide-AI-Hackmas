@@ -5,12 +5,15 @@ import {
   questionResponse,
   urgentTasksPreview as proposal,
 } from "@myside/contracts/fixtures";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AgentPanel } from "@/features/agent/agent-panel";
 import { VoiceUnavailableError, type AgentPort } from "@/features/agent/agent-port";
 import { useConversation } from "@/features/agent/use-conversation";
+import { changeVoice } from "@/features/speech/preferences";
 import { ApiError } from "@/lib/api-client";
+import { createQueryClient } from "@/lib/queries";
 import { I18nProvider } from "@/i18n/i18n";
 
 const onProposal = vi.fn();
@@ -19,7 +22,7 @@ function setup(overrides: Partial<AgentPort> = {}) {
   const agent: AgentPort = {
     examples: ["Try this"],
     preview: vi.fn(() => Promise.resolve<PreviewResponse>(proposal)),
-    transcribe: vi.fn(() => Promise.resolve("show cards")),
+    transcribe: vi.fn(() => Promise.resolve({ text: "show cards" })),
     ...overrides,
   };
   function Harness() {
@@ -31,7 +34,12 @@ function setup(overrides: Partial<AgentPort> = {}) {
       </>
     );
   }
-  const view = render(<Harness />, { wrapper: I18nProvider });
+  const view = render(
+    <QueryClientProvider client={createQueryClient()}>
+      <Harness />
+    </QueryClientProvider>,
+    { wrapper: I18nProvider },
+  );
   return { agent, ...view };
 }
 
@@ -59,9 +67,9 @@ describe("typed requests", () => {
 
   test("a risky proposal says so, and that a safer version exists", async () => {
     setup({ preview: () => Promise.resolve(fullTraysPreview) });
-    type("Only show full trays");
+    type("Only show full batches");
     press("Send");
-    expect(await screen.findByText(/would hide 2 cookies\. There's a safer version/)).toBeTruthy();
+    expect(await screen.findByText(/would hide 2 units\. There's a safer version/)).toBeTruthy();
     expect(screen.getByText("Can't be kept")).toBeTruthy();
   });
 
@@ -73,10 +81,10 @@ describe("typed requests", () => {
     setup({ preview });
     type("Help");
     press("Send");
-    fireEvent.click(await screen.findByRole("button", { name: "Only show full trays" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Only show full batches" }));
     await waitFor(() => expect(onProposal).toHaveBeenCalledOnce());
     expect(preview).toHaveBeenLastCalledWith(
-      { request: "Only show full trays", answersPreviewId: "preview-question" },
+      { request: "Only show full batches", answersPreviewId: "preview-question" },
       expect.anything(),
     );
   });
@@ -108,7 +116,7 @@ describe("typed requests", () => {
     });
     type("Help");
     press("Send");
-    await screen.findByRole("button", { name: "Only show full trays" });
+    await screen.findByRole("button", { name: "Only show full batches" });
     type("6");
     press("Send");
     expect(await screen.findByText(/too old to answer/)).toBeTruthy();
@@ -177,9 +185,11 @@ describe("voice requests", () => {
     state = "inactive";
     mimeType = "audio/webm";
     ondataavailable?: (event: { data: Blob }) => void;
+    onstart?: () => void;
     onstop?: () => void;
     start() {
       this.state = "recording";
+      this.onstart?.();
     }
     stop() {
       this.state = "inactive";
@@ -268,6 +278,143 @@ describe("voice requests", () => {
     press("Speak");
     expect(await screen.findByText(/aren't connected on this server/)).toBeTruthy();
     expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  test("a microphone that cannot be recorded from is released, and typing still works", async () => {
+    vi.stubGlobal(
+      "MediaRecorder",
+      class {
+        constructor() {
+          throw new DOMException("", "NotSupportedError");
+        }
+      },
+    );
+    setup();
+    press("Speak");
+    await screen.findByText(/didn't work/);
+    expect(stopTrack).toHaveBeenCalled();
+  });
+
+  test("turning a recording into text can be stopped, and what comes later is ignored", async () => {
+    let hear: (heard: { text: string }) => void = () => undefined;
+    let signal: AbortSignal | undefined;
+    setup({
+      transcribe: (_recording, own) => {
+        signal = own;
+        return new Promise((resolve) => (hear = resolve));
+      },
+    });
+    type("Cards");
+    press("Speak");
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    await screen.findByText("Turning your recording into text…");
+    press("Stop, and forget this recording");
+    expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      hear({ text: "show cards" });
+      await Promise.resolve();
+    });
+    expect(box().value).toBe("Cards");
+    expect(screen.queryByText("Check the text, then send it.")).toBeNull();
+    expect(document.activeElement).toBe(box());
+    press("Send");
+    await waitFor(() => expect(onProposal).toHaveBeenCalled());
+  });
+
+  test("the page listens only once the microphone is recorded, and a moment longer than asked", async () => {
+    let begin: () => void = () => undefined;
+    const stop = vi.fn();
+    vi.stubGlobal(
+      "MediaRecorder",
+      class extends FakeRecorder {
+        override start() {
+          this.state = "recording";
+          begin = () => this.onstart?.();
+        }
+        override stop() {
+          stop();
+          super.stop();
+        }
+      },
+    );
+    const { agent } = setup();
+    press("Speak");
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(screen.queryByText("Listening")).toBeNull();
+    act(() => begin());
+    await screen.findByText("Listening");
+
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    try {
+      press("Done");
+      press("Done");
+      act(() => void vi.advanceTimersByTime(200));
+      // Still saying the last word.
+      expect(stop).not.toHaveBeenCalled();
+      act(() => void vi.advanceTimersByTime(200));
+      expect(stop).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(agent.transcribe).toHaveBeenCalledTimes(1));
+  });
+
+  test("leaving in that moment sends nothing", async () => {
+    const { agent, unmount } = setup();
+    press("Speak");
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(stopTrack).toHaveBeenCalled();
+    expect(agent.transcribe).not.toHaveBeenCalled();
+  });
+
+  describe("the language that somebody speaks", () => {
+    const spokenIn = (agent: AgentPort) =>
+      vi.mocked(agent.transcribe).mock.calls.map(([, , language]) => language);
+    const record = async () => {
+      press("Speak");
+      fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+      await screen.findByText(/^Check the text/);
+    };
+    beforeEach(() => changeVoice({ speaks: null }));
+
+    test("can be both until they say which, and is remembered", async () => {
+      const { agent, unmount } = setup({ canHear: true });
+      const choice = () =>
+        screen.getByRole<HTMLSelectElement>("combobox", { name: "Language you speak" });
+      expect([choice().value, [...choice().options].map(({ text }) => text)]).toEqual([
+        "mixed",
+        ["Egyptian Arabic", "English", "Arabic and English"],
+      ]);
+      await record();
+      fireEvent.change(choice(), { target: { value: "ar-EG" } });
+      await record();
+      expect(spokenIn(agent)).toEqual(["mixed", "ar-EG"]);
+      unmount();
+      const again = setup({ canHear: true });
+      await record();
+      expect(spokenIn(again.agent)).toEqual(["ar-EG"]);
+    });
+
+    test("is not asked where nothing can hear it", () => {
+      setup({ canHear: false });
+      expect(screen.queryByRole("combobox")).toBeNull();
+    });
+  });
+
+  test("words that were hard to hear are named, until somebody has put them right", async () => {
+    setup({
+      transcribe: () => Promise.resolve({ text: "profit by sails", unsure: ["sails"] }),
+    });
+    press("Speak");
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    await screen.findByText(
+      "Check the text, then send it. These words were hard to hear: “sails”.",
+    );
+    type("profit by sales");
+    expect(screen.getByText("Check the text, then send it.")).toBeTruthy();
   });
 
   test("a browser without recording support says so", async () => {

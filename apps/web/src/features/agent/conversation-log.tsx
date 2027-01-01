@@ -1,14 +1,28 @@
 import { canApply, sumQuantity, type Proposal } from "@myside/contracts";
-import { Check, CloudOff, Hourglass, RotateCcw, ShieldAlert, WifiOff } from "lucide-react";
-import type { ReactNode } from "react";
+import { cn } from "cn";
+import {
+  Check,
+  CloudOff,
+  Eye,
+  History,
+  Hourglass,
+  RotateCcw,
+  ShieldAlert,
+  Undo2,
+  WifiOff,
+} from "lucide-react";
+import { countedIn } from "@/adapters/assessed-view";
 import { Coverage } from "@/components/coverage";
-import { Mark } from "@/components/mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { WorkingLight } from "@/components/working-light";
 import { MemorySuggestionCard } from "@/features/memory/memory-suggestion";
 import { RememberedInConversation } from "@/features/memory/remembered";
+import { ListenButton, Spoken } from "@/features/speech/listen";
+import { useListen } from "@/features/speech/use-listen";
 import { useI18n } from "@/i18n/i18n";
+import { Request } from "./request";
 import { Suggestions } from "./suggestions";
 import type { Conversation, Outcome, Turn } from "./use-conversation";
 
@@ -18,10 +32,9 @@ interface ConversationLogProps {
 }
 
 export function ConversationLog({ conversation, examples }: ConversationLogProps) {
-  const { t } = useI18n();
   const { turns, isThinking, send, retry } = conversation;
   return (
-    <div role="log" className="flex flex-col gap-6">
+    <div role="log" className="flex flex-col gap-7">
       {turns.map((turn, index) => {
         const isLatest = index === turns.length - 1;
         return (
@@ -29,21 +42,15 @@ export function ConversationLog({ conversation, examples }: ConversationLogProps
             key={turn.id}
             className="flex animate-arrive flex-col gap-4 motion-reduce:animate-none"
           >
-            <p className="ms-8 w-fit self-end rounded-lg rounded-ee-sm bg-muted px-3.5 py-2 wrap-anywhere">
-              <span className="sr-only">{t.agent.asked} </span>
-              <bdi>{turn.request}</bdi>
-            </p>
-            <div className="flex gap-3">
-              <Mark className="mt-0.5 size-5" working={turn.reply.phase === "thinking"} />
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <Reply
-                  turn={turn}
-                  examples={isLatest ? examples : []}
-                  disabled={isThinking || !isLatest}
-                  onSend={send}
-                  onRetry={() => retry(turn)}
-                />
-              </div>
+            <Request>{turn.request}</Request>
+            <div className="flex min-w-0 flex-col gap-3">
+              <Reply
+                turn={turn}
+                examples={isLatest ? examples : []}
+                disabled={isThinking || !isLatest}
+                onSend={send}
+                onRetry={() => retry(turn)}
+              />
             </div>
           </article>
         );
@@ -64,7 +71,12 @@ function Reply({ turn, examples, disabled, onSend, onRetry }: ReplyProps) {
   const { t } = useI18n();
   const { reply } = turn;
   if (reply.phase === "thinking") {
-    return <p className="text-muted-foreground">{t.agent.thinking}</p>;
+    return (
+      <>
+        <p className="text-muted-foreground">{t.agent.thinking}</p>
+        <WorkingLight className="w-full" />
+      </>
+    );
   }
   if (reply.phase === "noModel") {
     return (
@@ -181,42 +193,72 @@ function ProposalReply({
 }) {
   const { t } = useI18n();
   const { simulation } = proposal.requested;
+  const listening = useListen({ kind: "preview", previewId: proposal.previewId });
   return (
     <>
       <p>{useFinding(proposal)}</p>
-      <Fact>
-        <Coverage simulation={simulation} />
-        {proposal.temporary && <Badge>{t.view.temporary}</Badge>}
-        {canApply(proposal.requested) ? (
-          <Badge tone="safe">
-            <Check aria-hidden />
-            {t.agent.canKeep}
-          </Badge>
-        ) : (
-          <Badge tone="urgent">
-            <ShieldAlert aria-hidden />
-            {t.agent.cannotKeep}
-          </Badge>
-        )}
-      </Fact>
-      <p className="text-sm text-muted-foreground">
-        {outcome ? t.agent.outcome[outcome] : t.agent.reviewing}
-      </p>
+      {/* Only while there is something to decide: what is over is not said again. */}
+      {!outcome && (
+        <>
+          <span className="w-fit">
+            <ListenButton listening={listening} />
+          </span>
+          <Spoken listening={listening} />
+        </>
+      )}
+      <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex flex-col gap-3 p-3.5">
+          <Coverage simulation={simulation} />
+          <p className="flex flex-wrap gap-1.5">
+            {canApply(proposal.requested) ? (
+              <Badge tone="safe">
+                <Check aria-hidden />
+                {t.agent.canKeep}
+              </Badge>
+            ) : (
+              <Badge tone="urgent">
+                <ShieldAlert aria-hidden />
+                {t.agent.cannotKeep}
+              </Badge>
+            )}
+            {proposal.temporary && <Badge>{t.view.temporary}</Badge>}
+          </p>
+        </div>
+        <Outcomes outcome={outcome} />
+      </div>
       {proposal.memory && <MemorySuggestionCard suggestion={proposal.memory} />}
     </>
   );
 }
 
-const Fact = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-wrap items-end justify-between gap-2 rounded-lg border bg-card p-3">
-    {children}
-  </div>
-);
+const OUTCOMES = { kept: Check, cancelled: Undo2, replaced: History } as const;
+
+/** What became of the preview. While it is open, it is the person's turn, and the orange point says so. */
+function Outcomes({ outcome }: { outcome: Outcome | undefined }) {
+  const { t } = useI18n();
+  const Icon = outcome ? OUTCOMES[outcome] : Eye;
+  return (
+    <p
+      className={cn(
+        "flex items-center gap-2 border-t px-3.5 py-2.5 text-sm",
+        outcome === "kept"
+          ? "bg-safe-surface text-safe"
+          : outcome
+            ? "text-muted-foreground"
+            : "bg-proposed",
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span className="flex-1">{outcome ? t.agent.outcome[outcome] : t.agent.reviewing}</span>
+      {!outcome && <span aria-hidden className="size-2 shrink-0 rounded-full bg-you" />}
+    </p>
+  );
+}
 
 function useFinding(proposal: Proposal): string {
   const { t, formatNumber } = useI18n();
   const { simulation } = proposal.requested;
-  const amount = (count: number) => t.units[simulation.unit](count, formatNumber);
+  const amount = (count: number) => countedIn(simulation, t)(count, formatNumber);
   const hidden = sumQuantity(simulation.hidden);
   if (hidden === 0) return t.agent.findsAll(amount(simulation.shown));
   const finding = t.agent.findsHidden(amount(hidden));

@@ -34,7 +34,10 @@ export function MicLevel({ stream }: { stream: MediaStream }) {
   return (
     <div ref={container} aria-hidden className="flex h-10 flex-1 items-center gap-1">
       {Array.from({ length: BARS }, (_, index) => (
-        <span key={index} className="h-[8%] flex-1 rounded-full bg-primary" />
+        <span
+          key={index}
+          className="h-[8%] flex-1 rounded-full bg-linear-to-t from-light-violet to-light-pink"
+        />
       ))}
     </div>
   );

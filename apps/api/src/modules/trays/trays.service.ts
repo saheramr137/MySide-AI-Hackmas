@@ -16,7 +16,7 @@ import {
 } from "../orders/orders.service.js";
 import { allocateTrays } from "./allocate.js";
 
-/** Records a baked tray. The quantities come from the server's own allocation, not the request. */
+/** Records a completed batch. The quantities come from the server's own allocation, not the request. */
 export function completeTray(
   db: Database,
   person: MeResponse,
@@ -30,7 +30,7 @@ export function completeTray(
     const tray = allocateTrays(readOrders(db), request.capacity).find(
       ({ number }) => number === request.trayNumber,
     );
-    if (!tray) throw new HttpError("NOT_FOUND", "There is no such tray");
+    if (!tray) throw new HttpError("NOT_FOUND", "There is no such batch");
     completePortions(db, tray);
     return { actionId: request.actionId, completed: tray, orders: ordersResponse(db) };
   });

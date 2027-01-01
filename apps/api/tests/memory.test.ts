@@ -140,7 +140,7 @@ describe("confirming a change", () => {
 });
 
 describe("recalling", () => {
-  const at = { workspace: "tasks" as const, request: "Help me plan next week" };
+  const at = { workspace: "tasks" as const, request: "Help me plan next week's situations" };
   /** More conditions than a request can bring up, so that search is needed. */
   const conditions = Array.from({ length: TOP_K + 3 }, (_, index) =>
     memory({
@@ -197,12 +197,21 @@ describe("recalling", () => {
     expect(index).toHaveBeenCalledExactlyOnceWith({
       namespace: namespaceOf(me),
       scopes: ["tasks", "global"],
-      text: at.request,
+      // The one word that the request shares with the conditions, as it stands there, and a public phrase for "plan". The request itself stays here.
+      text: "situation, planning, a budget, a forecast",
       topK: TOP_K,
       signal: expect.any(AbortSignal) as AbortSignal,
     });
     expect(ids(memories)).toEqual(["m-1", "c-2"]);
     expect(search).toBe("used");
+  });
+
+  test("a request that has nothing in common with the conditions is not searched for", async () => {
+    const index = vi.fn(hits());
+    const asked = { ...at, request: "Call Salma on 0100 555 0199 about the invoice" };
+    const { memories, search } = await recall(inMemoryStore(...conditions), me, asked, index);
+    expect([search, ids(memories)]).toEqual(["not_needed", ["c-7", "c-6", "c-5", "c-4", "c-3"]]);
+    expect(index).not.toHaveBeenCalled();
   });
 
   test("hits that are stale, unknown, repeated or too many are dropped", async () => {

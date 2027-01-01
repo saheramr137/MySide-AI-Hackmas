@@ -18,7 +18,7 @@ export interface Situation {
   tasks: readonly Readonly<Task>[];
   orders: readonly Readonly<Order>[];
   clock: string;
-  /** The person's confirmed oven capacity, or null if they have not confirmed one. */
+  /** The person's confirmed batch capacity, or null if they have not confirmed one. */
   ovenCapacity: number | null;
 }
 
@@ -37,7 +37,7 @@ export function assessView(view: ViewSpec, situation: Situation): AssessedView {
       };
     case "orders": {
       assertUniqueOrders(orders);
-      const total = openCookies(orders);
+      const total = openUnits(orders);
       return {
         view,
         data: { source: "orders", orders: orders.map((order) => ({ ...order })) },
@@ -56,7 +56,7 @@ function assessTrays(view: TrayView, { orders, clock, ovenCapacity }: Situation)
   const hidden = mergeByOrder(
     all.filter((tray) => !trays.includes(tray)).flatMap((tray) => tray.portions),
   );
-  const total = openCookies(orders);
+  const total = openUnits(orders);
 
   const isUrgent = (portion: OrderPortion) =>
     minutesUntil(portion.pickupTime, clock) <= URGENT_PICKUP_MINUTES;
@@ -96,10 +96,10 @@ function isVisible(tray: Tray, visibility: TrayView["visibility"], clock: string
   );
 }
 
-const openCookies = (orders: Situation["orders"]) =>
+const openUnits = (orders: Situation["orders"]) =>
   orders.reduce((sum, order) => sum + order.quantity - order.completed, 0);
 
-/** An order split over several hidden trays is reported once. */
+/** An order split over several hidden batches is reported once. */
 function mergeByOrder(portions: OrderPortion[]): OrderPortion[] {
   const merged = new Map<string, OrderPortion>();
   for (const portion of portions) {

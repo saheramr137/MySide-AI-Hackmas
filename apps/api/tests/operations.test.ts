@@ -7,7 +7,7 @@ import {
   TasksResponseSchema,
   ViewResponseSchema,
 } from "@myside/contracts";
-import { bakeryOrders, genericTasks } from "@myside/contracts/fixtures";
+import { exampleOrders, genericTasks } from "@myside/contracts/fixtures";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { openDatabase } from "../src/infrastructure/database.js";
 import { stopServer } from "../src/infrastructure/stop.js";
@@ -58,7 +58,7 @@ describe("resetting the demonstration", () => {
     resetDemonstration(server.db);
 
     const orders = OrdersResponseSchema.parse((await owner.get("/api/orders")).body);
-    expect(orders).toMatchObject({ recordsVersion: 3, orders: bakeryOrders });
+    expect(orders).toMatchObject({ recordsVersion: 3, orders: exampleOrders });
     expect(TasksResponseSchema.parse((await owner.get("/api/tasks")).body).tasks).toEqual(
       genericTasks,
     );

@@ -3,7 +3,7 @@ import { bakerPreferences } from "@myside/contracts/fixtures";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
-import { OvenCapacity } from "@/features/settings/oven-capacity";
+import { BatchCapacity } from "@/features/settings/batch-capacity";
 import { PersonalLanguage, useLanguage } from "@/features/settings/use-preferences";
 import { I18nProvider } from "@/i18n/i18n";
 import { createQueryClient } from "@/lib/queries";
@@ -52,32 +52,32 @@ const start = () =>
       <I18nProvider>
         <PersonalLanguage />
         <Language />
-        <OvenCapacity />
+        <BatchCapacity />
       </I18nProvider>
     </QueryClientProvider>,
   );
-const oven = () => screen.findByRole<HTMLInputElement>("spinbutton");
+const capacity = () => screen.findByRole<HTMLInputElement>("spinbutton");
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
 beforeEach(() => {
   document.documentElement.lang = "en";
 });
 
-test("the confirmed oven is shown, changed and confirmed again", async () => {
+test("the confirmed capacity is shown, changed and confirmed again", async () => {
   const { sent } = serve(bakerPreferences);
   start();
-  expect((await oven()).value).toBe("6");
-  fireEvent.change(await oven(), { target: { value: "5" } });
+  expect((await capacity()).value).toBe("6");
+  fireEvent.change(await capacity(), { target: { value: "5" } });
   expect(sent).toEqual([]);
   save();
-  expect(await screen.findByText("Saved. Your oven fits 5.")).toBeTruthy();
+  expect(await screen.findByText("Saved. A batch fits 5.")).toBeTruthy();
   expect(sent).toEqual([{ expectedVersion: 1, changes: { ovenCapacity: 5 } }]);
 });
 
 test.each(["0", "49", "2.5"])("%s is explained and never sent", async (value) => {
   const { sent } = serve(bakerPreferences);
   start();
-  fireEvent.change(await oven(), { target: { value } });
+  fireEvent.change(await capacity(), { target: { value } });
   save();
   expect(screen.getByText(/whole number from 1 to 48/)).toBeTruthy();
   expect(sent).toEqual([]);
@@ -86,14 +86,14 @@ test.each(["0", "49", "2.5"])("%s is explained and never sent", async (value) =>
 test("a change made elsewhere is reported, keeps what was typed, and can be saved again", async () => {
   const { changeElsewhere } = serve(bakerPreferences);
   start();
-  fireEvent.change(await oven(), { target: { value: "8" } });
+  fireEvent.change(await capacity(), { target: { value: "8" } });
   changeElsewhere();
   save();
   expect(await screen.findByText(/changed somewhere else/)).toBeTruthy();
-  expect((await oven()).value).toBe("8");
+  expect((await capacity()).value).toBe("8");
   await waitFor(() => {
     save();
-    expect(screen.getByText("Saved. Your oven fits 8.")).toBeTruthy();
+    expect(screen.getByText("Saved. A batch fits 8.")).toBeTruthy();
   });
 });
 
@@ -106,7 +106,7 @@ test("the personal language replaces the device's, and a new choice is saved", a
 test("a choice of language is saved even if something else changed first", async () => {
   const { sent, changeElsewhere } = serve(bakerPreferences);
   start();
-  await oven();
+  await capacity();
   changeElsewhere();
   fireEvent.click(screen.getByRole("button", { name: "en" }));
   expect(screen.getByRole("button", { name: "ar" })).toBeTruthy();
@@ -118,7 +118,7 @@ test("a choice of language is saved even if something else changed first", async
 test("without anywhere to store them, it says so and the language still changes", async () => {
   serve(null);
   start();
-  expect(await screen.findByText("Your oven size can't be saved yet.")).toBeTruthy();
+  expect(await screen.findByText("Your batch capacity can't be saved yet.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "en" }));
   expect(screen.getByRole("button", { name: "ar" })).toBeTruthy();
 });

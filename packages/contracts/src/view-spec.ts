@@ -30,8 +30,8 @@ export const TrayVisibilitySchema = z.discriminatedUnion("rule", [
   z.strictObject({
     rule: z.literal("full_trays_only"),
     /**
-     * Exception: also show a tray holding an order due within this many minutes, inclusive, or
-     * overdue. It concerns visibility only and says nothing about baking time.
+     * Exception: also show a batch holding an order due within this many minutes, inclusive, or
+     * overdue. It concerns visibility only and says nothing about how long the work takes.
      */
     keepPickupsWithinMinutes: z.int().min(1).max(240).optional(),
   }),

@@ -1,6 +1,7 @@
 import type { AssessedView } from "@myside/contracts";
 import { Eye, ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
+import { countedIn } from "@/adapters/assessed-view";
 import { Notice } from "@/components/ui/notice";
 import { useI18n } from "@/i18n/i18n";
 import type { StageOption } from "./use-review";
@@ -48,7 +49,7 @@ export function RiskNotice(props: RiskNoticeProps) {
   const { blocked, title, isInUse = false, children } = props;
   const { simulation, risks } = props.assessed;
   const { t, formatNumber, formatClockTime } = useI18n();
-  const oven = risks.find((risk) => risk.kind === "exceeds_oven_capacity");
+  const overCapacity = risks.find((risk) => risk.kind === "exceeds_oven_capacity");
   const hidden = simulation.hidden.toSorted((a, b) => a.pickupTime.localeCompare(b.pickupTime));
   const unnamed = hidden.length - MOST_NAMED;
   return (
@@ -56,14 +57,16 @@ export function RiskNotice(props: RiskNoticeProps) {
       {hidden.slice(0, MOST_NAMED).map((portion) => (
         <p key={portion.orderId}>
           {(isInUse ? t.savedRisk.outOfSight : t.proposal.outOfSight)(
-            t.units[simulation.unit](portion.quantity, formatNumber),
+            countedIn(simulation, t)(portion.quantity, formatNumber),
             portion.customer,
             formatClockTime(portion.pickupTime),
           )}
         </p>
       ))}
       {unnamed > 0 && <p>{t.orders.besides(t.exchange.orders(unnamed, formatNumber))}</p>}
-      {oven && <p>{t.proposal.ovenTooSmall(formatNumber(oven.confirmedCapacity))}</p>}
+      {overCapacity && (
+        <p>{t.proposal.overCapacity(formatNumber(overCapacity.confirmedCapacity))}</p>
+      )}
       {children}
     </Notice>
   );

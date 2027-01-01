@@ -1,5 +1,6 @@
 import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
+import { SpeechError, type SpeechProvider } from "../speech/speak.js";
 import type { PaidService } from "./request-limits.js";
 import type { Transcriber } from "./transcriber.js";
 import { ModelError, type AgentModel } from "./workflow.js";
@@ -93,6 +94,18 @@ export function speechWithinBudget(
       });
     }
     return transcribe(recording, cancelled);
+  };
+}
+
+/** A voice, asked only while the budget allows it. It shares the count of speech, and what it refuses leaves the text. */
+export function voiceWithinBudget(
+  voice: SpeechProvider,
+  budget: ProviderBudget,
+  traffic: Traffic,
+): SpeechProvider {
+  return (request, signal) => {
+    if (budget.take("speech", traffic)) throw new SpeechError("quota_exhausted");
+    return voice(request, signal);
   };
 }
 

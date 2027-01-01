@@ -1,0 +1,270 @@
+/* Chapter 7. The title stands on both sides of an edge: on the dark side it is light, and on the light side dark. */
+.pilot {
+  --split: 38vw;
+  --high: clamp(41rem, 84svh, 50rem);
+  --from: 24vw;
+
+  position: relative;
+  height: var(--high);
+  background: var(--background);
+  isolation: isolate;
+  overflow: clip;
+}
+.pilot-photo {
+  position: absolute;
+  width: var(--split);
+  background: #08040f;
+  color: #ffffff;
+  inset-block: 0;
+  inset-inline-start: 0;
+  overflow: clip;
+}
+.pilot-photo img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+}
+[dir="rtl"] .pilot-photo img {
+  scale: -1 1;
+}
+.pilot-title {
+  position: absolute;
+  z-index: 2;
+  width: 100vw;
+  font-size: clamp(3rem, 7.4vw, 9.5rem);
+  inset-block-end: clamp(1.75rem, 4svh, 2.75rem);
+  inset-inline-start: 0;
+  padding-inline: var(--edge);
+  white-space: nowrap;
+}
+.pilot > .pilot-title {
+  z-index: -1;
+}
+[dir="rtl"] .pilot-title {
+  font-size: clamp(2.25rem, 5.6vw, 7rem);
+}
+.pilot-offer {
+  display: flex;
+  width: calc(100vw - var(--split));
+  height: calc(100% - 10vw);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-inline-start: var(--split);
+  padding: 7rem var(--edge) 1.5rem clamp(2.5rem, 5.5vw, 7rem);
+}
+.pilot-offer > .t-statement {
+  max-width: 23em;
+  margin-block-end: 1.75rem;
+  text-wrap: balance;
+}
+.pilot-price {
+  width: 100%;
+  border-block-start: 1px solid var(--input);
+  margin-block-start: auto;
+  padding-block-start: 1.25rem;
+}
+.pilot-price h3 {
+  font-weight: 600;
+}
+.pilot-price > p:first-of-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.25rem;
+  /* The bar of the "$" is taller than its line. */
+  padding-block-start: 0.625rem;
+}
+[dir="rtl"] .pilot-price > p:first-of-type {
+  padding-block-start: 0;
+}
+.pilot-price strong {
+  font-size: clamp(4.25rem, 6.8vw, 7.75rem);
+  font-stretch: 80%;
+  font-weight: 640;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+}
+[dir="rtl"] .pilot-price strong {
+  font-size: clamp(2.75rem, 4.2vw, 4.75rem);
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.pilot-price span {
+  font-size: var(--lead);
+  font-weight: 550;
+}
+.pilot-price > p:last-child {
+  max-width: 44em;
+  color: var(--muted-foreground);
+  margin-block-start: 0.375rem;
+}
+
+.questions {
+  display: grid;
+  background: var(--background);
+  gap: 1.75rem;
+  padding: var(--chapter) var(--edge);
+}
+.questions details {
+  border-block-end: 1px solid var(--border);
+}
+.questions details:first-child {
+  border-block-start: 1px solid var(--border);
+}
+.questions summary {
+  display: flex;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  gap: 1.5rem;
+  list-style: none;
+  padding-block: 0.875rem;
+}
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+.questions summary h3 {
+  font-size: clamp(1.1875rem, 1.06rem + 0.4vw, 1.5rem);
+  font-stretch: 90%;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  transition: color 200ms;
+}
+[dir="rtl"] .questions summary h3 {
+  font-size: clamp(1.0625rem, 0.97rem + 0.36vw, 1.375rem);
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.questions summary:hover h3,
+.questions details[open] h3 {
+  color: var(--primary);
+}
+.questions summary svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  color: var(--primary);
+  stroke-width: 1.5;
+  transition: rotate 420ms var(--settle);
+}
+.questions details[open] summary svg {
+  rotate: 45deg;
+}
+.questions details > p {
+  max-width: 40em;
+  color: var(--muted-foreground);
+  padding-block-end: 1.375rem;
+}
+
+@media (min-width: 64rem) {
+  .questions {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .questions > h2 {
+    position: sticky;
+    align-self: start;
+    inset-block-start: 8rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .questions {
+    interpolate-size: allow-keywords;
+  }
+  .questions details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 420ms var(--settle),
+      content-visibility 420ms allow-discrete;
+  }
+  .questions details[open]::details-content {
+    block-size: auto;
+  }
+  @supports (animation-timeline: view()) {
+    .pilot {
+      view-timeline: --pilot;
+    }
+    .pilot-photo img {
+      animation: look-down linear both;
+      animation-timeline: --pilot;
+    }
+    .pilot-title {
+      animation: cross-over linear both;
+      animation-range: entry 0% contain 0%;
+      animation-timeline: --pilot;
+    }
+  }
+}
+@keyframes look-down {
+  from {
+    transform: scale(1.12);
+  }
+}
+/* It comes in from the dark side and settles across the edge. */
+@keyframes cross-over {
+  from {
+    transform: translateX(calc(var(--toward-start) * var(--from)));
+  }
+}
+
+/* A low window, as on most laptops: the title is in sight with the offer. */
+@media (min-width: 64rem) and (max-height: 55rem), (min-width: 110rem) and (max-height: 60rem) {
+  .pilot {
+    --high: clamp(38rem, 94svh, 44rem);
+  }
+  .pilot-offer {
+    gap: 1rem;
+    padding-block: 6rem 0.75rem;
+  }
+  .pilot-offer > .t-statement {
+    margin-block-end: 0;
+  }
+  .pilot-price {
+    padding-block-start: 0.875rem;
+  }
+}
+
+/* One above the other: the photograph carries the whole title. */
+@media (max-width: 63.99rem) {
+  .pilot {
+    --split: 100vw;
+    /* No further than the margin, so that no letter is ever cut. */
+    --from: var(--edge);
+
+    height: auto;
+    overflow: visible;
+  }
+  .pilot-photo {
+    position: relative;
+    height: clamp(20rem, 92vw, 34rem);
+  }
+  .pilot-title {
+    font-size: min(12vw, 6rem);
+    inset-block-end: 1.375rem;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  [dir="rtl"] .pilot-title {
+    font-size: min(9.4vw, 4.75rem);
+  }
+  .pilot > .pilot-title {
+    inset-block: 0 auto;
+  }
+  .pilot-offer {
+    width: auto;
+    height: auto;
+    margin-inline-start: 0;
+    padding: 2rem var(--edge) 0;
+  }
+  .pilot-offer > .t-statement {
+    margin-block-end: 1.25rem;
+  }
+  .pilot-price {
+    margin-block-start: 2.25rem;
+  }
+}

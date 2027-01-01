@@ -13,7 +13,8 @@ import { transaction, type Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { Owner } from "../memory/memory.js";
 import { sqliteMemories } from "../memory/memory.store.js";
-import { recall } from "../memory/recall.js";
+import { recall, type MemoryIndex } from "../memory/recall.js";
+import { indexFor } from "../memory/search-copy.js";
 import { suggest } from "../memory/suggestions.js";
 import { currentClock, readRecordsVersion } from "../orders/orders.service.js";
 import { readPreferences } from "../preferences/preferences.service.js";
@@ -34,15 +35,18 @@ export async function preview(
   db: Database,
   interpret: Assistant,
   person: MeResponse,
+  /** The same person after the model has answered. */
+  personNow: () => Promise<MeResponse>,
   request: PreviewRequest,
   tenantId: string,
   cancelled: AbortSignal,
   setPhrases?: Interpreter,
+  memoryIndex?: MemoryIndex,
 ): Promise<PersonalPreviewResponse> {
   const { workspace, answersPreviewId } = request;
   const userId = person.user.id;
   const owner: Owner = { tenantId, userId };
-  assertWorkspaceAccess(person, workspace);
+  assertWorkspaceAccess(person);
   const followUp = answersPreviewId
     ? findQuestion(db, userId, workspace, answersPreviewId)
     : undefined;
@@ -50,7 +54,8 @@ export async function preview(
   // Outside the transaction: a model can take seconds, and nobody should wait for it to write.
   const { version: viewVersion, view } = readCurrentView(db, userId, workspace);
   const situation = anonymousSituation(readSituation(db, userId), workspace);
-  const { memories } = await recall(sqliteMemories(db), owner, request);
+  const index = indexFor(db, owner, memoryIndex);
+  const { memories } = await recall(sqliteMemories(db), owner, request, index);
   const personal = { memories, settings: readPreferences(sqlitePreferences(db), userId) };
   const context = { role: person.role, currentView: view, situation, followUp, personal };
   let withoutModel = false;
@@ -64,6 +69,8 @@ export async function preview(
     },
   );
 
+  // The access could have ended while the model was working. Nothing is waited for after this.
+  assertWorkspaceAccess(await personNow());
   return transaction(db, () => {
     const response = PersonalPreviewResponseSchema.parse(answer(interpretation));
     if (response.status === "failure" || response.status === "memory") return response;

@@ -32,7 +32,7 @@ test.describe("an owner with a real account", () => {
     await page.getByRole("link", { name: "Import orders" }).click();
     await page.getByRole("button", { name: /today\.csv/ }).click();
     await expect(page.getByRole("paragraph").filter({ hasText: "2 orders to add" })).toBeVisible();
-    await expect(page.getByText("8 cookies in all.", { exact: false })).toBeVisible();
+    await expect(page.getByText("8 units in all.", { exact: false })).toBeVisible();
     await expect(page.getByText("Not imported: \u2068price\u2069.")).toBeVisible();
     await expect(page.getByRole("row", { name: /عمر/ })).toContainText("1043");
     // Nothing has been stored yet.
@@ -82,7 +82,7 @@ test.describe("an owner with a real account", () => {
     await file.click();
     await expect(page.getByText("This file disagrees with orders")).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: "1042" })).toContainText(
-      /Cookies: In MySide6In this line9/,
+      /Units: In MySide6In this line9/,
     );
     await expect(page.getByRole("button", { name: /^Add/ })).toHaveCount(0);
 
@@ -166,7 +166,7 @@ test.describe("an owner with a real account", () => {
     await page.getByRole("button", { name: "Add 200 orders" }).click();
     await page.getByRole("link", { name: "See the orders" }).click();
     await expect(page.getByText("Customer 199")).toBeVisible();
-    // Named one by one, the pickups alone would fill several screens.
+    // Named one by one, the deadlines alone would fill several screens.
     const also = page.getByText(/^Also due:/).filter({ visible: true });
     await expect(also).toContainText(/and \d+ more\./);
     await expectWellMade(page, "orders");

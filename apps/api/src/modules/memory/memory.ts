@@ -15,7 +15,7 @@ import { HttpError } from "../../middleware/errors.js";
 /*
  * What a person likes to see, once they have confirmed it. Only choices that a view already allows can be
  * remembered, so a memory can never grant access, hide a record or change a safety rule. Values that have
- * their own contract, such as the oven capacity, stay in `Preferences`.
+ * their own contract, such as the batch capacity, stay in `Preferences`.
  */
 
 type Source = ViewSpec["source"];

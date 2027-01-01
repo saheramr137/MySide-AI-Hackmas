@@ -43,11 +43,11 @@ export type Assistant = (
  */
 export function anonymousSituation(situation: Situation, workspace: WorkspaceId): Situation {
   const sources = WORKSPACE_SOURCES[workspace];
-  const isBakery = sources.includes("orders");
+  const hasOrders = sources.includes("orders");
   return {
     clock: situation.clock,
-    ovenCapacity: isBakery ? situation.ovenCapacity : null,
-    orders: isBakery
+    ovenCapacity: hasOrders ? situation.ovenCapacity : null,
+    orders: hasOrders
       ? situation.orders.map(({ quantity, completed, pickupTime }, index) => ({
           id: `order-${index + 1}`,
           customer: "-",

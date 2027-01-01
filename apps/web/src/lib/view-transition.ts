@@ -12,5 +12,7 @@ export function withViewTransition(update: () => void): void {
     update();
     return;
   }
-  document.startViewTransition(() => flushSync(update));
+  const { ready } = document.startViewTransition(() => flushSync(update));
+  // One that begins while another is still moving ends that one, which the browser reports as a failure. The change itself is made either way.
+  ready.catch(() => undefined);
 }

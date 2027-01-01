@@ -1,6 +1,7 @@
-import { sumQuantity } from "@myside/contracts";
-import { CircleAlert, RotateCcw, Undo2 } from "lucide-react";
+import { sumQuantity, type WorkspaceId } from "@myside/contracts";
+import { Check, CircleAlert, Eye, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -10,25 +11,36 @@ import { useI18n } from "@/i18n/i18n";
 import { ProposalReview } from "./proposal-review";
 import type { WorkspaceReview } from "./use-review";
 import { SavedRisk } from "./saved-risk";
-import { WorkspaceTitle } from "./workspace-title";
+import { ViewMenu } from "./view-menu";
 
 interface WorkspaceProps {
+  id: WorkspaceId;
   title: string;
   /** What matters about these records right now. Makes way for a proposal while one is reviewed. */
   brief?: ReactNode;
+  /** Ways to other pages about these records. Not offered during a review. */
+  links?: ReactNode;
   state: WorkspaceReview;
   /** An operation on a record of the view in use, by record ID. Never offered in a preview. */
   renderAction?: ((recordId: string) => ReactNode) | undefined;
+  /** The agent is trying a request on these records. */
+  isTrying: boolean;
+  /** Asks for a view. Like any other request, it leads to a preview. */
+  onAsk: (request: string) => void;
   onKeep: () => void;
   onCancel: () => void;
   onRepeat: (request: string) => void;
 }
 
 export function Workspace({
+  id,
   title,
   brief,
+  links,
   state,
   renderAction,
+  isTrying,
+  onAsk,
   onKeep,
   onCancel,
   onRepeat,
@@ -54,7 +66,10 @@ export function Workspace({
   // The control that was used disappears in both directions, so focus must be placed deliberately.
   useEffect(() => {
     if (proposal) reviewRef.current?.focus();
-    else if (wasReviewing.current) titleRef.current?.focus();
+    // A view is kept on the server first. Whoever writes the next request by then goes on writing.
+    else if (wasReviewing.current && !document.activeElement?.matches("textarea")) {
+      titleRef.current?.focus();
+    }
     wasReviewing.current = proposal !== undefined;
   }, [proposal]);
 
@@ -65,49 +80,67 @@ export function Workspace({
       renderAction={review ? undefined : renderAction}
     />
   );
-
-  // Cards have edges of their own, which line up with the page. Anything else gets a frame.
-  const { plan, problem } = shown.resolved;
-  const isCards = plan.component === "cards" && !problem && shown.dataset.records.length > 0;
-  const frame = isCards ? "-mx-4 sm:-mx-5" : "mt-4 overflow-hidden rounded-xl border bg-card";
+  // What was used goes away with the change, so the focus moves to what stays.
+  const change = (run: () => void) => () => {
+    titleRef.current?.focus();
+    run();
+  };
 
   return (
     <section aria-labelledby="workspace-title" className="@container">
-      <WorkspaceTitle ref={titleRef}>{title}</WorkspaceTitle>
-      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-        <p role="status">{status()}</p>
-        {!review && state.isTemporary && (
-          <>
-            <Badge>{t.view.temporary}</Badge>
-            <Button
-              variant="link"
-              size="inline"
-              disabled={state.isSaving}
-              onClick={() => {
-                titleRef.current?.focus();
-                state.returnToSaved();
-              }}
-            >
-              <Undo2 aria-hidden className="rtl:-scale-x-100" />
-              {t.view.returnToSaved}
-            </Button>
-          </>
-        )}
-        {!review && !isOriginal && !state.isTemporary && (
-          <Button
-            variant="link"
-            size="inline"
-            disabled={state.isSaving}
-            onClick={() => {
-              titleRef.current?.focus();
-              state.restore();
-            }}
-          >
-            <RotateCcw aria-hidden />
-            {t.proposal.restore}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title={title}
+        titleRef={titleRef}
+        isWorking={isTrying}
+        note={
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            {isPreview ? (
+              <Badge tone="preview">
+                <Eye aria-hidden />
+                {t.view.preview}
+              </Badge>
+            ) : review || isOriginal ? null : state.isTemporary ? (
+              <Badge>{t.view.temporary}</Badge>
+            ) : (
+              <Badge tone="safe">
+                <Check aria-hidden />
+                {t.view.inUse}
+              </Badge>
+            )}
+            <p role="status">{status()}</p>
+            {!review && state.isTemporary && (
+              <Button
+                variant="link"
+                size="inline"
+                disabled={state.isSaving}
+                onClick={change(state.returnToSaved)}
+              >
+                <Undo2 aria-hidden className="rtl:-scale-x-100" />
+                {t.view.returnToSaved}
+              </Button>
+            )}
+            {!review && !isOriginal && !state.isTemporary && (
+              <Button
+                variant="link"
+                size="inline"
+                disabled={state.isSaving}
+                onClick={change(state.restore)}
+              >
+                <RotateCcw aria-hidden />
+                {t.proposal.restore}
+              </Button>
+            )}
+          </div>
+        }
+        actions={
+          !review && (
+            <>
+              {links}
+              <ViewMenu workspace={id} isBusy={isTrying || state.isSaving} onAsk={onAsk} />
+            </>
+          )
+        }
+      />
       {review ? (
         <ProposalReview
           ref={reviewRef}
@@ -123,33 +156,24 @@ export function Workspace({
         </ProposalReview>
       ) : (
         <>
-          {state.failed && (
-            <div role="alert" className="mt-6">
-              <Notice tone="error" icon={CircleAlert} title={t.proposal.failed} />
-            </div>
-          )}
-          {state.habit && (
-            <div className="mt-6">
-              <MemorySuggestionCard isHabit suggestion={state.habit} />
-            </div>
-          )}
-          {current && current.risks.length > 0 && (
-            <div className="mt-6">
+          <div className="flex flex-col gap-4 px-(--gutter) pt-5 empty:hidden">
+            {state.failed && (
+              <div role="alert">
+                <Notice tone="error" icon={CircleAlert} title={t.proposal.failed} />
+              </div>
+            )}
+            {state.habit && <MemorySuggestionCard isHabit suggestion={state.habit} />}
+            {current && current.risks.length > 0 && (
               <SavedRisk
                 current={current}
                 safer={state.safer}
                 isSaving={state.isSaving}
-                onUseSafer={() => {
-                  titleRef.current?.focus();
-                  state.useSafer();
-                }}
+                onUseSafer={change(state.useSafer)}
               />
-            </div>
-          )}
-          {brief && (
-            <div className="lit-panel mt-6 rounded-xl border bg-subtle/50 p-4 sm:p-5">{brief}</div>
-          )}
-          <div className={frame}>{records}</div>
+            )}
+          </div>
+          {brief && <div className="border-b px-(--gutter) py-5">{brief}</div>}
+          {records}
         </>
       )}
     </section>

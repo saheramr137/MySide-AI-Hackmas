@@ -1,7 +1,7 @@
 import { DemoRoleSchema, type DemoRole } from "@myside/contracts";
 
 /**
- * Whether this tab shows a visitor's demonstration, and as whom. It belongs to the tab, so that the owner and the baker can
+ * Whether this tab shows a visitor's demonstration, and as whom. It belongs to the tab, so that the owner and the team operator can
  * be open side by side, and so that a tab with a real account never turns into a demonstration. The key is shared
  * with index.html, which also reads the role from an address such as /orders?demo=baker.
  */

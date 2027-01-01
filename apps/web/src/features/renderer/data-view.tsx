@@ -15,11 +15,18 @@ interface DataViewProps {
 export function DataView({ dataset, resolved: { plan, problem }, renderAction }: DataViewProps) {
   const { t } = useI18n();
   if (dataset.records.length === 0 && !dataset.omitted?.length) {
-    return <p className="px-5 py-10 text-muted-foreground">{dataset.emptyMessage}</p>;
+    return (
+      <p className="px-[var(--gutter,1.25rem)] py-10 text-muted-foreground">
+        {dataset.emptyMessage}
+      </p>
+    );
   }
   const fallback = (
     <>
-      <p role="alert" className="border-b bg-urgent-surface px-5 py-4 text-sm">
+      <p
+        role="alert"
+        className="border-b bg-urgent-surface px-[var(--gutter,1.25rem)] py-4 text-sm"
+      >
         {t.view.cannotShow}
       </p>
       <Planned dataset={dataset} plan={defaultPlan(dataset)} renderAction={renderAction} />

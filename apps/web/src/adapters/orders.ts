@@ -1,7 +1,7 @@
 import type { Order } from "@myside/contracts";
 import type { Dataset } from "@/features/renderer/dataset";
 import type { I18n } from "@/i18n/i18n";
-import { pickupField, pickupValue } from "./pickup";
+import { dueField, dueValue } from "./due";
 
 export function ordersToDataset(
   orders: readonly Readonly<Order>[],
@@ -14,10 +14,10 @@ export function ordersToDataset(
     titleLabel: t.orders.record,
     emptyMessage: t.orders.empty,
     fields: [
-      pickupField(t),
+      dueField(t),
       {
         key: "baked",
-        label: t.orders.baked,
+        label: t.orders.completed,
         sortLabels: { asc: t.orders.fewestLeftFirst, desc: t.orders.mostLeftFirst },
       },
     ],
@@ -26,7 +26,7 @@ export function ordersToDataset(
       title: order.customer,
       emphasized: false,
       values: {
-        pickup: pickupValue(order.pickupTime, clock),
+        pickup: dueValue(order.pickupTime, clock),
         baked: { kind: "progress", done: order.completed, total: order.quantity },
       },
     })),

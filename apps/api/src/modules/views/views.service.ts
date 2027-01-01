@@ -26,9 +26,9 @@ import { proposeView } from "./propose.js";
 /** "Just this time" ends by itself, like a working day. */
 const TEMPORARY_MS = 12 * 60 * 60 * 1000;
 
-export function assertWorkspaceAccess(person: MeResponse, workspace: WorkspaceId): void {
-  if (workspace === "orders") assertPermission(person, "orders.read");
-}
+/** Both workspaces show the shared records, and a view of the tasks is judged against the orders as well. */
+export const assertWorkspaceAccess = (person: MeResponse): void =>
+  assertPermission(person, "orders.read");
 
 /** What this person's views are judged against. */
 export function readSituation(db: Database, userId: string): Situation {
@@ -90,7 +90,7 @@ export function viewResponse(
   person: MeResponse,
   workspace: WorkspaceId,
 ): ViewResponse {
-  assertWorkspaceAccess(person, workspace);
+  assertWorkspaceAccess(person);
   const { version, view, temporary } = readCurrentView(db, person.user.id, workspace);
   const situation = readSituation(db, person.user.id);
   const safer = view && saferThan(view, situation);
@@ -119,6 +119,8 @@ export function applyView(
   request: PersonalApplyViewRequest,
   tenantId: string,
 ): ViewResponse {
+  // Before looking for an earlier answer, which shows the orders to whoever repeats the request.
+  assertWorkspaceAccess(person);
   const userId = person.user.id;
   return performOnce(db, userId, request, ViewResponseSchema, () => {
     const chosen =
@@ -128,7 +130,6 @@ export function applyView(
           ? chooseSafer(db, person, request)
           : null;
     const { workspace } = chosen ?? (request as Exclude<typeof request, { target: "preview" }>);
-    assertWorkspaceAccess(person, workspace);
 
     const before = readCurrentView(db, userId, workspace);
     if (
@@ -138,7 +139,10 @@ export function applyView(
       throw new HttpError("STALE_VERSION", "Your view has changed since this was prepared");
     }
     if (chosen && !canApply(assessView(chosen.view, readSituation(db, userId)))) {
-      throw new HttpError("UNSAFE_VIEW", "This view would hide urgent work or overfill the oven");
+      throw new HttpError(
+        "UNSAFE_VIEW",
+        "This view would hide urgent work or go over your batch capacity",
+      );
     }
     // The saved view is in use already, so there is nothing to return to.
     if (request.target === "saved" && !before.temporary) return viewResponse(db, person, workspace);
@@ -194,7 +198,6 @@ function chooseSafer(
   { workspace, expectedRecordsVersion }: UseSaferViewRequest,
 ) {
   const userId = person.user.id;
-  assertWorkspaceAccess(person, workspace);
   const { version, view, temporary } = readCurrentView(db, userId, workspace);
   const safer = view && saferThan(view, readSituation(db, userId));
   if (!safer || expectedRecordsVersion !== readRecordsVersion(db)) {

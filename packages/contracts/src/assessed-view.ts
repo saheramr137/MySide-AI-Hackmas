@@ -12,7 +12,7 @@ export const ViewDataSchema = z.discriminatedUnion("source", [
 ]);
 export type ViewData = z.infer<typeof ViewDataSchema>;
 
-/** What a view would show and hide. Counts open work: tasks, or cookies still to bake. */
+/** What a view would show and hide. Counts open work: tasks, or units of orders ("cookies", see trays.ts). */
 export const SimulationSchema = z
   .strictObject({
     unit: z.enum(["tasks", "cookies"]),
@@ -46,7 +46,7 @@ export const RiskSchema = z.discriminatedUnion("kind", [
     severity: z.literal("warning"),
     orderIds,
   }),
-  /** Plans trays larger than the oven capacity the person has confirmed. */
+  /** Plans batches larger than the capacity the person has confirmed. */
   z.strictObject({
     kind: z.literal("exceeds_oven_capacity"),
     severity: z.literal("blocking"),

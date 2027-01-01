@@ -1,29 +1,29 @@
+import { cn } from "cn";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMe, useSignOut } from "@/features/session/session";
 import { useI18n } from "@/i18n/i18n";
 
-export function SignOutButton() {
+/** At the end of the account. The end of a demonstration is said in words, because it deletes everything in it. */
+export function SignOutButton({ isSmall }: { isSmall: boolean }) {
   const { t } = useI18n();
   const { user, demo } = useMe();
   const signOut = useSignOut();
   const label = demo ? t.demo.end : t.session.signOut(user.name);
+  const isNamed = Boolean(demo) && !isSmall;
   return (
     <Button
       variant="ghost"
-      size="icon"
-      className="lg:h-auto lg:w-18 lg:flex-col lg:gap-1 lg:py-2 lg:text-xs"
+      size={isNamed ? "default" : "icon"}
+      // Its words need the whole width of the sidebar.
+      className={cn("rounded-md", isNamed ? "w-full justify-start px-2.5" : !isSmall && "ms-auto")}
       aria-label={label}
-      title={label}
+      title={isNamed ? undefined : label}
       disabled={signOut.isPending}
       onClick={() => signOut.mutate()}
     >
       <LogOut aria-hidden className="rtl:-scale-x-100" />
-      {demo ? (
-        <span className="max-w-full whitespace-normal max-lg:sr-only">{label}</span>
-      ) : (
-        <bdi className="max-w-full truncate max-lg:sr-only">{user.name}</bdi>
-      )}
+      {isNamed && label}
     </Button>
   );
 }

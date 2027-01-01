@@ -17,6 +17,10 @@ export function webApp(distDir: string): Router {
   const forever = { index: false, immutable: true, maxAge: "1y" };
   router.use("/assets", express.static(`${distDir}/assets`, forever));
   router.use(express.static(distDir, { index: false }));
+  // An address that the first page had for a while. It goes to that page and nowhere else, whatever comes with it.
+  router.get("/bakery", (_req, res) => {
+    res.redirect(302, "/");
+  });
   router.get("/{*path}", (req, res, next) => {
     // A missing asset must be a 404, not the HTML shell.
     if (req.path.startsWith("/assets/") || !req.accepts("html")) {

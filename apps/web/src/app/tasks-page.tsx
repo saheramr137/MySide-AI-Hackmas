@@ -20,7 +20,7 @@ export function TasksPage() {
       view={view.data}
       dataset={tasksToDataset(records, i18n)}
       brief={
-        <p className="text-xl font-semibold text-balance">
+        <p className="heading-lead text-balance">
           {t.tasks.brief(t.units.tasks(records.length, formatNumber), formatNumber(urgent))}
         </p>
       }

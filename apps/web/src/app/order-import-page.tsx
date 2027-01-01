@@ -1,10 +1,23 @@
 import type { OrderImportPreview } from "@myside/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, FileText, FolderOpen, Info, RefreshCw } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  FileText,
+  FolderOpen,
+  Info,
+  RefreshCw,
+} from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { Button } from "@/components/ui/button";
+import { DecisionBar } from "@/components/decision-bar";
+import { StatePanel } from "@/components/state-panel";
+import { Steps } from "@/components/steps";
+import { Button, Point } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { WorkingLight } from "@/components/working-light";
 import { canRetry, ExchangeFailure } from "@/features/exchange/exchange-failure";
 import { ImportReview } from "@/features/exchange/import-review";
 import { confirmImport, orderFilesQuery, previewImport } from "@/features/exchange/queries";
@@ -19,23 +32,10 @@ interface ChosenFile {
   name: string;
 }
 
-export function OrderImportPage() {
-  const { title, intro } = useI18n().t.exchange.importing;
-  return (
-    <ExchangePage title={title} intro={intro}>
-      <OrderImport />
-    </ExchangePage>
-  );
-}
-
 /** Choose a file, see what it would do, and only then add the orders. */
-function OrderImport() {
-  const { t, formatNumber } = useI18n();
-  const words = t.exchange.importing;
+function useOrderImport() {
   const client = useQueryClient();
   const actionId = useActionId();
-  /** What has just been answered. Focus goes there, because what was pressed is gone. */
-  const answer = useRef<HTMLDivElement>(null);
   const reading = useMutation({ mutationFn: ({ id }: ChosenFile) => previewImport(id) });
   const adding = useMutation({
     mutationFn: ({ file }: Extract<OrderImportPreview, { status: "ready" }>) => {
@@ -52,7 +52,37 @@ function OrderImport() {
       if (hasCode(error, "STALE_VERSION")) reading.mutate(file);
     },
   });
+  return { reading, adding };
+}
 
+export function OrderImportPage() {
+  const words = useI18n().t.exchange.importing;
+  const { label, choose, check, added } = words.steps;
+  const steps = useOrderImport();
+  const { reading, adding } = steps;
+  const isRead = reading.isSuccess || reading.isError;
+  return (
+    <ExchangePage
+      title={words.title}
+      note={
+        <Steps
+          label={label}
+          steps={[choose, check, added]}
+          now={adding.isSuccess ? 3 : adding.isPending ? 2 : isRead ? 1 : 0}
+        />
+      }
+      isWorking={reading.isPending || adding.isPending}
+    >
+      <OrderImport {...steps} />
+    </ExchangePage>
+  );
+}
+
+function OrderImport({ reading, adding }: ReturnType<typeof useOrderImport>) {
+  const { t, formatNumber } = useI18n();
+  const words = t.exchange.importing;
+  /** What has just been answered. Focus goes there, because what was pressed is gone. */
+  const answer = useRef<HTMLDivElement>(null);
   const chosen = reading.variables;
   const preview = reading.data;
   const state = adding.isSuccess ? "added" : reading.status;
@@ -63,9 +93,12 @@ function OrderImport() {
   if (!chosen || reading.isIdle) return <Files onChoose={(file) => reading.mutate(file)} />;
   if (reading.isPending) {
     return (
-      <p role="status" className="text-muted-foreground wrap-anywhere">
-        {words.reading(`\u2068${chosen.name}\u2069`)}
-      </p>
+      <div className="flex flex-col gap-4">
+        <p role="status" className="heading-section wrap-anywhere">
+          {words.reading(`\u2068${chosen.name}\u2069`)}
+        </p>
+        <WorkingLight className="w-full max-w-xs" />
+      </div>
     );
   }
 
@@ -79,24 +112,24 @@ function OrderImport() {
   };
   if (adding.data) {
     return (
-      <div ref={answer} tabIndex={-1} className="flex flex-col items-start gap-4 outline-none">
-        <div role="status" className="w-full">
-          <Notice
-            tone="safe"
-            icon={CircleCheck}
-            title={words.done(t.exchange.orders(adding.data.added, formatNumber))}
-          >
-            <p>{words.doneHelp}</p>
-          </Notice>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to="/orders">{words.open}</Link>
-          </Button>
-          <Button variant="outline" onClick={another}>
-            {words.another}
-          </Button>
-        </div>
+      <div ref={answer} role="status" tabIndex={-1} className="outline-none">
+        <StatePanel
+          tone="safe"
+          icon={CircleCheck}
+          title={words.done(t.exchange.orders(adding.data.added, formatNumber))}
+          actions={
+            <>
+              <Button asChild>
+                <Link to="/orders">{words.open}</Link>
+              </Button>
+              <Button variant="outline" onClick={another}>
+                {words.another}
+              </Button>
+            </>
+          }
+        >
+          <p>{words.doneHelp}</p>
+        </StatePanel>
       </div>
     );
   }
@@ -105,42 +138,53 @@ function OrderImport() {
   const isStale = hasCode(adding.error, "STALE_VERSION");
   return (
     <div ref={answer} tabIndex={-1} className="flex flex-col gap-5 outline-none">
-      <h2 className="flex items-start gap-2 text-lg font-semibold wrap-anywhere">
-        <FileText aria-hidden className="mt-1 size-5 shrink-0 text-muted-foreground" />
-        <bdi>{chosen.name}</bdi>
+      <h2 className="flex items-center gap-3 font-semibold wrap-anywhere">
+        <FileText aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />
+        <bdi className="min-w-0">{chosen.name}</bdi>
       </h2>
       <div role="alert" className="empty:hidden">
         {reading.isError ? (
           <ExchangeFailure error={reading.error} />
-        ) : isStale ? (
-          <Notice icon={Info} title={words.changed} />
         ) : (
-          adding.isError &&
-          (hasCode(adding.error, "PROVIDER_FORBIDDEN", "RATE_LIMITED", "NOT_FOUND") ? (
-            <ExchangeFailure error={adding.error} />
-          ) : (
-            <Notice tone="error" icon={CircleAlert} title={words.notSaved} />
-          ))
+          isStale && <Notice icon={Info} title={words.changed} />
         )}
       </div>
       {preview && <ImportReview preview={preview} />}
-      {/* In sight however long the list is. */}
-      <div className="sticky bottom-0 flex flex-wrap gap-2 border-t bg-card py-4 max-sm:*:flex-auto">
+      <DecisionBar
+        note={canAdd ? words.notYet : undefined}
+        isWorking={adding.isPending}
+        // Beside the button that has to be pressed again, however long the list is.
+        message={
+          <div role="alert" className="basis-full empty:hidden">
+            {adding.isError &&
+              !isStale &&
+              (hasCode(adding.error, "PROVIDER_FORBIDDEN", "RATE_LIMITED", "NOT_FOUND") ? (
+                <ExchangeFailure error={adding.error} />
+              ) : (
+                <Notice tone="error" icon={CircleAlert} title={words.notSaved} />
+              ))}
+          </div>
+        }
+      >
         {canAdd ? (
           <Button disabled={adding.isPending} onClick={() => adding.mutate(preview)}>
             {adding.isPending
               ? words.confirming
               : words.confirm(t.exchange.orders(preview.orders.length, formatNumber))}
+            <Point icon={Check} />
           </Button>
         ) : (
           (preview ? preview.status !== "ready" : canRetry(reading.error)) && (
-            <Button onClick={again}>{preview ? words.again : t.failure.retry}</Button>
+            <Button onClick={again}>
+              {preview ? words.again : t.failure.retry}
+              <Point icon={RefreshCw} />
+            </Button>
           )
         )}
         <Button variant="outline" disabled={adding.isPending} onClick={another}>
           {words.another}
         </Button>
-      </div>
+      </DecisionBar>
     </div>
   );
 }
@@ -159,13 +203,14 @@ function Files({ onChoose }: { onChoose: (file: ChosenFile) => void }) {
   if (query.isPending) {
     return (
       <div>
-        <p role="status" className="text-muted-foreground">
+        <p role="status" className="heading-section">
           {words.loading}
         </p>
-        <div aria-hidden className="mt-4 divide-y rounded-xl border motion-safe:animate-pulse">
+        <div aria-hidden className="mt-4 divide-y border-y motion-safe:animate-pulse">
           {["w-40", "w-52", "w-32"].map((width) => (
-            <div key={width} className="p-5">
-              <div className={`h-4 rounded-sm bg-muted ${width}`} />
+            <div key={width} className="flex h-15 items-center gap-3.5">
+              <div className="size-8 rounded-md bg-muted" />
+              <div className={`h-3.5 rounded-sm bg-muted ${width}`} />
             </div>
           ))}
         </div>
@@ -185,42 +230,50 @@ function Files({ onChoose }: { onChoose: (file: ChosenFile) => void }) {
   const { files, isPartial } = query.data;
   if (files.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4">
-        <div role="status" className="w-full">
-          <Notice icon={FolderOpen} title={words.empty}>
-            <p>{words.emptyHelp}</p>
-          </Notice>
-        </div>
-        {refresh}
+      <div role="status">
+        <StatePanel icon={FolderOpen} title={words.empty} actions={refresh}>
+          <p>{words.emptyHelp}</p>
+        </StatePanel>
       </div>
     );
   }
   return (
-    <section aria-labelledby="order-files" className="flex flex-col items-start gap-4">
-      <h2 id="order-files" className="text-lg font-semibold">
-        {words.choose}
-      </h2>
-      <ul className="w-full divide-y overflow-hidden rounded-xl border">
+    <section aria-labelledby="order-files" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 id="order-files" className="heading-section">
+            {words.choose}
+          </h2>
+          <p className="text-sm text-pretty text-muted-foreground">{words.intro}</p>
+        </div>
+        {refresh}
+      </div>
+      <ul className="divide-y border-y">
         {files.map(({ id, name, modifiedAt }) => (
           <li key={id}>
             <button
               type="button"
-              className="focus-ring flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-3 text-start -outline-offset-2 transition-colors hover:bg-accent"
+              className="group focus-ring -mx-2.5 flex min-h-15 w-[calc(100%+1.25rem)] cursor-pointer items-center gap-3.5 rounded-md px-2.5 py-2.5 text-start -outline-offset-2! transition-colors hover:bg-subtle"
               onClick={() => onChoose({ id, name })}
             >
-              <FileText aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-primary transition-colors group-hover:bg-strong group-hover:text-strong-foreground">
+                <FileText aria-hidden className="size-4" />
+              </span>
               <span className="min-w-0 flex-1">
                 <bdi className="block font-medium wrap-anywhere">{name}</bdi>
                 <span className="block text-sm text-muted-foreground">
                   {words.changedAt(formatMoment(modifiedAt))}
                 </span>
               </span>
+              <ChevronRight
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:-scale-x-100"
+              />
             </button>
           </li>
         ))}
       </ul>
       {isPartial && <p className="text-sm text-muted-foreground">{words.partial}</p>}
-      {refresh}
     </section>
   );
 }

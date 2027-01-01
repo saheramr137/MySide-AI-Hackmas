@@ -80,7 +80,7 @@ A proposal is held apart from the kept view, so cancelling never has to undo any
 | ------------------------------------------------ | --------------------------------------------------------- | ------------------------------------- |
 | Saved view, for a person and a workspace         | Until replaced                                            | Approving a preview                   |
 | Temporary view                                   | 12 hours, in front of the saved view, which never changes | Approving a preview that is "for now" |
-| Settings: language, oven size                    | Until changed                                             | The settings page, or a confirmation  |
+| Settings: language, batch capacity               | Until changed                                             | The settings page, or a confirmation  |
 | Memory: a layout or a sort, and where it applies | Until corrected or forgotten                              | Confirming a suggestion               |
 
 - **A view and a memory are approved separately.** A model can only suggest either.
@@ -100,7 +100,7 @@ in the web app.
   keeping visitors apart does not depend on a query being right, and no table of the live database is involved.
 - **One way in.** The token is in an `HttpOnly`, `SameSite=Strict` cookie, and only its hash is stored. `visitorRoutes` comes before everything about real
   sessions, and answers every request that names a role in a demonstration.
-- **Both roles.** The role belongs to the browser tab, so the owner and the baker can be side by side. This is no loss of protection: the visitor owns the whole
+- **Both roles.** The role belongs to the browser tab, so the owner and the team operator can be side by side. This is no loss of protection: the visitor owns the whole
   workspace. What each role may do is still decided by the server.
 - **The end.** After four hours, or when the visitor ends it, access stops at once and the file is deleted. A file that cannot be deleted is tried again every five
   minutes and at the next start. While the Sprite sleeps nothing is deleted, but nothing can be read either.
@@ -115,7 +115,7 @@ in the web app.
 - The person's own language wins over the device's when they sign in. A request to the agent, typed or spoken, can
   be in either language.
 - An action sends its ID from `useActionId`, which repeats it when the same action is retried.
-- The renderer knows no operations. A page passes `renderAction`, as `orders-page.tsx` does for trays.
+- The renderer knows no operations. A page passes `renderAction`, as `orders-page.tsx` does for batches.
 
 ## Conventions
 
@@ -125,7 +125,8 @@ in the web app.
   it, so a missing translation fails type checking. Use `useI18n` for text, numbers and times, logical
   classes (`ps-`, `end-`) for layout, and `<bdi>` around text that comes from data.
 - **Errors:** throw `new HttpError(code, message)` in the API. The status follows from the code, which
-  comes from `ERROR_STATUS` in contracts. Anything else becomes a generic 500 and is logged.
+  comes from `ERROR_STATUS` in contracts. Anything else becomes a generic 500, and its kind and route are logged.
+  Never log an error itself, or its message: it can quote records or hold tokens. Use `errorKind`.
 - **Configuration:** the API validates environment variables at startup in `config/env.ts`. Add each
   new variable there and to `.env.example`. The browser receives no configuration or secrets.
 - **Providers:** each sits behind one small adapter in `apps/api/src/integrations`. Install an SDK
@@ -150,8 +151,11 @@ Workspace pages load after sign-in, so the sign-in page does not wait for them.
 One durable Fly.io Sprite runs one Node.js process with its SQLite file ([steps](api/deployment.md)). The models are reached through
 Sprites connectors, which hold the keys. The [pipeline](api/pipeline.md) is off until the project owner turns it on.
 
-**One organization for each server.** Everyone who can sign in belongs to the one WorkOS organization that the server is set up for, and
-they share its orders and tasks. Serving several organizations from one server would need an owner on every record.
+**One organization for each server.** Its members share its orders and tasks. Serving several organizations from one server would need an owner on every record.
+
+**A workspace for each individual,** if the server lets anyone register (`WORKOS_SIGN_UP=open`). Such a person is in no organization, neither here nor at WorkOS, and nothing is created there for them.
+Their datasets, conversations, kept views and memories have a tenant of their own, `personal:<user ID>`, and orders and tasks are refused with the role `personal`. A route asks `tenantOf(req)` whose
+records a request is about, which comes from the session. So it cannot mix up the two, and no table had to change.
 
 ## Decisions
 

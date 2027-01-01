@@ -3,44 +3,51 @@ import { expect, signIn, test } from "./app";
 
 test.use({ as: null, visitorDemos: true });
 
-test("one click opens a workspace, where one visitor is the owner and the baker", async ({
+test("one click opens a workspace, where one visitor is the owner and the team operator", async ({
   page,
   context,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   await page.getByRole("button", { name: "Try the live demo" }).first().click();
-  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page).toHaveURL(/\/data$/);
+  // Examples can be explored, and nobody uploads a file to a public demonstration.
+  await expect(page.getByRole("link", { name: "Personal expenses" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Import a CSV file" })).toHaveCount(0);
+  await page.getByRole("navigation").getByRole("link", { name: "Orders" }).click();
   const bar = page.getByRole("region", { name: "About this demo" });
   await expect(bar).toContainText("made up and only yours");
   await expect(bar.getByRole("button", { name: "Owner" })).toHaveAttribute("aria-pressed", "true");
 
   // The other person's screen, beside this one.
   const opening = context.waitForEvent("page");
-  await bar.getByRole("link", { name: "Open the baker's screen in a new tab" }).click();
-  const baker = await opening;
-  await expect(baker).toHaveURL(/\/orders$/);
+  await bar.getByRole("link", { name: "Open the team operator's screen in a new tab" }).click();
+  const operator = await opening;
+  await expect(operator).toHaveURL(/\/orders$/);
   await expect(
-    baker
+    operator
       .getByRole("group", { name: "See the workspace as" })
-      .getByRole("button", { name: "Baker" }),
+      .getByRole("button", { name: "Team operator" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await baker.getByRole("textbox").fill("Show trays of 6");
-  await baker.getByRole("textbox").press("Enter");
-  await baker.getByRole("button", { name: "Keep this view" }).click();
-  await baker.getByRole("button", { name: "Mark as baked" }).first().click();
-  await baker.getByRole("button", { name: "Record as baked" }).click();
+  await operator.getByRole("textbox").fill("Show batches of 6");
+  await operator.getByRole("textbox").press("Enter");
+  await operator.getByRole("button", { name: "Keep this view" }).click();
+  await operator.getByRole("button", { name: "Mark as completed" }).first().click();
+  await operator.getByRole("button", { name: "Record as completed" }).click();
 
-  // The owner sees the change of the records, and not the baker's view of them.
+  // The owner sees the change of the records, and not the operator's view of them.
   await expect(page.getByRole("row").filter({ hasText: "Sarah" })).toContainText("4 of 4", {
     timeout: 10_000,
   });
-  await expect(page.getByRole("heading", { name: "Tray 1" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Batch 1" })).toHaveCount(0);
 
-  await bar.getByRole("button", { name: "Baker" }).click();
-  await expect(page.getByRole("heading", { name: "Tray 1" })).toBeVisible();
+  await bar.getByRole("button", { name: "Team operator" }).click();
+  await expect(page.getByRole("heading", { name: "Batch 1" })).toBeVisible();
   await page.reload();
-  await expect(bar.getByRole("button", { name: "Baker" })).toHaveAttribute("aria-pressed", "true");
+  await expect(bar.getByRole("button", { name: "Team operator" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("a tab with a real account stays what it is, and ending the demo ends every tab of it", async ({
@@ -79,9 +86,9 @@ test("a switch that fails leaves the tab as the person it still shows", async ({
 
   await page.route("**/api/me", (route) => route.abort());
   const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/api/me"));
-  await bar.getByRole("button", { name: "Baker" }).click();
+  await bar.getByRole("button", { name: "Team operator" }).click();
   expect((await failed).headers()["x-myside-demo"]).toBe("baker");
-  await expect(bar.getByRole("button", { name: "Baker" })).toBeEnabled();
+  await expect(bar.getByRole("button", { name: "Team operator" })).toBeEnabled();
   await isOwner();
   const next = await page.waitForRequest("**/api/orders");
   expect(next.headers()["x-myside-demo"]).toBe("owner");
@@ -134,3 +141,40 @@ for (const [locale, colorScheme, width] of [
     await context.close();
   });
 }
+
+test("a visitor makes an example theirs, looks at the evidence, and leaves nothing behind", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the live demo" }).first().click();
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "Tell me what you want to follow" }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "Tell MySide" }).click();
+  const box = page.getByRole("complementary").getByRole("textbox");
+  await expect(box).toBeFocused();
+  // Several examples have amounts, so MySide asks which one is meant, and adds up nothing before.
+  await box.fill("My monthly amount limit is 9,000 EGP");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("log")
+    .getByRole("button", { name: /^Personal expenses/ })
+    .click();
+  await expect(page).toHaveURL(/example-expenses$/);
+  const asked = page.getByRole("group", { name: "Shall I remember this about you?" });
+  await expect(asked).toContainText("Your monthly");
+  await asked.getByRole("button", { name: "Remember and apply" }).click();
+  await expect(main.getByRole("heading", { name: "Briefing" })).toBeVisible();
+  await main.getByRole("button", { name: "Why this?" }).click();
+  await expect(main).toContainText("Nobody has confirmed that it is complete");
+
+  // Everything can be begun anew, and the example stays what it is.
+  await page.goto("/memory");
+  await page.getByRole("button", { name: "Forget everything" }).click();
+  const clear = page.getByRole("form", { name: "What should be forgotten?" });
+  await clear.getByRole("radio", { name: /^Everything that I remember/ }).check();
+  await clear.getByRole("button", { name: "Forget it" }).click();
+  await page.goto("/data/example-expenses");
+  await expect(main.getByRole("heading", { name: "At a glance" })).toBeVisible();
+});
