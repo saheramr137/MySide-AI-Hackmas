@@ -45,6 +45,11 @@ const garden = tableOf("garden", {
   المحصول: ["نعناع", "ريحان"],
   الوزن: ["EGP 5", "EGP 9", "EGP 12"],
 });
+const theatre = tableOf("theatre", {
+  Evening: DAYS,
+  Hall: ["Big", "Small", "Garden"],
+  Visitors: [120, 80, 95, 60, 150],
+});
 const fleet = tableOf("fleet", {
   Driver: ["Sami", "Yasser", "Huda"],
   "Vehicle type": ["Van", "Truck"],
@@ -60,6 +65,7 @@ const by = (field: string, said?: string, names?: readonly string[], more: objec
 });
 const AMOUNTS: Readonly<Record<string, string>> = {
   ...{ shop: "Profit (EGP)", clinic: "Fee (EGP)", garden: "الوزن", fleet: "Fuel (EGP)" },
+  theatre: "Visitors",
 };
 const plan = ({ dataset }: Access, ...groupBy: object[]) => ({
   kind: "summary",
@@ -271,6 +277,56 @@ describe("a clear question is answered at once, also if it was spoken", () => {
         ...{ text, kind: "answer", calls: 1 },
       });
     }
+  });
+});
+
+describe("what is added up", () => {
+  const total = (access: Access) => ({ ...plan(access), groupBy: undefined, sort: [] });
+  const compared = (access: Access, field: string, more: object = {}) => ({
+    ...{ ...total(access), ...more },
+    compare: {
+      field,
+      current: { from: "2026-12-01", to: "2026-12-31" },
+      previous: { from: "2026-11-01", to: "2026-11-30" },
+    },
+  });
+
+  it.each([
+    ["How many visitors came in December compared with November?", "visitors", theatre, "Evening"],
+    ["جالنا كام زائر في ديسمبر ٢٠٢٦ مقارنة بنوفمبر ٢٠٢٦؟", "زائر", theatre, "Evening"],
+    ["How much profit was there in December compared with November?", "profit", shop, "Order Date"],
+    ["How much was the fee in December compared with November?", "fee", clinic, "Seen"],
+  ])("is no division by itself: %s", async (text, said, access, day) => {
+    const field = AMOUNTS[access.dataset.id] ?? "";
+    const division = [by(field, said, [said])];
+    const sort = [{ by: field, direction: "desc" }];
+    const got = await askWith(text, compared(access, day, { groupBy: division, sort }), { access });
+    expect({ told: got.told, calls: got.calls }).toEqual({ told: [], calls: 1 });
+    expect(groupsOf(got)).toEqual([]);
+    const plain = await askWith(text, compared(access, day), { access });
+    expect(got.answer).toEqual(plain.answer);
+  });
+
+  it("does not take the place of a division that the person asks for", async () => {
+    const wrong = plan(theatre, by("Visitors", "visitors", ["visitors"], { orElse: ["Hall"] }));
+    const right = plan(theatre, by("Hall", "hall", ["hall"]));
+    const text = "Total visitors by hall";
+    const got = await askWith(text, [wrong, right], { access: theatre });
+    expect(got.told).toEqual(["division_not_stated"]);
+    expect(groupsOf(got)).toEqual(["Hall"]);
+    // If the model does not find it, the person is asked, and is not offered the same amount.
+    const { choices } = questionOf(await askWith(text, wrong, { access: theatre }));
+    expect(choices.slice(0, 1)).toEqual(["By Hall"]);
+    expect(choices.join()).not.toContain("Visitors");
+  });
+
+  it("can be one where records are counted", async () => {
+    const counted = {
+      ...{ kind: "summary", measures: [{ as: "evenings", op: "count" }] },
+      groupBy: [by("Visitors", "visitors", ["visitors"])],
+    };
+    const text = "How many evenings are there by number of visitors?";
+    expect(groupsOf(await askWith(text, counted, { access: theatre }))).toEqual(["Visitors"]);
   });
 });
 

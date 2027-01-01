@@ -1094,9 +1094,10 @@ in two runs with Chromium build 1223, because the build that Playwright expects 
 - The next questions lead into the line that an answer names, begin with what the person looks at, and leave out what was just answered.
 - A waterfall and a grid: [the design](../web/design-system.md#layout).
 - **A second period that nobody named:** for "Compare the average delay by shift in December" Gemini put November beside it in 3 of 5 recorded answers, and the agent asked which periods were meant. Now the code leaves it out if the person compares something else. Who speaks of a change, or of what it is compared with, is still asked.
+- **A total divided by itself:** for "How many passengers travelled in December compared with November?" Gemini once divided the passengers by the number of passengers, and a hundred right but useless lines were shown. Now such a division is left out. If the person may have asked for another one, the model is told.
 - The consent for the search by meaning stands on "What I remember" for everybody. Before, only members of a team found it there.
 
-None of this asks a model, so that each has the same result every time. All parts of `npm run check` passed on Windows: 268 contract, 3,961 API (1 more is for Linux only) and 253 web tests, format, lint, types and builds. So did all 500 browser tests in the pinned Chromium.
+None of this asks a model, so that each has the same result every time. All parts of `npm run check` passed on Windows: 268 contract, 3,967 API (1 more is for Linux only) and 253 web tests, format, lint, types and builds. So did all 500 browser tests in the pinned Chromium.
 
 ## MS-D02-08 step 3A — Voice intelligence
 

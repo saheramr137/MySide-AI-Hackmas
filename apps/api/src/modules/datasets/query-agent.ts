@@ -35,6 +35,8 @@ import {
 import { readThoughts } from "../focus/statement.js";
 import {
   checkDivisions,
+  isOwnAmount,
+  mayDivide,
   type Reason,
   type UnderstoodDivision,
   type UnsaidDivision,
@@ -553,11 +555,13 @@ export async function runQueryAgent(
         lastResort = null;
         try {
           const reading = applyReadings(access, profile, readAs, conversation);
-          const { draft, asides, asked, reasons } = toPlan(input, profile, today, (filter) =>
+          const lookUp = (filter: DraftFilter) =>
             [filter.value, ...(filter.values ?? [])].some(isPointing)
               ? pointedAt(filter, profile, shown())
-              : null,
-          );
+              : null;
+          const wantsLines = mayDivide(conversation);
+          const taken = toPlan(input, profile, today, lookUp, wantsLines);
+          const { draft, asides, asked, reasons } = taken;
           const checked = checkPlan(draft, readAs.length > 0 ? profileFor(reading) : profile);
           const wanted = withLinesSaid(withoutOtherPeriod(checked, grounds), grounds);
           if (wanted.where.length < refusedConditions) {
@@ -754,7 +758,10 @@ interface Lack {
 }
 
 /** A division that the person has not stated, or that they have and the plan leaves out. */
-function undivided({ field, said, fields, isHeard }: UnsaidDivision, language: "en" | "ar"): Lack {
+function undivided(
+  { field, said, fields, isHeard, isOwnAmount: isOwn = false }: UnsaidDivision,
+  language: "en" | "ar",
+): Lack {
   return {
     what: "division",
     asking: askDivision(said, fields, language),
@@ -766,7 +773,9 @@ function undivided({ field, said, fields, isHeard }: UnsaidDivision, language: "
       message:
         field === null
           ? 'The person asks to divide the result by something, and this plan has no "groupBy". Take the field that they name, or ask them which one they mean.'
-          : `Nothing that the person said is a name of ${JSON.stringify(field)}. Give their exact words in "said", and in "names" what this field is called in their language. If their words are more like the name of another field, take that one. If they are like none, ask them, with the fields that they could mean as choices. Repeating this call does not confirm it.`,
+          : isOwn
+            ? `${JSON.stringify(field)} is what this plan adds up, so the answer cannot be divided by it. Take the field that the person names for the division. If they name none, leave "groupBy" out.`
+            : `Nothing that the person said is a name of ${JSON.stringify(field)}. Give their exact words in "said", and in "names" what this field is called in their language. If their words are more like the name of another field, take that one. If they are like none, ask them, with the fields that they could mean as choices. Repeating this call does not confirm it.`,
     },
   };
 }
@@ -1070,6 +1079,8 @@ function toPlan(
   today: string,
   /** The conditions that this one stands for, if it points at a line. */
   lookUp: (filter: DraftFilter) => object[] | null,
+  /** Whether the person may have asked for a division. */
+  wantsLines: boolean,
 ): { draft: object; asides: Aside[]; asked: (Asked | undefined)[]; reasons: Reason[] } {
   const typeOf = (name: string) => profile.fields.find((field) => field.name === name)?.type;
   /** Also if there is no such column, so that the plan is refused for that. */
@@ -1103,9 +1114,9 @@ function toPlan(
     };
   };
   const { compare, where = [] } = input;
-  // Models like to send empty lists for what does not belong to a kind.
+  // Models like to send empty lists for what does not belong to a kind. The divisions are put in below, with what is left of them.
   const filled = Object.entries(input).filter(
-    ([, value]) => !Array.isArray(value) || value.length > 0,
+    ([key, value]) => key !== "groupBy" && (!Array.isArray(value) || value.length > 0),
   );
   const conditions = where.flatMap(({ said, names, ...proposed }) => {
     const filter = inOneForm(proposed);
@@ -1118,9 +1129,16 @@ function toPlan(
   });
   const amounts = (input.measures ?? []).map(({ asked, ...measure }) => ({ asked, measure }));
   const days = compare && dayFor(compare.field, profile);
+  const measures = input.measures ?? [];
+  const isMeasure = (name: string) => measures.some(({ as }) => as === name);
+  /** What the answer is not divided by, although the model says so. Each of the two periods has a place of its own in it already. */
+  const leftOut = new Set(
+    (input.groupBy ?? [])
+      .filter((one) => one.field === days || (!wantsLines && isOwnAmount(measures, one)))
+      .map(({ field }) => field),
+  );
   const divisions = (input.groupBy ?? [])
-    // Each of the two periods has a place of its own in the answer already.
-    .filter(({ field }) => field !== days)
+    .filter(({ field }) => !leftOut.has(field))
     .map(({ said, names, orElse, bucket, ...division }) => ({
       // Only days have months. Whether the column is the one that they mean, is looked at later.
       division: { ...division, ...(bucket && hasPeriods(division.field) && { bucket }) },
@@ -1140,11 +1158,9 @@ function toPlan(
       },
     }),
     sort: sort
-      .filter(({ by }) => days === undefined || by !== days)
+      .filter(({ by }) => isMeasure(by) || !(by === days || leftOut.has(by)))
       .map(({ by, direction, of }) =>
-        input.measures?.some((measure) => measure.as === by)
-          ? { measure: by, direction, ...(of && { of }) }
-          : { field: by, direction },
+        isMeasure(by) ? { measure: by, direction, ...(of && { of }) } : { field: by, direction },
       ),
   };
   return {

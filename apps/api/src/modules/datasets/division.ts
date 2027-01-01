@@ -4,6 +4,7 @@ import type { Plan } from "./plan.js";
 import type { FieldProfile } from "./profile.js";
 import { flat, isMonthName, whole, wordsIn } from "./readings.js";
 import { isPeriod } from "./said.js";
+import { ranksSomething } from "./thresholds.js";
 
 /*
  * Whether the person said by what an answer is to be divided. A wrong division looks right, because all of its numbers are, so the model has to
@@ -37,6 +38,10 @@ const DIVIDES = whole(
     "و?(?:(?:ا|ت|ي|ن|م|مت|يت|بيت|هت)(?:قسم|قسيم|وزع|وزيع)\\p{L}*|(?:قسم|وزع|صنف)(?:هم|ها|لي|يهم|يها|وهم|وها)\\p{L}*)(?: [^ .!?؟،]+){0,3}? (?:حسب|بحسب|لكل|علي)",
     "(?:we?)?(?:2|a|q|t)*s+[ei]m(?:hom|ha|li)\\p{L}*(?: [^ .!?,]+){0,3}? (?:7asab|hasab|le ?kol|3ala)",
   ].join("|"),
+);
+/** Any word with which somebody could ask for a division, also where it asks for none: "by the end of November". */
+const MAY_DIVIDE = whole(
+  "by|per|each|every|which|split\\p{L}*|break\\p{L}*|broken|divid\\p{L}*|group\\p{L}*|segment\\p{L}*|و?(?:حسب|بحسب|لكل|كل|انهي|اي)|\\p{L}{0,4}(?:قسم|قسيم|وزع|وزيع|صنف)\\p{L}*|7asab|hasab|le ?kol|likol|kol|anhy",
 );
 /** Who, where and when ask for a division without naming it. "Which" does not say of what. */
 const ASKS = whole("who|whom|whose|where|when|مين|لمين|فين|منين|امتي|meen|feen|menein|emta");
@@ -99,6 +104,25 @@ function distance(words: readonly string[], name: readonly string[]): number {
   return wanted.length < 3 ? 1 : lettersApart(wanted, text) / wanted.length;
 }
 
+/**
+ * "How many passengers": the word is what is added up. Divided by that same amount, there would be a line for each size of it, which nobody means. The
+ * first day by month is one for each month, and records can be counted by an amount.
+ */
+export const isOwnAmount = (
+  measures: readonly { op: string; field?: string | undefined }[],
+  { field, bucket }: { field: string; bucket?: string | undefined },
+) =>
+  bucket === undefined &&
+  measures.length > 0 &&
+  measures.every((one) => one.op !== "count" && one.op !== "ratio" && one.field === field);
+/** Whether the person may have asked for a division. Then one that makes no sense is not left out in silence, because they may have meant another. */
+export const mayDivide = (turns: readonly Turn[]) =>
+  openExchange(turns).some(
+    ({ from, text }) =>
+      from === "person" &&
+      ([MAY_DIVIDE, DIVIDES, ASKS].some((words) => words.test(flat(text))) || ranksSomething(text)),
+  );
+
 export interface UnsaidDivision {
   /** Null if the person asks for a division, and the plan has none. */
   field: string | null;
@@ -108,6 +132,8 @@ export interface UnsaidDivision {
   fields: readonly string[];
   /** Whether a machine wrote down what it heard, so that telling the model that it is wrong helps nobody. */
   isHeard: boolean;
+  /** Whether it is what the plan adds up, so that the model has to look for another one. */
+  isOwnAmount?: boolean;
 }
 /** A division by words that are only close to the name of a column. The person is told how they were understood. */
 export interface UnderstoodDivision {
@@ -148,10 +174,15 @@ export function checkDivisions(
   const unsure = new Set(own.flatMap(({ heard }) => heard?.unsure ?? []).flatMap(wordsOf));
   const understood: UnderstoodDivision[] = [];
 
-  for (const [index, { field: name }] of plan.groupBy.entries()) {
+  for (const [index, { field: name, bucket }] of plan.groupBy.entries()) {
     const field = profile.fields.find((one) => one.name === name);
     if (!field) continue;
     const reason = reasons[index] ?? {};
+    if (isOwnAmount(plan.measures, { field: name, bucket })) {
+      const fields = offered(reason.orElse ?? []).filter((one) => one !== name);
+      const unsaid = { field: name, said: null, fields, isHeard: false, isOwnAmount: true };
+      return { unsaid, understood: [] };
+    }
     const quote = quotedIn(reason.said, turns);
     const found = supportOf(field, reason, quote);
     if (found === "close" && quote !== null) understood.push({ said: quote, field: name });
