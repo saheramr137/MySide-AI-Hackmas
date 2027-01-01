@@ -73,7 +73,7 @@ const signIn = ({ id, role }: Identity) => server.addPerson(identity, id, role);
 
 async function ask(person: Client, datasetId: string, input: object): Promise<SpeechSubject> {
   replies.push({ tool: "plan_query", input });
-  const question = { datasetId, text: "How many are there?" };
+  const question = { datasetId, text: "How many by destination, client or month?" };
   const { status, body } = await person.post("/api/datasets/query", question);
   const answer = body as Extract<DatasetQueryResponse, { kind: "answer" }>;
   expect([status, answer.kind]).toEqual([200, "answer"]);

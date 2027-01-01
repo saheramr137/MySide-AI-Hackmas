@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import {
   Bookmark,
+  Brain,
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
@@ -89,15 +90,28 @@ export function Sidebar({ hasSharedRecords, onSearch }: SidebarProps) {
         <Place to="/data" icon={Table2} isOpen={isOpen} isPointed={!isInList}>
           {t.data.label}
         </Place>
+        <Place to="/memory" icon={Brain} isOpen={isOpen}>
+          {t.focus.memory.linkNone}
+        </Place>
+        {/* What belongs to everybody stands apart from what belongs to one person. */}
         {hasSharedRecords && (
-          <>
+          <div
+            role="group"
+            aria-label={t.data.home.more}
+            className={cn("mt-4 flex flex-col gap-0.5", !isOpen && "border-t pt-4")}
+          >
+            {isOpen && (
+              <p aria-hidden className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
+                {t.data.home.more}
+              </p>
+            )}
             <Place to="/orders" icon={ShoppingBag} isOpen={isOpen}>
               {t.orders.label}
             </Place>
             <Place to="/tasks" icon={ListChecks} isOpen={isOpen}>
               {t.tasks.label}
             </Place>
-          </>
+          </div>
         )}
       </nav>
       <div

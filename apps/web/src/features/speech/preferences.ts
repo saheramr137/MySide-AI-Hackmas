@@ -1,4 +1,4 @@
-import type { SpokenLocale } from "@myside/contracts";
+import type { SpokenInput, SpokenLocale } from "@myside/contracts";
 import { useSyncExternalStore } from "react";
 
 /** How a person wants to hear MySide. It depends on the device: whoever wants silence at work may not want it at home. */
@@ -9,13 +9,18 @@ export interface VoicePreferences {
   automatic: boolean;
   /** Null: the language of the page. */
   language: SpokenLocale | null;
+  /** What the person speaks into the microphone. Null until they have said. */
+  speaks: SpokenInput | null;
   /** The voice for each language, as `Voice.id`. Without one, the best is taken. */
   voices: Partial<Record<SpokenLocale, string>>;
 }
 
 const STORAGE_KEY = "myside-voice";
 export const SPOKEN: readonly SpokenLocale[] = ["en", "ar-EG"];
-const DEFAULTS: VoicePreferences = { muted: false, automatic: false, language: null, voices: {} };
+export const INPUTS: readonly SpokenInput[] = ["ar-EG", "en", "mixed"];
+const DEFAULTS: VoicePreferences = {
+  ...{ muted: false, automatic: false, language: null, speaks: null, voices: {} },
+};
 
 /** Somebody can have changed what is stored, so only what has a meaning is taken. */
 function read(text: string | null): VoicePreferences {
@@ -30,6 +35,7 @@ function read(text: string | null): VoicePreferences {
     muted: stored.muted === true,
     automatic: stored.automatic === true,
     language: SPOKEN.find((one) => one === stored.language) ?? null,
+    speaks: INPUTS.find((one) => one === stored.speaks) ?? null,
     voices: Object.fromEntries(
       SPOKEN.filter((one) => typeof voices[one] === "string").map((one) => [one, voices[one]]),
     ),

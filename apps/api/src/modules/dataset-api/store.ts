@@ -98,6 +98,31 @@ export function findDataset(db: Database, person: DatasetPerson, datasetId: stri
 }
 export type FoundDataset = ReturnType<typeof findDataset>;
 
+/**
+ * An earlier version, with the access of now: the same grant, and only the columns that it names. Null if it is not there. Whoever asks decides
+ * whether this person has ever had that version.
+ */
+export function versionBefore(
+  db: Database,
+  found: FoundDataset,
+  version: number,
+): DatasetAccess | null {
+  const { row, person } = found;
+  const older = db
+    .prepare(
+      `SELECT columns, interpretations FROM dataset_versions
+       WHERE tenant_id = ? AND dataset_id = ? AND version = ?`,
+    )
+    .get(person.tenantId, row.id, version) as
+    Pick<DatasetRow, "columns" | "interpretations"> | undefined;
+  if (!older || version >= row.version) return null;
+  return accessTo(db, {
+    ...found,
+    row: { ...row, ...older, version },
+    columns: JSON.parse(older.columns) as string[],
+  });
+}
+
 /** Reads the records of the version that was found. */
 export function accessTo(
   db: Database,

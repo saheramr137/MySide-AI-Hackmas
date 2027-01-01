@@ -1,6 +1,7 @@
 import { datasetsEn } from "./datasets";
 import { exchangeEn } from "./exchange";
 import { shellEn } from "./shell";
+import { focusEn } from "./focus";
 import { speechEn } from "./speech";
 
 type Format = (value: number) => string;
@@ -15,6 +16,7 @@ export const en = {
   exchange: exchangeEn,
   shell: shellEn,
   speech: speechEn,
+  focus: focusEn,
   nav: { label: "Workspaces" },
   session: {
     title: "Choose an account",
@@ -300,6 +302,11 @@ export const en = {
     transcribing: "Turning your recording into text…",
     stopTranscribing: "Stop, and forget this recording",
     check: "Check the text, then send it.",
+    checkWords: (words: string) =>
+      `Check the text, then send it. These words were hard to hear: ${words}.`,
+    quoted: (word: string) => `“${word}”`,
+    language: "Language you speak",
+    languages: { "ar-EG": "Egyptian Arabic", en: "English", mixed: "Arabic and English" },
     denied:
       "Your browser is blocking the microphone. Allow it in the site settings, or type your request.",
     unsupported: "This browser can't record audio. Type your request instead.",

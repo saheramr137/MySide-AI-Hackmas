@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  FocusIntentSchema,
+  FocusProposalSchema,
+  FocusViewSchema,
+  NextQuestionSchema,
+} from "./focus-content.js";
+import { PhraseSchema } from "./phrase.js";
 
 /*
  * Questions about any table, and importing one. The browser sends words and IDs: identity, access, versions, plans, earlier
@@ -72,6 +79,13 @@ export const DatasetQueryRequestSchema = z.union([
     datasetId: Id,
     text: z.string().trim().min(1).max(1_000),
     conversationId: Id.optional(),
+    /**
+     * Set if the text was spoken, with the words that `TranscribeResponse` was not sure of. It can only make the server more careful with the
+     * question, and never changes what the person may see.
+     */
+    heard: z.strictObject({ unsure: z.array(z.string().min(1).max(100)).max(50) }).optional(),
+    /** The composition on the page, so that "make this my default view" can mean it. */
+    view: FocusViewSchema.optional(),
   }),
   /** Answers a `value_question`. The server knows what the IDs stand for. */
   z.strictObject({ conversationId: Id, questionId: Id, choiceId: Id }),
@@ -335,10 +349,6 @@ export const DatasetDisplaySchema = z.enum(["table", "kpi", "bar", "line"]);
 export type DatasetDisplay = z.infer<typeof DatasetDisplaySchema>;
 const Displays = z.array(DatasetDisplaySchema).min(1).refine(isUnique, "a display is repeated");
 
-/** Words that the server makes, in both languages, so that changing the language needs no request. */
-export const PhraseSchema = z.strictObject({ en: z.string().min(1), ar: z.string().min(1) });
-export type Phrase = z.infer<typeof PhraseSchema>;
-
 /** The language of a question in the person's own words. Left out for a click, which has none. */
 const AskedIn = z.enum(["en", "ar"]).optional();
 
@@ -398,6 +408,22 @@ export const DatasetQueryResponseSchema = z.discriminatedUnion("kind", [
     ...conversationId,
     kind: z.literal("declined"),
     reason: DatasetDeclineReasonSchema,
+  }),
+  /** Something about the person to remember or to forget, which waits for their yes. */
+  z.strictObject({
+    ...conversationId,
+    kind: z.literal("focus_proposal"),
+    proposal: FocusProposalSchema,
+  }),
+  /** What is known about them and their goals, said from the calculated briefing or from what is stored. */
+  z.strictObject({
+    ...conversationId,
+    kind: z.literal("focus"),
+    about: z.enum(["goal", "attention", "memory", "saved", "view", "nothing"]),
+    /** What they want to see of the page, such as the change or the records. */
+    intent: FocusIntentSchema.optional(),
+    lines: z.array(PhraseSchema).min(1),
+    next: z.array(NextQuestionSchema).max(4),
   }),
 ]);
 export type DatasetQueryResponse = z.infer<typeof DatasetQueryResponseSchema>;

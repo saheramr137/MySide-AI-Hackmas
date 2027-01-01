@@ -99,8 +99,9 @@ test("is not offered what a team shares, and an address leads to one's own data"
 }) => {
   await open(page);
   const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveText(["Data"]);
-  await expect(page.getByRole("heading", { name: "Working with others" })).toHaveCount(0);
+  await expect(nav.getByRole("link")).toHaveText(["Data", "What I remember"]);
+  await expect(page.getByRole("heading", { name: "Team workspace" })).toHaveCount(0);
+  await expect(page.getByText("Team workspace")).toHaveCount(0);
   for (const path of ["/orders", "/orders/import", "/orders/report", "/tasks"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your workspace");
@@ -119,7 +120,7 @@ test.describe("an owner in the same app", () => {
   test("still has the shared records, and may share", async ({ page }) => {
     await open(page);
     await expect(page.getByRole("navigation").getByRole("link")).toHaveText([
-      ...["Data", "Orders", "Tasks"],
+      ...["Data", "What I remember", "Orders", "Tasks"],
     ]);
     await page.getByRole("navigation").getByRole("link", { name: "Orders" }).click();
     await expect(page).toHaveURL(/\/orders$/);

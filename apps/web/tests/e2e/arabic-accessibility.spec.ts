@@ -66,7 +66,7 @@ for (const [locale, colorScheme] of [
 
       // The first example is the one with a risk and a safer alternative.
       await page.getByRole("complementary").getByRole("listitem").first().click();
-      await expect(page.getByRole("group").first()).toBeFocused();
+      await expect(page.getByRole("main").getByRole("group").first()).toBeFocused();
       await expectAccessible(page, "preview");
 
       await page.getByRole("group").getByRole("button").first().click();
@@ -97,7 +97,7 @@ for (const [locale, colorScheme] of [
         await page.getByRole("group").getByRole("button").first().click();
         const trayButton = page.getByRole("listitem").getByRole("button").first();
         await trayButton.click();
-        await expect(page.getByRole("group")).toBeVisible();
+        await expect(page.getByRole("main").getByRole("group")).toBeVisible();
         await expectAccessible(page, "recording a batch");
 
         await page.goto("/settings");

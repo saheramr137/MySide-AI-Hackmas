@@ -1,3 +1,5 @@
+import type { SpokenInput } from "@myside/contracts";
+
 /** Kinds of recording that browsers make, and how each begins. */
 const FORMATS: Record<string, (audio: Buffer) => boolean> = {
   "audio/webm": (audio) => audio.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
@@ -14,11 +16,18 @@ export function recordingType(contentType = ""): string | null {
 /** False for an empty file, and for one that is not what it says it is. */
 export const looksLike = (type: string, audio: Buffer): boolean => FORMATS[type]?.(audio) ?? false;
 
+export interface Transcript {
+  /** Empty if nothing was said. */
+  text: string;
+  /** Words in it that the service was not sure of. */
+  unsure: readonly string[];
+}
+
 /**
- * Turns speech in English or Arabic into text, which is empty if nothing was said. Throws an `HttpError`
- * if it cannot. Neither the recording nor the text may be stored or logged.
+ * Turns speech in the language that the person has chosen into text. Throws an `HttpError` if it cannot. Neither the recording nor the text may
+ * be stored or logged.
  */
 export type Transcriber = (
-  recording: { audio: Buffer; type: string },
+  recording: { audio: Buffer; type: string; language: SpokenInput },
   signal: AbortSignal,
-) => Promise<string>;
+) => Promise<Transcript>;

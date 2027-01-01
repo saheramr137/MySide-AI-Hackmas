@@ -14,7 +14,11 @@ export const AgentStatusSchema = z.strictObject({
 export type AgentStatus = z.infer<typeof AgentStatusSchema>;
 
 /** POST /api/agent/transcribe. The request body is the audio itself. */
-export const TranscribeResponseSchema = z.strictObject({ text: z.string().trim().min(1) });
+export const TranscribeResponseSchema = z.strictObject({
+  text: z.string().trim().min(1),
+  /** Words in it that the service for speech was not sure of, so that the person can look at them first. */
+  unsure: z.array(z.string().min(1)).optional(),
+});
 export type TranscribeResponse = z.infer<typeof TranscribeResponseSchema>;
 
 /** POST /api/agent/preview. Never changes a view or a record. */

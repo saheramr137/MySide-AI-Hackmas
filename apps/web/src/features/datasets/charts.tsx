@@ -10,7 +10,7 @@ const lengthOf = ({ value }: DatasetFigure) => Number(value ?? 0);
 interface ChartProps {
   /** What the values are, in the words of the page. */
   name: string;
-  /** In place of the name, where the person can choose another result. */
+  /** In place of the name, where the person can choose another result. Null where the name stands above already. */
   title?: ReactNode;
 }
 
@@ -39,8 +39,8 @@ export function BarChart({ name, title, bars }: Extract<Visual, { kind: "bars" }
   );
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-        {title ?? <bdi className="font-semibold">{name}</bdi>}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm empty:hidden">
+        {title === undefined ? <bdi className="font-semibold">{name}</bdi> : title}
         {isComparison && (
           <span className="flex gap-4 text-muted-foreground">
             <span className="flex items-center gap-1.5">
@@ -118,7 +118,7 @@ export function LineChart({ name, title, points }: Extract<Visual, { kind: "line
   return (
     <div className="flex flex-col gap-4" onPointerLeave={() => setPointed(null)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-        {title ?? <bdi className="font-semibold">{name}</bdi>}
+        {title === undefined ? <bdi className="font-semibold">{name}</bdi> : title}
         {shown && (
           <span className="flex gap-2">
             <span className="text-muted-foreground">

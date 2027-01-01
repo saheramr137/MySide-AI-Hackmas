@@ -10,6 +10,7 @@ import type { Transcriber } from "./modules/agent/transcriber.js";
 import type { FileStore } from "./modules/files/file-store.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import type { DatasetAnalysis } from "./modules/dataset-api/analysis.js";
+import type { MemoryIndex } from "./modules/memory/recall.js";
 import { orderExchangeRoutes } from "./modules/orders/exchange.routes.js";
 import type { PreferenceStore } from "./modules/preferences/preferences.service.js";
 import type { IdentityProvider } from "./modules/session/identity-provider.js";
@@ -47,6 +48,8 @@ export interface AppOptions {
   visitors?: VisitorDemos | undefined;
   /** Where real owners get orders from and send reports to. Without it, or without `identity`, neither exists. */
   files?: FileStore | undefined;
+  /** A search copy of conditions, for those who have allowed one. Without it, everything works from the database alone. */
+  memoryIndex?: MemoryIndex | undefined;
   /** Directory of the built web app. Omit to serve the API only. */
   webDistDir?: string | undefined;
 }
@@ -55,6 +58,7 @@ export function createApp(options: AppOptions): Express {
   const { db, demoSignIn, identity, personalAccounts, origin } = options;
   const { preferences, visitors, webDistDir } = options;
   const { tenantId = "demo", interpret, transcribe, dailyLimit, analysis, files, voices } = options;
+  const { memoryIndex } = options;
   const exchangesOrders = files !== undefined;
   const access = { demoSignIn, identity, exchangesOrders, personalAccounts };
   const secureCookies = origin?.startsWith("https:") ?? false;
@@ -94,7 +98,11 @@ export function createApp(options: AppOptions): Express {
   if (files) api.use(orderExchangeRoutes(db, tenantId, files));
   // Real people can bring in real orders. The demo accounts have only those that MySide made up.
   const hasMadeUpRecords = identity === undefined;
-  api.use(workspaceApi({ db, tenantId, agent, preferences, analysis, voices, hasMadeUpRecords }));
+  api.use(
+    workspaceApi({
+      ...{ db, tenantId, agent, preferences, analysis, voices, hasMadeUpRecords, memoryIndex },
+    }),
+  );
   app.use("/api", api);
 
   if (webDistDir) app.use(webApp(webDistDir));

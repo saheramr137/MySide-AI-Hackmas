@@ -99,6 +99,8 @@ export type Result = { evidence: Evidence } & (
       /** The original values. */
       rows: readonly (readonly Cell[])[];
       total: number;
+      /** Which record each line is, among those that this person may see. Only if it was asked for. */
+      positions?: readonly number[];
     }
   | {
       kind: "summary";

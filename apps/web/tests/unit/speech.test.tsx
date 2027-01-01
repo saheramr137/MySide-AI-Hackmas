@@ -133,12 +133,18 @@ test("whoever chose a voice of the device is never sent to a provider", () => {
 test("what is stored on the device is checked, and nothing speaks on its own by default", async () => {
   localStorage.setItem(
     "myside-voice",
-    JSON.stringify({ muted: "yes", automatic: 1, language: "fr", voices: { en: 7, fr: "x" } }),
+    JSON.stringify({
+      muted: "yes",
+      automatic: 1,
+      language: "fr",
+      speaks: "fr",
+      voices: { en: 7, fr: "x" },
+    }),
   );
   act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "myside-voice" })));
   vi.resetModules();
   const fresh = await import("@/features/speech/preferences");
-  const none = { muted: false, automatic: false, language: null, voices: {} };
+  const none = { muted: false, automatic: false, language: null, speaks: null, voices: {} };
   expect(fresh.voicePreferences()).toEqual(none);
 });
 

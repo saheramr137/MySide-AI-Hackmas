@@ -10,6 +10,7 @@ import { deepgramSpeech } from "./integrations/deepgram/speak.js";
 import { DEEPGRAM_URL, deepgram } from "./integrations/deepgram/transcribe.js";
 import { createGeminiModel } from "./integrations/gemini/gemini-model.js";
 import { geminiSpeech } from "./integrations/gemini/speak.js";
+import { pineconeMemory } from "./integrations/pinecone/memory-index.js";
 import { authKit } from "./integrations/workos/authkit.js";
 import { modelAssistant } from "./modules/agent/model-assistant.js";
 import { interpretPhrases } from "./modules/agent/phrases.js";
@@ -23,6 +24,7 @@ import {
 } from "./modules/agent/provider-budget.js";
 import { DEFAULT_DAILY_LIMIT } from "./modules/agent/request-limits.js";
 import { engineAnalysis } from "./modules/dataset-api/engine-analysis.js";
+import { copyWorker } from "./modules/memory/search-copy.js";
 import { sqlitePreferences } from "./modules/preferences/preferences.store.js";
 import { CALLBACK_PATH } from "./modules/session/session.routes.js";
 import { REQUESTS_PER_DEMO, visitorDemos } from "./modules/visitors/visitors.service.js";
@@ -134,6 +136,15 @@ const files =
     reportsFolder: env.box.BOX_REPORTS_FOLDER_ID,
   });
 
+const { PINECONE_CONNECTOR_URL, PINECONE_INDEX_URL, PINECONE_API_KEY } = env;
+const copyAddress = PINECONE_CONNECTOR_URL ?? PINECONE_INDEX_URL;
+/** Only for accounts. The demonstrations of visitors have nothing copied. */
+const memoryCopy = copyAddress
+  ? pineconeMemory({ baseUrl: copyAddress, apiKey: PINECONE_API_KEY })
+  : undefined;
+// Also without the service: what has to be removed there is still noted, and waits for it.
+const stopCopying = memoryCopy && copyWorker(db, memoryCopy).start();
+
 const app = createApp({
   db,
   demoSignIn,
@@ -149,6 +160,7 @@ const app = createApp({
   voices: voicesFor("accounts"),
   visitors,
   files: files ?? undefined,
+  memoryIndex: memoryCopy?.search,
   webDistDir,
 });
 const server = app.listen(PORT, HOST, (error) => {
@@ -162,6 +174,7 @@ let stopping = false;
 function shutdown(): void {
   if (stopping) return;
   stopping = true;
+  stopCopying?.();
   void stopServer(server, db).then(() => {
     visitors?.close();
     operations.close();

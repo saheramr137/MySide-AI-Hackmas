@@ -116,7 +116,23 @@ and both accounts for judges can sign in. **To close it again,** the same comman
 | Gemini                    | The free tier, so it cannot cost anything: **500 requests a day,** read from Google's own answer. A person's request takes one to six                                                               |
 | Deepgram                  | **Not known.** Its credit and budget can be seen only in its dashboard                                                                                                                              |
 
-## Demonstration, 60 to 90 seconds
+## Demonstration, 85 seconds: the page that becomes yours
+
+**The one to record.** Two people, one file, two different pages, and a briefing when somebody comes back: [script, setup and checked numbers](demo/README.md). It needs no model, so nothing in it can be slow or out of quota.
+
+**A draft for its post,** for X and Bluesky, 264 characters:
+
+> Everyone gets the same dashboard. Nobody has the same job.
+>
+> Tell MySide AI what matters to you, and your page rebuilds itself around it. It remembers, only after your yes, and briefs you when you come back. Every number is calculated.
+>
+> Built on a @flydotio Sprite.
+
+**Its description:** MySide AI turns one table into a page for each person. You say what you care about, your target or your limit. MySide shows what it understood and what would change, and remembers it only after you confirm. Then the page
+arranges itself around you: what needs your attention, how far you are, what changed since last month and since your last file, which records are behind it, and what another target would mean. Two people with the same records see different pages, and all
+numbers are calculated from the records, never written by a model.
+
+## Demonstration, 60 to 90 seconds, with speech and shared work
 
 For the release candidate. In a visitor's demonstration, one browser window, English, light theme. **Every screen below was seen on 2027-01-01 in the candidate, in this order, with stand-ins for Gemini and Deepgram.** With the real
 ones it has not been rehearsed yet: do that once before recording. The app itself needed 8 seconds for all steps, so the time belongs to the speaker and to Gemini.
@@ -235,7 +251,7 @@ spoken, on an earlier version ([results](api/live-verification.md)).
 ## Limitations to be honest about
 
 - One organization for each server. This is not isolation between tenants.
-- The example records and their clock are synthetic. There are no customers, and no Pinecone. Box works with the real service, for owners with a real account. How it behaves when Box is down, busy or disconnected was only simulated.
+- The example records and their clock are synthetic. There are no customers. Pinecone is prepared and has never been used, so do not name it as an integration. Box works with the real service, for owners with a real account. How it behaves when Box is down, busy or disconnected was only simulated.
 - Gemini's free quota is shared by everyone. When a day's 500 requests are used, the agent pauses until 10:00 AM in Cairo. Orders, views and batches go on.
 - An unclear request can lead to a question that was not needed. A spoken word can be heard wrong, so the text is shown before it is sent.
 - The sign-in page takes about 2.7 s on a slow phone (simulated).

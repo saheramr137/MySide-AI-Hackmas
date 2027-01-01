@@ -141,7 +141,10 @@ interface ResultTableProps {
   charted: string | null;
 }
 
-function ResultTable({ answer: { result, groupedBy, sortedBy }, charted }: ResultTableProps) {
+export function ResultTable({
+  answer: { result, groupedBy, sortedBy },
+  charted,
+}: ResultTableProps) {
   const { t } = useI18n();
   const measureName = useMeasureName(result.evidence.calculations);
   const words = t.data.answer;

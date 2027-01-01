@@ -42,7 +42,12 @@ import {
 
 type Amount = Extract<Reading, { state: "amount" }>;
 
-export function execute(plan: Plan, data: AuthorizedData, fields: readonly ReadField[]): Result {
+export function execute(
+  plan: Plan,
+  data: AuthorizedData,
+  fields: readonly ReadField[],
+  { positions = false }: { positions?: boolean } = {},
+): Result {
   const warnings: Warning[] = [];
   const warn = (warning: Warning) => {
     const isKnown = warnings.some(
@@ -146,6 +151,7 @@ export function execute(plan: Plan, data: AuthorizedData, fields: readonly ReadF
         }),
       ),
       total: sorted.length,
+      ...(positions && { positions: shown }),
       used: rows.length,
       outsidePeriods: 0,
     };

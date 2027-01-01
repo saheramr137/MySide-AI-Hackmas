@@ -66,7 +66,10 @@ export function Workspace({
   // The control that was used disappears in both directions, so focus must be placed deliberately.
   useEffect(() => {
     if (proposal) reviewRef.current?.focus();
-    else if (wasReviewing.current) titleRef.current?.focus();
+    // A view is kept on the server first. Whoever writes the next request by then goes on writing.
+    else if (wasReviewing.current && !document.activeElement?.matches("textarea")) {
+      titleRef.current?.focus();
+    }
     wasReviewing.current = proposal !== undefined;
   }, [proposal]);
 

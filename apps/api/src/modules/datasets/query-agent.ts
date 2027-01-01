@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import type { FocusContent } from "@myside/contracts";
 import { z } from "zod";
 import {
   defineTool,
@@ -23,6 +24,19 @@ import {
   type MatchedValue,
 } from "./disclosure.js";
 import { momentsFor, profileFor, runPlan, type Access } from "./engine.js";
+import type { Statement } from "../focus/statement.js";
+import {
+  personForModel,
+  rememberInput,
+  statementOf,
+  type RememberInput,
+} from "../focus/for-model.js";
+import {
+  checkDivisions,
+  type Reason,
+  type UnderstoodDivision,
+  type UnsaidDivision,
+} from "./division.js";
 import {
   isArabic,
   openExchange,
@@ -30,6 +44,7 @@ import {
   readingSaid,
   unclearQuestion,
   unsaidNumber,
+  type Heard,
   type Turn,
 } from "./evidence.js";
 import { explain, operationOf, type Operation } from "./explain.js";
@@ -56,6 +71,7 @@ import {
 import {
   askCondition,
   askCurrency,
+  askDivision,
   askLevel,
   askLine,
   askMerit,
@@ -86,10 +102,14 @@ export interface QueryContext {
   /** A day such as "2026-03-15" in `timeZone`, from the server. */
   today: string;
   timeZone: string;
+  /** Set if the request was spoken, with the words that the service for speech was not sure of. */
+  heard?: Heard | undefined;
   /** What was said before, oldest first: what the person asked, and what this agent asked back. */
   earlier?: readonly Turn[];
   /** The plan of the answer that the person is looking at, for "the same, but only for February". */
   previousPlan?: Plan | undefined;
+  /** What the person has confirmed about themselves. It says what they mean where they do not say it. */
+  personal?: readonly FocusContent[] | undefined;
   /** The answers to earlier `value_question`s of this conversation. The request stays the same and is asked again. */
   chosen?: readonly ChosenValue[];
 }
@@ -122,6 +142,8 @@ export type QueryAnswer =
       limitations: readonly Limitation[];
       /** The values that were found under another name than the person's own. */
       matched: readonly MatchedValue[];
+      /** The columns that were found although the words for them were not quite right. */
+      understood: readonly UnderstoodDivision[];
     }
   /** Written by the model, or by the code if it is about how to read a column or about a number that nobody said. */
   | {
@@ -134,7 +156,9 @@ export type QueryAnswer =
   /** Made by the code. The model does not know the choices, and `said` is its reading of the person's word. */
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
   /** `not_available` never tells whether something exists that this person may not see. */
-  | { kind: "declined"; reason: DeclineReason };
+  | { kind: "declined"; reason: DeclineReason }
+  /** They have spoken about themselves. What becomes of it waits for their yes. */
+  | { kind: "statement"; statement: Statement };
 
 export interface QueryOptions {
   budget?: Budget;
@@ -213,6 +237,16 @@ The plan
   Never something else of the same kind. Code finds the value or asks the person. Do not ask or decline for this reason.
 - A text such as "known-value-1" stands for something that you may not see. Use it like any other value, exactly as it is.
 
+Dividing
+- Every part of "groupBy" needs a reason, and code compares it with the name of the field. "said" is the person's exact words for that one division,
+  copied as they stand, also if they look wrong: "branch" in "for every branch". It is "" for what "previousPlan" has already.
+- "names" is what people call this field: in the language of the person and in English, with other usual words for the same thing. Take the person's own
+  word as well if it is a real word for it, and never one that means nothing.
+- Words can be misheard, misspelled or run together, above all where "spoken" is true. "unsure" are words that the service for speech doubts itself. Say
+  them aloud: if they sound like the name of one field in that language, as "wear house" sounds like "Warehouse", take that field. If they do not, call
+  ask_question with the fields that they could mean. Never choose a field because something has to be chosen, and never leave a division out.
+- "orElse" is every other field that the same words could mean, the likeliest first. Mostly there is none.
+
 Days
 - Write days as "2026-01-31", or relative to today as "today", "today-30" or "today+7". Never calculate a day yourself.
   "periods" has the months, quarters and years around today. "More than 30 days ago" is less_than "today-30".
@@ -238,6 +272,15 @@ When to decline
 
 After a refusal, correct exactly what the message says, keep every condition, and call again. If that is impossible, ask or decline.
 
+About the person
+- Somebody can also tell you about themselves: what matters to them, a target or a limit for every month, quarter or year, by what they look at things,
+  that they like charts or tables, or short or detailed answers. Then call remember, with fields of the table only, and with everything that they said.
+  They are asked before anything is kept. Also call it if they ask you to forget something of this, or ask how far their target is ("show": "goal"), what
+  they should pay attention to ("show": "attention"), or what you know about them ("show": "memory").
+- "person" is what they have told you before. "matters" are fields, the most important first: take the first one if they ask for the best, the most
+  important or how things are going, and do not say by what. "looksBy" is the field to group by if they want a division and name none. What they say
+  now always counts more than this, and it never adds a condition.
+
 Going on from an answer
 - "previousPlan" is the answer that the person sees now. If they build on it, with words such as "the same", "and", "instead", "only", "without", take
   all of it over, with its conditions, "sort" and "limit", and change only what they say. A new condition on the same field takes the place of
@@ -249,8 +292,8 @@ Going on from an answer
   before today, for "the next one" its "after", and for "a year earlier" its "yearBefore".
 - If the person says that you misunderstood, look at their first words again and make another plan. Never the same one.`;
 
-/** What the model may say. The engine's own schema is stricter and has the last word. */
-function planInput() {
+/** What the model may say. The engine's own schema is stricter and has the last word. `isDeclared` is for what the model has to give every time. */
+function planInput(isDeclared: boolean) {
   // Names stay out of the declaration of the tool, because others wrote them. The engine checks them.
   // Lists have no limits here either: the provider refuses a declaration with many of them. The engine has them.
   const field = z.string().max(100);
@@ -258,6 +301,9 @@ function planInput() {
   const part = z.strictObject({ op: z.enum(["count", "sum"]), field: field.optional() });
   const span = z.strictObject({ from: z.string().max(40), to: z.string().max(40) });
   const direction = z.enum(["asc", "desc"]);
+  // Without a reason a plan can still be read, and the code then looks for one itself.
+  const always = <Schema extends z.ZodType>(schema: Schema) =>
+    isDeclared ? schema : schema.optional();
   return z.strictObject({
     kind: z.enum(["summary", "records"]),
     where: z
@@ -309,6 +355,21 @@ function planInput() {
             .enum(["day", "month", "quarter", "year"])
             .optional()
             .describe("Only for dates."),
+          said: always(
+            z.string().max(200).describe("The person's exact words for this division, copied."),
+          ),
+          names: always(
+            z
+              .array(z.string().max(100))
+              .describe(
+                "What people call this field, in the person's language and in English, with other usual words for it.",
+              ),
+          ),
+          orElse: always(
+            z
+              .array(field)
+              .describe("Other fields that the same words could mean, the likeliest first."),
+          ),
         }),
       )
       .optional()
@@ -353,6 +414,7 @@ function planInput() {
   });
 }
 type Input = z.infer<ReturnType<typeof planInput>>;
+const [PLAN_INPUT, DECLARED_INPUT] = [planInput(false), planInput(true)];
 
 /**
  * Answers a request about one dataset. Throws a `DatasetError` if it is not available to this person, before any model
@@ -369,10 +431,14 @@ export async function runQueryAgent(
   /** Of the question. */ language: "en" | "ar";
   access: Access;
 }> {
-  const { access, today, timeZone, earlier = [], previousPlan, chosen = [] } = context;
+  const { access, today, timeZone, heard, earlier = [], previousPlan, chosen = [] } = context;
+  const { personal = [] } = context;
   const { budget = QUERY_BUDGET, cancelled, report, trace, traceFailure } = options;
   const profile = profileFor(access);
-  const conversation: Turn[] = [...earlier, { from: "person", text: request }];
+  const conversation: Turn[] = [
+    ...earlier,
+    { from: "person", text: request, ...(heard && { heard }) },
+  ];
   const said = conversation.filter(({ from }) => from === "person").map(({ text }) => text);
   const shownPlan =
     previousPlan && isStillAllowed(previousPlan, profile) ? previousPlan : undefined;
@@ -381,7 +447,7 @@ export async function runQueryAgent(
   const isShared = (field: FieldProfile) => isSharedWithModel(field, access.policy);
   const grounds: Grounds = {
     ...{ profile, turns: conversation, previousPlan: shownPlan, today },
-    isShared,
+    ...{ isShared, personal },
   };
   /** The answer that the person sees, calculated again. It is only for looking up what they point at, and never sent. */
   const shown = once(() => {
@@ -446,7 +512,8 @@ export async function runQueryAgent(
       name: "plan_query",
       description:
         "Answer the question with a plan. It is checked first, and you are told what is wrong with it.",
-      input: planInput(),
+      input: PLAN_INPUT,
+      declared: DECLARED_INPUT,
       // Proposing the same plan again confirms how the model understood a word, but never a number or a reading.
       repeatable: true,
       run: (proposed) => {
@@ -454,7 +521,7 @@ export async function runQueryAgent(
         lastResort = null;
         try {
           const reading = applyReadings(access, profile, readAs, conversation);
-          const { draft, asides, asked } = toPlan(input, profile, today, (filter) =>
+          const { draft, asides, asked, reasons } = toPlan(input, profile, today, (filter) =>
             [filter.value, ...(filter.values ?? [])].some(isPointing)
               ? pointedAt(filter, profile, shown())
               : null,
@@ -473,7 +540,9 @@ export async function runQueryAgent(
           // Before any hidden value is looked at, so that nothing about them can be learned from what is said here.
           // Without a number that could be a hidden value, which the model has put in the wrong place.
           const isHidden = !isDeepStrictEqual(proposed.where, input.where);
+          const { unsaid, understood } = checkDivisions(wanted, reasons, grounds);
           const lacking = lacksAll([
+            ...(unsaid ? [undivided(unsaid, language)] : []),
             ...lackingIn(wanted, asides, grounds, language, isHidden),
             ...notReal(wanted, asked, grounds, language, (name) => momentsFor(reading, name)),
           ]);
@@ -502,6 +571,7 @@ export async function runQueryAgent(
                 ...new Set(matched.map(({ by }) => `value_matched_by_${by}` as const)),
               ],
               matched,
+              understood,
             },
           };
         } catch (error) {
@@ -554,6 +624,24 @@ export async function runQueryAgent(
         };
       },
     }),
+    defineTool<RememberInput, QueryAnswer>({
+      name: "remember",
+      description:
+        "The person speaks about themselves and not about the data: what matters to them, a target, how they like answers, or what to forget of it.",
+      input: rememberInput(),
+      run: (proposed) => {
+        const statement = statementOf(proposed, profile, request, shownPlan !== undefined);
+        return statement
+          ? { finish: { kind: "statement", statement } }
+          : {
+              observe: {
+                error: "not_understood",
+                message:
+                  "Nothing of this can be remembered: use only the listed fields, and only amounts that the person has said. If they ask about the data, call plan_query.",
+              },
+            };
+      },
+    }),
     defineTool<{ reason: DeclineReason }, QueryAnswer>({
       name: "decline",
       description:
@@ -574,7 +662,11 @@ export async function runQueryAgent(
     model: cancelled ? cancellable(model, cancelled) : model,
     instructions: INSTRUCTIONS,
     task: {
-      conversation: conversation.map(({ from, text }) => ({ from, text: forModel(text) })),
+      conversation: conversation.map(({ from, text, heard: spoken }) => ({
+        ...{ from, text: forModel(text) },
+        ...(spoken && { spoken: true }),
+        ...(spoken && spoken.unsure.length > 0 && { unsure: spoken.unsure.map(forModel) }),
+      })),
       today,
       timeZone,
       periods: periodsAround(today),
@@ -587,6 +679,7 @@ export async function runQueryAgent(
         previousPlan: planForModel(shownPlan, profile, access.policy, veil),
       }),
       ...(period && { shownPeriod: period }),
+      ...personForModel(personal, profile),
     },
     tools,
     budget,
@@ -607,6 +700,24 @@ interface Lack {
   isConfirmed?: boolean;
   /** Whether only the person can say what they want, so that telling the model first helps nobody. */
   isTheirs?: boolean;
+}
+
+/** A division that the person has not stated, or that they have and the plan leaves out. */
+function undivided({ field, said, fields, isHeard }: UnsaidDivision, language: "en" | "ar"): Lack {
+  return {
+    what: "division",
+    asking: askDivision(said, fields, language),
+    // What a machine has misheard, a model cannot know better. Asking at once also saves a request.
+    isTheirs: isHeard,
+    observe: {
+      confirm: "division_not_stated",
+      ...(field !== null && { field }),
+      message:
+        field === null
+          ? 'The person asks to divide the result by something, and this plan has no "groupBy". Take the field that they name, or ask them which one they mean.'
+          : `Nothing that the person said is a name of ${JSON.stringify(field)}. Give their exact words in "said", and in "names" what this field is called in their language. If their words are more like the name of another field, take that one. If they are like none, ask them, with the fields that they could mean as choices. Repeating this call does not confirm it.`,
+    },
+  };
 }
 
 /** Everything in a plan that nobody has said. */
@@ -908,7 +1019,7 @@ function toPlan(
   today: string,
   /** The conditions that this one stands for, if it points at a line. */
   lookUp: (filter: DraftFilter) => object[] | null,
-): { draft: object; asides: Aside[]; asked: (Asked | undefined)[] } {
+): { draft: object; asides: Aside[]; asked: (Asked | undefined)[]; reasons: Reason[] } {
   const typeOf = (name: string) => profile.fields.find((field) => field.name === name)?.type;
   const resolve = (value: unknown) =>
     typeof value === "string" ? resolveDay(value, today) : value;
@@ -952,9 +1063,13 @@ function toPlan(
     }));
   });
   const amounts = (input.measures ?? []).map(({ asked, ...measure }) => ({ asked, measure }));
+  const divisions = (input.groupBy ?? []).map(({ said, names, orElse, ...division }) => ({
+    ...{ division, reason: { said, names, orElse } },
+  }));
   const draft = {
     ...Object.fromEntries(filled),
     ...(amounts.length > 0 && { measures: amounts.map(({ measure }) => measure) }),
+    ...(divisions.length > 0 && { groupBy: divisions.map(({ division }) => division) }),
     dataset: profile.dataset,
     where: conditions.map(({ one }) => one),
     ...(compare && {
@@ -974,6 +1089,7 @@ function toPlan(
     draft,
     asides: conditions.map(({ aside }) => aside),
     asked: amounts.map(({ asked }) => asked),
+    reasons: divisions.map(({ reason }) => reason),
   };
 }
 

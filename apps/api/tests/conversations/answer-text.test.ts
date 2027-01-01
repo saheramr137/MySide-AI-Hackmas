@@ -253,7 +253,10 @@ describe("a difference", () => {
 describe("the two languages", () => {
   it("say the same with the same numbers, and the answer knows which one was asked in", async () => {
     const english = await say("Income by room, highest first", { ...inRooms, ...highest });
-    const arabic = await say("الدخل لكل غرفة، الأعلى الأول", { ...inRooms, ...highest });
+    const rooms = [{ field: "Room", said: "لكل غرفة", names: ["room", "غرفة"] }];
+    const arabic = await say("الدخل لكل غرفة، الأعلى الأول", {
+      ...{ ...inRooms, ...highest, groupBy: rooms },
+    });
     expect([english.language, arabic.language]).toEqual(["en", "ar"]);
     expect(arabic.told).toEqual(english.told);
     const numbers = (text: string) =>

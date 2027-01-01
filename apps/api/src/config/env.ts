@@ -190,9 +190,29 @@ const geminiSchema = (allowsStandIn: boolean) => {
   });
 };
 
+/**
+ * Where a copy of conditions is kept for searching, for people who have allowed it. Everything works without it. On a Sprite a connector holds the
+ * key; elsewhere the address of the index and the key are needed.
+ */
+const MemoryCopySchema = z
+  .object({
+    PINECONE_CONNECTOR_URL: z.preprocess(emptyAsUnset, PrivateAddressSchema.optional()),
+    PINECONE_INDEX_URL: z.preprocess(emptyAsUnset, PrivateAddressSchema.optional()),
+    PINECONE_API_KEY: z.preprocess(emptyAsUnset, z.string().min(20).optional()),
+  })
+  .refine((one) => !one.PINECONE_INDEX_URL === !one.PINECONE_API_KEY, {
+    message: "Both or none",
+    path: ["PINECONE_API_KEY"],
+  })
+  .refine((one) => !(one.PINECONE_CONNECTOR_URL && one.PINECONE_INDEX_URL), {
+    message: "Only one of them",
+    path: ["PINECONE_INDEX_URL"],
+  });
+
 export type Env = z.infer<typeof EnvSchema> &
   z.infer<ReturnType<typeof geminiSchema>> &
-  z.infer<typeof SpeechSchema> & {
+  z.infer<typeof SpeechSchema> &
+  z.infer<typeof MemoryCopySchema> & {
     NODE_ENV: string | undefined;
     /** Null when none of its variables is set. */
     signIn: z.infer<typeof SignInSchema> | null;
@@ -220,6 +240,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     ...env,
     ...parse(geminiSchema(allowsStandIn), source),
     ...speech,
+    ...parse(MemoryCopySchema, source),
     NODE_ENV: source.NODE_ENV,
     signIn: wantsSignIn ? parse(SignInSchema, source) : null,
     box: wantsBox ? parse(FilesSchema, source) : null,

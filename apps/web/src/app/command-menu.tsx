@@ -4,6 +4,7 @@ import { cn } from "cn";
 import {
   ArrowRight,
   Bookmark,
+  Brain,
   FileUp,
   Languages,
   ListChecks,
@@ -297,14 +298,15 @@ function useCommands(): Group[] {
       title: words.pages,
       commands: [
         page("/data", Table2, t.data.label),
-        ...(permissions.includes("orders.read")
-          ? [
-              page("/orders", ShoppingBag, t.orders.label),
-              page("/tasks", ListChecks, t.tasks.label),
-            ]
-          : []),
+        page("/memory", Brain, t.focus.memory.title),
         page("/settings", Settings, t.settings.title),
       ],
+    },
+    {
+      title: t.data.home.more,
+      commands: permissions.includes("orders.read")
+        ? [page("/orders", ShoppingBag, t.orders.label), page("/tasks", ListChecks, t.tasks.label)]
+        : [],
     },
     {
       title: t.data.home.kept,

@@ -93,15 +93,22 @@ export interface Words {
   counted: (count: string, isOne: boolean, isPast: boolean) => string;
   noValue: (what: string, reason: string) => string;
   apart: (what: string, amounts: readonly string[]) => string;
-  top: (what: string, isLowest: boolean, first: Line, others: readonly Line[]) => string;
+  /** `share` is how much of everything the first line is. */
+  top: (
+    what: string,
+    isLowest: boolean,
+    first: Line,
+    others: readonly Line[],
+    share: string | null,
+  ) => string;
   topBy: (what: string, isLowest: boolean, first: Line, others: readonly Line[]) => string;
   shared: (what: string, isLowest: boolean, names: readonly string[], value: string) => string;
   allSame: (what: string, count: string, value: string) => string;
   overall: (parts: readonly { what: string; value: string }[]) => string;
   ahead: (first: string, second: string, by: string, percent: string | null) => string;
-  share: (first: string, percent: string) => string;
   opposite: (isLowest: boolean, line: Line) => string;
-  otherMeasure: (what: string, isLowest: boolean, line: Line, isSame: boolean) => string;
+  /** Another line is the first by another measure. */
+  otherMeasure: (what: string, isLowest: boolean, line: Line) => string;
   belowZero: (what: string, lines: readonly Line[], more: string | null) => string;
   /** Without saying which is first. */
   each: (what: string, lines: readonly Line[]) => string;
@@ -261,8 +268,8 @@ const en: Words = {
   noValue: (what, reason) => `there is no ${what}, because ${reason}`,
   apart: (what, amounts) =>
     `the ${what} is ${en.list(amounts)}. Different currencies can't be added up`,
-  top: (what, isLowest, first, others) =>
-    `the ${isLowest ? "lowest" : "highest"} ${what} is ${first.value} ${first.at}${followed(others)}`,
+  top: (what, isLowest, first, others, share) =>
+    `the ${isLowest ? "lowest" : "highest"} ${what} is ${first.value} ${first.at}${share ? `, ${share} of the total` : ""}${followed(others)}`,
   topBy: (what, isLowest, first, others) =>
     `ranked by ${what}, the ${isLowest ? "lowest" : "highest"} is ${first.value} ${first.at}${followed(others)}`,
   shared: (what, isLowest, names, value) =>
@@ -272,11 +279,10 @@ const en: Words = {
     `All together: ${en.list(parts.map(({ what, value }) => `${what} ${value}`))}.`,
   ahead: (first, second, by, share) =>
     `${capital(first)} is ${by}${share ? ` (${share})` : ""} above ${second}.`,
-  share: (first, part) => `${capital(first)} makes up ${part} of the total.`,
   opposite: (isLowest, line) =>
     `The ${isLowest ? "lowest" : "highest"} is ${line.value} ${line.at}.`,
-  otherMeasure: (what, isLowest, line, isSame) =>
-    `By ${what}, the ${isLowest ? "lowest" : "highest"} is ${isSame ? `also ${line.name}` : `${line.name} instead`}, with ${line.value}.`,
+  otherMeasure: (what, isLowest, line) =>
+    `By ${what}, the ${isLowest ? "lowest" : "highest"} is ${line.name} instead, with ${line.value}.`,
   belowZero: (what, lines, more) =>
     `The ${what} is below zero for ${en.list([...lines.map(({ name, value }) => `${name} (${value})`), ...(more ? [`${more} more`] : [])])}.`,
   each: (what, lines) =>
@@ -362,19 +368,29 @@ const recordsIn = (count: string) => {
   if (number === 2) return "سجلين";
   return `${count} ${number >= 3 && number <= 10 ? "سجلات" : "سجل"}`;
 };
-const and = (parts: readonly string[]) => list(parts, "، و", " و");
+/** "و" and a name in Latin letters stand apart. Joined, the "و" would be read beside the end of the name, because that runs the other way. */
+const and = (parts: readonly string[]) =>
+  list(
+    parts.map((part, index) =>
+      index > 0 && /^\u2068?[a-z]/iu.test(part) ? `\u00a0${part}` : part,
+    ),
+    "، و",
+    " و",
+  );
 /** "بـ" before a number or a name in other letters. */
 const by = (value: string) => `بـ ${value}`;
+/** In a sentence from right to left, a minus belongs to the left of its number, as the number itself is written. */
+const signed = (number: string) => (number.startsWith("-") ? `\u200e${number}` : number);
 
 const ar: Words = {
   amount: (value, unit) => {
-    const number = digits(value, isMoney(unit));
+    const number = signed(digits(value, isMoney(unit)));
     if (unit === null) return number;
     if (unit === "%") return `${number}%`;
     // In an Egyptian sentence "جنيه" and "دولار" need no country.
     return `${number} ${unitWords(unit, false, "ar-EG").replace(/ (?:مصري|أمريكي)$/, "")}`;
   },
-  points: (value) => `${digits(value, false)} نقطة مئوية`,
+  points: (value) => `${signed(digits(value, false))} نقطة مئوية`,
   what: (measure, fieldOf, isDay) => {
     if (measure.op === "ratio") {
       const { of, per } = measure;
@@ -428,7 +444,7 @@ const ar: Words = {
   limit: (field, op, value) =>
     `${field} فيها ${{ less_than: "أقل من", at_most: "مش أكتر من", more_than: "أكتر من", at_least: "مش أقل من", contains: "كلمة" }[op]} ${value}`,
   between: (field, from, to) => `${field} فيها من ${from} لـ ${to}`,
-  presence: (field, isPresent) => `${field} فيها ${isPresent ? "متسجل" : "فاضي"}`,
+  presence: (field, isPresent) => `${isPresent ? "فيها" : "مفيهاش"} ${field}`,
   sentence: (conditions, body) => `${[...conditions, body].join("، ")}.`,
 
   totals: (parts, isPast) =>
@@ -436,22 +452,25 @@ const ar: Words = {
   counted: (count, _isOne, isPast) => `${isPast ? "كان فيه" : "فيه"} ${recordsIn(count)}`,
   noValue: (what, reason) => `مفيش ${what}، لأن ${reason}`,
   apart: (what, amounts) => `${what} هو ${and(amounts)}. العملات المختلفة ما ينفعش تتجمع`,
-  top: (what, isLowest, first, others) =>
-    `${isLowest ? "أقل" : "أعلى"} ${bareCount(what)} هو ${first.value} ${first.at}${then(others)}`,
+  top: (what, isLowest, first, others, share) =>
+    `${first.name} ${isLowest ? "الأقل" : "الأعلى"} في ${what} ${by(first.value)}${share ? ` (${share} من الإجمالي)` : ""}${then(others)}`,
   topBy: (what, isLowest, first, others) =>
-    `بالترتيب حسب ${what}، ${isLowest ? "الأقل" : "الأعلى"} هو ${first.value} ${first.at}${then(others)}`,
+    `بالترتيب حسب ${what}، ${first.name} ${isLowest ? "الأقل" : "الأعلى"} ${by(first.value)}${then(others)}`,
   shared: (what, isLowest, names, value) =>
     `${and(names)} متساويين في ${isLowest ? "أقل" : "أعلى"} ${bareCount(what)}: ${value}`,
   allSame: (what, count, value) => `${what} واحد في الـ ${count} كلهم: ${value}`,
-  overall: (parts) => `المجموع كله: ${and(parts.map(({ what, value }) => `${what} ${value}`))}.`,
+  // What is added up has just been said, unless there are several.
+  overall: (parts) => {
+    const [only, ...others] = parts;
+    return only && others.length === 0
+      ? `المجموع ${/^عدد السجلات/.test(only.what) ? recordsIn(only.value) : only.value}.`
+      : `المجموع: ${and(parts.map(({ what, value }) => `${what.replace(/^إجمالي /, "")} ${value}`))}.`;
+  },
   ahead: (first, second, size, share) =>
-    `الفرق بين ${first} و${second} هو ${size}${share ? `، يعني ${first} أعلى بنسبة ${share}` : ""}.`,
-  share: (first, part) => `نسبة ${first} من الإجمالي ${part}.`,
-  opposite: (isLowest, line) => `${isLowest ? "الأقل" : "الأعلى"} هو ${line.value} ${line.at}.`,
-  otherMeasure: (what, isLowest, line, isSame) =>
-    isSame
-      ? `وحسب ${what} برضه ${line.name} ${isLowest ? "الأقل" : "الأعلى"} ${by(line.value)}.`
-      : `لكن حسب ${what}، ${isLowest ? "الأقل" : "الأعلى"} هو ${line.name} ${by(line.value)}.`,
+    `${first} أعلى من ${second} ${by(size)}${share ? ` (${share})` : ""}.`,
+  opposite: (isLowest, line) => `${isLowest ? "الأقل" : "الأعلى"} ${line.name} ${by(line.value)}.`,
+  otherMeasure: (what, isLowest, line) =>
+    `أما في ${what}، ${isLowest ? "فالأقل" : "فالأعلى"} ${line.name} ${by(line.value)}.`,
   belowZero: (what, lines, more) =>
     `${what} تحت الصفر في ${and([...lines.map(({ name, value }) => `${name} (${value})`), ...(more ? [`${more} غيرهم`] : [])])}.`,
   each: (what, lines) =>
@@ -468,13 +487,12 @@ const ar: Words = {
   notComparable: "المبالغ بعملات مختلفة، فما ينفعش تتجمع أو تترتب.",
 
   went: (what, span, values, { direction, percent: size }, isSteady) => {
-    const change =
-      direction === "same"
-        ? "يعني زي ما هو"
-        : `${direction === "up" ? "زيادة" : "نقص"}${size ? ` ${size}` : ""}`;
-    return isSteady && direction !== "same"
-      ? `${what} ${direction === "up" ? "بيزيد" : "بيقل"} كل مرة من ${span.from} لحد ${span.to}: من ${values.from} لـ ${values.to}${size ? ` (${change})` : ""}`
-      : `من ${span.from} لحد ${span.to}، ${what} اتغير من ${values.from} لـ ${values.to}، ${change}`;
+    const change = `من ${values.from} لـ ${values.to}${size ? ` (${size})` : ""}`;
+    if (direction === "same")
+      return `من ${span.from} لحد ${span.to}، ${what} ${change}، يعني زي ما هو`;
+    return isSteady
+      ? `${what} ${direction === "up" ? "بيزيد" : "بيقل"} كل مرة من ${span.from} لحد ${span.to}: ${change}`
+      : `من ${span.from} لحد ${span.to}، ${what} ${direction === "up" ? "زاد" : "قل"} ${change}`;
   },
   extremes: (highest, lowest) =>
     `الأعلى ${highest.value} ${highest.at}، والأقل ${lowest.value} ${lowest.at}.`,
@@ -528,7 +546,8 @@ const ar: Words = {
 /** "أعلى عدد سجلات" */
 const bareCount = (what: string) => what.replace(/^عدد السجلات$/, "عدد سجلات");
 function then(others: readonly Line[]) {
-  return others.map(({ name, value }) => `، وبعد كده ${name} ${by(value)}`).join("");
+  const lines = others.map(({ name, value }) => `${name} ${by(value)}`);
+  return lines.length > 0 ? `، وبعده ${and(lines)}` : "";
 }
 
 export const WORDS = { en, ar } as const;

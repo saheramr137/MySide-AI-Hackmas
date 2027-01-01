@@ -141,3 +141,40 @@ for (const [locale, colorScheme, width] of [
     await context.close();
   });
 }
+
+test("a visitor makes an example theirs, looks at the evidence, and leaves nothing behind", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the live demo" }).first().click();
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "Tell me what you want to follow" }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "Tell MySide" }).click();
+  const box = page.getByRole("complementary").getByRole("textbox");
+  await expect(box).toBeFocused();
+  // Several examples have amounts, so MySide asks which one is meant, and adds up nothing before.
+  await box.fill("My monthly amount limit is 9,000 EGP");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("log")
+    .getByRole("button", { name: /^Personal expenses/ })
+    .click();
+  await expect(page).toHaveURL(/example-expenses$/);
+  const asked = page.getByRole("group", { name: "Shall I remember this about you?" });
+  await expect(asked).toContainText("Your monthly");
+  await asked.getByRole("button", { name: "Remember and apply" }).click();
+  await expect(main.getByRole("heading", { name: "Briefing" })).toBeVisible();
+  await main.getByRole("button", { name: "Why this?" }).click();
+  await expect(main).toContainText("Nobody has confirmed that it is complete");
+
+  // Everything can be begun anew, and the example stays what it is.
+  await page.goto("/memory");
+  await page.getByRole("button", { name: "Forget everything" }).click();
+  const clear = page.getByRole("form", { name: "What should be forgotten?" });
+  await clear.getByRole("radio", { name: /^Everything that I remember/ }).check();
+  await clear.getByRole("button", { name: "Forget it" }).click();
+  await page.goto("/data/example-expenses");
+  await expect(main.getByRole("heading", { name: "At a glance" })).toBeVisible();
+});

@@ -103,9 +103,82 @@ describe("a recording", () => {
     expect(call?.headers).not.toHaveProperty("cookie");
   });
 
+  test.each([
+    ["ar-EG", { language: "ar-EG" }],
+    ["en", { language: "en" }],
+    ["mixed", { language: "multi" }],
+  ])("in %s is heard by the model for that, with one request", async (language, expected) => {
+    const response = await fetch(`${server.url}/api/agent/transcribe?language=${language}`, {
+      method: "POST",
+      headers: { cookie, "content-type": "audio/webm" },
+      body: new Uint8Array(WEBM),
+    });
+    expect(response.status).toBe(200);
+    expect(calls).toHaveLength(1);
+    const query = calls[0]?.url.searchParams;
+    expect(Object.fromEntries(query ?? [])).toMatchObject({
+      ...{ ...expected, model: "nova-3", smart_format: "true", mip_opt_out: "true" },
+    });
+    // Hints are for the model of many languages only, and cost nothing. The words to listen for do.
+    expect(query?.has("language_hint")).toBe(language === "mixed");
+    expect(query?.has("keyterm")).toBe(false);
+  });
+
+  test("in a language that nobody offers is refused before it is paid for", async () => {
+    for (const query of ["language=fr", "language=multi", "model=nova-2", "language="]) {
+      const response = await fetch(`${server.url}/api/agent/transcribe?${query}`, {
+        method: "POST",
+        headers: { cookie, "content-type": "audio/webm" },
+        body: new Uint8Array(WEBM),
+      });
+      expect(await result(response)).toMatchObject(failure(400, "BAD_REQUEST"));
+    }
+    expect(calls).toEqual([]);
+  });
+
+  test("is written in Arabic letters, and nothing else in it is changed", async () => {
+    answer = heard("قناطبیع و کل صنف ۲۰۲۶ naïve");
+    expect(await result(await send(WEBM))).toEqual({
+      ...{ status: 200, body: { text: "قناطبيع و كل صنف ۲۰۲۶ naïve" } },
+    });
+  });
+
+  test("says which words were hard to hear, as they stand in the text", async () => {
+    const words = [
+      { word: "اجمالي", punctuated_word: "اجمالي", confidence: 0.97 },
+      { word: "قناطبیع", punctuated_word: "قناطبیع،", confidence: 0.31 },
+      { word: "قناطبیع", punctuated_word: "قناطبیع،", confidence: 0.2 },
+      { word: "و", confidence: 0.1 },
+      { word: "elsewhere", confidence: 0.1 },
+      { word: "رتبهم", confidence: 0.5 },
+    ];
+    const transcript = "اجمالي قناطبیع، و رتبهم";
+    answer = {
+      status: 200,
+      body: JSON.stringify({ results: { channels: [{ alternatives: [{ transcript, words }] }] } }),
+    };
+    expect(await result(await send(WEBM))).toEqual({
+      ...{ status: 200, body: { text: "اجمالي قناطبيع، و رتبهم", unsure: ["قناطبيع"] } },
+    });
+  });
+
+  test.each([[{ words: "none" }], [{ words: [{ word: 1 }] }], [{ words: [{}] }], [{}]])(
+    "is as good without that help: %j",
+    async (more) => {
+      const alternatives = [{ transcript: "Only show full trays", ...more }];
+      answer = { status: 200, body: JSON.stringify({ results: { channels: [{ alternatives }] } }) };
+      expect(await result(await send(WEBM))).toEqual({
+        ...{ status: 200, body: { text: "Only show full trays" } },
+      });
+    },
+  );
+
   test("words to listen for are sent as they are, in any language", async () => {
     const transcribe = deepgram({ baseUrl: providerUrl(), keyterms: ["صواني", "full trays"] });
-    await transcribe({ audio: WEBM, type: "audio/webm" }, new AbortController().signal);
+    await transcribe(
+      { audio: WEBM, type: "audio/webm", language: "mixed" },
+      new AbortController().signal,
+    );
     expect(calls[0]?.url.searchParams.getAll("keyterm")).toEqual(["صواني", "full trays"]);
     expect(calls[0]?.url.searchParams.get("model")).toBe("nova-3");
   });
@@ -113,12 +186,14 @@ describe("a recording", () => {
   test("without a connector, the key goes to Deepgram and nowhere else", async () => {
     const transcribe = deepgram({ baseUrl: providerUrl(), apiKey: "secret-key" });
     const signal = new AbortController().signal;
-    expect(await transcribe({ audio: WEBM, type: "audio/webm" }, signal)).toBe(
-      "Only show full trays",
-    );
+    expect(
+      await transcribe({ audio: WEBM, type: "audio/webm", language: "mixed" }, signal),
+    ).toMatchObject({ text: "Only show full trays" });
     expect(calls[0]?.headers.authorization).toBe("Token secret-key");
     answer = { status: 307, body: "", location: `${providerUrl()}/elsewhere` };
-    await expect(transcribe({ audio: WEBM, type: "audio/webm" }, signal)).rejects.toMatchObject({
+    await expect(
+      transcribe({ audio: WEBM, type: "audio/webm", language: "mixed" }, signal),
+    ).rejects.toMatchObject({
       code: "PROVIDER_UNAVAILABLE",
     });
     expect(calls).toHaveLength(2);

@@ -16,12 +16,16 @@ export interface Access {
 /** For several plans at once: access is decided and the columns are read one time, for this moment only. Never keep it. */
 export function examine({ dataset, policy, person }: Access): {
   profile: DatasetProfile;
-  run: (plan: unknown) => Result;
+  /** With `positions`, a list of records says which record each line is. */
+  run: (plan: unknown, options?: { positions?: boolean }) => Result;
 } {
   const data = authorize(dataset, policy, person);
   const fields = readFields(data);
   const profile = describe(data, fields);
-  return { profile, run: (plan) => execute(checkPlan(plan, profile), data, fields) };
+  return {
+    profile,
+    run: (plan, options) => execute(checkPlan(plan, profile), data, fields, options),
+  };
 }
 
 /** What a column would be if its values are how much there was at one moment. For somebody who understands its name that way. */

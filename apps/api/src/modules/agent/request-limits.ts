@@ -11,6 +11,8 @@ const PER_MINUTE = 10;
 const PER_DAY = 150;
 /** An organization has at most 30 datasets, so this opens each of them once. */
 const OVERVIEWS_PER_MINUTE = 30;
+/** Somebody who tries one target after another asks for a calculation with every pause. Each takes about 25 ms with 5,000 records. */
+const TRIES_PER_MINUTE = 120;
 /** For everyone together, unless DAILY_REQUEST_LIMIT says otherwise. */
 export const DEFAULT_DAILY_LIMIT = 500;
 
@@ -45,10 +47,14 @@ export const countRequest = (
 export const countOverview = (db: Database, userId: string): void =>
   count(db, userId, "overview", [{ most: OVERVIEWS_PER_MINUTE, windowMs: MINUTE_MS }]);
 
+/** The same for what somebody tries or changes on a page that they see already. Counted apart, so that trying locks nobody out of their data. */
+export const countTry = (db: Database, userId: string): void =>
+  count(db, userId, "try", [{ most: TRIES_PER_MINUTE, windowMs: MINUTE_MS }]);
+
 function count(
   db: Database,
   userId: string,
-  service: PaidService | "overview",
+  service: PaidService | "overview" | "try",
   limits: readonly Limit[],
 ): void {
   transaction(db, () => {

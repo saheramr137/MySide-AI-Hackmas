@@ -233,7 +233,7 @@ export const scenarios: Scenario[] = [
     right: plan({
       kind: "summary",
       where: isOverdue,
-      groupBy: [{ field: "Client" }],
+      groupBy: [{ field: "Client", said: "لكل عميل", names: ["client", "customer", "عميل"] }],
       measures: [sum("Open amount")],
       sort: [{ by: "total", direction: "desc" }],
     }),
@@ -308,7 +308,7 @@ export const scenarios: Scenario[] = [
     expect: [{ first: ["Karim", "200|400"] }],
     right: plan({
       kind: "summary",
-      groupBy: [{ field: "Rep" }],
+      groupBy: [{ field: "Rep", said: "Whose", names: ["rep", "sales representative", "who"] }],
       measures: [sum(DEAL)],
       compare: lastTwoMonths,
       sort: [{ by: "total", direction: "asc", of: "change" }],
@@ -403,7 +403,7 @@ export const scenarios: Scenario[] = [
     ],
     right: plan({
       kind: "summary",
-      groupBy: [{ field: "المنطقة" }],
+      groupBy: [{ field: "المنطقة", said: "per area", names: ["area", "region", "منطقة"] }],
       measures: [sum("Asking price")],
     }),
   },
@@ -560,7 +560,7 @@ export const scenarios: Scenario[] = [
     expect: [{ groups: { Math: "0.64", Arts: "0.6" } }],
     right: plan({
       kind: "summary",
-      groupBy: [{ field: "Department" }],
+      groupBy: [{ field: "Department", said: "كل قسم", names: ["department", "قسم"] }],
       measures: [ratio("Completed", "Enrolled")],
     }),
   },

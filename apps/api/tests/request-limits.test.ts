@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: START });
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   interpret.mockReset().mockResolvedValue(OPEN_FAILURE);
-  transcribe.mockReset().mockResolvedValue("Show full trays");
+  transcribe.mockReset().mockResolvedValue({ text: "Show full trays", unsure: [] });
 });
 afterEach(async () => {
   vi.useRealTimers();

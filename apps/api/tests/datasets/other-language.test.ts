@@ -129,7 +129,9 @@ describe("a price that somebody names in another language than the table", () =>
     [
       "إجمالي Invoiced (USD) لكل عميل",
       work,
-      sum("Invoiced (USD)", undefined, { groupBy: [{ field: "Client" }] }),
+      sum("Invoiced (USD)", undefined, {
+        groupBy: [{ field: "Client", said: "لكل عميل", names: ["client", "عميل"] }],
+      }),
     ],
     ["متوسط سعر الساعة كام؟", work, average("Hourly rate (USD)")],
   ])("costs nothing where nobody speaks of a price: %s", async (text, access, plan) => {

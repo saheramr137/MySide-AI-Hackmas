@@ -38,7 +38,14 @@ export async function startProviders() {
   const replies: { name: string; args: object }[] = [];
   const requests: string[] = [];
   /** What Deepgram "hears", and the recordings that it was sent. */
-  const speech = { transcript: "", recordings: [] as Buffer[] };
+  const speech = {
+    transcript: "",
+    /** Words in it that it was not sure of. */
+    unsure: [] as string[],
+    recordings: [] as Buffer[],
+    /** What it was told to listen for. */
+    languages: [] as (string | null)[],
+  };
   /** What the voices were given to read, and how long the silence is that they answer with. */
   const voices = { read: [] as { by: "deepgram" | "gemini"; text: string }[], seconds: 1 };
   const server = createServer((req, res) => {
@@ -46,7 +53,11 @@ export async function startProviders() {
       const body = await buffer(req);
       if (req.url?.startsWith("/v1/listen")) {
         speech.recordings.push(body);
-        const channels = [{ alternatives: [{ transcript: speech.transcript }] }];
+        speech.languages.push(new URL(req.url, "http://x").searchParams.get("language"));
+        const words = speech.transcript
+          .split(" ")
+          .map((word) => ({ word, confidence: speech.unsure.includes(word) ? 0.2 : 0.98 }));
+        const channels = [{ alternatives: [{ transcript: speech.transcript, words }] }];
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ results: { channels } }));
         return;

@@ -94,7 +94,7 @@ Reuse these before writing anything new. shadcn/ui is the only component source;
 - **From 1024 px:** the sidebar on the lit canvas, the page, and MySide beside it at night. Each scrolls alone, and the window never does. The sidebar and the
   conversation can be put away. What is in a panel sits in a `relative` box, so that hidden texts (`sr-only`, which are absolute) scroll with it.
 - **Below:** the name and the search above, one page, the ways to other pages at the bottom, and over them the dark bar that opens the conversation.
-- **The sidebar** has the pages that this person has, then the views they kept and their data. An empty group is not shown, and nothing that they may not open.
+- **The sidebar** has the person's own pages, then "Team workspace" with orders and tasks for those who share them, then the views they kept and their data. An empty group is not shown, and nothing that they may not open.
 - **The search** (Ctrl K) knows every page, everything the person has kept or brought, and what can be done from anywhere. Only what exists. What is typed
   while a page loads is not lost.
 - The workspace is a container (`@container`). Its content responds to its own width (`@2xl:`), not the screen's.
@@ -213,6 +213,18 @@ The signature interaction (`features/workspace/proposal-review.tsx`). Protect it
 
 An **operation** changes shared records, so it never looks like a view choice: it stays on the record it concerns, is absent from previews, and asks once more
 in place when it cannot be undone.
+
+## The six compositions
+
+One person's page about their data (`features/focus/views`). Each has one thing that the eye reaches first, and no two lead with the same kind of thing.
+
+- **Leads:** a sentence (Briefing), an arc with its gap (Goal), before, after and the difference (Compare), one mark for each record (Exceptions), a wide line (Timeline), the table itself (Records). The one main number has `MAIN_FIGURE`, so it moves to its new place when the view changes.
+- **A try looks like a try.** Whatever is not kept has the badge "Preview". A page that is only tried has the violet ring and the night bar. The slider is orange because it is the person's choice.
+- **Missing is not zero.** A period or a record without a value has a dashed edge and words, and is counted on its own.
+- **Less and more** have a side each, and a colour for good or bad only where the person has a target or a limit.
+- **"Why this?"** stands at the end of every view, closed, with the rule, the file, the period, what was left out and the calculation.
+- **On phones** the finding and one action come first. The control for a try opens in a sheet, the distribution on demand, and records are cards with the table as a choice.
+- Every line that leads to records is a button as wide as the page, with its name, its amount and an arrow.
 
 ## Motion
 

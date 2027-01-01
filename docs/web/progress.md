@@ -16,6 +16,30 @@ Everything of this area is on `main`. The sections below were written while the 
 > **Older words.** Entries before 2026-12-31 use the words of the versions they describe, and quote what was really asked: the demonstration was then set in a bakery, with a baker, trays, cookies
 > and an oven. Today these are a team operator, batches, units and a batch capacity: [what changed](#no-line-of-work-is-the-default).
 
+## Six views, a first page with an agent, and what MySide remembers
+
+2027-01-01, task 2P (MS-D02-11). **Not merged or deployed.** [How it works](../ai/personal-memory.md), and the [rules for the views](design-system.md#the-six-compositions).
+
+- Briefing, Goal, Compare, Exceptions, Timeline and Records are in `features/focus/views`. "Change view" offers those that fit, and says why the others do not. The open one is in the address. Back leads to the same place and control.
+- The first page has the agent, "My Side" with the first finding of the data that somebody has spoken of last, and for an empty account three things to begin with.
+- "What I remember" (`/memory`) is a page of its own, in the sidebar, the search, the bar on phones, beside the agent and in "Why this?".
+- Orders and tasks stand under "Team workspace" in the sidebar, the search, the first page and the bar on phones, for people who may see them.
+- Seen at 1440, 390 and 320 px, in both themes and both languages. Accessibility is checked for all six views and both new pages.
+- A complete run passed: `npm run check` with 268 contract, 3,710 API and 219 web tests, and all 480 browser tests. The last look at the pictures then
+  found three blemishes: an empty tile, a place kept on the first page of an empty account, and a suggested question that nobody would ask. Repeated runs found two
+  rare faults of the focus: it was lost when somebody went back at once, and the title took it from somebody who was writing the next request while a view was being
+  kept. All five are corrected, each with a test that fails without it.
+
+## A page for each person
+
+2027-01-01, task 2N (MS-D02-11). **Not merged or deployed.** [How it works](../ai/personal-memory.md).
+
+- `features/focus`: the briefing, the card that asks before anything is remembered, the list of what is known with "Change" and "Forget" (also in the settings), the invitation for somebody new, and the briefing on the first page.
+- "For you" and "Standard" stand above the page, so that nobody loses the overview that everybody has.
+- The agent's suggestions follow what matters to the person. The message box is there without a model too, because this needs none.
+- Checked in English, light and dark, and in Arabic at 1440, 1024, 390 and 320 px: no finding of axe, and nothing scrolls sideways.
+- Beside the microphone stands the language that somebody speaks (task 2M).
+
 ## Speaking and listening, completed
 
 2027-01-01, task 2K (MS-D02-11), on top of `feature/ms-d02-11-release-candidate`. **Not merged or deployed.** What may be heard, and by which voice: [voice intelligence](../ai/voice-intelligence.md#in-the-app).

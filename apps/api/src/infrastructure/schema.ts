@@ -244,6 +244,48 @@ const SAVED_VIEWS_TABLE = `
   ) STRICT;
 `;
 
+// What somebody has confirmed about themselves and their data. It goes with the person and with the dataset.
+const FOCUS_TABLE = `
+  CREATE TABLE focus_items (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    dataset_id TEXT,
+    about TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK (version > 0),
+    content TEXT NOT NULL,
+    said TEXT,
+    confirmed_at INTEGER NOT NULL,
+    FOREIGN KEY (tenant_id, dataset_id) REFERENCES datasets (tenant_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE UNIQUE INDEX focus_items_one_of_each ON focus_items (tenant_id, user_id, ifnull(dataset_id, ''), about);
+`;
+
+/*
+ * Who has allowed a copy of their conditions for searching, and what still has to be copied or removed there. A job holds IDs and no text. It does not
+ * go with the person, because a copy of somebody who is gone has to be removed as well.
+ */
+const MEMORY_COPY_TABLES = `
+  CREATE TABLE memory_copy_consents (
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    given_at INTEGER NOT NULL,
+    PRIMARY KEY (tenant_id, user_id)
+  ) STRICT;
+  CREATE TABLE memory_copy_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    namespace TEXT NOT NULL,
+    memory_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('put', 'remove')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX memory_copy_jobs_by_memory ON memory_copy_jobs (memory_id, id);
+`;
+
 /**
  * What each version changed: the first step leads from version 0 to 1. A released step never changes, because there are files that
  * it has made. Once a table was added to one, and then two kinds of file had the number 7. Every change is a new step at the end.
@@ -264,6 +306,8 @@ const STEPS: ((db: DatabaseSync) => void)[] = [
     // One kind of version 7 has it already. Which kind a file is was found out before.
     if (!structureOf(db).has("saved_views")) db.exec(SAVED_VIEWS_TABLE);
   },
+  (db) => db.exec(FOCUS_TABLE),
+  (db) => db.exec(MEMORY_COPY_TABLES),
 ];
 
 /** Kept in the file's `user_version`. */

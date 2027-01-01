@@ -415,6 +415,28 @@ export function askOther(
       };
 }
 
+/** Asks by what an answer is to be divided, with the columns that there are. `said` are the person's own words, if they have some. */
+export function askDivision(
+  said: string | null,
+  fields: readonly string[],
+  language: Language,
+): Asking | null {
+  const choices = fields.filter(isNameable).slice(0, MAX_DIVISIONS);
+  if (choices.length === 0) return null;
+  const word = said !== null && isNameable(said) ? said : null;
+  return language === "en"
+    ? {
+        question: `${word ? `I'm not sure what ${en(word)} means here. ` : ""}What should I split the result by?`,
+        choices: choices.map((name) => `By ${isolated(name)}`),
+      }
+    : {
+        question: `${word ? `مش متأكد تقصد إيه بـ ${ar(word)}. ` : ""}تحب أقسّم النتيجة حسب إيه؟`,
+        choices: choices.map((name) => `حسب ${isolated(name)}`),
+      };
+}
+/** One more than elsewhere, because the right one has to be among them. */
+const MAX_DIVISIONS = 5;
+
 /** "Best" can mean many things. The person says which, and the names of the columns are what there is to choose from. */
 export function askMerit(isWorst: boolean, fields: readonly string[], language: Language): Asking {
   const choices = fields.filter(isNameable).slice(0, 4);

@@ -14,8 +14,20 @@ import { campaigns, listings, open } from "./examples.js";
 const spend = { as: "spend", op: "sum", field: "Spend (EGP)" };
 const shared: Record<string, FieldClass> = { Channel: "public", Campaign: "public" };
 const all = open(campaigns, shared);
+/** What the channel is called in these questions. A model has to say that for every division. */
+const CHANNEL = /channels?|(?:ال)?قنا(?:ة|تين)|قنوات|montageen/i;
+const withReason = (text: string, plan: object) => {
+  const [said] = CHANNEL.exec(text) ?? [];
+  return said !== undefined && "groupBy" in plan
+    ? { ...plan, groupBy: [{ field: "Channel", said, names: ["channel", said] }] }
+    : plan;
+};
 const ask = (text: string, plans: object | readonly object[], more: Partial<QueryContext> = {}) =>
-  askWith(text, plans, { access: all, ...more });
+  askWith(
+    text,
+    [plans].flat().map((plan: object) => withReason(text, plan)),
+    { access: all, ...more },
+  );
 
 const summary = (more: object = {}) => ({ kind: "summary", measures: [spend], ...more });
 const only = (field: string, value: unknown, more: object = {}) =>

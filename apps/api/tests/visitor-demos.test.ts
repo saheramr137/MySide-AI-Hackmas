@@ -375,8 +375,12 @@ describe("limits", () => {
   test("recordings in demonstrations have a share of their own", () => {
     const limits = { callsPerMinute: 5, callsPerDay: 5, demoCallsPerDay: 1 };
     const budget = providerBudget(registry, limits);
-    const transcribe = speechWithinBudget(() => Promise.resolve("text"), budget, "demo");
-    const recording = { audio: Buffer.from(""), type: "audio/webm" as const };
+    const transcribe = speechWithinBudget(
+      () => Promise.resolve({ text: "text", unsure: [] }),
+      budget,
+      "demo",
+    );
+    const recording = { audio: Buffer.from(""), type: "audio/webm", language: "mixed" as const };
     const { signal } = new AbortController();
     void transcribe(recording, signal);
     expect(() => transcribe(recording, signal)).toThrow("Too many recordings");

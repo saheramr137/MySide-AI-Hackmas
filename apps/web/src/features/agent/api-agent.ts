@@ -31,15 +31,18 @@ export function createApiAgent(
 }
 
 /** What was said in a recording. */
-export const transcribe: AgentPort["transcribe"] = async (recording, signal) => {
+export const transcribe: AgentPort["transcribe"] = async (recording, signal, language) => {
   try {
-    const { text } = await apiRequest("/api/agent/transcribe", TranscribeResponseSchema, {
-      method: "POST",
-      headers: { "content-type": recording.type },
-      body: recording,
-      signal,
-    });
-    return text;
+    return await apiRequest(
+      `/api/agent/transcribe?language=${language}`,
+      TranscribeResponseSchema,
+      {
+        method: "POST",
+        headers: { "content-type": recording.type },
+        body: recording,
+        signal,
+      },
+    );
   } catch (error) {
     // The endpoint does not exist on a server without a speech service.
     if (hasCode(error, "NOT_FOUND")) throw new VoiceUnavailableError();

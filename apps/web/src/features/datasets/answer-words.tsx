@@ -15,9 +15,13 @@ function inOwnDigits(text: string): string {
       .map((part, index) =>
         index % 2 === 1
           ? part
-          : part.replace(/\d(?:[\d.,]*\d)?/g, (number) =>
-              number.replace(/[\d.,]/g, (one) => SIGNS[one] ?? "٠١٢٣٤٥٦٧٨٩"[Number(one)] ?? one),
-            ),
+          : part
+              .replace(/\d(?:[\d.,]*\d)?/g, (number) =>
+                number.replace(/[\d.,]/g, (one) => SIGNS[one] ?? "٠١٢٣٤٥٦٧٨٩"[Number(one)] ?? one),
+              )
+              // As Arabic writes them with these digits: its own percent sign, and a minus that is read first.
+              .replace(/(?<=[٠-٩])%/g, "٪")
+              .replace(/\u200e-(?=[٠-٩])/g, "\u061c-"),
       )
       .join("")
   );

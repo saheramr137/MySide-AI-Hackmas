@@ -16,6 +16,7 @@ import {
   type Decimal,
 } from "../datasets/decimal.js";
 import type { MatchedValue } from "../datasets/disclosure.js";
+import type { UnderstoodDivision } from "../datasets/division.js";
 import {
   fieldsOf,
   type Filter,
@@ -54,6 +55,8 @@ export interface AnswerContext {
   today: string;
   /** Words of the question that were found under another name. */
   matched?: readonly MatchedValue[] | undefined;
+  /** Columns that were found although the words for them were not quite right. */
+  understood?: readonly UnderstoodDivision[] | undefined;
   /** The answer before, if somebody went on from it in their own words. */
   previousPlan?: Plan | undefined;
 }
@@ -98,7 +101,7 @@ export function percentOf(part: Decimal, whole: Decimal): string | null {
 }
 
 function tell(context: AnswerContext, say: Words): Said[] {
-  const { answer, plan, fields, today, matched = [], previousPlan } = context;
+  const { answer, plan, fields, today, matched = [], understood = [], previousPlan } = context;
   const { evidence } = answer.result;
   const said: Said[] = [];
   const add = (kind: Kind, text: string) => said.push({ kind, text });
@@ -368,7 +371,10 @@ function tell(context: AnswerContext, say: Words): Said[] {
     } else {
       sayRanking(main1, ranked, isWhole, sorted?.direction === "asc");
       if (isWhole) sayOverall(measures, groups, summary);
-      if (groupBy.length === 1) sayDistance(main1, ranked, isWhole, sorted?.direction === "asc");
+      // Beside several measures the table says it better than a row of sentences.
+      if (groupBy.length === 1 && others.length === 0) {
+        sayDistance(main1, ranked, sorted?.direction === "asc");
+      }
       if (isWhole) {
         for (const other of others.slice(0, 2)) {
           const own = rankedOf(rowsOf(groups, other, summary), sorted?.direction === "asc");
@@ -419,7 +425,12 @@ function tell(context: AnswerContext, say: Words): Said[] {
         : LISTED.some;
     const others = rest.slice(0, count - 1).map(lineOf);
     const isEnd = measure.op === "min" || measure.op === "max";
-    main((isEnd ? say.topBy : say.top)(what(measure), isLowest, lineOf(first), others));
+    const share = isWhole && !isLowest ? shareOf(measure, ranked) : null;
+    main(
+      isEnd
+        ? say.topBy(what(measure), isLowest, lineOf(first), others)
+        : say.top(what(measure), isLowest, lineOf(first), others, share),
+    );
     const last = ranked.at(-1);
     if (isWhole && last && isAlone(last, ranked) && ranked.length > count) {
       add("comparison", say.opposite(!isLowest, lineOf(last)));
@@ -444,7 +455,18 @@ function tell(context: AnswerContext, say: Words): Said[] {
     };
   }
 
-  function sayDistance(measure: Measure, ranked: Ranked, isWhole: boolean, isLowest: boolean) {
+  /** How much of everything the first line is. Only of what adds up, and not where something below zero takes from it. */
+  function shareOf(measure: Measure, ranked: Ranked): string | null {
+    const [first] = ranked;
+    const isPositive = ranked.every(({ number }) => compare(number, ZERO) >= 0);
+    if (!first || plan.kind !== "summary" || plan.groupBy.length !== 1) return null;
+    if (!isAdded(measure) || !isPositive || ranked.length < MIN_POINTS) return null;
+    const all = ranked.reduce((sum, { number }) => plus(sum, number), ZERO);
+    const part = percentOf(first.number, all);
+    return part && percent(part);
+  }
+
+  function sayDistance(measure: Measure, ranked: Ranked, isLowest: boolean) {
     const [first, second] = ranked;
     if (!first || !second || isLowest || tiedWith(ranked).length > 1) return;
     const { unit } = first.figure;
@@ -454,20 +476,14 @@ function tell(context: AnswerContext, say: Words): Said[] {
     const share = unit === "%" ? null : percentOf(size, beside);
     const [one, other] = [say.label(first.label), say.label(second.label)];
     add("comparison", say.ahead(one, other, sized(size, unit), share && percent(share)));
-    const isPositive = ranked.every(({ number }) => compare(number, ZERO) >= 0);
-    if (!isWhole || !isAdded(measure) || !isPositive || ranked.length < MIN_POINTS) return;
-    const part = percentOf(
-      first.number,
-      ranked.reduce((sum, { number }) => plus(sum, number), ZERO),
-    );
-    if (part) add("comparison", say.share(one, percent(part)));
   }
 
   function sayOther(measure: Measure, own: Ranked | null, ranked: Ranked, isLowest: boolean) {
     const [first] = own ?? [];
     if (!own || !first || own.length < 2 || tiedWith(own).length > 1) return;
-    const isSame = JSON.stringify(first.label) === JSON.stringify(ranked[0]?.label);
-    add("comparison", say.otherMeasure(what(measure), isLowest, lineOf(first), isSame));
+    // That the same one is the first again is no news.
+    if (JSON.stringify(first.label) === JSON.stringify(ranked[0]?.label)) return;
+    add("comparison", say.otherMeasure(what(measure), isLowest, lineOf(first)));
   }
 
   function sayBelowZero(measures: readonly Measure[], groups: Groups, summary?: SummaryPlan) {
@@ -665,6 +681,9 @@ function tell(context: AnswerContext, say: Words): Said[] {
   /* How the question was read, and what is missing */
 
   function sayHowUnderstood() {
+    for (const { said: word, field } of understood) {
+      add("understood", say.took(isolated(word), fieldOf(field)));
+    }
     for (const { said: word, value } of matched.slice(0, 3)) {
       add("understood", say.took(isolated(word), isolated(value)));
     }

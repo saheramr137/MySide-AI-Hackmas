@@ -1,24 +1,36 @@
-import type { MeResponse } from "@myside/contracts";
+import type { DatasetQueryResponse, MeResponse } from "@myside/contracts";
 import express, { Router, type Request } from "express";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import { personNow, personOf, type TenantOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
 import { whileWaiting } from "../agent/agent.routes.js";
-import type { DatasetAnalysis, Description } from "./analysis.js";
+import type { DatasetAnalysis, DatasetPerson, Description } from "./analysis.js";
 import {
+  ChangeFocusRequestSchema,
   ChangeViewRequestSchema,
+  ClearFocusRequestSchema,
+  ConfirmFocusRequestSchema,
   ConfirmImportRequestSchema,
   ConfirmReadingsRequestSchema,
+  CoverageFocusRequestSchema,
   DatasetDetailSchema,
   DatasetListResponseSchema,
   DatasetQueryRequestSchema,
   DatasetQueryResponseSchema,
   DiscoveryResponseSchema,
+  ExploreRequestSchema,
+  FocusListSchema,
+  HomeRequestSchema,
+  HomeResponseSchema,
   IMPORT_LIMITS,
   ImportPreviewSchema,
   KeepViewRequestSchema,
+  LayoutFocusRequestSchema,
+  ProposeFocusRequestSchema,
+  ProposeFocusResponseSchema,
   SavedViewListSchema,
+  SeenFocusRequestSchema,
 } from "@myside/contracts";
 import { canImport, cancelImport, confirmImport, confirmReadings, startImport } from "./imports.js";
 import { keepOverviews } from "./overviews.js";
@@ -26,6 +38,7 @@ import {
   answerFollowUp,
   answerQuery,
   answerSuggestion,
+  conversationFor,
   isFollowUp,
   isKeptView,
   isSuggestion,
@@ -38,6 +51,23 @@ import {
   openKept,
   removeView,
 } from "./saved-views.js";
+import {
+  allFocus,
+  changeByHand,
+  clearByHand,
+  confirmFocus,
+  focusOf,
+  forgetByHand,
+  keepCoverage,
+  keepLayout,
+  previewFocus,
+  proposeByHand,
+  seeFocus,
+} from "../focus/focus.service.js";
+import { startFromHome } from "../focus/start.js";
+import { exploreFocus, keepBriefings, ownInsights } from "../focus/pages.js";
+import { answerPersonal, asTheyLike, stateFocus } from "../focus/personal.js";
+import { listFocus } from "../focus/store.js";
 import { deleteDataset, findDataset, listDatasets, personFor, type FoundDataset } from "./store.js";
 
 export interface DatasetServices {
@@ -47,12 +77,14 @@ export interface DatasetServices {
   count: (person: MeResponse) => void;
   /** The same for an overview that has to be calculated, which costs time instead. */
   countOverview: (userId: string) => void;
+  /** And for what somebody tries or changes on a page that is there. */
+  countTry: (userId: string) => void;
 }
 
 export function datasetsRoutes(
   db: Database,
   tenantOf: TenantOf,
-  { analysis, count, countOverview }: DatasetServices,
+  { analysis, count, countOverview, countTry }: DatasetServices,
 ): Router {
   const router = Router();
   /** Who asks, and in which workspace. Every query is made for both. */
@@ -63,6 +95,9 @@ export function datasetsRoutes(
   };
   // Here and not in the engine, which demonstrations share: each has a database of its own, with the same people in it.
   const overviews = keepOverviews(db, engine, countOverview);
+  const briefings = keepBriefings(db, { page: countOverview, attempt: countTry });
+  const contentsOf = (reader: DatasetPerson, datasetId?: string) =>
+    listFocus(db, reader, datasetId).map(({ content }) => content);
   /** Null as well if it cannot be calculated now. A page needs it for some details only, and the overview itself says why. */
   const descriptionOf = (found: FoundDataset): Description | null => {
     if (!analysis) return null;
@@ -92,24 +127,41 @@ export function datasetsRoutes(
     const request = parseInput(DatasetQueryRequestSchema, req.body);
     const person = personOf(req);
     const reader = readerOf(req);
+    /** In the way that this person likes their answers. Of a preference for one dataset nothing is needed here. */
+    const send = (answer: DatasetQueryResponse) =>
+      res.json(DatasetQueryResponseSchema.parse(asTheyLike(answer, contentsOf(reader))));
     if (isSuggestion(request)) {
-      const answer = answerSuggestion(db, overviews, engine(), reader, request);
-      res.json(DatasetQueryResponseSchema.parse(answer));
+      const own = (found: FoundDataset) => ownInsights(briefings, found);
+      send(answerSuggestion(db, overviews, own, engine(), reader, request));
       return;
     }
     if (isKeptView(request)) {
-      const answer = continueView(db, engine(), reader, request);
-      res.json(DatasetQueryResponseSchema.parse(answer));
+      send(continueView(db, engine(), reader, request));
       return;
     }
     if (isFollowUp(request)) {
       // It costs time as an overview does, and no request to a model.
       const read = () => countOverview(reader.userId);
-      const answer = answerFollowUp(db, engine(), reader, request, read);
-      res.json(DatasetQueryResponseSchema.parse(answer));
+      send(answerFollowUp(db, engine(), reader, request, read));
       return;
     }
     const { ask } = analysis ?? {};
+    // What somebody says about themselves needs no model, and is counted by none.
+    if (analysis && "text" in request) {
+      const conversation = conversationFor(db, reader, request.datasetId, request.conversationId);
+      const answer = answerPersonal(db, briefings, reader, conversation, request.text, {
+        hasModel: ask !== undefined,
+        view: request.view ?? null,
+        follow: (next) =>
+          answerFollowUp(db, engine(), reader, { ...next, conversationId: conversation.id }, () => {
+            countOverview(reader.userId);
+          }),
+      });
+      if (answer) {
+        send(answer);
+        return;
+      }
+    }
     if (!analysis || !ask) {
       throw new HttpError("PROVIDER_UNAVAILABLE", "This server cannot answer questions about data");
     }
@@ -124,8 +176,13 @@ export function datasetsRoutes(
       request,
       whileWaiting(res),
       () => count(person),
+      {
+        contents: (datasetId) => contentsOf(reader, datasetId),
+        state: (conversation, text, statement) =>
+          stateFocus(db, briefings, reader, conversation, text, statement, "model"),
+      },
     );
-    res.json(DatasetQueryResponseSchema.parse(answer));
+    send(answer);
   });
 
   // The body is the file itself. It is never written to disk under its own name, and never opened by another program.
@@ -141,6 +198,7 @@ export function datasetsRoutes(
     const { id } = req.params;
     const summary = confirmImport(db, tenantOf(req), personOf(req), id, request, analysis);
     overviews.forget(summary.id);
+    briefings.forget(summary.id);
     res.json(summary);
   });
   router.delete("/datasets/imports/:id", (req, res) => {
@@ -193,16 +251,72 @@ export function datasetsRoutes(
       }),
     );
   });
+  router.get("/datasets/:id/focus", (req, res) => {
+    res.json(focusOf(db, briefings, readerOf(req), req.params.id));
+  });
+  router.post("/datasets/:id/focus/confirm", (req, res) => {
+    const request = parseInput(ConfirmFocusRequestSchema, req.body);
+    res.json(confirmFocus(db, briefings, readerOf(req), req.params.id, request));
+  });
+  router.post("/datasets/:id/focus/preview", (req, res) => {
+    const request = parseInput(ConfirmFocusRequestSchema, req.body);
+    res.json(previewFocus(db, briefings, readerOf(req), req.params.id, request));
+  });
+  router.post("/datasets/:id/focus/propose", (req, res) => {
+    const request = parseInput(ProposeFocusRequestSchema, req.body);
+    const proposed = proposeByHand(db, briefings, readerOf(req), req.params.id, request);
+    res.json(ProposeFocusResponseSchema.parse(proposed));
+  });
+  router.post("/datasets/:id/focus/explore", (req, res) => {
+    const request = parseInput(ExploreRequestSchema, req.body);
+    const found = findDataset(db, readerOf(req), req.params.id);
+    res.json(exploreFocus(db, briefings, found, request));
+  });
+  router.post("/datasets/:id/focus/seen", (req, res) => {
+    const { version } = parseInput(SeenFocusRequestSchema, req.body);
+    seeFocus(db, readerOf(req), req.params.id, version);
+    res.status(204).end();
+  });
+  router.put("/datasets/:id/focus/layout", (req, res) => {
+    const { view } = parseInput(LayoutFocusRequestSchema, req.body);
+    res.json(keepLayout(db, briefings, readerOf(req), req.params.id, view));
+  });
+  router.put("/datasets/:id/focus/coverage", (req, res) => {
+    const request = parseInput(CoverageFocusRequestSchema, req.body);
+    res.json(keepCoverage(db, briefings, readerOf(req), req.params.id, request));
+  });
+  router.post("/focus/start", (req, res) => {
+    const { text } = parseInput(HomeRequestSchema, req.body);
+    res.json(HomeResponseSchema.parse(startFromHome(db, briefings, readerOf(req), text)));
+  });
+  router.post("/focus/clear", (req, res) => {
+    clearByHand(db, readerOf(req), parseInput(ClearFocusRequestSchema, req.body));
+    res.status(204).end();
+  });
+  router.get("/focus", (req, res) => {
+    res.json(FocusListSchema.parse(allFocus(db, readerOf(req))));
+  });
+  router.patch("/focus/:id", (req, res) => {
+    const request = parseInput(ChangeFocusRequestSchema, req.body);
+    changeByHand(db, briefings, readerOf(req), req.params.id, request);
+    res.status(204).end();
+  });
+  router.delete("/focus/:id", (req, res) => {
+    forgetByHand(db, readerOf(req), req.params.id);
+    res.status(204).end();
+  });
   router.post("/datasets/:id/readings", (req, res) => {
     const request = parseInput(ConfirmReadingsRequestSchema, req.body);
     const { id } = req.params;
     const summary = confirmReadings(db, tenantOf(req), personOf(req), id, request, analysis);
     overviews.forget(summary.id);
+    briefings.forget(summary.id);
     res.json(summary);
   });
   router.delete("/datasets/:id", (req, res) => {
     deleteDataset(db, readerOf(req), req.params.id);
     overviews.forget(req.params.id);
+    briefings.forget(req.params.id);
     res.status(204).end();
   });
 

@@ -283,17 +283,8 @@ Enforced by code, not by the prompt:
 
 ### Pinecone
 
-Not integrated, and no package was added. Who builds the adapter is
-[still undecided](../team-workflow.md#unresolved-ownership), and nobody may start it before then. `recall` takes any
-`MemoryIndex`: one function that gets a namespace, scopes, the request text and a limit, and answers with
-`{ id, version }` for each match. The official SDK `@pinecone-database/pinecone` 10.1.0 needs Node.js 22 or later, so
-it fits; nothing else about it was checked.
-
-An adapter must search only the given namespace, filter by `scopes`, and stop when the signal does. After a
-confirmed change it copies the ID, version, scope and condition, or deletes the entry. A failed copy is harmless:
-old entries are dropped when they are found. The request text leaves the server only when a person has more than
-five preferences with a situation; below that, search could not improve the choice. A visible use of Pinecone in the
-demonstration would therefore need more of them, or another use.
+Built on 2027-01-01 with task 2P, without a new package: [what it does](../contracts.md#search-copy-of-memory). It was tried with a stand-in on a computer, which proves what is sent and what becomes of an answer, and nothing about how well
+the service finds a meaning. It is used only for a person who has allowed it and has more than five preferences with a situation.
 
 ### Needed from other areas for memory
 
@@ -898,6 +889,37 @@ sentences were the same, and so were the bars, the table and the evidence in a b
 - **The new instructions for the model were not tried with a real one:** which field to take for a rate that is named, and what `atOneMoment` means. The checks in code do not depend on them.
 - A price that is named in another language than the table, and measures such as "followers": corrected in [task 2J.2](#words-in-another-language-and-values-without-a-telling-name).
 - In a table with more than 40 columns of numbers, a balance is only looked for with one column of movements, and not with two.
+
+## Speech, divisions with a reason, and a page for each person
+
+2027-01-01, tasks 2M and 2N (MS-D02-11), on top of `534e94d`. **Not merged or deployed. No provider was called.** The project owner had tried `534e94d` with the real Gemini and Deepgram: a clean question was right, and a badly heard one was
+grouped by another column than the one that was said, with right totals.
+
+**2M. Why that happened, and what has changed:**
+
+- **A division needed no reason.** Conditions, periods, numbers and totals had to be in the person's words, and what an answer is divided by did not. Now the model gives the person's words and what people call the column, in one
+  request, and the code compares them (`division.ts`). Words that are close to a name, such as "قناطبيع" to "قناة بيع", are understood, and the person is told. Otherwise they are asked, with the columns that there are. A spoken question is asked
+  about at once, and the model may correct a typed one once. A division that was asked for and is missing is noticed as well.
+- **Deepgram was asked with the model for 55 languages.** There is one for Egyptian Arabic, `ar-EG`, and one for English. Whoever speaks says which, beside the microphone, and it is remembered on the device. On an Arabic page it is Egyptian
+  Arabic at first, and elsewhere both languages as before. Still one request for each recording. [Languages](https://developers.deepgram.com/docs/models-languages-overview), [hints](https://developers.deepgram.com/docs/nova-3-language-prompting).
+- Words that the service was not sure of are named before somebody sends the text. Letters of Persian that look like Arabic ones are written as Arabic ones.
+- The page says that it listens only when the recording has begun, and records 0.3 seconds more after "Done". Measured in Chromium with a made-up sound: 48 kHz, one channel, 128 kbit/s, so the sound itself was good.
+- Arabic answers begin with the name that is asked for, and say less: one comparison, no second one about the same leader, and "أعلى" without "وبعد كده" three times. Negative amounts and Latin names stand where they belong.
+
+**Only a real microphone can tell** whether `ar-EG` hears the project owner better, and whether 0.5 is the right limit for a doubtful word. Deepgram's pages do not say how it treats English words in Arabic speech: for that, choose "Arabic and English".
+
+**2N.** [What MySide knows about a person, and the page that it makes of it](personal-memory.md), with the [demonstration](../demo/README.md).
+
+## A page in six views, rules that last, and the search copy
+
+2027-01-01, task 2P (MS-D02-11), on top of 2N. **Not merged or deployed. No provider was called.** [How it works](personal-memory.md).
+
+- **A month is complete only if somebody says so.** 2N took the last record and the clock for it, and called a target missed that could still be reached. That is corrected: without the person's word a result is "so far".
+- New to remember: targets for a named or the latest complete period, limits for single records, what somebody calls a column, default views, and answers to watch. A form does the same without words and without a model.
+- "Just this time", another target or limit to try, and the records behind a number store nothing. What changed since the earlier file is calculated from both versions, and never mixed up with the change since the month before.
+- The model's tool `remember` got the same words. A column, amount, month or name that the person has not said is dropped, and so is its own opinion that a month is complete.
+- The [search copy](../contracts.md#search-copy-of-memory) exists behind consent and optional settings. Searching gets only words that stand in the person's own conditions.
+- With a real model and a real index: nothing yet. [Parts 11 to 13](../api/live-verification.md#11-what-matters-to-a-person-and-speech-in-a-chosen-language) of the live checks.
 
 ## Words in another language, and values without a telling name
 

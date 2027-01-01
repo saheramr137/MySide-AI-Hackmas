@@ -1,6 +1,7 @@
 import {
   AgentStatusSchema,
   PreviewRequestSchema,
+  TranscribeQuerySchema,
   TranscribeResponseSchema,
   type MeResponse,
 } from "@myside/contracts";
@@ -9,6 +10,7 @@ import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import { personNow, personOf, type TenantOf } from "../../middleware/session.js";
 import { parseInput } from "../../middleware/validate.js";
+import type { MemoryIndex } from "../memory/recall.js";
 import { assertWorkspaceAccess } from "../views/views.service.js";
 import { preview } from "./agent.service.js";
 import type { Assistant } from "./assistant.js";
@@ -26,6 +28,8 @@ export interface AgentServices {
   transcribe?: Transcriber | undefined;
   /** How often everyone together may use each provider in a day. */
   dailyLimit?: number | undefined;
+  /** Chooses between many conditions, for those who have allowed a copy of them. */
+  memoryIndex?: MemoryIndex | undefined;
 }
 
 export function agentRoutes(db: Database, tenantOf: TenantOf, services: AgentServices): Router {
@@ -47,7 +51,17 @@ export function agentRoutes(db: Database, tenantOf: TenantOf, services: AgentSer
     const now = () => personNow(req);
     const tenantId = tenantOf(req);
     res.json(
-      await preview(db, interpret, personOf(req), now, request, tenantId, cancelled, setPhrases),
+      await preview(
+        db,
+        interpret,
+        personOf(req),
+        now,
+        request,
+        tenantId,
+        cancelled,
+        setPhrases,
+        services.memoryIndex,
+      ),
     );
   });
   if (transcribe) router.use(transcriptionRoute(transcribe, (person) => count(person, "speech")));
@@ -70,17 +84,18 @@ function transcriptionRoute(transcribe: Transcriber, count: (person: MeResponse)
     inflate: false,
   });
   router.post("/agent/transcribe", readRecording, async (req, res) => {
+    const { language } = parseInput(TranscribeQuerySchema, req.query);
     const type = recordingType(req.get("content-type"));
     const audio: unknown = req.body;
     if (!type || !Buffer.isBuffer(audio) || !looksLike(type, audio)) {
       throw new HttpError("BAD_REQUEST", "This is not a recording that can be used");
     }
     count(await personNow(req));
-    const text = await transcribe({ audio, type }, whileWaiting(res));
+    const { text, unsure } = await transcribe({ audio, type, language }, whileWaiting(res));
     // The session could have ended in the meantime. Then the answer does not even say whether there was any speech.
     await personNow(req);
     if (!text.trim()) throw new HttpError("BAD_REQUEST", "No speech was heard in the recording");
-    res.json(TranscribeResponseSchema.parse({ text }));
+    res.json(TranscribeResponseSchema.parse({ text, ...(unsure.length > 0 && { unsure }) }));
   });
   return router;
 }

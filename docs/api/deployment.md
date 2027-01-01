@@ -427,6 +427,9 @@ checkpoint. Everything since then is gone. Delete the previous version and old b
 
 ## Upgrade to version 8 of the database
 
+**Versions 9 and 10** came later and only add tables: what somebody has confirmed about themselves (`focus_items`), and the consent and the queue for the [search copy of memory](../contracts.md#search-copy-of-memory). No existing record is changed. Everything below holds for them as well: an
+earlier program refuses the file, and the only way back is the copy from before.
+
 Version 8 stores the role `personal` and the views that people keep. A server that finds an older file upgrades it when it starts, in one transaction: everything or nothing.
 
 | The file                                             | What the server does                                                                                      |

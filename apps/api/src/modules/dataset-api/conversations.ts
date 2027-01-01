@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { DatasetAnswer, DatasetQueryResponse } from "@myside/contracts";
+import type { DatasetAnswer, DatasetQueryResponse, FocusContent } from "@myside/contracts";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
-import type { Answered, ChosenValue, DatasetPerson, Telling } from "./analysis.js";
+import type { Answered, ChosenValue, DatasetPerson, Heard, Telling } from "./analysis.js";
 
 /*
  * What was said about a dataset. The browser has only the ID. Nothing here gives access: that is decided again
@@ -42,14 +42,35 @@ export interface GivenAnswer {
   followUps?: { id: string; plan: unknown }[];
 }
 
+/** What the conversation has suggested to remember or to forget. Nothing of it holds before the person says yes. */
+export interface OpenProposal {
+  proposalId: string;
+  action: "remember" | "forget";
+  /** `id` is that of what is remembered, where it is to be forgotten. */
+  items: { id: string; content: FocusContent; plan?: unknown }[];
+  said: string;
+  /** Who understood it. Missing in what was stored before anybody else could. */
+  by?: "rules" | "model" | "form";
+  /** Of the data that it was made with. With another one it has to be suggested again. */
+  datasetVersion?: number;
+}
+
 export interface ConversationState {
-  /** `hidden` are values in a question that the person may see, and the model not. */
-  turns: { from: "person" | "you"; text: string; hidden?: readonly string[] | undefined }[];
+  turns: {
+    from: "person" | "you";
+    text: string;
+    /** Values in a question that the person may see, and the model not. */
+    hidden?: readonly string[] | undefined;
+    /** Set if it was spoken. */
+    heard?: Heard | undefined;
+  }[];
   previousPlan: unknown;
   /** The last ones. */
   answers: GivenAnswer[];
   chosen: ChosenValue[];
   open: OpenChoice | null;
+  /** Missing in what was stored before there were any. */
+  proposal?: OpenProposal | null | undefined;
   /** Of the last question in the person's own words. */
   language?: "en" | "ar" | undefined;
 }
@@ -98,14 +119,25 @@ export function saveConversation(
   person: DatasetPerson,
   conversation: Conversation,
 ): Conversation {
-  const { id, datasetId, revision, turns, previousPlan, answers, chosen, open, language } =
-    conversation;
+  const {
+    id,
+    datasetId,
+    revision,
+    turns,
+    previousPlan,
+    answers,
+    chosen,
+    open,
+    proposal,
+    language,
+  } = conversation;
   const kept = {
     turns: turns.slice(-MAX_TURNS),
     previousPlan,
     answers: answers.slice(-MAX_ANSWERS),
     chosen,
     open,
+    ...(proposal && { proposal }),
     language,
   };
   const state = JSON.stringify(kept);

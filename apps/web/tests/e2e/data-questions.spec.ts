@@ -185,6 +185,63 @@ test.describe("with a microphone", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("region", { name: "Answer" })).toBeVisible();
   });
+
+  test("a word that was misheard is asked about, and one press settles it", async ({
+    page,
+    providers,
+  }) => {
+    providers.speech.transcript = "total spend for each shan null";
+    providers.speech.unsure = ["shan", "null"];
+    await page.goto("/data/example-campaigns");
+    const language = page.getByRole("combobox", { name: "Language you speak" });
+    await language.selectOption("English");
+    await page.getByRole("button", { name: "Speak" }).click();
+    await expect(page.getByRole("timer")).toHaveText("0:01");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByText(/hard to hear: “shan”, “null”/)).toBeVisible();
+    expect(providers.speech.languages).toEqual(["en"]);
+
+    // A model that chooses something, because something has to be chosen.
+    const wrong = {
+      field: "Campaign",
+      said: "shan null",
+      names: ["campaign"],
+      orElse: ["Channel"],
+    };
+    providers.will("plan_query", { ...byChannel, groupBy: [wrong] });
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/I'm not sure what .*shan null.* means here/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Answer" })).toHaveCount(0);
+    expect(providers.requests).toHaveLength(1);
+
+    const right = { field: "Channel", said: "Channel", names: ["channel"], orElse: [] };
+    providers.will("plan_query", { ...byChannel, groupBy: [right] });
+    await page.getByRole("button", { name: /^By .*Channel/ }).click();
+    await expect(page.getByRole("region", { name: "Answer" })).toContainText("Search");
+  });
+});
+
+test.describe("with a microphone, in Arabic", () => {
+  test.use({ hasSpeech: true, locale: "ar-EG" });
+
+  test("the page listens for Egyptian Arabic, and finds a column by its sound", async ({
+    page,
+    providers,
+  }) => {
+    providers.speech.transcript = "اجمالي الصرف لكل قناطاعلان";
+    await page.goto("/data/example-campaigns");
+    await page.getByRole("button", { name: "تحدث" }).click();
+    await expect(page.getByRole("timer")).toBeVisible();
+    await page.getByRole("button", { name: "تم" }).click();
+    await expect(page.getByRole("textbox")).toHaveValue(providers.speech.transcript);
+    expect(providers.speech.languages).toEqual(["ar-EG"]);
+    const names = ["channel", "قناة إعلان", "قناة"];
+    const understood = { field: "Channel", said: "لكل قناطاعلان", names, orElse: [] };
+    providers.will("plan_query", { ...byChannel, groupBy: [understood] });
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/فهمت إن .*قناطاعلان.* معناها .*Channel/)).toBeVisible();
+    expect(providers.requests).toHaveLength(1);
+  });
 });
 
 for (const [locale, colorScheme] of [

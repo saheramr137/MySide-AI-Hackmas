@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { mock } from "node:test";
 import type { DatasetFigure } from "@myside/contracts";
 import { unsupportedNumbers } from "./judge.js";
-import { RECORDED } from "./recorded.js";
+import { recordedFor } from "./recorded.js";
 import { answerIn, startTalk, textOf, type Answer } from "./talk.js";
 import { worlds } from "./worlds.js";
 
@@ -87,7 +87,7 @@ print(`${rows.length} records, ${columns.length} columns`);
 let wrong = 0;
 const talk = await startTalk({ title: "The file", columns, rows });
 for (const { name, text } of questions) {
-  const calls = RECORDED[`retail/${name}`];
+  const calls = recordedFor(`retail/${name}`);
   const expected = wanted[name];
   if (!calls || !expected) throw new Error(`nothing recorded for ${name}`);
   mock.timers.tick(60_000);

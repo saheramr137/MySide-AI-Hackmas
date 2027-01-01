@@ -2,7 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { AnalysisContext, DatasetAnalysis, DatasetPerson, Suggestion } from "./analysis.js";
-import type { DatasetQueryRequest, DatasetQueryResponse } from "@myside/contracts";
+import type { DatasetQueryRequest, DatasetQueryResponse, FocusContent } from "@myside/contracts";
+import type { Statement } from "../focus/statement.js";
 import {
   findConversation,
   newConversation,
@@ -12,7 +13,7 @@ import {
   type Conversation,
 } from "./conversations.js";
 import type { Overviews } from "./overviews.js";
-import { accessTo, findDataset, openDataset } from "./store.js";
+import { accessTo, findDataset, openDataset, type FoundDataset } from "./store.js";
 
 /** The day of the people who use it. The server is elsewhere, and a browser could say anything. */
 const TIME_ZONE = "Africa/Cairo";
@@ -42,7 +43,12 @@ export const isFollowUp = (request: DatasetQueryRequest): request is FollowUpReq
 export const today = () => dayIn(TIME_ZONE, new Date());
 
 /** The conversation that a question about this dataset goes on, or a new one. */
-function conversationFor(db: Database, person: DatasetPerson, datasetId: string, id?: string) {
+export function conversationFor(
+  db: Database,
+  person: DatasetPerson,
+  datasetId: string,
+  id?: string,
+) {
   const found = id ? findConversation(db, person, id) : newConversation(datasetId);
   if (found.datasetId !== datasetId) {
     throw new HttpError("NOT_FOUND", "There is no such conversation");
@@ -57,6 +63,8 @@ function conversationFor(db: Database, person: DatasetPerson, datasetId: string,
 export function answerSuggestion(
   db: Database,
   overviews: Overviews,
+  /** What is offered to this person alone. */
+  own: (found: FoundDataset) => readonly Suggestion[],
   analysis: DatasetAnalysis,
   person: DatasetPerson,
   { datasetId, suggestionId, conversationId }: SuggestionRequest,
@@ -65,7 +73,7 @@ export function answerSuggestion(
   const conversation = conversationFor(db, person, datasetId, conversationId);
   const { questions = [], overview = null } = overviews.of(found) ?? {};
   const isMeant = ({ id }: Suggestion) => id === suggestionId;
-  const suggestion = questions.find(isMeant) ?? overview?.find(isMeant);
+  const suggestion = questions.find(isMeant) ?? overview?.find(isMeant) ?? own(found).find(isMeant);
   if (!suggestion) throw new HttpError("STALE_VERSION", "This suggestion is not offered any more");
   return saveAnswer(
     db,
@@ -78,10 +86,10 @@ export function answerSuggestion(
 }
 
 /** A question that was open is given up. A word that comes later is no answer to it. */
-function withoutOpen(conversation: Conversation): Conversation {
+export function withoutOpen(conversation: Conversation): Conversation {
   const { turns } = conversation;
   const answered = turns.at(-1)?.from === "you" ? turns.slice(0, -1) : turns;
-  return { ...conversation, turns: answered, open: null };
+  return { ...conversation, turns: answered, open: null, proposal: null };
 }
 
 /**
@@ -122,6 +130,11 @@ export async function answerQuery(
   cancelled: AbortSignal,
   /** Called when everything has been checked, before the provider is asked. */
   count: () => void,
+  /** What the person has confirmed about themselves, and what becomes of a statement that the model has understood as one. */
+  focus: {
+    contents: (datasetId: string) => readonly FocusContent[];
+    state: (conversation: Conversation, text: string, statement: Statement) => DatasetQueryResponse;
+  },
 ): Promise<DatasetQueryResponse> {
   const isChoice = "choiceId" in request;
   const found = isChoice
@@ -153,9 +166,10 @@ export async function answerQuery(
     };
   } else {
     // A new request, so that an earlier question has been given up.
-    conversation = { ...found, open: null };
+    conversation = { ...found, open: null, proposal: null };
     text = request.text;
   }
+  const heard = isChoice ? undefined : request.heard;
   count();
   // Stored before anything is sent: a choice that is used twice at the same time finds a later revision.
   if (isChoice) conversation = saveConversation(db, person, conversation);
@@ -164,9 +178,11 @@ export async function answerQuery(
     access,
     today: today(),
     timeZone: TIME_ZONE,
+    heard,
     earlier: conversation.turns,
     previousPlan: conversation.previousPlan,
     chosen: conversation.chosen,
+    personal: focus.contents(found.datasetId),
   };
   let analysed;
   try {
@@ -194,13 +210,15 @@ export async function answerQuery(
   conversation = { ...conversation, language };
   const { id: conversationId } = conversation;
   const spoken = { conversationId, ...(language && { language }) };
-  const said = { from: "person" as const, text };
+  const said = { from: "person" as const, text, ...(heard && { heard }) };
   if ("answer" in analysed) {
     const turns = [...conversation.turns, said];
     const telling = analysed.telling ?? tell(access, analysed, context.today);
     return saveAnswer(db, person, { ...conversation, turns }, analysed, telling, policyVersion);
   }
   switch (analysed.kind) {
+    case "statement":
+      return focus.state(conversation, text, analysed.statement);
     case "question": {
       const { question, choices, hidden } = analysed;
       const asked = { from: "you" as const, text: question, ...(hidden && { hidden }) };

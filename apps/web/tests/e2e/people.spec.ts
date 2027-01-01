@@ -21,6 +21,8 @@ test.describe("without a session", () => {
     await expect(page.getByRole("table")).toHaveCount(0);
     await page.getByRole("button", { name: /^Team operator/ }).click();
     await page.getByRole("link", { name: "Orders", exact: true }).click();
+    // The first page has an agent of its own, with a box of its own.
+    await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
     await ask(page, "batches of 6");
     await page.getByRole("button", { name: "Keep this view" }).click();
     await expect(batches(page)).toHaveCount(3);

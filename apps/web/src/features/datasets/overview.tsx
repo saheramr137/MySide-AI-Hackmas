@@ -84,12 +84,20 @@ export function Overview({ insights, onOpen }: OverviewProps) {
   );
 }
 
-function Picture({ answer }: Pick<Insights[number], "answer">) {
+interface PictureProps extends Pick<Insights[number], "answer"> {
+  /** False where the name of the result stands above it already. */
+  isNamed?: boolean;
+}
+
+export function Picture({ answer, isNamed = true }: PictureProps) {
   const { t, formatNumber } = useI18n();
   const measureName = useMeasureName(answer.result.evidence.calculations);
   const visual = chooseVisual(answer);
-  if (visual.kind === "bars") return <BarChart {...visual} name={measureName(visual.measure)} />;
-  if (visual.kind === "line") return <LineChart {...visual} name={measureName(visual.measure)} />;
+  const title = isNamed ? {} : { title: null };
+  if (visual.kind === "bars")
+    return <BarChart {...visual} name={measureName(visual.measure)} {...title} />;
+  if (visual.kind === "line")
+    return <LineChart {...visual} name={measureName(visual.measure)} {...title} />;
   if (answer.result.kind === "records") return null;
   const { groups } = answer.result;
   if (visual.kind === "table") {

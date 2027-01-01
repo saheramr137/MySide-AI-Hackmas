@@ -8,9 +8,15 @@ export type RecorderState =
   | { phase: "recording"; stream: MediaStream; seconds: number };
 
 export const MAX_SECONDS = 60;
+/** People press "Done" while they say the last word, so that the microphone hears a moment more. */
+const TAIL_MS = 300;
+/** A browser that does not say when it has begun to record is taken to have begun by then. */
+const LATEST_START_MS = 1_000;
 
 interface Session {
   discarded: boolean;
+  /** "Done" has been pressed. */
+  isEnding?: boolean;
   recorder?: MediaRecorder;
   release: () => void;
 }
@@ -74,12 +80,21 @@ export function useRecorder() {
       const recorder = new MediaRecorder(stream);
       own.recorder = recorder;
       let seconds = 0;
-      const timer = setInterval(() => {
-        seconds += 1;
-        setState({ phase: "recording", stream, seconds });
-        if (seconds >= MAX_SECONDS && recorder.state === "recording") recorder.stop();
-      }, 1000);
+      let timer: ReturnType<typeof setInterval> | undefined;
+      // Only now does the page say that it listens. What is said before would be missing.
+      const begin = () => {
+        if (timer !== undefined || own.discarded) return;
+        clearTimeout(latest);
+        timer = setInterval(() => {
+          seconds += 1;
+          setState({ phase: "recording", stream, seconds });
+          if (seconds >= MAX_SECONDS && recorder.state === "recording") recorder.stop();
+        }, 1000);
+        setState({ phase: "recording", stream, seconds: 0 });
+      };
+      const latest = setTimeout(begin, LATEST_START_MS);
       own.release = () => {
+        clearTimeout(latest);
         clearInterval(timer);
         stopTracks();
       };
@@ -99,8 +114,8 @@ export function useRecorder() {
         setState({ phase: "idle", problem: null });
         onRecorded(recording);
       };
+      recorder.onstart = begin;
       recorder.start();
-      setState({ phase: "recording", stream, seconds: 0 });
     } catch (error) {
       const name = error instanceof DOMException ? error.name : "";
       if (name === "NotAllowedError") fail("denied");
@@ -110,8 +125,12 @@ export function useRecorder() {
   }
 
   function finish() {
-    const recorder = session.current?.recorder;
-    if (recorder?.state === "recording") recorder.stop();
+    const current = session.current;
+    if (!current || current.isEnding) return;
+    current.isEnding = true;
+    setTimeout(() => {
+      if (!current.discarded && current.recorder?.state === "recording") current.recorder.stop();
+    }, TAIL_MS);
   }
 
   return {

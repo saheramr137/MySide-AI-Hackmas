@@ -118,14 +118,19 @@ test("a file can be dropped", async ({ page }) => {
 test.describe("on a server that cannot answer questions", () => {
   test.use({ hasModel: false });
 
-  test("says so, offers no place to type, and invents nothing", async ({ page }) => {
+  test("says so, and invents nothing", async ({ page }) => {
     await page.goto("/data/example-campaigns");
     await expect(page.getByText(/This server has no AI model/)).toBeVisible();
-    await expect(page.getByRole("textbox")).toHaveCount(0);
     const response = await page.request.post("/api/datasets/query", {
       data: { datasetId: "example-campaigns", text: "Total spend" },
     });
     expect(response.status()).toBe(503);
+    // The box is there for what needs no model: what somebody says about themselves. A question about the data gets no made-up answer in it.
+    await page.getByRole("textbox").fill("Total spend");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("log")).toContainText(/AI/);
+    await expect(page.getByRole("log")).not.toContainText(/\d/);
+    await expect(page.getByRole("region", { name: "Answer" })).toHaveCount(0);
   });
 });
 

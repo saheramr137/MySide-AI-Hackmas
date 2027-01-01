@@ -13,19 +13,23 @@ except answering typed questions. No server has a stand-in that answers in the p
 
 ## Routes
 
-| Route                                         | Notes                                                                                                           |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `GET /api/datasets`                           | Only what this person can open, with `canImport` and `canAsk`                                                   |
-| `GET /api/datasets/:id`                       | Fields that this person can use. Nothing says that there are others                                             |
-| `POST /api/datasets/query`                    | A text, or the ID of a choice, a suggestion, a follow-up or a kept view to go on from. Anything else is refused |
-| `POST /api/datasets/imports`                  | A CSV file as the body. Answers with a preview or the reason and line                                           |
-| `POST /api/datasets/imports/:id/confirm`      | Saves it, once for each action ID, as a new dataset or as the next version of an imported one                   |
-| `DELETE /api/datasets/imports/:id`            | Forgets a file that was not confirmed. This also happens by itself after 30 minutes                             |
-| `GET /api/datasets/:id/discovery`             | The first overview, suggested questions, and what somebody has to confirm. No model takes part                  |
-| `POST /api/datasets/:id/readings`             | What a column's values mean: currency, decimals, amounts or names. A new version. Only by who imported it       |
-| `DELETE /api/datasets/:id`                    | All versions, kept views and conversations about it, for everybody. Only by who imported it                     |
-| `GET`, `POST /api/saved-views`                | A person's kept views. Keeping one names an answer of the server, never a plan                                  |
-| `GET`, `PATCH`, `DELETE /api/saved-views/:id` | Opening calculates it again from the records and the permissions of now                                         |
+| Route                                         | Notes                                                                                                            |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `GET /api/datasets`                           | Only what this person can open, with `canImport` and `canAsk`                                                    |
+| `GET /api/datasets/:id`                       | Fields that this person can use. Nothing says that there are others                                              |
+| `POST /api/datasets/query`                    | A text, or the ID of a choice, a suggestion, a follow-up or a kept view to go on from. Anything else is refused  |
+| `GET /api/datasets/:id/focus`                 | What this person has confirmed about themselves here, and the briefing that follows from it. No model takes part |
+| `POST /api/datasets/:id/focus/confirm`        | Keeps or forgets the parts of a proposal that the person has left in it. Each proposal counts once               |
+| `GET /api/focus`                              | Everything that is remembered about this person. Nothing about data that they cannot open any more               |
+| `PATCH`, `DELETE /api/focus/:id`              | Changes or forgets one thing. Somebody else's is reported like one that is not there                             |
+| `POST /api/datasets/imports`                  | A CSV file as the body. Answers with a preview or the reason and line                                            |
+| `POST /api/datasets/imports/:id/confirm`      | Saves it, once for each action ID, as a new dataset or as the next version of an imported one                    |
+| `DELETE /api/datasets/imports/:id`            | Forgets a file that was not confirmed. This also happens by itself after 30 minutes                              |
+| `GET /api/datasets/:id/discovery`             | The first overview, suggested questions, and what somebody has to confirm. No model takes part                   |
+| `POST /api/datasets/:id/readings`             | What a column's values mean: currency, decimals, amounts or names. A new version. Only by who imported it        |
+| `DELETE /api/datasets/:id`                    | All versions, kept views and conversations about it, for everybody. Only by who imported it                      |
+| `GET`, `POST /api/saved-views`                | A person's kept views. Keeping one names an answer of the server, never a plan                                   |
+| `GET`, `PATCH`, `DELETE /api/saved-views/:id` | Opening calculates it again from the records and the permissions of now                                          |
 
 The server looks up the person, organization, policy, version, conversation, last plan, choices and day, each time. A conversation belongs to one person and
 one dataset, and ends after 24 hours. A choice works once, and only while the version and the policy are those it was made with.

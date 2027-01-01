@@ -23,6 +23,7 @@ const OrderImportPage = lazy(async () => ({
 const OrderReportPage = lazy(async () => ({
   default: (await import("./order-report-page")).OrderReportPage,
 }));
+const MemoryPage = lazy(async () => ({ default: (await import("./memory-page")).MemoryPage }));
 const SettingsPage = lazy(async () => ({
   default: (await import("./settings-page")).SettingsPage,
 }));
@@ -57,6 +58,7 @@ const router = createBrowserRouter([
       { path: "/data/views/:viewId", element: <SavedViewPage /> },
       { path: "/data", element: <DataHomePage /> },
       { path: "/data/:datasetId", element: <DataPage /> },
+      { path: "/memory", element: <MemoryPage /> },
       {
         path: "/settings",
         element: <SettingsPage />,

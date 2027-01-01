@@ -50,7 +50,7 @@ export const reservedScenarios: Scenario[] = [
     // 75 / 3, 215 / 3 and 40 / 1
     expect: [{ groups: { Eye: "25", Bones: "71.666667", Heart: "40" } }],
     right: summary({
-      groupBy: [{ field: "Dept." }],
+      groupBy: [{ field: "Dept.", said: "each department", names: ["department", "قسم"] }],
       measures: [{ as: "wait", op: "avg", field: "Waited (min)" }],
     }),
   },
@@ -64,7 +64,7 @@ export const reservedScenarios: Scenario[] = [
     expect: [{ first: ["Bones", "1250"] }],
     right: summary({
       where: [{ field: "Seen at", op: "between", ...APRIL }],
-      groupBy: [{ field: "Dept." }],
+      groupBy: [{ field: "Dept.", said: "أنهي قسم", names: ["department", "قسم"] }],
       measures: [{ as: "fees", op: "sum", field: "Fee" }],
       sort: [{ by: "fees", direction: "desc" }],
     }),
@@ -116,7 +116,7 @@ export const reservedScenarios: Scenario[] = [
     // first by name is withheld.
     expect: [{ groups: { Eye: "466.666667", Heart: "?withheld", Bones: "?withheld" } }],
     right: summary({
-      groupBy: [{ field: "Dept." }],
+      groupBy: [{ field: "Dept.", said: "كل قسم", names: ["department", "قسم"] }],
       measures: [{ as: "fee", op: "avg", field: "Fee" }],
     }),
   },
@@ -158,7 +158,7 @@ export const reservedScenarios: Scenario[] = [
     expect: [{ groups: { سامي: "180.75", هدى: "80", ياسر: "200" } }],
     right: summary({
       where: [{ field: TRIP_DAY, op: "between", ...MAY }],
-      groupBy: [{ field: "السائق" }],
+      groupBy: [{ field: "السائق", said: "كل سواق", names: ["driver", "سائق", "سواق"] }],
       measures: [{ as: "distance", op: "sum", field: "km" }],
     }),
   },
@@ -217,7 +217,7 @@ export const reservedScenarios: Scenario[] = [
       },
     ],
     right: summary({
-      groupBy: [{ field: "Van" }],
+      groupBy: [{ field: "Van", said: "لكل عربية", names: ["van", "car", "عربية"] }],
       measures: [{ as: "fuel", op: "sum", field: "Fuel (EGP)" }],
       compare: { field: TRIP_DAY, current: JUNE, previous: MAY },
     }),

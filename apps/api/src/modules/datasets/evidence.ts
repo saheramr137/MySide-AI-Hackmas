@@ -22,11 +22,16 @@ import { limitsIn, type Statement } from "./thresholds.js";
  * conditions. The model proposes, and this looks at the person's own words. What the model says, however often, is no reason.
  */
 
+export interface Heard {
+  unsure: readonly string[];
+}
 export interface Turn {
   from: "person" | "you";
   text: string;
   /** Values in this text that the model did not see when it wrote it. They stay hidden from it later too. */
   hidden?: readonly string[] | undefined;
+  /** Set if it was spoken: a machine wrote down what it heard, and was not sure of these words. */
+  heard?: Heard | undefined;
 }
 type Filter = Plan["where"][number];
 

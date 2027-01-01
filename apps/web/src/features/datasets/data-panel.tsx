@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { CloudOff, Hourglass, RotateCcw, ShieldCheck, TableProperties } from "lucide-react";
+import { Brain, CloudOff, Hourglass, RotateCcw, ShieldCheck, TableProperties } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { WorkingLight } from "@/components/working-light";
 import { transcribe } from "@/features/agent/api-agent";
 import { Composer } from "@/features/agent/composer";
 import { Request } from "@/features/agent/request";
 import { Suggestions } from "@/features/agent/suggestions";
+import { FocusProposalCard, type Trial } from "@/features/focus/proposal";
 import { inLanguage, useI18n } from "@/i18n/i18n";
 import type { DiscoveryResponse } from "@myside/contracts";
 import { agentStatusQuery } from "@/lib/queries";
@@ -14,16 +16,26 @@ import { AnswerWords } from "./answer-words";
 import { canRepeat, type DataConversation, type DataTurn } from "./use-data-conversation";
 
 interface DataPanelProps {
+  datasetId: string;
+  /** Whether they can tell something about themselves, which needs no model. */
+  canTell: boolean;
+  /** What somebody can ask about themselves, sent as their own words. */
+  sayings: readonly string[];
   /** Made by the server from the columns that this person can use. */
   suggestions: DiscoveryResponse["questions"];
   /** Whether questions in the person's own words can be answered. Suggestions always can. */
   canAsk: boolean;
   conversation: DataConversation;
+  /** How many things are remembered that count here. */
+  known: number;
+  /** Shows the page as something would change it. */
+  onTry: (trial: Trial) => void;
 }
 
 /** Questions about the dataset on the page. The answers themselves are shown there. */
-export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps) {
-  const { t, locale } = useI18n();
+export function DataPanel(props: DataPanelProps) {
+  const { datasetId, canTell, sayings, suggestions, canAsk, conversation, known, onTry } = props;
+  const { t, locale, formatNumber } = useI18n();
   const words = t.data.ask;
   const { turns, isThinking, suggest, restart } = conversation;
   const canHear = useQuery(agentStatusQuery).data?.speech;
@@ -37,11 +49,12 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
   const offered = (
     <Suggestions
       label={words.examples}
-      items={items.map(({ text }) => text)}
+      items={[...sayings, ...items.map(({ text }) => text)].slice(0, 6)}
       disabled={isThinking}
       onChoose={(text) => {
         const item = items.find((one) => one.text === text);
         if (item) suggest(item);
+        else conversation.send(text);
       }}
     />
   );
@@ -50,6 +63,16 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
       <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
       {words.privacy}
     </p>
+  );
+
+  const memory = (
+    <Link
+      to="/memory"
+      className="focus-ring flex w-fit items-center gap-2 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline max-lg:min-h-11"
+    >
+      <Brain aria-hidden className="size-4 shrink-0" />
+      {known > 0 ? t.focus.memory.link(formatNumber(known)) : t.focus.memory.linkNone}
+    </Link>
   );
 
   return (
@@ -67,10 +90,11 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
             <div className="flex flex-col gap-2">
               <p className="heading-lead text-balance">{words.welcome}</p>
               <p className="text-pretty text-muted-foreground">
-                {canAsk ? words.promise : words.onlySuggestions}
+                {canAsk ? words.promise : canTell ? t.focus.promise : words.onlySuggestions}
               </p>
             </div>
             {offered}
+            {memory}
             {privacy}
           </div>
         ) : (
@@ -89,8 +113,10 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
                   <Request>{turn.text}</Request>
                   <div className="flex min-w-0 flex-col gap-3">
                     <Reply
+                      datasetId={datasetId}
                       turn={turn}
                       conversation={conversation}
+                      onTry={onTry}
                       disabled={isThinking || index < turns.length - 1}
                     />
                   </div>
@@ -98,11 +124,12 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
               ))}
             </div>
             {!isThinking && offered}
+            {memory}
             {privacy}
           </div>
         )}
       </div>
-      {canAsk && (
+      {(canAsk || canTell) && (
         <div className="px-3 pb-3">
           <Composer agent={{ canHear, transcribe }} conversation={conversation} text={words} />
         </div>
@@ -112,13 +139,15 @@ export function DataPanel({ suggestions, canAsk, conversation }: DataPanelProps)
 }
 
 interface ReplyProps {
+  datasetId: string;
   turn: DataTurn;
   conversation: DataConversation;
+  onTry: (trial: Trial) => void;
   /** Only the last question can still be answered. */
   disabled: boolean;
 }
 
-function Reply({ turn, conversation, disabled }: ReplyProps) {
+function Reply({ datasetId, turn, conversation, onTry, disabled }: ReplyProps) {
   const { t, locale } = useI18n();
   const words = t.data.ask;
   const { reply } = turn;
@@ -222,6 +251,47 @@ function Reply({ turn, conversation, disabled }: ReplyProps) {
               if (choice) conversation.pick(questionId, choice);
             }}
           />
+        </>
+      );
+    }
+    case "focus_proposal":
+      return (
+        <FocusProposalCard
+          datasetId={datasetId}
+          conversationId={response.conversationId}
+          proposal={response.proposal}
+          disabled={disabled}
+          settled={conversation.settled[response.proposal.proposalId]}
+          onTry={onTry}
+          onSettled={(outcome) => {
+            conversation.settle(response.proposal.proposalId, outcome);
+            // Their page is what has changed.
+            if (outcome === "saved") conversation.hide();
+          }}
+        />
+      );
+    case "focus": {
+      const next = response.next.map(({ id, text }) => ({ id, text: text[language] }));
+      return (
+        <>
+          <ul className="flex flex-col gap-2">
+            {response.lines.map((line) => (
+              <li key={line.en} className="text-pretty">
+                <bdi>{line[language]}</bdi>
+              </li>
+            ))}
+          </ul>
+          {!disabled && (
+            <Suggestions
+              label={own.data.ask.goOn}
+              items={next.map(({ text }) => text)}
+              disabled={disabled}
+              onChoose={(text) => {
+                const chosen = next.find((one) => one.text === text);
+                if (chosen) conversation.suggest(chosen);
+              }}
+            />
+          )}
         </>
       );
     }

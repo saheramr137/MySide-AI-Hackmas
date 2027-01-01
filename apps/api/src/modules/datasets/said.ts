@@ -13,6 +13,9 @@ import { isCurrencyCode, keyOf } from "./read.js";
 export const plain = (text: string) =>
   keyOf(text)
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    // The same letters on a Persian keyboard, and in what some services write down.
+    .replace(/ی/g, "ي")
+    .replace(/ک/g, "ك")
     .replace(/[\u064B-\u0652]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replace(/ة/g, "ه");

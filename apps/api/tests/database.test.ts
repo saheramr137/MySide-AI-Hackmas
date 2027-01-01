@@ -148,7 +148,7 @@ describe("upgrading a database from before the checks", () => {
     expect(value(db, "SELECT count(*) FROM provider_sessions")).toBe(0);
     expect(value(db, "SELECT count(*) FROM sign_ins")).toBe(0);
     expect(value(db, "SELECT count(*) FROM questions")).toBe(0);
-    expect(value(db, "PRAGMA user_version")).toBe(8);
+    expect(value(db, "PRAGMA user_version")).toBe(10);
     db.close();
   });
 
@@ -171,7 +171,7 @@ describe("upgrading a database from before the checks", () => {
     const before = look(all);
     const db = openDatabase(path);
     expect(all(db)).toEqual(before);
-    expect(value(db, "PRAGMA user_version")).toBe(8);
+    expect(value(db, "PRAGMA user_version")).toBe(10);
     expect(value(db, "PRAGMA integrity_check")).toBe("ok");
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     db.exec("INSERT INTO questions VALUES ('asked', 'Only full trays')");

@@ -21,7 +21,7 @@ Every endpoint below exists and is used by the web app. "Approved" marks those t
 | Batches                      | `Tray`, `OrderPortion`                            | AI    | Approved |
 | Simulation and risks         | `AssessedView`, `Simulation`, `Risk`, `canApply`  | AI    | Approved |
 | `POST /api/agent/preview`    | `PreviewRequest`, `PersonalPreviewResponse`       | AI    | Approved |
-| `POST /api/agent/transcribe` | Audio body, `TranscribeResponse`                  | API   | Approved |
+| `POST /api/agent/transcribe` | Audio body, `?language=`, `TranscribeResponse`    | API   | Approved |
 | `GET /api/agent/status`      | `AgentStatus`                                     | API   | Approved |
 | `POST /api/view/apply`       | `PersonalApplyViewRequest`, `ViewResponse`        | API   | Approved |
 | `POST /api/trays/complete`   | `CompleteTrayRequest`, `CompleteTrayResponse`     | API   | Approved |
@@ -211,6 +211,8 @@ the provider is asked, so a failed or cancelled request counts too:
 | One person             | 10 in a minute, and 150 in 24 hours                     |
 | Everyone on the server | 500 in 24 hours, or `DAILY_REQUEST_LIMIT`. 0 stops both |
 
+Opening data and trying another target or limit cost time and no money. They are counted for each person on their own: 30 tables in a minute, and 120 tries or changes of a page that is open.
+
 **These limits are shared** between members and individuals. Where anyone can register, strangers can use up the requests of a day for everybody. Each of them gets at most 150.
 
 One request makes one to six calls to the model, and a provider counts calls. So calls are counted too, with every retry, and kept below Gemini's
@@ -297,7 +299,7 @@ would keep a copy of what the person has asked to forget.
 
 ### Search copy of memory
 
-Decided on 2026-12-28, [who builds what](team-workflow.md#pinecone). Not implemented. SQLite decides; the copy only helps to choose between many preferences.
+Decided on 2026-12-28, [who builds what](team-workflow.md#pinecone). Implemented on 2027-01-01 behind optional settings and tried with a stand-in on a computer. **Never used with the real service.** SQLite decides; the copy only helps to choose between many preferences.
 
 | Setting         | Value                                                      |
 | --------------- | ---------------------------------------------------------- |
@@ -307,25 +309,28 @@ Decided on 2026-12-28, [who builds what](team-workflow.md#pinecone). Not impleme
 | Text field      | `chunk_text`                                               |
 | API version     | `2026-10`                                                  |
 
-**Reading** exists already: `MemoryIndex` in `modules/memory/recall.ts`. It gets a namespace, scopes, the request, a limit and a signal, and
-answers with `{ id, version }`. The AI area implements it.
+**Reading:** `MemoryIndex` in `modules/memory/recall.ts`. It gets a namespace, scopes, a few words, a limit and a signal, and answers with `{ id, version }`. **The request itself is never sent:** only words that it shares with the
+person's own conditions, as they stand there. Without such a word there is no search. The adapter is `integrations/pinecone/memory-index.ts`.
 
-**Writing** is new, and proposed here for both areas to agree on in a PR before either builds on it:
+**Writing** (`modules/memory/search-copy.ts`), proposed here for both areas to agree on in the PR:
 
 | Operation                                      | Meaning                                                                                           |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `put({ namespace, id, version, scope, text })` | Replaces the entry `id`. `text` is the preference's `when`. `scope` is the workspace, or `global` |
 | `remove({ namespace, id })`                    | Deletes the entry. Success if there is none                                                       |
 
-- The AI area implements both operations. The API area alone calls them, from a queue in SQLite that is written **in the same transaction** as the change
-  of the memory. So a confirmed change is never lost, and one that was rolled back is never copied.
+- **Consent first.** `GET` and `PUT /api/memory/copy` (`MemoryCopyRequest`, `MemoryCopyResponse`): nothing is copied or searched before the person has allowed it on the page "What I remember". Taking it back ends the searching at once, also for an answer that is
+  on its way, and everything that was copied is removed. The page says how many entries still wait for that.
+- The queue `memory_copy_jobs` in SQLite is written **in the same transaction** as the change of the memory. It holds IDs and no text: the text is read when the job is carried out. So a confirmed change is never lost, and one that was rolled back is never copied.
 - Both can be repeated safely. Jobs for one memory are carried out in order, and an older version never replaces a newer one. A failed job is tried again
-  later, with growing waits and a limit.
+  later, with waits that grow from 30 seconds to 6 hours. A copy is given up after 8 tries, and a removal never.
 - Only a confirmed preference with a `when` is copied. Never a suggestion, a name, an account ID, an order or a view.
 - The namespace comes from `namespaceOf(owner)` on the server, whose tenant and user come from the session. No request, model or index can name one.
 - An answer is a hint. `recall` reads the content from SQLite, and drops an ID that is unknown there or has another version. So a late deletion
   can never bring a forgotten preference back, and an answer can never grant access.
 - Without Pinecone, or after a second without an answer, the newest preferences are used. Confirming and forgetting never wait for it.
+- Settings: `PINECONE_CONNECTOR_URL`, or `PINECONE_INDEX_URL` with `PINECONE_API_KEY`. What is remembered about somebody's [data](ai/personal-memory.md) is never copied: nobody has approved that, and it names their columns.
+- To try it with the real service: `npm run memory:copy` in `apps/api` shows every request, and sends them with `--live`.
 - It knows workspaces and scopes, and nothing about any line of work. A visitor of the demonstration has nothing copied. In the code of #43
   each has a database and a tenant `demo-<id>` of its own, so the queue belongs only to the live database, and never to `workspaceApi` for visitors.
 - The key is held by the Sprites connector and never reaches the browser, a log or the repository.
@@ -334,16 +339,29 @@ answers with `{ id, version }`. The AI area implements it.
 
 Agreed with the AI area on 2026-12-28. The routes, the pages and the engine come in PRs of their own, so nothing here is on `main` yet except the schemas.
 
-| Endpoint                                     | Schemas                                        | Owner   | Status   |
-| -------------------------------------------- | ---------------------------------------------- | ------- | -------- |
-| `GET /api/datasets`, `GET /api/datasets/:id` | `DatasetListResponse`, `DatasetDetail`         | API     | Proposed |
-| `POST /api/datasets/query`                   | `DatasetQueryRequest`, `DatasetQueryResponse`  | API, AI | Proposed |
-| `POST /api/datasets/imports`                 | CSV body, `ImportPreview`, `IMPORT_LIMITS`     | API     | Proposed |
-| `POST /api/datasets/imports/:id/confirm`     | `ConfirmImportRequest`, `DatasetSummary`       | API     | Proposed |
-| `GET /api/speech/voices`                     | `SpeechVoices`                                 | API, AI | Proposed |
-| `POST /api/speech/words`                     | `SpeechWordsRequest`, `SpeechWords`            | API, AI | Proposed |
-| `POST /api/speech/audio`                     | `SpeechAudioRequest`, sound or `SpeechSilence` | API, AI | Proposed |
+| Endpoint                                         | Schemas                                                         | Owner   | Status   |
+| ------------------------------------------------ | --------------------------------------------------------------- | ------- | -------- |
+| `GET /api/datasets`, `GET /api/datasets/:id`     | `DatasetListResponse`, `DatasetDetail`                          | API     | Proposed |
+| `POST /api/datasets/query`                       | `DatasetQueryRequest`, `DatasetQueryResponse`                   | API, AI | Proposed |
+| `GET /api/datasets/:id/focus`                    | `FocusResponse`                                                 | API, AI | Proposed |
+| `POST /api/datasets/:id/focus/propose`           | `ProposeFocusRequest`, `ProposeFocusResponse`                   | API, AI | Proposed |
+| `POST /api/datasets/:id/focus/{preview,confirm}` | `ConfirmFocusRequest`, `FocusResponse`                          | API, AI | Proposed |
+| `POST /api/datasets/:id/focus/explore`           | `ExploreRequest`, `ExploreResponse`                             | API, AI | Proposed |
+| `POST /api/datasets/:id/focus/seen`              | `SeenFocusRequest`, nothing                                     | API, AI | Proposed |
+| `PUT /api/datasets/:id/focus/{layout,coverage}`  | `LayoutFocusRequest` or `CoverageFocusRequest`, `FocusResponse` | API, AI | Proposed |
+| `GET /api/focus`                                 | `FocusList`                                                     | API, AI | Proposed |
+| `PATCH`, `DELETE /api/focus/:id`                 | `ChangeFocusRequest`, nothing                                   | API, AI | Proposed |
+| `POST /api/focus/start`                          | `HomeRequest`, `HomeResponse`                                   | API, AI | Proposed |
+| `POST /api/focus/clear`                          | `ClearFocusRequest`, nothing                                    | API, AI | Proposed |
+| `POST /api/datasets/imports`                     | CSV body, `ImportPreview`, `IMPORT_LIMITS`                      | API     | Proposed |
+| `POST /api/datasets/imports/:id/confirm`         | `ConfirmImportRequest`, `DatasetSummary`                        | API     | Proposed |
+| `GET /api/speech/voices`                         | `SpeechVoices`                                                  | API, AI | Proposed |
+| `POST /api/speech/words`                         | `SpeechWordsRequest`, `SpeechWords`                             | API, AI | Proposed |
+| `POST /api/speech/audio`                         | `SpeechAudioRequest`, sound or `SpeechSilence`                  | API, AI | Proposed |
 
+- `focus` is what a person has confirmed about themselves: [how it works](ai/personal-memory.md). `DatasetQueryResponse` can be a `focus_proposal`, which changes nothing until it is confirmed, or `focus`, which says something from the
+  calculated briefing. To confirm or preview, a request names the parts of a proposal and brings no content of its own. `propose` and `PATCH` bring one, which is checked against the columns of this moment and never confirmed by it. `explore` calculates one composition in another way and stores nothing. `intent` in an answer says which composition somebody wants to see, and `view` in a question which one they see.
+- `heard` in a question says that it was spoken, with the words that were hard to hear. It can only make the server more careful.
 - A speech request names something that the server has calculated and still holds. It never has a text, and any other key is refused. What may not be heard is a `silent` answer with
   status 200, and what is not there or not theirs is `NOT_FOUND`, as everywhere.
 - `onDevice: true` asks for words about what the person has imported, and only `/words` knows it. Send it only after a press on "Listen", and only if the browser has a voice of its own for the language. Words marked

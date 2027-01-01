@@ -34,12 +34,19 @@ import {
 } from "@/features/datasets/use-data-conversation";
 import { ListenButton, Spoken } from "@/features/speech/listen";
 import { useListen } from "@/features/speech/use-listen";
+import { Invite } from "@/features/focus/invite";
+import { PersonalPage, shownFor } from "@/features/focus/personal-page";
+import type { Trial } from "@/features/focus/proposal";
+import { focusQuery } from "@/features/focus/queries";
+import { usePlace, type Place, type Shown, type Subset } from "@/features/focus/use-place";
+import { withViewTransition } from "@/lib/view-transition";
 import { useI18n } from "@/i18n/i18n";
 import {
   PreferredDisplaySchema,
   type DatasetDetail,
   type DatasetDisplay,
   type DatasetListResponse,
+  type FocusResponse,
   type PreferredDisplay,
 } from "@myside/contracts";
 import { AppShell } from "./app-shell";
@@ -49,6 +56,8 @@ import { PendingPage } from "./pending-page";
 const GoOnSchema = z.object({
   goOn: z.object({ viewId: z.string(), title: z.string(), display: PreferredDisplaySchema }),
 });
+/** What somebody has said on their first page, before this data was open. */
+const SaySchema = z.object({ say: z.string() });
 
 /** Any dataset that this person can open: a first look, answers to questions about it, and what it holds. */
 export function DataPage() {
@@ -69,24 +78,92 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
   const discovery = useQuery(discoveryQuery(dataset.id));
   const location = useLocation();
   const start = GoOnSchema.safeParse(location.state).data?.goOn ?? null;
-  const conversation = useDataConversation(dataset.id, start);
+  const place = usePlace();
+  const focus = useQuery(focusQuery(dataset.id));
+  /** Something that they only look at. It is nowhere but on this page. */
+  const [trial, setTrial] = useState<Trial | null>(null);
+  const own = trial?.focus ?? focus.data;
+  const composition = own && shownFor(own, place);
+  const conversation = useDataConversation(dataset.id, start, {
+    view: composition && composition !== "standard" ? composition : undefined,
+    onFocus: (response) => {
+      const { intent, about } = response;
+      if (about === "saved") {
+        withViewTransition(() => setTrial(null));
+        void client.invalidateQueries({ queryKey: ["focus"] });
+      }
+      if (!intent) return;
+      // "The records behind that" are those of what stands on the page.
+      if (intent.view === "records" && own) {
+        place.open("records", {
+          from: composition ?? "briefing",
+          subset: behind(own, place, composition),
+        });
+      } else if (intent.view !== composition || intent.whatIf !== null) {
+        place.open(intent.view === own?.layout.view ? null : intent.view, {
+          ...(composition && { from: composition }),
+          ...(intent.whatIf !== null && { whatIf: intent.whatIf }),
+        });
+      }
+    },
+  });
   const { shown, turns } = conversation;
   /** The answers that have been read aloud on their own, or could have been. Going back to one is not a new answer. */
   const announced = useRef(new Set<number>());
   const last = turns.at(-1);
-  const place = useAgentSheet(
+  const agentPlace = useAgentSheet(
     !last || last.reply.phase === "thinking"
       ? null
       : {
           id: last.id,
-          // An answer is on the page, behind the sheet.
-          isOnPage: last.reply.phase === "answered" && last.reply.response.kind === "answer",
+          // An answer is on the page, behind the sheet. So is everything that changes with what was remembered.
+          isOnPage:
+            last.reply.phase === "answered" &&
+            (last.reply.response.kind === "answer" ||
+              (last.reply.response.kind === "focus" && last.reply.response.intent !== undefined) ||
+              (last.reply.response.kind === "focus_proposal" &&
+                ["saved", "tried"].includes(
+                  conversation.settled[last.reply.response.proposal.proposalId] ?? "",
+                ))),
         },
   );
-  const suggestions = discovery.data?.questions ?? [];
+  const said = SaySchema.safeParse(location.state).data?.say;
+  const begin = useEffectEvent(() => {
+    if (said === undefined || turns.length > 0) return;
+    // Once. A reload must not say it again.
+    void navigate(".", { replace: true, state: null });
+    agentPlace.setIsWanted(true);
+    conversation.send(said);
+  });
+  useEffect(() => begin(), []);
+  const starters = focus.data?.starters ?? [];
+  const { briefing = null } = own ?? {};
+  /** For somebody who has said what matters to them, questions about that, and about their target. */
+  const suggestions = briefing
+    ? [...briefing.observations.flatMap(({ next }) => next ?? []), ...briefing.actions].filter(
+        (one, index, all) => all.findIndex(({ id: other }) => other === one.id) === index,
+      )
+    : (discovery.data?.questions ?? []);
+  const sayings = briefing
+    ? [...(briefing.goals.length > 0 ? [t.focus.ask.goal] : []), t.focus.ask.attention]
+    : [];
   const panel =
-    list.canAsk || suggestions.length > 0 ? (
-      <DataPanel suggestions={suggestions} canAsk={list.canAsk} conversation={conversation} />
+    list.canAsk || suggestions.length > 0 || starters.length > 0 ? (
+      <DataPanel
+        datasetId={dataset.id}
+        canTell={starters.length > 0}
+        sayings={sayings}
+        suggestions={suggestions}
+        canAsk={list.canAsk}
+        conversation={conversation}
+        known={focus.data?.items.length ?? 0}
+        onTry={(tried) =>
+          withViewTransition(() => {
+            setTrial(tried);
+            conversation.hide();
+          })
+        }
+      />
     ) : null;
 
   const { title, version, source, recordCount, mine, shared } = dataset;
@@ -97,7 +174,7 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
       agentSheet={
         panel && (
           <AgentSheet
-            place={place}
+            place={agentPlace}
             open={t.data.ask.open}
             description={list.canAsk ? t.data.ask.promise : t.data.ask.onlySuggestions}
           >
@@ -105,8 +182,8 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
           </AgentSheet>
         )
       }
-      agentPlace={place}
-      onAsk={list.canAsk ? conversation.send : undefined}
+      agentPlace={agentPlace}
+      onAsk={list.canAsk || starters.length > 0 ? conversation.send : undefined}
     >
       <PageHeader
         title={<bdi>{title}</bdi>}
@@ -141,7 +218,8 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
       />
       <PageBody>
         <div className="flex flex-col gap-8">
-          {!list.canAsk && !shown && (
+          {/* Once the page is theirs, the agent says it beside them. */}
+          {!list.canAsk && !shown && !briefing && (
             <Notice icon={PlugZap} title={t.data.cannotAsk}>
               <p>{t.data.cannotAskHelp}</p>
             </Notice>
@@ -165,7 +243,34 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
               // The first answer of a kept view looks as it did there.
               liked={shown.turnId === 1 && start ? start.display : "auto"}
             />
-          ) : discovery.data ? (
+          ) : discovery.data && own ? (
+            <div
+              className={cn(
+                trial &&
+                  "rounded-xl ring-2 shadow-proposed ring-primary ring-offset-12 ring-offset-card",
+              )}
+            >
+              <PersonalPage
+                datasetId={dataset.id}
+                source={title}
+                focus={own}
+                place={place}
+                trial={trial}
+                onTrialEnd={() => setTrial(null)}
+                onOpen={conversation.suggest}
+              >
+                {!briefing && (
+                  <Invite
+                    datasetId={dataset.id}
+                    focus={own}
+                    onSay={conversation.send}
+                    onTry={(tried) => withViewTransition(() => setTrial(tried))}
+                  />
+                )}
+                <Overview insights={discovery.data.overview} onOpen={conversation.suggest} />
+              </PersonalPage>
+            </div>
+          ) : discovery.data && focus.isError ? (
             <Overview insights={discovery.data.overview} onOpen={conversation.suggest} />
           ) : (
             <p
@@ -217,6 +322,20 @@ function Dataset({ list, dataset }: { list: DatasetListResponse; dataset: Datase
       </PageBody>
     </AppShell>
   );
+}
+
+/** The records that the numbers on the page were calculated from. */
+function behind(focus: FocusResponse, { place }: Place, shown: Shown | undefined): Subset {
+  const { exceptions, goal, compare } = focus;
+  const itemId = place.itemId ?? exceptions?.itemId;
+  if (shown === "exceptions" && itemId) {
+    return {
+      ...{ kind: "exceptions", itemId, of: "exceptions" },
+      ...(place.whatIf && { value: place.whatIf }),
+    };
+  }
+  const facts = goal?.progress.facts ?? exceptions?.facts ?? compare?.facts;
+  return { kind: "period", period: facts?.period ?? null };
 }
 
 interface AnswerProps {

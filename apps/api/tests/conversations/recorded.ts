@@ -1010,3 +1010,35 @@ export const RECORDED: Readonly<Record<string, readonly Call[]>> = {
     },
   ],
 };
+
+/**
+ * Since 2027-01-01 a model has to give a reason for every division. What was recorded before has none, and stays word for word as it was. These
+ * are not recorded: they are written for the questions whose words are not the name of the column.
+ */
+const REASONS: Readonly<Record<string, { said: string; names: readonly string[] }>> = {
+  "retail/november by channel": {
+    said: "كل قناة بيع",
+    names: ["sales channel", "channel", "قناة البيع", "قناة"],
+  },
+  "recruitment/of those by source": { said: "المصدر", names: ["source", "مصدر"] },
+  "appointments/by practitioner": {
+    said: "kol doctor",
+    names: ["practitioner", "doctor", "دكتور"],
+  },
+};
+
+/** What was recorded for a question, with the reason for its division where one is needed. */
+export function recordedFor(name: string): readonly Call[] | undefined {
+  const reason = REASONS[name];
+  return RECORDED[name]?.map(({ tool, input }) =>
+    reason && "groupBy" in input && Array.isArray(input.groupBy)
+      ? {
+          tool,
+          input: {
+            ...input,
+            groupBy: input.groupBy.map((division: object) => ({ ...division, ...reason })),
+          },
+        }
+      : { tool, input },
+  );
+}

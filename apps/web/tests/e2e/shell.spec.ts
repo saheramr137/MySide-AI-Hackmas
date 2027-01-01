@@ -10,7 +10,8 @@ test("every place is one shortcut away, and the keyboard is enough", async ({ pa
   const search = page.getByRole("combobox", { name: "Search and commands" });
   await expect(search).toBeFocused();
   await search.fill("expenses");
-  await expect(page.getByRole("option")).toHaveText([/Personal expenses/]);
+  // The page comes first, and then the agent, which this page has as well.
+  await expect(page.getByRole("option")).toHaveText([/Personal expenses/, /^expenses/]);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Personal expenses");
   await expect(search).toHaveCount(0);
@@ -76,7 +77,7 @@ test("the sidebar and the agent stay as the person left them", async ({ page }) 
   await expect(page.getByRole("complementary", { name: "MySide agent" })).toHaveCount(0);
   // Its places still have names for everyone who cannot see the signs.
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText([
-    ...["Data", "Orders", "Tasks"],
+    ...["Data", "What I remember", "Orders", "Tasks"],
   ]);
   await page.getByRole("button", { name: "Ask MySide" }).click();
   await expect(page.getByRole("complementary", { name: "MySide agent" })).toBeVisible();

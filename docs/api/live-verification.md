@@ -179,3 +179,38 @@ In the dashboard, look only: before the test, neither address is in **Users**.
 
 **If WorkOS stops with an error on its own page** instead of coming back, the server is still set to `1`, or a redirect address differs by a character. If MySide says "Signing in didn't work.", look for `WorkOS failed:`
 in its log. It names the kind of failure only.
+
+## 11. What matters to a person, and speech in a chosen language
+
+Tasks 2M and 2N. About 10 minutes, with the real Gemini and Deepgram on your computer, and the file of the [demonstration](../demo/README.md) or one of your own. The sentences marked "no model" cost nothing.
+
+| Do                                                                                                                      | Expected                                                                                                              | Result |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------ |
+| The three sentences of the demonstration, "Remember" (no model)                                                         | The page changes at once. After signing out and in, the briefing is on the first page                                 |        |
+| "Honestly, what we keep at the end of the month is what counts for me"                                                  | A question whether to remember Profit, or which column is meant. Nothing is stored before "Remember"                  |        |
+| "أنا يهمني الربح أكتر من الإيراد، وهدفي 150 ألف جنيه في الشهر"                                                          | The same as in English, with 150,000 EGP                                                                              |        |
+| "Which sales channel is the best?"                                                                                      | Ranked by Profit, without asking by what                                                                              |        |
+| Arabic page, "Egyptian Arabic" beside the microphone: "عايز أعرف إجمالي الأرباح في نوفمبر 2026، وقسمهم حسب كل قناة بيع" | Fewer wrong words than with "Arabic and English". Then the same sentence with that choice, to compare                 |        |
+| Send a badly heard sentence as it is                                                                                    | The right column and a line that says how it was understood, or a question with the columns. **Never** another column |        |
+| `npm run agent:conversations -- rpm=12 max=40` in `apps/api`                                                            | No "incorrect confident answer", and hardly any "unnecessary question". It costs about 30 requests of the free quota  |        |
+
+**Without a model first.** `npm run agent:focus` in `apps/api` shows which sentences the rules understand alone and which would go to Gemini. With `-- --live rpm=10` it asks Gemini about those, in about 20 requests, and compares each proposal with what was meant.
+
+## 12. Each person's page, in six views
+
+Task 2P. About 10 minutes, on your computer, without any provider except where it says so. Two accounts that have nothing to do with each other, each with a file of their own.
+
+| Do                                                                                               | Expected                                                                                                                          | Result |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| A new account: choose "Reach a target" on the empty first page, then import a file               | The form for a target is open. It has no amount in it                                                                             |        |
+| Say or fill in a target for one month. "Just this time", then "Back to how it was"               | The page changes, a bar at its foot says that nothing is stored, and everything is as before                                      |        |
+| "Remember and apply", with "Not yet" for the month                                               | Every result says "So far", and none that the target was missed                                                                   |        |
+| Bring a changed file as "A new version"                                                          | "New", with what changed since the earlier file, apart from the change since the month before. Not new again after a second visit |        |
+| "Show me the change", "What if I raise my goal to …?", "Show the records behind that" (no model) | Compare, a try that says so, and the records. Back leads to where you were                                                        |        |
+| "What I remember": edit, pause, stop watching, forget one                                        | Each works at once, and the data stays                                                                                            |        |
+| The second account with the same file                                                            | Nothing of the first one                                                                                                          |        |
+
+## 13. The search copy of memory
+
+Only with a real index, and only with made-up conditions. `npm run memory:copy` in `apps/api` shows what would be sent and sends nothing. With `-- --live` it writes seven conditions into a namespace that no person has, searches, corrects and deletes them, in about 25 small requests. **Expected:** nine lines with "ok", the last one
+"everything is deleted again". If it is not, delete the namespace that the dry run names in the dashboard. How well it finds a meaning in both languages has to be read from the three searches: the tests cannot show it.

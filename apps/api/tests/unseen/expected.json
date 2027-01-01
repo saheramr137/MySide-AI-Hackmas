@@ -147,7 +147,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "Room"
+              "field": "Room",
+              "said": "kol no3 oda",
+              "names": ["room", "نوع أوضة", "oda"]
             }
           ],
           "measures": [
@@ -172,7 +174,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "Room"
+              "field": "Room",
+              "said": "لكل نوع أوضة",
+              "names": ["room", "نوع أوضة"]
             }
           ],
           "where": [
@@ -265,7 +269,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "الدورة"
+              "field": "الدورة",
+              "said": "لكل دورة",
+              "names": ["course", "دورة"]
             }
           ],
           "measures": [
@@ -550,7 +556,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "Why"
+              "field": "Why",
+              "said": "by reason",
+              "names": ["reason", "why"]
             }
           ],
           "measures": [
@@ -575,7 +583,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "Plan"
+              "field": "Plan",
+              "said": "لكل باقة",
+              "names": ["plan", "package", "باقة"]
             }
           ],
           "measures": [
@@ -686,7 +696,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "Building"
+              "field": "Building",
+              "said": "كل عمارة",
+              "names": ["building", "عمارة"]
             }
           ],
           "measures": [
@@ -792,7 +804,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "المكان"
+              "field": "المكان",
+              "said": "كل مخزن",
+              "names": ["place", "store", "مكان", "مخزن"]
             }
           ],
           "measures": [
@@ -815,7 +829,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "الصنف"
+              "field": "الصنف",
+              "said": "by crop",
+              "names": ["crop", "صنف", "محصول"]
             }
           ],
           "measures": [
@@ -869,7 +885,9 @@
           "kind": "summary",
           "groupBy": [
             {
-              "field": "الصنف"
+              "field": "الصنف",
+              "said": "each crop",
+              "names": ["crop", "صنف"]
             }
           ],
           "measures": [

@@ -1,6 +1,7 @@
 import { errorKind } from "../../infrastructure/error-kind.js";
 import type { AgentModel } from "../agent/workflow.js";
 import type { MatchedValue } from "../datasets/disclosure.js";
+import type { UnderstoodDivision } from "../datasets/division.js";
 import { DatasetError } from "../datasets/dataset.js";
 import { discoverWithProfile, needsUse, NUMBER_USES, type Insight } from "../datasets/discovery.js";
 import { displaysFor } from "../datasets/display.js";
@@ -36,7 +37,7 @@ function orNull(error: unknown): null {
 
 type Limitations = Answered["answer"]["limitations"];
 
-function toAnswered(
+export function toAnswered(
   plan: Plan,
   result: Result,
   limitations: Limitations = ["only_records_you_may_see"],
@@ -76,6 +77,7 @@ function sortedBy(plan: Plan): NonNullable<Answered["answer"]["sortedBy"]> | nul
 /** What only somebody who has just asked can be told. */
 interface Asked {
   matched: readonly MatchedValue[];
+  understood: readonly UnderstoodDivision[];
   previousPlan: Plan | undefined;
 }
 
@@ -103,9 +105,9 @@ function toAnalysed(
   previousPlan: Plan | undefined,
 ): Analysed {
   if (answer.kind !== "answer") return { ...answer, language };
-  const { plan, result, limitations, matched } = answer;
+  const { plan, result, limitations, matched, understood } = answer;
   const answered = toAnswered(plan, result, [...limitations]);
-  const asked = { matched, previousPlan };
+  const asked = { matched, understood, previousPlan };
   return { ...answered, language, telling: telling(access, answered, today, asked) };
 }
 

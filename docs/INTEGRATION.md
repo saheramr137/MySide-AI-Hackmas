@@ -14,7 +14,7 @@ Last checked against GitHub: 2026-12-31.
 
 **Open, as a draft: the release candidate** (MS-D02-11, all areas), `feature/ms-d02-11-release-candidate`. It holds everything of the seven open PRs below and what was built on them: the hardening of permissions, storage and
 errors, the approved landing page and application, spoken answers, the checks of [readings, numbers and hidden values](ai/progress.md#evidence-for-readings-and-numbers), and
-[registration](api/progress.md#registration-and-workspaces-that-start-empty), also [without an invitation](api/progress.md#registration-without-an-invitation) (task 2I.4), [voice completed](web/progress.md#speaking-and-listening-completed) (task 2K), [Box checked again offline](api/progress.md#box-checked-again-for-the-release-candidate) (task 2L), and [answers in sentences with checked plans](ai/progress.md#answers-in-words-and-plans-with-a-reason) (task 2J), with [checks for named amounts and balances](ai/progress.md#named-amounts-balances-and-the-owners-own-file) (task 2J.1) and for [words in another language](ai/progress.md#words-in-another-language-and-values-without-a-telling-name) (task 2J.2). Tasks 2I.3 to 2L are one commit of 2027-01-01. Since 2026-12-31 **no line of work is the default** ([decision](product.md), [what changed](web/progress.md#no-line-of-work-is-the-default)): use orders, units, batches, capacity and deadlines in anything a person or a model reads, and keep the [older names](contracts.md#older-names) in stored data. **Do not build any of this again, and do not merge one of the seven as well.** Whether they are closed is decided with the candidate.
+[registration](api/progress.md#registration-and-workspaces-that-start-empty), also [without an invitation](api/progress.md#registration-without-an-invitation) (task 2I.4), [voice completed](web/progress.md#speaking-and-listening-completed) (task 2K), [Box checked again offline](api/progress.md#box-checked-again-for-the-release-candidate) (task 2L), [a page for each person from what they have confirmed](ai/personal-memory.md), in six compositions (tasks 2N and 2P), [speech in the language that somebody chooses, and divisions with a reason](ai/progress.md#speech-divisions-with-a-reason-and-a-page-for-each-person) (task 2M), and [answers in sentences with checked plans](ai/progress.md#answers-in-words-and-plans-with-a-reason) (task 2J), with [checks for named amounts and balances](ai/progress.md#named-amounts-balances-and-the-owners-own-file) (task 2J.1) and for [words in another language](ai/progress.md#words-in-another-language-and-values-without-a-telling-name) (task 2J.2). Tasks 2I.3 to 2L are one commit of 2027-01-01. Since 2026-12-31 **no line of work is the default** ([decision](product.md), [what changed](web/progress.md#no-line-of-work-is-the-default)): use orders, units, batches, capacity and deadlines in anything a person or a model reads, and keep the [older names](contracts.md#older-names) in stored data. **Do not build any of this again, and do not merge one of the seven as well.** Whether they are closed is decided with the candidate.
 
 | PR            | Head        | In the candidate                                                                                               |
 | ------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
@@ -75,7 +75,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Batch allocation, simulation, risks, safer alternatives                    | `modules/trays/allocate.ts`, `modules/views/{assess,propose}.ts`       |
 | The agent, its rules and memory tools; set phrases without a model         | `modules/agent`, `modules/memory/{memory,recall,feedback}.ts`          |
 | Gemini, Deepgram and WorkOS                                                | `integrations/`                                                        |
-| Database, upgrades to version 8, actions that happen once                  | `infrastructure/{database,schema,actions}.ts`                          |
+| Database, upgrades to version 10, actions that happen once                 | `infrastructure/{database,schema,actions}.ts`                          |
 | Orders, tasks, batches, views, temporary views, previews                   | `modules/{orders,tasks,trays,views}`                                   |
 | Stored memory, suggestions and learning from choices                       | `modules/memory/{memory.store,suggestions,learning,memory.service}.ts` |
 | Sessions, permissions, real and demo sign-in                               | `modules/session`, `middleware/session.ts`                             |
@@ -88,7 +88,7 @@ Paths without a workspace are in `apps/api/src` or `apps/web/src`.
 | Import of orders from Box, reports, reading and writing CSV                | `integrations/box`, `modules/{files,orders}`, `features/exchange`      |
 | Steps for a Sprite, and the pipeline (off, never run)                      | `docs/api/{deployment,pipeline}.md`, `apps/api/deploy`                 |
 
-**Not implemented:** Pinecone. **Box runs in the private app** since `e00c55a`, for owners with a real account only. Visitors do not have it.
+**Implemented, and never used with the real service:** the [search copy of memory](contracts.md#search-copy-of-memory) in Pinecone, in the candidate. **Box runs in the private app** since `e00c55a`, for owners with a real account only. Visitors do not have it.
 
 ## What is left
 
@@ -114,27 +114,27 @@ What needs an account, a device or a decision is in one list, the [release check
 
 ## Next integrations
 
-| Order | What                        | Area         | Needs                                                                                                                                                                                                    |
-| ----- | --------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Pinecone, after the contest | AI, then API | The [contract](contracts.md#search-copy-of-memory), the Pinecone connector, and **a first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
+| Order | What                                            | Area         | Needs                                                                                                                                                                                                                     |
+| ----- | ----------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Pinecone with the real index, after the contest | API, then AI | The code is in the candidate. Needed: a connector or a key, and `npm run memory:copy -- --live`. **A first check:** the catalog names `api.pinecone.io` as its address, but an index is searched at an address of its own |
 
-**Database versions.** The deployed app has version 6. **Version 8 has everything,** and Pinecone takes 9. Two different version 7 exist, that of #48 and one with kept views as well, because a table was added to a step
+**Database versions.** The deployed app has version 6. Version 8 has the questions about data, 9 what somebody has confirmed about themselves, and **10 everything,** with the consent and the queue for the search copy. Two different version 7 exist, that of #48 and one with kept views as well, because a table was added to a step
 that was already pushed. So 7 is not used any more, and [version 8](api/deployment.md#upgrade-to-version-8-of-the-database) takes in both. A pushed step never changes: every change is a new step
 with the next number, tested with files from all versions before it.
 
 **Files that several areas want to change:** `apps/api/src/server.ts`, `app.ts`, `config/env.ts`, `infrastructure/schema.ts` and `.env.example`. Keep changes there small, and
-merge `main` often. On 2026-12-28 the connector for Box was set up, the one for Pinecone was not, and no branch for Pinecone had been pushed.
+merge `main` often. On 2026-12-28 the connector for Box was set up, the one for Pinecone was not, and no branch for Pinecone had been pushed. The code for it came with task 2P.
 
 ## Decisions the team must make
 
 Nobody starts these before they are decided. Details: [unresolved ownership](team-workflow.md#unresolved-ownership).
 
-| Decision                                                                                                                       | Blocks                                 | Who               |
-| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ----------------- |
-| When, and whether, the address is opened                                                                                       | The contest entry                      | Project owner     |
-| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges         | Project owner     |
-| Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | The adapter and the queue for Pinecone | AI and API        |
-| Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day          | Project owner, AI |
+| Decision                                                                                                                       | Blocks                            | Who               |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ----------------- |
+| When, and whether, the address is opened                                                                                       | The contest entry                 | Project owner     |
+| Whether the Sprite may use more than $1.00 a month. At its limit, the app is offline until the month ends                      | Being reachable for the judges    | Project owner     |
+| Whether the write operations of the [search copy](contracts.md#search-copy-of-memory) are right                                | Turning it on with the real index | AI and API        |
+| Whether Gemini moves to the paid tier with a prepaid amount and no automatic refill, and evaluations to a project of their own | Being available on a busy day     | Project owner, AI |
 
 **Decided by the project owner on 2026-12-28:** judges get a private demonstration each, without a password (#43). Set phrases answer, clearly marked, when Gemini cannot (#42).
 Pinecone is built with the [agreed split](team-workflow.md#pinecone), after Box. A Gemini budget of $5 without automatic refill, a project of its own for evaluations, and a Sprite

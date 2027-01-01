@@ -4,6 +4,14 @@ import { z } from "zod";
 export const SpokenLocaleSchema = z.enum(["en", "ar-EG"]);
 export type SpokenLocale = z.infer<typeof SpokenLocaleSchema>;
 
+/** What somebody speaks into the microphone. They choose it, because a service that has to guess the language understands it worse. */
+export const SpokenInputSchema = z.enum(["ar-EG", "en", "mixed"]);
+export type SpokenInput = z.infer<typeof SpokenInputSchema>;
+/** POST /api/agent/transcribe?language=… The body is the recording. Without a language it is "mixed". */
+export const TranscribeQuerySchema = z.strictObject({
+  language: SpokenInputSchema.default("mixed"),
+});
+
 const Id = z.string().min(1).max(200);
 
 /** Something that the server has calculated and still holds. It never has a text: the server makes the words itself. */

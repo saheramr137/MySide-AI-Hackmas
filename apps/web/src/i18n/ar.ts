@@ -2,6 +2,7 @@ import { datasetsAr } from "./datasets";
 import type { Messages } from "./en";
 import { exchangeAr } from "./exchange";
 import { shellAr } from "./shell";
+import { focusAr } from "./focus";
 import { speechAr } from "./speech";
 
 /** Arabic nouns take a different form after 1, 2, 3 to 10, and 11 or more. */
@@ -20,6 +21,7 @@ export const ar: Messages = {
   exchange: exchangeAr,
   shell: shellAr,
   speech: speechAr,
+  focus: focusAr,
   nav: { label: "مساحات العمل" },
   session: {
     title: "اختر حسابًا",
@@ -298,6 +300,10 @@ export const ar: Messages = {
     transcribing: "جارٍ تحويل التسجيل إلى نص…",
     stopTranscribing: "إيقاف وتجاهل هذا التسجيل",
     check: "راجع النص ثم أرسله.",
+    checkWords: (words) => `راجع النص ثم أرسله. كلمات لم تُسمع بوضوح: ${words}.`,
+    quoted: (word) => `«${word}»`,
+    language: "اللغة التي تتحدث بها",
+    languages: { "ar-EG": "العربية المصرية", en: "الإنجليزية", mixed: "العربية والإنجليزية" },
     denied: "المتصفح يمنع استخدام الميكروفون. اسمح به من إعدادات الموقع، أو اكتب طلبك.",
     unsupported: "لا يستطيع هذا المتصفح تسجيل الصوت. اكتب طلبك بدلًا من ذلك.",
     missing: "لم يتم العثور على ميكروفون. وصّل ميكروفونًا، أو اكتب طلبك.",

@@ -140,7 +140,7 @@ const codeIn = (folder: string): string => {
 };
 
 it("the code has no name of a value from any of the tables that it was tried with", () => {
-  const code = `${codeIn("datasets")}\n${codeIn("dataset-api")}`
+  const code = `${codeIn("datasets")}\n${codeIn("dataset-api")}\n${codeIn("focus")}`
     .replaceAll("Africa/Cairo", "")
     .toLowerCase();
   const values = new Set(
@@ -155,8 +155,8 @@ it("the code has no name of a value from any of the tables that it was tried wit
   for (const word of ["Marketplace", "الموقع الإلكتروني", "الموقع", "التطبيق", "المتجر"])
     values.add(word);
   expect(values.size).toBeGreaterThan(40);
-  // Words that the program needs for itself: a cancelled request, and "offer the possible fields".
-  const own = new Set(["cancelled", "offer"]);
+  // Words that the program needs for itself: a cancelled request, "offer the possible fields", and "make this my home page".
+  const own = new Set(["cancelled", "offer", "home"]);
   const isIn = (word: string) => {
     const escaped = word.toLowerCase().replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
     return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "u").test(code);

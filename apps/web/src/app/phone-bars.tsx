@@ -1,4 +1,12 @@
-import { ListChecks, Search, Settings, ShoppingBag, Table2, type LucideIcon } from "lucide-react";
+import {
+  Brain,
+  ListChecks,
+  Search,
+  Settings,
+  ShoppingBag,
+  Table2,
+  type LucideIcon,
+} from "lucide-react";
 import { NavLink } from "react-router";
 import { BrandMark, Wordmark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -37,20 +45,23 @@ export function PhoneBars({ hasSharedRecords, onSearch }: PhoneBarsProps) {
         </div>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-40 flex h-(--bar) border-t bg-card pb-[env(safe-area-inset-bottom)]">
-        <nav aria-label={t.nav.label} className={hasSharedRecords ? "flex flex-3" : "flex flex-1"}>
+        <nav aria-label={t.nav.label} className={hasSharedRecords ? "flex flex-4" : "flex flex-2"}>
           <Tab to="/data" icon={Table2}>
             {t.data.label}
           </Tab>
           {hasSharedRecords && (
-            <>
+            <div role="group" aria-label={t.data.home.more} className="my-2 flex flex-2 border-x">
               <Tab to="/orders" icon={ShoppingBag}>
                 {t.orders.label}
               </Tab>
               <Tab to="/tasks" icon={ListChecks}>
                 {t.tasks.label}
               </Tab>
-            </>
+            </div>
           )}
+          <Tab to="/memory" icon={Brain}>
+            {t.focus.memory.short}
+          </Tab>
         </nav>
         <Tab to="/settings" icon={Settings}>
           {t.settings.title}

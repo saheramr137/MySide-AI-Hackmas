@@ -112,6 +112,18 @@ export const DecideMemoryRequestSchema = z.strictObject({
 });
 export type DecideMemoryRequest = z.infer<typeof DecideMemoryRequestSchema>;
 
+/** GET and PUT /api/memory/copy: whether conditions may be copied to a service that searches them. */
+export const MemoryCopyResponseSchema = z.strictObject({
+  /** Whether this server has such a service at all. */
+  isOffered: z.boolean(),
+  isAllowed: z.boolean(),
+  /** How many entries still have to be removed there. They are not searched any more. */
+  removing: z.int().min(0),
+});
+export type MemoryCopyResponse = z.infer<typeof MemoryCopyResponseSchema>;
+export const MemoryCopyRequestSchema = z.strictObject({ isAllowed: z.boolean() });
+export type MemoryCopyRequest = z.infer<typeof MemoryCopyRequestSchema>;
+
 /** POST /api/memory/forget. Refused with STALE_VERSION if the memory was corrected since it was read. */
 export const ForgetMemoryRequestSchema = z.strictObject({
   actionId: ActionIdSchema,

@@ -9,6 +9,8 @@ import { expect, test } from "./app";
 
 test.use({ hasModel: true });
 
+/** What a model has to say about a division whose words are not the name of the column. */
+const IN_ARABIC = [{ field: "Channel", said: "لكل قناة", names: ["channel", "قناة"], orElse: [] }];
 const byLeads = {
   kind: "summary",
   groupBy: [{ field: "Channel" }],
@@ -84,6 +86,7 @@ test("an answer is in the language of the question, also on a page in another on
   await page.goto("/data/example-campaigns");
   providers.will("plan_query", {
     ...byLeads,
+    groupBy: IN_ARABIC,
     where: [{ field: "Started", op: "between", from: "2026-11-01", to: "2026-11-30" }],
   });
   await ask(page, "عايز المصاريف والعملاء لكل قناة في نوفمبر 2026، الأعلى عملاء الأول");
@@ -109,7 +112,10 @@ for (const [locale, open] of [
         await page.setViewportSize({ width, height: 844 });
         await page.goto("/data/example-campaigns");
         await page.getByRole("button", { name: open }).click();
-        providers.will("plan_query", byLeads);
+        providers.will("plan_query", {
+          ...byLeads,
+          ...(locale === "ar-EG" && { groupBy: IN_ARABIC }),
+        });
         await ask(
           page,
           locale === "ar-EG" ? "المصاريف والعملاء لكل قناة" : "Spend and leads by channel",

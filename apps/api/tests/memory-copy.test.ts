@@ -1,0 +1,305 @@
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
+import { loadEnv } from "../src/config/env.js";
+import { openDatabase, type Database } from "../src/infrastructure/database.js";
+import { pineconeMemory } from "../src/integrations/pinecone/memory-index.js";
+import type { Memory } from "../src/modules/memory/memory.js";
+import { sqliteMemories } from "../src/modules/memory/memory.store.js";
+import { namespaceOf, recall } from "../src/modules/memory/recall.js";
+import { copyStatus, copyWorker, indexFor, setConsent } from "../src/modules/memory/search-copy.js";
+import { startFakePinecone, type FakePinecone } from "./fake-pinecone.js";
+import { startServer } from "./server.js";
+
+/*
+ * The search copy of conditions, through the real adapter and a stand-in for the service. It shows what leaves the server, when, and that an answer can
+ * only ever choose among what SQLite still has. How well the real service finds a meaning is not shown here.
+ */
+
+const owner = { tenantId: "demo", userId: "user-owner" };
+const other = { tenantId: "demo", userId: "user-baker" };
+const KEY = "pcsk_made_up_key_of_a_test";
+
+let db: Database;
+let pinecone: FakePinecone;
+let copy: ReturnType<typeof pineconeMemory>;
+let worker: ReturnType<typeof copyWorker>;
+let log: MockInstance<typeof console.warn>;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T08:00:00Z") });
+  log = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  db = openDatabase(":memory:");
+  pinecone = await startFakePinecone();
+  copy = pineconeMemory({ baseUrl: `${pinecone.url}/`, apiKey: KEY });
+  worker = copyWorker(db, copy);
+});
+afterEach(async () => {
+  await pinecone.stop();
+  db.close();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const LAYOUTS = ["table", "cards"] as const;
+/** One condition for each place: the workspace, or everywhere. */
+const memory = (index: number, when: string | null, more: Partial<Memory> = {}): Memory => ({
+  ...{ id: `m-${index}`, version: 1, ...owner, workspace: null, when },
+  preference: { key: "layout", layout: LAYOUTS[index % 2] ?? "table" },
+  ...{ origin: "stated", confirmedAt: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00Z` },
+  ...more,
+});
+const WHENS = [
+  "when I prepare the weekly delivery plan",
+  "while I am on the phone with a client",
+  "on Monday mornings",
+  "when somebody is ill",
+  "before a holiday",
+  "at the end of the month",
+];
+const store = () => sqliteMemories(db);
+const keep = (...memories: Memory[]) => {
+  for (const one of memories) expect(store().replace(owner, null, one)).toBe(true);
+};
+const jobs = () =>
+  db.prepare("SELECT memory_id AS id, kind FROM memory_copy_jobs ORDER BY id").all();
+const copied = () => pinecone.entries().map(({ _id, chunk_text }) => [_id, chunk_text]);
+const ids = (memories: readonly Memory[]) => memories.map(({ id }) => id);
+const ask = (request: string, isWithCopy = true) =>
+  recall(
+    store(),
+    owner,
+    { workspace: "tasks", request },
+    isWithCopy ? indexFor(db, owner, copy.search) : undefined,
+  );
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+describe("what is copied", () => {
+  test("is nothing at all before the person has allowed it", async () => {
+    keep(
+      memory(0, WHENS[0] ?? null),
+      memory(1, null, { preference: { key: "batchCapacity", capacity: 6 } as never }),
+    );
+    await worker.run();
+    expect([jobs(), pinecone.sent]).toEqual([[], []]);
+  });
+
+  test("are only the texts of conditions, under a hash, and with no name or number of a person", async () => {
+    keep(...WHENS.slice(0, 2).map((when, index) => memory(index, when)));
+    setConsent(db, owner, true);
+    keep(memory(2, WHENS[2] ?? null));
+    await worker.run();
+    expect(copied()).toEqual(WHENS.slice(0, 3).map((when, index) => [`m-${index}`, when]));
+    expect(pinecone.namespaces()).toEqual([namespaceOf(owner)]);
+    const everything = pinecone.sent.map(({ path, body }) => path + body).join("\n");
+    expect(everything).not.toMatch(/user-owner|demo|Mona|layout|cards|stated/);
+    expect(pinecone.sent[0]?.headers).toMatchObject({
+      ...{ "api-key": KEY, "x-pinecone-api-version": "2026-10" },
+      "content-type": "application/x-ndjson",
+    });
+    expect(jobs()).toEqual([]);
+  });
+
+  test("is noted with the change, and is gone with it if the change is taken back", () => {
+    setConsent(db, owner, true);
+    db.exec("BEGIN");
+    keep(memory(0, WHENS[0] ?? null));
+    expect(jobs()).toHaveLength(1);
+    db.exec("ROLLBACK");
+    expect([jobs(), store().list(owner)]).toEqual([[], []]);
+  });
+});
+
+describe("searching", () => {
+  test("is not needed for five conditions, and finds an older one among six", async () => {
+    keep(...WHENS.slice(1).map((when, index) => memory(index + 1, when)));
+    setConsent(db, owner, true);
+    await worker.run();
+    const before = pinecone.sent.length;
+    expect((await ask("Show the delivery plan")).search).toBe("not_needed");
+    expect(pinecone.sent).toHaveLength(before);
+
+    keep(memory(0, WHENS[0] ?? null));
+    await worker.run();
+    const request = "Show me Salma Adel's delivery plan for 14 January, please";
+    const found = await ask(request);
+    expect(found.search).toBe("used");
+    expect(ids(found.memories)[0]).toBe("m-0");
+    // Without the copy it is the one that is left out, because it is the oldest.
+    const without = await ask(request, false);
+    expect([without.search, ids(without.memories)]).toEqual([
+      "not_needed",
+      ["m-5", "m-4", "m-3", "m-2", "m-1"],
+    ]);
+    // Of the request only words have left that stand in the conditions.
+    const { body = "" } = pinecone.sent.at(-1) ?? {};
+    expect(JSON.parse(body)).toMatchObject({
+      query: { inputs: { text: "delivery plan" }, top_k: 5 },
+    });
+    expect(body).not.toMatch(/Salma|Adel|14|January|please/);
+  });
+
+  test("never brings back what SQLite does not have: old versions, other people, other places, unknown ones", async () => {
+    keep(...WHENS.map((when, index) => memory(index, when)));
+    setConsent(db, owner, true);
+    await worker.run();
+    store().replace(
+      other,
+      null,
+      memory(9, "when I prepare the delivery", { ...other, id: "theirs" }),
+    );
+    const hit = (id: string, version = 1) => ({ _id: id, _score: 1, fields: { version } });
+    pinecone.state.answer = {
+      status: 200,
+      body: JSON.stringify({
+        result: { hits: [hit("theirs"), hit("m-0", 7), hit("nobody"), hit("m-3")] },
+      }),
+    };
+    expect(ids((await ask("the delivery plan")).memories)).toEqual(["m-3"]);
+  });
+
+  test.each([
+    ["an empty answer", { status: 200, body: '{"result":{"hits":[]}}' }, "used", 0],
+    ["something else", { status: 200, body: "<html>" }, "failed", 5],
+    ["an error", { status: 500, body: "delivery plan" }, "failed", 5],
+  ])("goes on with what is here after %s", async (_name, answer, search, count) => {
+    keep(...WHENS.map((when, index) => memory(index, when)));
+    setConsent(db, owner, true);
+    await worker.run();
+    pinecone.state.answer = answer;
+    const found = await ask("the delivery plan");
+    expect([found.search, found.memories.length]).toEqual([search, count]);
+  });
+
+  test("does not wait for a service that does not answer", async () => {
+    keep(...WHENS.map((when, index) => memory(index, when)));
+    setConsent(db, owner, true);
+    await worker.run();
+    pinecone.state.beforeSearch = () => new Promise(() => undefined);
+    const begun = performance.now();
+    expect((await ask("the delivery plan")).search).toBe("failed");
+    expect(performance.now() - begun).toBeLessThan(2_500);
+  });
+});
+
+describe("taking something back", () => {
+  test("a corrected condition replaces the old one, and a forgotten one goes", async () => {
+    setConsent(db, owner, true);
+    const [first, second] = [memory(0, WHENS[0] ?? null), memory(1, WHENS[1] ?? null)];
+    keep(first, second);
+    await worker.run();
+    const next = { ...first, version: 2, when: "when I prepare the monthly plan" };
+    expect(store().replace(owner, first, next)).toBe(true);
+    expect(store().replace(owner, second, null)).toBe(true);
+    await worker.run();
+    expect(pinecone.entries()).toMatchObject([
+      { _id: "m-0", version: 2, chunk_text: "when I prepare the monthly plan" },
+    ]);
+  });
+
+  test("a try that failed never brings back what was forgotten meanwhile", async () => {
+    setConsent(db, owner, true);
+    const first = memory(0, WHENS[0] ?? null);
+    keep(first);
+    pinecone.state.answer = { status: 503, body: WHENS[0] ?? "" };
+    await worker.run();
+    expect(jobs()).toEqual([{ id: "m-0", kind: "put" }]);
+    store().replace(owner, first, null);
+    pinecone.state.answer = null;
+    // The removal waits for its turn behind the copy, which has to wait a little longer.
+    await worker.run();
+    expect(jobs()).toHaveLength(2);
+    later(60_000);
+    await worker.run();
+    expect([jobs(), copied()]).toEqual([[], []]);
+    expect(pinecone.sent.at(-1)?.path).toBe("/vectors/delete");
+    // Only what kind of failure it was, and nothing that somebody remembers.
+    expect(log.mock.calls.flat().join()).toMatch(/Memory copy failed \(put, attempt 1\)/);
+    expect(log.mock.calls.flat().join()).not.toMatch(/delivery|user-owner|pcsk/);
+  });
+
+  test("without consent the searching ends at once, and the copies are removed until it has worked", async () => {
+    keep(...WHENS.map((when, index) => memory(index, when)));
+    setConsent(db, owner, true);
+    await worker.run();
+    expect(pinecone.entries()).toHaveLength(6);
+    keep(memory(7, "after lunch", { workspace: "tasks" }));
+    setConsent(db, owner, false);
+    expect(indexFor(db, owner, copy.search)).toBeUndefined();
+    const before = pinecone.sent.length;
+    expect((await ask("the delivery plan")).search).toBe("not_needed");
+    expect(pinecone.sent).toHaveLength(before);
+    expect(copyStatus(db, owner, true)).toEqual({
+      ...{ isOffered: true, isAllowed: false, removing: 7 },
+    });
+
+    // The service is away for days. A copy would be given up, and a removal is not.
+    pinecone.state.answer = { status: 500, body: "" };
+    for (let day = 0; day < 12; day++) {
+      await worker.run();
+      later(24 * 60 * 60 * 1_000);
+    }
+    expect(copyStatus(db, owner, true).removing).toBe(7);
+    pinecone.state.answer = null;
+    await worker.run();
+    expect([pinecone.entries(), jobs()]).toEqual([[], []]);
+    // What is kept afterwards stays here.
+    keep(memory(8, "before breakfast", { workspace: "orders" }));
+    expect(jobs()).toEqual([]);
+  });
+
+  test("an answer that comes after the consent was taken back does not count", async () => {
+    keep(...WHENS.map((when, index) => memory(index, when)));
+    setConsent(db, owner, true);
+    await worker.run();
+    pinecone.state.beforeSearch = () => {
+      setConsent(db, owner, false);
+      return Promise.resolve();
+    };
+    const found = await ask("the delivery plan");
+    expect([found.search, ids(found.memories)]).toEqual([
+      "failed",
+      ["m-5", "m-4", "m-3", "m-2", "m-1"],
+    ]);
+  });
+});
+
+test("somebody can allow it and take it back, and only where there is such a service", async () => {
+  const withCopy = await startServer({ memoryIndex: copy.search });
+  const without = await startServer();
+  try {
+    const [one, two] = [await withCopy.signIn("owner"), await without.signIn("owner")];
+    expect((await one.get("/api/memory/copy")).body).toEqual({
+      ...{ isOffered: true, isAllowed: false, removing: 0 },
+    });
+    expect((await one.put("/api/memory/copy", { isAllowed: true })).body).toMatchObject({
+      isAllowed: true,
+    });
+    // Somebody else has not allowed it.
+    const second = await withCopy.signIn("baker");
+    expect((await second.get("/api/memory/copy")).body).toMatchObject({ isAllowed: false });
+    expect((await one.put("/api/memory/copy", { isAllowed: false })).body).toMatchObject({
+      isAllowed: false,
+    });
+    expect((await two.put("/api/memory/copy", { isAllowed: true })).body).toEqual({
+      ...{ isOffered: false, isAllowed: false, removing: 0 },
+    });
+  } finally {
+    await Promise.all([withCopy.stop(), without.stop()]);
+  }
+});
+
+test("the settings are all or nothing, and name no value", () => {
+  const url = "https://myside-memory-made-up.svc.example.test";
+  expect(loadEnv({ PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY })).toMatchObject({
+    PINECONE_INDEX_URL: url,
+  });
+  expect(loadEnv({}).PINECONE_INDEX_URL).toBeUndefined();
+  for (const wrong of [
+    { PINECONE_INDEX_URL: url },
+    { PINECONE_API_KEY: KEY },
+    { PINECONE_INDEX_URL: "http://elsewhere.example.test", PINECONE_API_KEY: KEY },
+    { PINECONE_INDEX_URL: url, PINECONE_API_KEY: KEY, PINECONE_CONNECTOR_URL: url },
+  ]) {
+    expect(() => loadEnv(wrong)).toThrow(/PINECONE_/);
+    expect(() => loadEnv(wrong)).not.toThrow(KEY);
+  }
+});

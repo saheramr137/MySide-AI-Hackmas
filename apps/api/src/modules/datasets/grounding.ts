@@ -1,3 +1,4 @@
+import type { FocusContent } from "@myside/contracts";
 import { daysLater, periodsBeside, wholePeriod, type Span } from "./calendar.js";
 import { isYesOrNo } from "./disclosure.js";
 import { openExchange, type Turn } from "./evidence.js";
@@ -22,6 +23,8 @@ export interface Grounds {
   today: string;
   /** Whether the model knows the values of a column. What is found out here must not tell it about others. */
   isShared: (field: FieldProfile) => boolean;
+  /** What the person has confirmed before. Where they have said what matters to them, "the best" is no open question any more. */
+  personal?: readonly FocusContent[] | undefined;
 }
 
 /** A question that offers several things, or asks for one. Yes is no answer to it. */
@@ -47,7 +50,7 @@ function hasSameStem(one: string, other: string): boolean {
   const shorter = Math.min(one.length, other.length);
   return shared >= 4 && shared >= shorter - 2 && Math.max(one.length, other.length) - shared <= 4;
 }
-const isWordFor = (value: string, word: string) =>
+export const isWordFor = (value: string, word: string) =>
   isSameWord(value, word) || isSameWord(word, value) || hasSameStem(value, word);
 
 /** Whether these words stand in one of the texts, next to each other and in this order. */
@@ -503,11 +506,11 @@ const ANY_AMOUNT = whole(
   "totals?|sum|amounts?|values?|numbers?|count|average|(?:ال)?(?:اجمالي|مجموع|مبلغ|قيمه|رقم|عدد|متوسط)",
 );
 /** The name without what stands in brackets at its end, such as a currency. Nobody says that. */
-const spoken = (name: string) =>
+export const spoken = (name: string) =>
   wordsIn(flat(name.replace(/\s*[([][^)\]]*[)\]]\s*$/u, "") || name));
 
 /** Where the words of a name stand next to each other. */
-const placeOf = (name: readonly string[], text: readonly string[]) =>
+export const placeOf = (name: readonly string[], text: readonly string[]) =>
   text.findIndex((_, start) =>
     name.every((one, index) => {
       const word = text[start + index];
@@ -610,13 +613,15 @@ export interface UnsaidMerit {
  */
 export function unsaidMerit(
   plan: Plan,
-  { profile, turns, previousPlan }: Grounds,
+  { profile, turns, previousPlan, personal = [] }: Grounds,
   language: "en" | "ar",
 ): UnsaidMerit | null {
   const texts = textsOf(turns);
   if (!texts.some((text) => JUDGED.test(flat(text)))) return null;
   const used = rankedBy(plan);
   if (used === null) return null;
+  const matters = personal.flatMap((one) => (one.kind === "metrics" ? one.measures : []));
+  if (used.length > 0 && used[0] === matters[0]?.field) return null;
   const before = previousPlan && rankedBy(previousPlan);
   if (before && before.join("\n") === used.join("\n")) return null;
 

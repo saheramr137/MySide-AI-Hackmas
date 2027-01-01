@@ -12,7 +12,7 @@ export interface MemoryQuery {
   namespace: string;
   /** Only memories marked with one of these. */
   scopes: readonly (WorkspaceId | "global")[];
-  /** The person's request, to compare with the conditions. */
+  /** Words of the person's own conditions that their request has as well. The request itself never leaves the server. */
   text: string;
   topK: number;
   signal: AbortSignal;
@@ -56,10 +56,13 @@ export async function recall(
   const newest = [...always, ...conditional.slice(0, TOP_K)];
   if (!index || conditional.length <= TOP_K) return { memories: newest, search: "not_needed" };
 
+  const text = sharedWords(request, conditional);
+  // Nothing in the request stands in a condition, so there is nothing that could be searched for.
+  if (text === "") return { memories: newest, search: "not_needed" };
   const hits = await search(index, {
     namespace: namespaceOf(owner),
     scopes: [workspace, "global"],
-    text: request,
+    text,
     topK: TOP_K,
   });
   if (!hits) return { memories: newest, search: "failed" };
@@ -68,6 +71,28 @@ export async function recall(
     conditional.filter((memory) => memory.id === id && memory.version === version),
   );
   return { memories: [...always, ...new Set(found)], search: "used" };
+}
+
+const wordsOf = (text: string) => text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/** "Deadlines" and "deadline". Never for short words, where one letter is another word. */
+const isSameWord = (one: string, other: string) =>
+  one === other ||
+  (Math.min(one.length, other.length) >= 4 && (one.startsWith(other) || other.startsWith(one)));
+const LITTLE = new Set(
+  "the and for with when while from that this are was you your have has not but all any في من على عن مع لما وقت".split(
+    " ",
+  ),
+);
+/** What a request and the conditions have in common, in the words of the conditions, which the person has confirmed and allowed to be copied. */
+function sharedWords(request: string, conditional: readonly Memory[]): string {
+  const said = wordsOf(request);
+  const shared = conditional
+    .flatMap(({ when }) => wordsOf(when ?? ""))
+    .filter(
+      (word) =>
+        word.length >= 2 && !LITTLE.has(word) && said.some((other) => isSameWord(word, other)),
+    );
+  return [...new Set(shared)].slice(0, 30).join(" ");
 }
 
 const HitsSchema = z.array(z.object({ id: z.string(), version: z.int() }));

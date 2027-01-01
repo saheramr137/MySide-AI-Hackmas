@@ -7,8 +7,22 @@ import {
   type DatasetDisplay,
   type DatasetQueryRequest,
   type DatasetQueryResponse,
+  type FocusView,
   type PreferredDisplay,
 } from "@myside/contracts";
+
+/** The words that the service for speech was not sure of. */
+export interface Heard {
+  unsure: string[];
+}
+
+export type Settled = "saved" | "declined" | "tried";
+type FocusReply = Extract<DatasetQueryResponse, { kind: "focus" }>;
+/** What the page of this conversation shows, and what it does when something is said about that page. */
+export interface PageOf {
+  view?: FocusView | undefined;
+  onFocus?: (response: FocusReply) => void;
+}
 
 export type Problem =
   | { kind: "limited"; isLong: boolean }
@@ -21,7 +35,8 @@ export type Problem =
   | { kind: "unexpected" };
 
 type Ask =
-  | { text: string }
+  /** `heard` if it was spoken. */
+  | { text: string; heard?: Heard }
   | { suggestionId: string }
   | { questionId: string; choiceId: string }
   /** Goes on from an answer with a question that the server has offered with it. */
@@ -67,13 +82,19 @@ function problemOf(error: unknown, isFollowUp: boolean): Problem {
  * Questions about one dataset and their answers. The browser keeps only what it shows: what was said before, the last
  * plan and the meaning of a choice stay on the server, and are found by the ID of the conversation.
  */
-export function useDataConversation(datasetId: string, start: KeptStart | null = null) {
+export function useDataConversation(
+  datasetId: string,
+  start: KeptStart | null = null,
+  page: PageOf = {},
+) {
   const [draft, setDraft] = useState("");
   const [turns, setTurns] = useState<readonly DataTurn[]>(() =>
     start
       ? [{ id: 1, text: start.title, ask: { viewId: start.viewId }, reply: { phase: "thinking" } }]
       : [],
   );
+  /** What the person has decided about what was to be remembered. The card can be drawn again, and must not ask twice. */
+  const [settled, setSettled] = useState<Readonly<Record<string, Settled>>>({});
   /** The answer on the page. Null for the latest. */
   const [selected, setSelected] = useState<number | null>(null);
   const conversationId = useRef<string | undefined>(undefined);
@@ -100,7 +121,12 @@ export function useDataConversation(datasetId: string, start: KeptStart | null =
         ? { conversationId: known ?? "", ...ask }
         : "viewId" in ask
           ? { datasetId, ...ask }
-          : { datasetId, ...ask, ...(known && { conversationId: known }) };
+          : {
+              ...{ datasetId, ...ask },
+              ...(known && { conversationId: known }),
+              // "This" can be the way the page is arranged.
+              ...("text" in ask && page.view && { view: page.view }),
+            };
     try {
       const response = await apiPost(
         "/api/datasets/query",
@@ -112,6 +138,11 @@ export function useDataConversation(datasetId: string, start: KeptStart | null =
       conversationId.current = response.conversationId;
       update(id, { phase: "answered", response });
       if (response.kind === "answer") setSelected(null);
+      if (response.kind === "focus") {
+        // What is spoken of is the page, and not the answer that may stand in front of it.
+        if (response.intent || response.about === "saved") setSelected(NONE);
+        page.onFocus?.(response);
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       const problem = problemOf(error, known !== undefined);
@@ -134,11 +165,11 @@ export function useDataConversation(datasetId: string, start: KeptStart | null =
     setDraft,
     turns,
     isThinking,
-    send: (value: string) => {
+    send: (value: string, heard?: Heard) => {
       const text = value.trim();
       if (!text || isThinking) return;
       setDraft("");
-      add(text, { text });
+      add(text, { text, ...(heard && { heard }) });
     },
     /** Runs a question that the server has suggested. Only its ID is sent. */
     suggest: ({ id, text }: { id: string; text: string }) => {
@@ -169,6 +200,9 @@ export function useDataConversation(datasetId: string, start: KeptStart | null =
       setSelected(null);
     },
     show: setSelected,
+    settled,
+    settle: (proposalId: string, outcome: Settled) =>
+      setSettled((known) => ({ ...known, [proposalId]: outcome })),
     /** Back to the overview. The conversation stays. */
     hide: () => setSelected(NONE),
     shown: shownAnswer(turns, selected),

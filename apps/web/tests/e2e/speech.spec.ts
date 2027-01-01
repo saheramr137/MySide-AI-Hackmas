@@ -19,6 +19,11 @@ const byCarrier = {
   measures: [{ as: "shipments", op: "count" }],
   sort: [{ by: "shipments", direction: "desc" }],
 };
+/** "شركة" is no name of a column, so the model has to say what it means. */
+const byCarrierInArabic = {
+  ...byCarrier,
+  groupBy: [{ field: "Carrier", said: "لكل شركة", names: ["carrier", "شركة"], orElse: [] }],
+};
 const total = {
   kind: "summary",
   measures: [{ as: "total", op: "sum", field: "Cost (EGP)" }],
@@ -249,7 +254,7 @@ test.describe("speaking and listening by turns", () => {
     page,
     providers,
   }) => {
-    await page.route("**/api/agent/transcribe", () => undefined);
+    await page.route("**/api/agent/transcribe?*", () => undefined);
     await page.goto("/data/example-shipments");
     await page.getByRole("textbox").fill("How many");
     await page.getByRole("button", { name: "Speak", exact: true }).click();
@@ -271,7 +276,7 @@ test.describe("speaking and listening by turns", () => {
     providers,
   }) => {
     await page.goto("/data/example-shipments");
-    providers.will("plan_query", byCarrier);
+    providers.will("plan_query", byCarrierInArabic);
     await ask(page, "كام شحنة لكل شركة؟");
     await listen(page).click();
     await expect(page.getByText("Advisor, by Google")).toBeVisible();
@@ -279,7 +284,7 @@ test.describe("speaking and listening by turns", () => {
     await page.goto("/settings");
     await page.getByRole("combobox", { name: "Language of the voice" }).selectOption("English");
     await page.goto("/data/example-shipments");
-    providers.will("plan_query", byCarrier);
+    providers.will("plan_query", byCarrierInArabic);
     await ask(page, "كام شحنة لكل شركة؟");
     await listen(page).click();
     await expect(page.getByText("Athena, by Deepgram")).toBeVisible();
@@ -315,7 +320,7 @@ test.describe("in Arabic, on a phone", () => {
     await expect(box).toHaveValue("كام شحنة لكل شركة؟");
     // Nothing is sent before the person has read it.
     expect(providers.requests).toEqual([]);
-    providers.will("plan_query", byCarrier);
+    providers.will("plan_query", byCarrierInArabic);
     await box.press("Enter");
 
     await expect(page.getByText("Advisor، من Google")).toBeVisible();

@@ -180,6 +180,7 @@ describe("what the model receives", () => {
     expect(seen[0]?.tools.map(({ name }) => name)).toEqual([
       "plan_query",
       "ask_question",
+      "remember",
       "decline",
     ]);
   });
@@ -519,7 +520,7 @@ describe("the answer", () => {
         ],
       }),
     );
-    const request = "cost per lead since 10 January";
+    const request = "cost per lead by channel since 10 January";
     const { answer } = await runQueryAgent(model, request, contextOf(open(campaigns)));
     expect(answer).toMatchObject({ kind: "answer", operation: "breakdown" });
     expect(answer.kind === "answer" && answer.explanation).toEqual([
@@ -555,13 +556,14 @@ describe("the answer", () => {
   });
 
   it("carries over nothing between tables", async () => {
+    const asked = "How many in each department?";
     const wanted = plan({ kind: "summary", groupBy: [{ field: "Department" }], measures: [count] });
     expect(
-      (await runQueryAgent(scripted(wanted).model, "?", contextOf(open(courses)))).answer.kind,
+      (await runQueryAgent(scripted(wanted).model, asked, contextOf(open(courses)))).answer.kind,
     ).toBe("answer");
     const { answer } = await runQueryAgent(
       scripted(wanted, decline).model,
-      "?",
+      asked,
       contextOf(open(sales)),
     );
     expect(answer.kind).toBe("declined");

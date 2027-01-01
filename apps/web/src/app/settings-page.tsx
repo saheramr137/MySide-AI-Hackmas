@@ -1,5 +1,6 @@
-import { CircleAlert, LogOut } from "lucide-react";
+import { Brain, CircleAlert, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { Initial } from "@/components/initial";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,20 @@ export function SettingsPage() {
               <BatchCapacity />
             </Setting>
           )}
+          <Setting>
+            <div className="flex flex-col gap-3">
+              <div>
+                <h2 className="heading-section">{t.focus.known.title}</h2>
+                <p className="text-sm text-pretty text-muted-foreground">{t.focus.known.help}</p>
+              </div>
+              <Button asChild variant="outline" className="w-fit">
+                <Link to="/memory">
+                  <Brain aria-hidden />
+                  {t.focus.memory.linkNone}
+                </Link>
+              </Button>
+            </div>
+          </Setting>
           <Setting>
             <div className="flex flex-col gap-3">
               <div>

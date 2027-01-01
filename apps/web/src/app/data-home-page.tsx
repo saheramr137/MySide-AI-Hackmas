@@ -5,18 +5,27 @@ import {
   Bookmark,
   ChevronRight,
   FileUp,
+  Flag,
   ListChecks,
+  Scale,
   ShoppingBag,
+  Target,
   type LucideIcon,
 } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { PageBody, PageHeader } from "@/components/page-header";
 import { Button, Point } from "@/components/ui/button";
 import { datasetsQuery, savedViewsQuery } from "@/features/datasets/queries";
 import { datasetSign } from "@/features/datasets/signs";
-import { useMe } from "@/features/session/session";
+import { AgentSheet } from "@/features/agent/agent-sheet";
+import { useAgentSheet } from "@/features/agent/use-agent-sheet";
+import { HomeAgent, useHomeConversation } from "@/features/focus/home-agent";
+import { MySide } from "@/features/focus/my-side";
+import { keepWish, readWish } from "@/features/focus/wish";
+import { useMe, useStartDemo } from "@/features/session/session";
 import { useI18n } from "@/i18n/i18n";
+import { signInOptionsQuery } from "@/lib/queries";
 import desk from "@/features/landing/photos/desk-1600.webp";
 import { AppShell } from "./app-shell";
 import { PendingPage } from "./pending-page";
@@ -28,15 +37,37 @@ export function DataHomePage() {
   const hasSharedRecords = useMe().permissions.includes("orders.read");
   const list = useQuery(datasetsQuery);
   const kept = useQuery(savedViewsQuery);
+  const conversation = useHomeConversation();
+  const last = conversation.turns.at(-1);
+  const place = useAgentSheet(
+    !last || last.reply.phase === "thinking" ? null : { id: last.id, isOnPage: false },
+  );
   if (!list.data || !kept.data) return <PendingPage text={t.data} queries={[list, kept]} />;
   const { datasets, canImport } = list.data;
   const { views } = kept.data;
   const mine = datasets.filter((one) => one.mine);
   const theirs = datasets.filter((one) => !one.mine && one.source === "import");
   const examples = datasets.filter((one) => one.source === "example");
+  const agent = (
+    <HomeAgent conversation={conversation} canImport={canImport} hasData={datasets.length > 0} />
+  );
 
   return (
-    <AppShell title={words.title} agent={null} agentSheet={null}>
+    <AppShell
+      title={words.title}
+      agent={agent}
+      agentSheet={
+        <AgentSheet
+          place={place}
+          open={t.focus.home.agent.label}
+          description={t.focus.home.agent.promise}
+        >
+          {agent}
+        </AgentSheet>
+      }
+      agentPlace={place}
+      onAsk={datasets.length > 0 ? conversation.send : undefined}
+    >
       <PageHeader
         title={words.title}
         note={words.intro}
@@ -54,7 +85,26 @@ export function DataHomePage() {
       />
       <PageBody>
         <div className="@container flex flex-col gap-9">
-          {mine.length === 0 && <Nothing canImport={canImport} hasExamples={examples.length > 0} />}
+          <MySide
+            hasData={datasets.length > 0}
+            onTell={() => {
+              place.setIsWanted(true);
+              // The box is there as soon as the agent is, also in its sheet.
+              setTimeout(() => {
+                document
+                  .querySelector<HTMLElement>("aside textarea, [role=dialog] textarea")
+                  ?.focus();
+              }, 50);
+            }}
+          />
+          {/* Whoever can bring nothing has the examples below, and needs no picture of an empty desk. */}
+          {mine.length === 0 &&
+            (canImport || examples.length === 0 ? (
+              <Nothing canImport={canImport} hasExamples={examples.length > 0} />
+            ) : (
+              <p className="max-w-prose text-pretty text-muted-foreground">{words.cannotImport}</p>
+            ))}
+          {canImport && datasets.length === 0 && <FirstFocus />}
           <div className="grid items-start gap-x-8 gap-y-9 empty:hidden @3xl:grid-cols-2">
             {mine.length > 0 && (
               <Group title={words.mine}>
@@ -121,6 +171,11 @@ export function DataHomePage() {
 /** Before anything is there, the desk is empty, and the one thing to do is in the light. */
 function Nothing({ canImport, hasExamples }: { canImport: boolean; hasExamples: boolean }) {
   const { t } = useI18n();
+  const isVisitor = Boolean(useMe().demo);
+  const options = useQuery(signInOptionsQuery);
+  /** Made-up data in a workspace of its own, in this tab. The account and what is in it stay as they are. */
+  const demo = useStartDemo();
+  const hasDemo = !hasExamples && !isVisitor && options.data?.visitorDemo === true;
   const words = t.data.home;
   return (
     <section
@@ -150,17 +205,75 @@ function Nothing({ canImport, hasExamples }: { canImport: boolean; hasExamples: 
             ? words.nothingHelp
             : words.cannotImport
           : canImport
-            ? words.firstImport
+            ? t.focus.home.noneEmpty
             : words.noFiles}
       </p>
-      {canImport && (
-        <Button asChild className="mt-5 w-fit">
-          <Link to="/data/import">
-            {t.data.import}
-            <Point icon={FileUp} />
-          </Link>
-        </Button>
-      )}
+      <div className="mt-5 flex flex-wrap gap-2">
+        {canImport && (
+          <Button asChild className="w-fit">
+            <Link to="/data/import">
+              {t.data.import}
+              <Point icon={FileUp} />
+            </Link>
+          </Button>
+        )}
+        {hasDemo && (
+          <Button variant="outline" disabled={demo.isPending} onClick={() => demo.mutate()}>
+            {t.focus.home.examples}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const WISH_ICONS = { goal: Target, flag: Flag, metrics: Scale } as const;
+
+/** What they want from their data can be said before it is there. The form for it is open when the file has come. */
+function FirstFocus() {
+  const { t } = useI18n();
+  const words = t.focus.home.first;
+  const [wish, setWish] = useState(readWish);
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <div>
+        <h2 id={id} className="heading-section">
+          {words.title}
+        </h2>
+        <p className="text-sm text-pretty text-muted-foreground">{words.help}</p>
+      </div>
+      <ul className="grid gap-px overflow-hidden rounded-xl border bg-border @2xl:grid-cols-3">
+        {(["goal", "flag", "metrics"] as const).map((kind) => {
+          const Icon = WISH_ICONS[kind];
+          const isChosen = wish === kind;
+          return (
+            <li key={kind} className="flex">
+              <button
+                type="button"
+                aria-pressed={isChosen}
+                onClick={() => {
+                  keepWish(isChosen ? null : kind);
+                  setWish(isChosen ? null : kind);
+                }}
+                className="focus-ring flex flex-1 cursor-pointer flex-col gap-2 bg-card p-5 text-start -outline-offset-2! transition-colors hover:bg-subtle aria-pressed:bg-accent"
+              >
+                <span className="flex items-center justify-between">
+                  <Icon aria-hidden className="size-5 text-primary" />
+                  {isChosen && <span aria-hidden className="size-2 rounded-full bg-you" />}
+                </span>
+                <span className="font-semibold">{words.options[kind].title}</span>
+                <span className="text-sm text-pretty text-muted-foreground">
+                  {words.options[kind].help}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {wish && words.noted}
+      </p>
     </section>
   );
 }

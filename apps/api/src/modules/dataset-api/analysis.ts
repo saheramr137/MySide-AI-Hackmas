@@ -4,11 +4,13 @@ import type {
   DatasetDisplay,
   DatasetFieldClass,
   DatasetFieldType,
+  FocusContent,
   OpenedView,
   OpenReading,
   Phrase,
   PreferredDisplay,
 } from "@myside/contracts";
+import type { Statement } from "../focus/statement.js";
 
 /*
  * What this module needs from the engine and agent of MS-D02-07 and the personal workspace of MS-D02-09, and nothing else of
@@ -87,15 +89,23 @@ export interface ChosenValue {
   value: string;
 }
 
+/** A question that was spoken, with the words that the service for speech was not sure of. */
+export interface Heard {
+  unsure: readonly string[];
+}
+
 export interface AnalysisContext {
   access: DatasetAccess;
   /** "2026-12-28" in `timeZone`, by the server's clock. */
   today: string;
   timeZone: string;
-  earlier: readonly { from: "person" | "you"; text: string }[];
+  heard?: Heard | undefined;
+  earlier: readonly { from: "person" | "you"; text: string; heard?: Heard | undefined }[];
   /** Whatever came with the last answer. Only the analysis reads it, and checks it again. */
   previousPlan: unknown;
   chosen: readonly ChosenValue[];
+  /** What the person has confirmed about themselves. It says what they mean where they do not, and gives no access. */
+  personal?: readonly FocusContent[] | undefined;
 }
 
 export interface Answered {
@@ -125,6 +135,8 @@ export type Analysed = (
     }
   | { kind: "value_question"; field: string; said: string; choices: readonly string[] }
   | { kind: "declined"; reason: "not_available" | "not_supported" | "not_understood" }
+  /** The person has spoken about themselves, and not asked about the data. */
+  | { kind: "statement"; statement: Statement }
 ) & {
   /** Of the question. Arabic in Latin letters is Arabic. */
   language?: "en" | "ar" | undefined;

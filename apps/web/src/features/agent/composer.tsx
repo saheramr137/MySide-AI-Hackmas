@@ -1,7 +1,10 @@
+import { cn } from "cn";
 import { ArrowUp, Check, Mic, Square, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button, Point } from "@/components/ui/button";
+import { quietSelect } from "@/components/ui/field";
 import { WorkingLight } from "@/components/working-light";
+import { changeVoice, INPUTS, useVoicePreferences } from "@/features/speech/preferences";
 import { setRecording } from "@/features/speech/use-listen";
 import { useI18n } from "@/i18n/i18n";
 import { hasCode } from "@/lib/api-client";
@@ -14,14 +17,21 @@ type Transcription = "idle" | "working" | "done" | "failed" | "limited" | "unava
 
 interface ComposerProps {
   agent: Pick<AgentPort, "canHear" | "transcribe">;
-  conversation: Pick<Conversation, "draft" | "setDraft" | "isThinking" | "send" | "stop">;
+  conversation: Pick<Conversation, "draft" | "setDraft" | "isThinking" | "stop"> & {
+    /** `heard` if it was spoken, with the words in it that are doubtful. */
+    send: (text: string, heard?: { unsure: string[] }) => void;
+  };
   /** What the box is for, if it is not for a view. */
   text?: { label: string; placeholder: string } | undefined;
 }
 
 /** Type or speak a request. Whatever happens to the microphone, typing always works. */
 export function Composer({ agent, conversation, text }: ComposerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  // Whoever reads English here can still speak Arabic, so that only an Arabic page is a reason to expect one language.
+  const speaks = useVoicePreferences().speaks ?? (locale === "ar" ? "ar-EG" : "mixed");
+  /** What is in the box was spoken. */
+  const [heard, setHeard] = useState<{ unsure: string[] } | null>(null);
   const { label, placeholder } = text ?? t.agent;
   const id = useId();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -48,9 +58,17 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
     active.current = controller;
     setTranscription("working");
     try {
-      const text = (await agent.transcribe(recording, controller.signal)).trim();
+      const { text: said, unsure = [] } = await agent.transcribe(
+        recording,
+        controller.signal,
+        speaks,
+      );
+      const text = said.trim();
       if (controller.signal.aborted) return;
-      if (text) setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
+      if (text) {
+        setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
+        setHeard((before) => ({ unsure: [...new Set([...(before?.unsure ?? []), ...unsure])] }));
+      }
       setTranscription(text ? "done" : "failed");
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -73,9 +91,20 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
     if (!isThinking && !isTranscribing) submit();
   }
 
+  /** Those that the person has not changed or taken out. */
+  const doubtful = heard?.unsure.filter((word) => draft.includes(word)) ?? [];
+
+  function write(value: string) {
+    setDraft(value);
+    if (!value.trim()) setHeard(null);
+  }
+
   function submit() {
     setTranscription("idle");
-    conversation.send(draft);
+    if (!draft.trim()) return;
+    setHeard(null);
+    if (heard) conversation.send(draft, { unsure: doubtful });
+    else conversation.send(draft);
   }
 
   if (recorder.state.phase !== "idle") {
@@ -96,7 +125,11 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
           : transcription === "failed"
             ? t.voice.failed
             : transcription === "done"
-              ? t.voice.check
+              ? doubtful.length > 0
+                ? t.voice.checkWords(
+                    doubtful.map(t.voice.quoted).join(locale === "ar" ? "، " : ", "),
+                  )
+                : t.voice.check
               : null;
 
   return (
@@ -125,7 +158,7 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
           placeholder={placeholder}
           readOnly={isTranscribing}
           aria-describedby={`${id}-message`}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => write(event.target.value)}
           onKeyDown={sendOnEnter}
           className="block field-sizing-content max-h-40 min-h-17 w-full resize-none bg-transparent px-4 pt-3.5 outline-none placeholder:text-muted-foreground max-lg:text-lg"
         />
@@ -147,6 +180,25 @@ export function Composer({ agent, conversation, text }: ComposerProps) {
             <Mic aria-hidden />
             {t.voice.start}
           </Button>
+          {agent.canHear && (
+            <select
+              aria-label={t.voice.language}
+              title={t.voice.language}
+              value={speaks}
+              disabled={isThinking || isTranscribing}
+              className={cn(quietSelect, "me-auto ms-1")}
+              onChange={(event) => {
+                const chosen = INPUTS.find((one) => one === event.target.value);
+                if (chosen) changeVoice({ speaks: chosen });
+              }}
+            >
+              {INPUTS.map((one) => (
+                <option key={one} value={one}>
+                  {t.voice.languages[one]}
+                </option>
+              ))}
+            </select>
+          )}
           {/* Two buttons, and not one that changes: a press on "Stop" would otherwise end on what has become "Send". */}
           {isThinking || isTranscribing ? (
             <Button

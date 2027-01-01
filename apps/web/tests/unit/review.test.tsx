@@ -31,6 +31,7 @@ function start(proposal: Proposal, view = saved) {
     return (
       <>
         <button onClick={() => state.propose("My request", proposal)}>Propose</button>
+        <textarea aria-label="Your request" />
         <Workspace
           id="orders"
           title="Orders"
@@ -60,6 +61,26 @@ const later: AssessedView = {
   ...fullTraysPreview.requested,
   risks: [{ kind: "hides_later_orders", severity: "warning", orderIds: ["john-001"] }],
 };
+
+describe("where the focus is after a review", () => {
+  const end = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  };
+
+  test("is the title, because the button that was used is gone", () => {
+    start(fullTraysPreview);
+    end();
+    expect(document.activeElement?.id).toBe("workspace-title");
+  });
+
+  test("stays in the box if somebody writes there already", () => {
+    start(fullTraysPreview);
+    const box = screen.getByRole("textbox", { name: "Your request" });
+    box.focus();
+    end();
+    expect(document.activeElement).toBe(box);
+  });
+});
 
 describe("what can be kept", () => {
   test("a view that hides urgent work cannot, even without an alternative", () => {

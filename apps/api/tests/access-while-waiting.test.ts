@@ -141,7 +141,11 @@ describe("a typed question about data", () => {
   const model: AgentModel = () => service.ask();
   beforeEach(() => start({ analysis: engineAnalysis(model) }));
   const ask = (person: Client, datasetId: string, more: object = {}) =>
-    person.post("/api/datasets/query", { datasetId, text: "How much is it?", ...more });
+    person.post("/api/datasets/query", {
+      datasetId,
+      text: "How much for each client or team?",
+      ...more,
+    });
 
   async function bring(person: Client, more: object = {}) {
     const response = await fetch(`${server.url}/api/datasets/imports`, {
@@ -560,7 +564,7 @@ describe("an upload that takes its time", () => {
   });
 
   test("of a recording does not reach the paid service after the session has ended", async () => {
-    const transcribe = vi.fn(() => Promise.resolve("Show cards"));
+    const transcribe = vi.fn(() => Promise.resolve({ text: "Show cards", unsure: [] }));
     await start({ transcribe });
     const owner = await signIn(realOwner);
     const send = (end: Change) =>
@@ -575,7 +579,9 @@ describe("an upload that takes its time", () => {
 
 describe("a transcription that takes its time", () => {
   const SAID = "Show the late invoices";
-  beforeEach(() => start({ transcribe: () => service.ask() }));
+  beforeEach(() =>
+    start({ transcribe: async () => ({ text: await service.ask<string>(), unsure: [] }) }),
+  );
   const transcribe = async (person: Client) => {
     const response = await fetch(`${server.url}/api/agent/transcribe`, {
       method: "POST",

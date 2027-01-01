@@ -328,7 +328,7 @@ for (const [locale, colorScheme] of [
         .click();
       await expectAccessible(page);
       await fits();
-      await page.locator('form button[type="submit"]').click();
+      await page.getByRole("main").locator('form button[type="submit"]').click();
       await page.getByRole("link", { name: isArabic ? "افتحه" : "Open it" }).click();
       await expect(page).toHaveURL(/\/data\/views\//);
       await expect(page.getByRole("img")).toBeVisible();

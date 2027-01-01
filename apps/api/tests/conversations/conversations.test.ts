@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { judge, secretsOf, unsupportedNumbers } from "./judge.js";
-import { RECORDED } from "./recorded.js";
+import { recordedFor } from "./recorded.js";
 import { startTalk, textOf } from "./talk.js";
 import { worlds } from "./worlds.js";
 
@@ -35,7 +35,7 @@ describe.each(worlds().map((world) => [world.key, world] as const))("%s", (key, 
         for (const { name, language, text, expected, picks } of turns) {
           // Nobody can ask as fast as a test.
           vi.setSystemTime(Date.now() + 60_000);
-          const calls = RECORDED[`${key}/${name}`];
+          const calls = recordedFor(`${key}/${name}`);
           if (!calls) throw new Error(`nothing recorded for ${name}`);
           words += text;
           talk.tasks.length = 0;
