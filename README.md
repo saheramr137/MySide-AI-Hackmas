@@ -262,12 +262,14 @@ flowchart TD
     K -- "approve" --> L{"Same records, same<br/>version, still safe?"}
     L -- "no" --> M["Asks for a<br/>new preview"]
     L -- "yes" --> O["Your view is saved,<br/>or used for now"]
+    O ~~~ space[" "]
 
     classDef you fill:#fe6919,stroke:#fe6919,color:#1b0b02
     classDef model fill:#6348f2,stroke:#6348f2,color:#ffffff
     classDef done fill:#1f8f63,stroke:#1f8f63,color:#ffffff
     class K you
     class R,O,Z done
+    style space fill:none,stroke:none
 ```
 
 <sub>Orange: you. Purple: the model. Green: finished. Everything else is deterministic code.</sub>
@@ -279,18 +281,19 @@ Remembering is a decision of its own. SQLite holds it, for one person in one wor
 ```mermaid
 flowchart TD
     S["You say what matters"] --> Y{"Remember it?<br/>You decide"}
-    Y -- "no" --> N["Nothing is stored"]
-    Y -- "just this time" --> J["Used once,<br/>not stored"]
     Y -- "yes" --> R["Remembered"]
-    R <--> E["Edited<br/>by you"]
-    R <--> P["Paused, if it is<br/>a watched limit"]
-    R <--> O["Set aside while you<br/>ask for something else"]
+    Y -- "just this time" --> J["Used once,<br/>not stored"]
+    Y -- "no" --> N["Nothing is stored"]
     R --> F["Forgotten<br/>when you say so"]
+    R <--> E["Edited, or paused<br/>if it is a watched limit"]
+    R <--> O["Set aside while you<br/>ask for something else"]
+    O ~~~ space[" "]
 
     classDef you fill:#fe6919,stroke:#fe6919,color:#1b0b02
     classDef keep fill:#6348f2,stroke:#6348f2,color:#ffffff
     class Y you
     class R keep
+    style space fill:none,stroke:none
 ```
 
 What you ask now always counts more than what is remembered, and no memory can hide urgent work or open data that you may not see.
@@ -303,9 +306,11 @@ flowchart TB
     R --> P1["Owner's permissions"] --> S1["Owner's saved view<br/>and preferences"] --> V1["Batches,<br/>urgent ones always visible"]
     R --> P2["Operator's permissions"] --> S2["Operator's saved view<br/>and preferences"] --> V2["Cards,<br/>biggest orders first"]
     V2 -- "Complete a batch:<br/>confirmed, and happens once" --> R
+    V2 ~~~ space[" "]
 
     classDef store fill:#6348f2,stroke:#6348f2,color:#ffffff
     class R store
+    style space fill:none,stroke:none
 ```
 
 ## Architecture
@@ -322,9 +327,11 @@ flowchart TB
     API --> C["<b>Sprites Connectors</b><br/>Google Gemini<br/>Deepgram<br/>Box"]
     API --> K["WorkOS<br/>direct SDK"]
     AG -.-> PC["Pinecone<br/>optional, off"]
+    PC ~~~ space[" "]
 
     classDef conn fill:#6348f2,stroke:#6348f2,color:#ffffff
     class C conn
+    style space fill:none,stroke:none
 ```
 
 | Workspace                                  | Role                                                             | Built with                                   |
