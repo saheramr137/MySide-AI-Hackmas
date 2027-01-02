@@ -65,7 +65,10 @@ import {
   seeFocus,
 } from "../focus/focus.service.js";
 import { startFromHome } from "../focus/start.js";
-import { exploreFocus, keepBriefings, ownInsights } from "../focus/pages.js";
+import { besideTarget } from "../focus/beside.js";
+import { deskFor, exploreFocus, keepBriefings, ownInsights } from "../focus/pages.js";
+import { languageOf } from "../datasets/evidence.js";
+import type { Plan } from "../datasets/plan.js";
 import { answerPersonal, answerSituation, asTheyLike, stateFocus } from "../focus/personal.js";
 import {
   fittingSituation,
@@ -189,15 +192,22 @@ export function datasetsRoutes(
             countOverview(reader.userId);
           }),
       });
+      const { columns } = findDataset(db, reader, request.datasetId);
+      /** What they get is in the language that they have asked in, whoever has answered. */
+      const inTheirs = (own: DatasetQueryResponse): DatasetQueryResponse => ({
+        ...own,
+        language: own.language ?? languageOf(request.text, columns),
+      });
       if (answer) {
-        send(answer);
+        send(inTheirs(answer));
         return;
       }
       const meant = await situationIn(reader, request.datasetId, request.text);
       if (meant?.isAll) {
         // The search can take a moment, and the access could have ended in it.
         await personNow(req);
-        send(answerSituation(db, briefings, readerOf(req), conversation, meant.fitting));
+        const inTurn = answerSituation(db, briefings, readerOf(req), conversation, meant.fitting);
+        send(inTheirs(inTurn));
         return;
       }
       // Beside a question, only a situation that is clear counts. Otherwise the answer comes as usual.
@@ -221,6 +231,11 @@ export function datasetsRoutes(
         contents: (datasetId) => contentsOf(reader, datasetId, now),
         state: (conversation, text, statement) =>
           stateFocus(db, briefings, reader, conversation, text, statement, "model"),
+        beside: (datasetId, plan) => {
+          const own = findDataset(db, reader, datasetId);
+          const { desk } = deskFor(db, own, listFocus(db, reader, datasetId));
+          return besideTarget(desk, plan as Plan);
+        },
       },
     );
     send(answer);

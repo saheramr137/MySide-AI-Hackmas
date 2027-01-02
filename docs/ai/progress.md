@@ -21,6 +21,30 @@ memory lifecycle passed with the real model on 2026-12-28, before the changes of
 | MS-D02-08 | In progress | PRs #60 and #68                                |
 | MS-D02-09 | Implemented | `feature/ms-d02-09-personal-workspace`, PR #69 |
 | MS-D02-11 | Implemented | `feature/ms-d02-11-release-candidate`          |
+| MS-D02-12 | In review   | `fix/ms-d02-12-analytical-correctness`         |
+
+## Right answers to what people ask in practice
+
+Task MS-D02-12, on `fix/ms-d02-12-analytical-correctness`, from `25a08e1`. The public demonstration gave wrong answers to ordinary questions. Each was repeated with the plans that the model had given, and
+failed before the change.
+
+| What went wrong                                               | Why                                                                            | Now                                                                                                                                                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A "percentage" that was the amount again, or 1 for every line | A plan had no way to say "part of the whole", so the model used what there was | A calculation `share` in the engine. Its whole is taken after the conditions and before the limit. An amount divided by itself is refused, and a name that says "percentage" decides nothing |
+| A question after a saved limit was answered for all months    | That answer stored nothing to go on from                                       | The conversation keeps what it was about. What a person points back at ("that amount", "الشهر ده") is put into the plan by the code. An answer about all dates says so                       |
+| Only the first of several questions was answered              | Nothing looked for what was left out                                           | One grouped plan, the target added by the code, and whatever stays open is named                                                                                                             |
+| The person got their own question back                        | The model asked where only advice was missing                                  | The data first, then what it can and cannot say about it                                                                                                                                     |
+| "Down 100%" in words, "No values" in the table                | No record and a record without a value were the same                           | `no_records` and `no_values`. What is new has a change and no percentage                                                                                                                     |
+
+- A live run on 2027-01-02 showed what replays had not: the real model means the right plan and writes it in several ways. What says one thing only is put in its place by the code
+  (`inPlace` in `shares.ts`), and what does not is refused with what exactly is wrong. Its answers, word for word, are now the tests in `captured.test.ts`.
+- What somebody has set for themselves is answered from what is saved, in both languages, without a model. "That amount" without an answer before it, or after a question that had none, leads to
+  a question about the dates, also without a model.
+- Nothing in it knows a column, a trade or a date: the tests use expenses, hours on a ward, lessons, campaigns, sales and a clinic.
+- The model still gets no record, no result and no target of a person.
+- **With the real model** (`gemini-3.5-flash-lite`, 2027-01-02), each question asked once: 2 of 5 were right in a first run with 12 requests, and 7 of 9 in a second with 10, after
+  the changes above. The other two were clear plans that the code still refused. That is corrected and tested with the answers of the model, and they were not asked again.
+- The theme that was lost after a refresh could not be repeated. A browser test now holds it.
 
 ## Useful starting points
 

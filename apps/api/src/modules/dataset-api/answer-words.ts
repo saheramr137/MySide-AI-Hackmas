@@ -125,6 +125,29 @@ export interface Words {
     share: string | null,
   ) => string;
   topBy: (what: string, isLowest: boolean, first: Line, others: readonly Line[]) => string;
+  /** How much it was, and then which was the most of it. Both were asked. */
+  totalAndTop: (
+    total: string,
+    isLowest: boolean,
+    first: Line,
+    others: readonly Line[],
+    share: string | null,
+  ) => string;
+  /** What part of everything the lines are. `all` is everything. */
+  parts: (
+    whole: string,
+    all: string | null,
+    isLowest: boolean,
+    first: Line,
+    others: readonly Line[],
+  ) => string;
+  /** What `what` puts before the whole for a part of it. */
+  sharePrefix: RegExp;
+  /** "78.1% of 9,982.10 EGP" */
+  partOf: (share: string, all: string) => string;
+  isNew: (lines: readonly Line[], period: string, before: string) => string;
+  isGone: (lines: readonly Line[], period: string, before: string) => string;
+  changeUnknown: (names: readonly string[], field: string) => string;
   shared: (what: string, isLowest: boolean, names: readonly string[], value: string) => string;
   allSame: (what: string, count: string, value: string) => string;
   overall: (parts: readonly { what: string; value: string }[]) => string;
@@ -137,7 +160,7 @@ export interface Words {
   each: (what: string, lines: readonly Line[]) => string;
   emptyLines: (what: string, count: string, isOne: boolean, reason: string) => string;
   reasons: Readonly<
-    Record<"no_values" | "zero_denominator" | "mixed_currency" | "withheld", string>
+    Record<"no_values" | "no_records" | "zero_denominator" | "mixed_currency" | "withheld", string>
   >;
   someOf: (shown: string, total: string) => string;
   notComparable: string;
@@ -177,6 +200,16 @@ export interface Words {
 
   took: (said: string, value: string) => string;
   noLonger: (condition: string) => string;
+  /** The answer before was about a period, and this one is about every day. */
+  widened: (period: string) => string;
+  /** Something that they have asked as well, and that has no answer here. */
+  leftOpen: (said: string) => string;
+  /** What the data can show somebody who asks what to do. */
+  advice: {
+    largest: (line: Line, share: string) => string;
+    rose: (lines: readonly Line[], before: string) => string;
+    isTheirs: string;
+  };
   backIn: (values: readonly string[]) => string;
 
   missing: (field: string, count: string, isOne: boolean) => string;
@@ -226,6 +259,13 @@ const en: Words = {
     if (measure.op === "ratio") {
       const { of, per } = measure;
       return `${of.field ? fieldOf(of.field) : "records"} per ${per.field ? fieldOf(per.field) : "record"}`;
+    }
+    if (measure.op === "share") {
+      const { op, field } = measure.of;
+      if (field === undefined) return "share of all records";
+      const own = fieldOf(field);
+      if (op === "count") return `share of all records with ${own}`;
+      return `share of ${SAYS_TOTAL.test(field) ? own : `total ${own}`}`;
     }
     if (measure.field === undefined) return "number of records";
     const field = fieldOf(measure.field);
@@ -299,6 +339,18 @@ const en: Words = {
     `the ${isLowest ? "lowest" : "highest"} ${what} is ${first.value} ${first.at}${share ? `, ${share} of the total` : ""}${followed(others)}`,
   topBy: (what, isLowest, first, others) =>
     `ranked by ${what}, the ${isLowest ? "lowest" : "highest"} is ${first.value} ${first.at}${followed(others)}`,
+  totalAndTop: (total, isLowest, first, others, share) =>
+    `${total}. The ${isLowest ? "lowest" : "highest"} part is ${first.value} ${first.at}${share ? `, ${share} of the total` : ""}${followed(others)}`,
+  parts: (whole, all, isLowest, first, others) =>
+    `${isLowest ? "the smallest part is " : ""}${first.name}${isLowest ? ":" : " is"} ${first.value} of ${whole}${all ? ` (${all})` : ""}${followed(others)}`,
+  sharePrefix: /^share of /,
+  partOf: (share, all) => `${share} of ${all}`,
+  isNew: (lines, period, before) =>
+    `New in ${period}, without any record in ${before}: ${en.list(lines.map(({ name, value }) => `${name} (${value})`))}.`,
+  isGone: (lines, period, before) =>
+    `Without any record in ${period}: ${en.list(lines.map(({ name, value }) => `${name} (${value} in ${before})`))}.`,
+  changeUnknown: (names, field) =>
+    `How ${en.list(names)} changed is not known, because records there have no ${field}.`,
   shared: (what, isLowest, names, value) =>
     `${en.list(names)} share the ${isLowest ? "lowest" : "highest"} ${what}: ${value}`,
   allSame: (what, count, value) =>
@@ -325,6 +377,7 @@ const en: Words = {
     `${count} ${isOne ? "line has" : "lines have"} no ${what}, because ${reason}.`,
   reasons: {
     no_values: "no record has a value for it",
+    no_records: "there is no record",
     zero_denominator: "it would divide by zero",
     mixed_currency: "the amounts are in different currencies",
     withheld: "too few records are behind it",
@@ -396,6 +449,15 @@ const en: Words = {
 
   took: (said, value) => `I took ${said} to mean ${value}.`,
   noLonger: (condition) => `The condition “${condition}” no longer applies.`,
+  widened: (period) => `This is about all dates now, and not only about ${period}.`,
+  leftOpen: (said) => `I have no answer here to “${said}”. You can ask it on its own.`,
+  advice: {
+    largest: (line, share) => `The largest part to look at is ${line.name}, with ${share}.`,
+    rose: (lines, before) =>
+      `Higher than in ${before}: ${en.list(lines.map(({ name, value }) => `${name} (${value})`))}.`,
+    isTheirs:
+      "These are the parts that weigh most, which does not mean that they can be reduced: the data does not say what is fixed or necessary. That is yours to judge.",
+  },
   backIn: (values) => `${en.list(values)} ${values.length > 1 ? "are" : "is"} included again.`,
 
   missing: (field, count, isOne) =>
@@ -464,6 +526,13 @@ const ar: Words = {
       const { of, per } = measure;
       return `${of.field ? fieldOf(of.field) : "عدد السجلات"} لكل ${per.field ? fieldOf(per.field) : "سجل"}`;
     }
+    if (measure.op === "share") {
+      const { op, field } = measure.of;
+      if (field === undefined) return "النسبة من كل السجلات";
+      const own = fieldOf(field);
+      if (op === "count") return `النسبة من كل السجلات اللي فيها ${own}`;
+      return `النسبة من ${SAYS_TOTAL.test(field) ? own : `إجمالي ${own}`}`;
+    }
     if (measure.field === undefined) return "عدد السجلات";
     const field = fieldOf(measure.field);
     switch (measure.op) {
@@ -524,6 +593,18 @@ const ar: Words = {
     `${first.name} ${isLowest ? "الأقل" : "الأعلى"} في ${what} ${by(first.value)}${share ? ` (${share} من الإجمالي)` : ""}${then(others)}`,
   topBy: (what, isLowest, first, others) =>
     `بالترتيب حسب ${what}، ${first.name} ${isLowest ? "الأقل" : "الأعلى"} ${by(first.value)}${then(others)}`,
+  totalAndTop: (total, isLowest, first, others, share) =>
+    `${total}. ${isLowest ? "أقل" : "أكبر"} جزء ${first.name} ${by(first.value)}${share ? `، وده ${share} من الإجمالي` : ""}${then(others)}`,
+  parts: (whole, all, isLowest, first, others) =>
+    `${isLowest ? "أصغر جزء " : ""}${first.name} بيمثل ${first.value} من ${whole}${all ? ` (${all})` : ""}${then(others)}`,
+  sharePrefix: /^النسبة من /,
+  partOf: (share, all) => `${share} من ${all}`,
+  isNew: (lines, period, before) =>
+    `جديد في ${period}، ومالوش أي سجل في ${before}: ${and(lines.map(({ name, value }) => `${name} (${value})`))}.`,
+  isGone: (lines, period, before) =>
+    `مالوش أي سجل في ${period}: ${and(lines.map(({ name, value }) => `${name} (كان ${value} في ${before})`))}.`,
+  changeUnknown: (names, field) =>
+    `مش معروف ${and(names)} اتغير قد إيه، لأن فيه سجلات هناك من غير ${field}.`,
   shared: (what, isLowest, names, value) =>
     `${and(names)} متساويين في ${isLowest ? "أقل" : "أعلى"} ${bareCount(what)}: ${value}`,
   allSame: (what, count, value) =>
@@ -548,6 +629,7 @@ const ar: Words = {
     `${isOne ? "سطر واحد" : `${count} سطر`} من غير ${what}، لأن ${reason}.`,
   reasons: {
     no_values: "مفيش سجل فيه القيمة دي",
+    no_records: "مفيش أي سجل",
     zero_denominator: "القسمة هتبقى على صفر",
     mixed_currency: "المبالغ بعملات مختلفة",
     withheld: "السجلات اللي وراه قليلة جدًا",
@@ -621,6 +703,15 @@ const ar: Words = {
 
   took: (said, value) => `فهمت إن ${said} معناها ${value}.`,
   noLonger: (condition) => `شرط «${condition}» مابقاش موجود.`,
+  widened: (period) => `الإجابة دي عن كل التواريخ، مش ${period} بس.`,
+  leftOpen: (said) => `مالقيتش إجابة هنا لـ «${said}». ممكن تسأله لوحده.`,
+  advice: {
+    largest: (line, share) => `أكبر جزء تبص عليه هو ${line.name}، بنسبة ${share}.`,
+    rose: (lines, before) =>
+      `اللي زاد عن ${before}: ${and(lines.map(({ name, value }) => `${name} (${value})`))}.`,
+    isTheirs:
+      "دي الأجزاء الأكبر، وده مش معناه إنها ينفع تقل: البيانات مابتقولش إيه الثابت أو الضروري. القرار ده ليك.",
+  },
   backIn: (values) => `رجّعت ${and(values)} في الحساب.`,
 
   missing: (field, count, isOne) =>

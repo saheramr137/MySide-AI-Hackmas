@@ -44,7 +44,7 @@ function valueOf(filter: Filter): string {
 }
 
 const METHODS: Record<
-  Exclude<Evidence["calculations"][number]["method"], "total_divided_by_total">,
+  Exclude<Evidence["calculations"][number]["method"], "total_divided_by_total" | "share_of_total">,
   (fields: readonly string[]) => string
 > = {
   count_of_records: () => "the number of records",
@@ -90,6 +90,15 @@ function ratioOf(plan: Plan, name: string): string {
   );
   return `${of}, divided by ${per}, over the records that have both`;
 }
+function shareOf(plan: Plan, { measure: name, wholes = [], beyond = [] }: Calculation): string {
+  const measure = plan.kind === "summary" && plan.measures.find((one) => one.as === name);
+  if (!measure || measure.op !== "share") throw new Error("the evidence is of another plan");
+  const { of } = measure;
+  const part = of.op === "sum" ? METHODS.sum([of.field]) : countOf(of.field);
+  const whole = wholes.map(({ value, unit }) => `${value ?? "no value"}${unit ? ` ${unit}` : ""}`);
+  return `${part}, in percent of the same for all of these records${beyond.length > 0 ? `, whatever their ${beyond.map(quote).join(" and ")} is` : ""} (${whole.join(", and before ")})`;
+}
+type Calculation = Evidence["calculations"][number];
 const countOf = (field: string | undefined) =>
   field === undefined ? METHODS.count_of_records([]) : METHODS.count_of_values([field]);
 
@@ -109,9 +118,14 @@ export function explain(plan: Plan, { evidence }: Result): string[] {
       `Of these, a value is missing or unreadable, so that nobody can tell: ${undecided}.`,
     );
   }
-  for (const { measure, method, fields } of calculations) {
+  for (const calculation of calculations) {
+    const { measure, method, fields } = calculation;
     const how =
-      method === "total_divided_by_total" ? ratioOf(plan, measure) : METHODS[method](fields);
+      method === "total_divided_by_total"
+        ? ratioOf(plan, measure)
+        : method === "share_of_total"
+          ? shareOf(plan, calculation)
+          : METHODS[method](fields);
     lines.push(`${quote(measure)} is ${how}.`);
   }
   if (plan.kind === "summary") {

@@ -45,6 +45,12 @@ const MAY_DIVIDE = whole(
 );
 /** Who, where and when ask for a division without naming it. "Which" does not say of what. */
 const ASKS = whole("who|whom|whose|where|when|مين|لمين|فين|منين|امتي|meen|feen|menein|emta");
+/** "What did I spend most on?" asks which one of something, and has no word for what. That is no name that nobody knows. */
+const THINGS = whole(
+  "things?|items?|stuff|areas?|kinds?|types?|sorts?|what|(?:ال)?(?:حاجه|حاجات|شي|شيء|اشياء|نوع|انواع|بند|بنود|مجال|مجالات)|7aga|7agat|band",
+);
+/** "By type", "لكل نوع": there the word is meant as the name of something. */
+const BY_IT = whole("(?:by|per|each|every|حسب|بحسب|لكل|كل|le ?kol|7asab) (?:\\p{L}+)");
 const IN_TIME = whole(
   "(?:dai|week|month|quarter|year)ly|annual(?:ly)?|over time|trends?|timeline|quarters?|(?:ال)?ربع|(?:مع|بمرور|علي مدار) (?:ال)?(?:وقت|زمن)|(?:ال)?تطور|(?:ال)?(?:يومي|اسبوعي|شهري|سنوي)(?:ه|ا)?|ma3 el wa2t|shahry(?:an)?|yawmy(?:an)?",
 );
@@ -186,6 +192,8 @@ export function checkDivisions(
     const quote = quotedIn(reason.said, turns);
     const found = supportOf(field, reason, quote);
     if (found === "close" && quote !== null) understood.push({ said: quote, field: name });
+    if (found !== null && typeof found === "object")
+      understood.push({ said: found.thing, field: name });
     if (found !== null) continue;
     const said = quote !== null && contentOf(quote).length > 0 ? quote : null;
     const fields = offered([...closest(said), ...(reason.orElse ?? []), name]);
@@ -197,7 +205,7 @@ export function checkDivisions(
     field: FieldProfile,
     { names = [] }: Reason,
     quote: string | null,
-  ): "said" | "close" | null {
+  ): "said" | "close" | { thing: string } | null {
     const { name } = field;
     const column = spoken(name);
     if (before.some((one) => one.field === name) && !asksToDivide) return "said";
@@ -212,12 +220,13 @@ export function checkDivisions(
     if (isChosen) return "said";
     if (replies.some(({ text }) => agreement(contentOf(text), column) === ALL)) return "said";
 
+    const thing = field.type === "category" ? thingIn(quote) : null;
     if (quote === null) {
       // Without a reason only the whole name of the column counts, and for days any word for a length of time.
       const isNamed = texts.some(
         (text) => agreement(contentOf(text), column) === ALL && !isOutdone(field, contentOf(text)),
       );
-      return isNamed || (field.type === "date" && texts.some(saysTime)) ? "said" : null;
+      return isNamed || (field.type === "date" && texts.some(saysTime)) ? "said" : thing;
     }
     if (field.type === "date" && saysTime(quote)) return "said";
     const words = contentOf(quote);
@@ -239,7 +248,24 @@ export function checkDivisions(
       // A word that was hardly heard, and that only the model's word stands for, is no reason.
       return words.some((word) => unsure.has(word)) ? null : "said";
     }
-    return [column, ...others].some((one) => isClose(words, one)) ? "close" : null;
+    return [column, ...others].some((one) => isClose(words, one)) ? "close" : thing;
+  }
+
+  /**
+   * The word for anything at all in a question for the most or the least of it. Then the model says which column holds such things, and the person is told.
+   * Never for a word that was spoken: it can be what is left of a name.
+   */
+  function thingIn(quote: string | null): { thing: string } | null {
+    if (isHeard || asksToDivide || !texts.some(ranksSomething)) return null;
+    const words = quote === null ? [] : contentOf(quote);
+    if (words.some((word) => !THINGS.test(word)) && !texts.some((text) => ASKS.test(flat(text))))
+      return null;
+    // As they have written it.
+    const [thing] = [quote ?? "", ...texts].flatMap((text) =>
+      wordsIn(text).filter((word) => THINGS.test(flat(word)) || ASKS.test(flat(word))),
+    );
+    const isNamed = texts.some((text) => BY_IT.test(flat(text)));
+    return thing === undefined || isNamed ? null : { thing };
   }
 
   /** Whether the words say the name of another column better than that of this one, or just as well. */

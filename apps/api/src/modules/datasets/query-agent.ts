@@ -85,16 +85,37 @@ import {
   askOtherCurrency,
   askPeriod,
   askReading,
+  askReference,
   askSum,
   type Asking,
 } from "./phrasing.js";
 import { lastPeriod, type Level } from "./levels.js";
 import { checkPlan, PLAN_LIMITS, type Plan, type SummaryPlan } from "./plan.js";
+import {
+  asComparison,
+  goingOn,
+  latestMonth,
+  pointsAtNothing,
+  pointsBack,
+  withoutRepeatedPeriod,
+} from "./going-on.js";
+import {
+  asksForAdvice,
+  asksForTarget,
+  asksOnlyForTarget,
+  asksRankToo,
+  asksTotalFirst,
+  besidesTarget,
+  isEcho,
+  questionsIn,
+  rankLeftOut,
+} from "./parts.js";
 import { isPointer, NoSuchLine, pointedAt, shownPeriod } from "./pointing.js";
 import type { DatasetProfile, FieldProfile } from "./profile.js";
 import { keyOf, type Interpretation } from "./read.js";
 import type { Result } from "./result.js";
 import { findRival } from "./said.js";
+import { asksForShare, withShares } from "./shares.js";
 
 /*
  * Turns a question about any table into a plan for the engine. The model only chooses a plan from the description that
@@ -113,6 +134,8 @@ export interface QueryContext {
   earlier?: readonly Turn[];
   /** The plan of the answer that the person is looking at, for "the same, but only for February". */
   previousPlan?: Plan | undefined;
+  /** The question after that answer had none. So "that amount" does not mean what stands in it. */
+  isLost?: boolean | undefined;
   /** What the person has confirmed about themselves. It says what they mean where they do not say it. */
   personal?: readonly FocusContent[] | undefined;
   /** The answers to earlier `value_question`s of this conversation. The request stays the same and is asked again. */
@@ -151,6 +174,7 @@ export type QueryAnswer =
       understood: readonly UnderstoodDivision[];
       /** What the person has said about themselves besides the question. Nothing was made of it, so they have to know. */
       besides?: readonly string[];
+      also: AskedBesides;
     }
   /** Written by the model, or by the code if it is about how to read a column or about a number that nobody said. */
   | {
@@ -166,6 +190,18 @@ export type QueryAnswer =
   | { kind: "declined"; reason: DeclineReason }
   /** They have spoken about themselves. What becomes of it waits for their yes. */
   | { kind: "statement"; statement: Statement };
+
+/** What the same text asks besides the plan. No plan can say it, so the code answers it or says that it is open. */
+export interface AskedBesides {
+  /** How the result is beside a target or a limit of their own. */
+  target: boolean;
+  /** What to do about it. The data can show where to look, and nothing more. */
+  advice: boolean;
+  /** How much it was comes first, and then which was the most. */
+  totalFirst: boolean;
+  /** Their words for what has no answer here. */
+  open: readonly string[];
+}
 
 export interface QueryOptions {
   budget?: Budget;
@@ -219,6 +255,10 @@ The plan
 - "kind" is "summary" for numbers (how many, how much, which has the most) and "records" to list the records themselves.
 - "How much for each lead" and every other "A per B", cost of one B, or rate is op "ratio": "of" is the sum of A, "per" is the sum of B, or a count if
   B is counted by records. Never the average of A, and never a field that already holds a percentage if its two parts are fields.
+- What part of the whole something is ("percentage of my total", "share of", "how much of it all does each make up", "بيمثل كام في المية من الإجمالي") is op
+  "share": "of" is the sum or count, and the code divides it by everything that the conditions leave. Never a "ratio" of an amount by itself, and
+  never the amount once more under another name. Beside the amount, give both. If only one part is named, as in "what percentage of it is North", keep
+  the condition and name its field in "beyond". How often something is true within each group is no share: decline that with "not_supported".
 - "avg" is only for the average of one field over records.
 - For "the most", "the best" or "the worst", group, and sort by the measure. "limit" only if the person wants a certain number of lines.
 - Leaving something out is "not_equals". Someone who corrects themselves means only what they said last.
@@ -263,6 +303,15 @@ Days
 - To compare two periods, use "compare" with "current" for the later one, and no filter on that date. Otherwise leave "compare" out.
   Someone who names one period, also in "the same for last month", wants only that period: a filter, not a comparison.
 
+Several questions at once
+- Make one plan that answers as many of them as one can. "How much was it, and what was most of it?" is one plan that groups, and sorts by the amount:
+  the code says the total of all groups as well.
+- Somebody who asks only for a budget, a limit or a target of their own, or how much of it is left, asks nothing of the table: call remember with
+  "ask_target". Beside a question about the data, make the plan for that one: how the result is beside what they have set, the code adds.
+- If a part asks for advice, such as what to reduce or to focus on, plan what the data can show for it: the groups, the largest first. Never ask the
+  person their own question back, and do not decline because of that part.
+- "open" is for what this plan does not answer: the person's exact words for it. Leave it out if there is nothing.
+
 When to ask
 - Call ask_question if two fields fit equally well, also if one of them is more usual, or if a word such as "performance", "value" or "best" could mean different fields and
   nothing says which. Offer the possible fields as choices. Do not ask if only one field fits, or for what was said already.
@@ -297,6 +346,8 @@ Going on from an answer
 - "line-1" is what stands on the first line of that answer, "line-2" on the second, and "lines" on all of them. Use them as the value of a filter on
   the field of "groupBy", or on the first field of "select", for "the second one", "the top one", "them" or "those two". You do not know what
   stands there, and need not. "Them" needs no filter if that answer had no limit.
+- "That amount", "that month", "those records", "المبلغ ده", "الشهر ده", "نفس الفترة" are what that answer was about. All of its conditions stay, also in
+  another question about it, such as what most of it was. Only leave its period out if they ask for all of the time.
 - "shownPeriod" is the period of that answer. For "the month before" or "the previous month", said about it, take its "before" and not the month
   before today, for "the next one" its "after", and for "a year earlier" its "yearBefore".
 - If the person says that you misunderstood, look at their first words again and make another plan. Never the same one.`;
@@ -387,10 +438,16 @@ function planInput(isDeclared: boolean) {
       .array(
         z.strictObject({
           as: z.string().max(31).describe("A short name for the result, such as total_cost."),
-          op: z.enum(["count", "sum", "avg", "min", "max", "ratio"]),
-          field: field.optional().describe('Leave out to count records, and for "ratio".'),
-          of: part.optional().describe('Only for "ratio": what is divided.'),
+          op: z.enum(["count", "sum", "avg", "min", "max", "ratio", "share"]),
+          field: field
+            .optional()
+            .describe('Leave out to count records, and for "ratio" and "share".'),
+          of: part.optional().describe('Only for "ratio" and "share": what is divided.'),
           per: part.optional().describe('Only for "ratio": what it is divided by.'),
+          beyond: z
+            .array(field)
+            .optional()
+            .describe('Only for "share": fields whose conditions name the part, not the whole.'),
           asked: z
             .enum(ASKED)
             .optional()
@@ -420,6 +477,10 @@ function planInput(isDeclared: boolean) {
       )
       .optional()
       .describe('Only for fields with "unclear".'),
+    open: z
+      .array(z.string().max(300))
+      .optional()
+      .describe("The person's exact words for what they also ask and this does not answer."),
   });
 }
 type Input = z.infer<ReturnType<typeof planInput>>;
@@ -449,9 +510,18 @@ export async function runQueryAgent(
     { from: "person", text: request, ...(heard && { heard }) },
   ];
   const said = conversation.filter(({ from }) => from === "person").map(({ text }) => text);
-  const shownPlan =
+  const earlierPlan =
     previousPlan && isStillAllowed(previousPlan, profile) ? previousPlan : undefined;
   const language = isArabic(conversation, profile) ? "ar" : "en";
+  const { isLost = false } = context;
+  // Before any model is asked: it could only guess, and a guess about the time looks like an answer.
+  const hasAnswer = earlierPlan !== undefined && !isLost;
+  const lastKnown = (earlierPlan && shownPeriod(earlierPlan, profile)) ?? latestMonth(profile);
+  if (!hasAnswer && lastKnown && pointsAtNothing(conversation, earlierPlan !== undefined)) {
+    const answer: QueryAnswer = { kind: "question", ...askReference(lastKnown, language) };
+    return { answer, steps: [], language, access };
+  }
+  const shownPlan = isLost && pointsBack(conversation) ? undefined : earlierPlan;
 
   const isShared = (field: FieldProfile) => isSharedWithModel(field, access.policy);
   const grounds: Grounds = {
@@ -504,7 +574,7 @@ export async function runQueryAgent(
     const also = others.map(({ observe }) => observe);
     return { observe: also.length === 0 ? first.observe : { ...first.observe, also } };
   };
-  const lacks = (what: string, asking: Asking | null, observe: Record<string, string>) =>
+  const lacks = (what: string, asking: Asking | null, observe: Record<string, unknown>) =>
     lacksAll([{ what, asking, observe }]) ?? { observe };
   const askHowToRead = (name: string): Asking | null => {
     const field = profile.fields.find((one) => one.name === name);
@@ -529,6 +599,41 @@ export async function runQueryAgent(
     return thoughts && !thoughts.isEmpty ? thoughts.read : [];
   });
   let isToldSelf = false;
+  let isToldToPlan = false;
+  let isAskedBack = false;
+  /** What they have set for themselves, if they ask for it. The rest of their text is named, because it has no answer. */
+  const theirTarget = (): QueryAnswer | null => {
+    const columns = profile.fields.map(({ name }) => name);
+    const isSet = personal.some(({ kind }) => kind === "goal");
+    if (!isSet || !asksForTarget(conversation, columns)) return null;
+    const left = asksOnlyForTarget(request, columns) ? [] : besidesTarget(request);
+    return {
+      kind: "statement",
+      statement: { kind: "show", what: "goal", ...(left.length > 0 && { left }) },
+    };
+  };
+  /** What is in the text besides the plan. Words that are not theirs, or that another part of the answer is about, are left out. */
+  const besidesOf = (open: readonly string[]): AskedBesides => {
+    const target = asksForTarget(
+      conversation,
+      profile.fields.map(({ name }) => name),
+    );
+    const advice = asksForAdvice(conversation);
+    const isTheirs = (words: string) => {
+      const key = keyOf(words);
+      return key !== "" && said.some((text) => keyOf(text).includes(key));
+    };
+    const about = (words: string): Turn[] => [{ from: "person", text: words }];
+    return {
+      ...{ target, advice, totalFirst: asksTotalFirst(conversation) },
+      open: [...new Set(open.map((one) => one.trim()))].filter(
+        (one) =>
+          isTheirs(one) &&
+          !(target && asksForTarget(about(one), [])) &&
+          !(advice && asksForAdvice(about(one))),
+      ),
+    };
+  };
 
   const tools = [
     defineTool<Input, QueryAnswer>({
@@ -540,7 +645,7 @@ export async function runQueryAgent(
       // Proposing the same plan again confirms how the model understood a word, but never a number or a reading.
       repeatable: true,
       run: (proposed) => {
-        const { readAs = [], ...input } = revealIn(proposed, veil.reveal) as Input;
+        const { readAs = [], open = [], ...input } = revealIn(proposed, veil.reveal) as Input;
         if (spokenOfSelf().length > 0 && !isToldSelf) {
           isToldSelf = true;
           return {
@@ -560,10 +665,23 @@ export async function runQueryAgent(
               ? pointedAt(filter, profile, shown())
               : null;
           const wantsLines = mayDivide(conversation);
-          const taken = toPlan(input, profile, today, lookUp, wantsLines);
-          const { draft, asides, asked, reasons } = taken;
-          const checked = checkPlan(draft, readAs.length > 0 ? profileFor(reading) : profile);
-          const wanted = withLinesSaid(withoutOtherPeriod(checked, grounds), grounds);
+          const isShare = asksForShare(conversation, profile);
+          const taken = toPlan(input, profile, today, lookUp, wantsLines, isShare);
+          const { draft, asides, asked, reasons, isUnclear } = taken;
+          // Nothing to calculate, and they have asked for a target of their own: what is known of that is the answer.
+          if (input.kind === "summary" && !input.measures?.length && theirTarget()) {
+            return { finish: theirTarget() as QueryAnswer };
+          }
+          if (taken.isOpen) return { observe: NO_AMOUNT };
+          if (isUnclear) return { observe: NO_WHOLE };
+          const readProfile = readAs.length > 0 ? profileFor(reading) : profile;
+          const checked = checkPlan(draft, readProfile);
+          // What they point back at is checked like everything else.
+          const placed = checkPlan(
+            goingOn(withoutOtherPeriod(asComparison(checked, grounds), grounds), grounds),
+            readProfile,
+          );
+          const wanted = withLinesSaid(placed, grounds);
           if (wanted.where.length < refusedConditions) {
             return {
               observe: {
@@ -576,8 +694,15 @@ export async function runQueryAgent(
           // Before any hidden value is looked at, so that nothing about them can be learned from what is said here.
           // Without a number that could be a hidden value, which the model has put in the wrong place.
           const isHidden = !isDeepStrictEqual(proposed.where, input.where);
-          const { unsaid, understood } = checkDivisions(wanted, reasons, grounds);
+          const isDivision = (name: string | undefined) =>
+            wanted.kind === "summary" && wanted.groupBy.some(({ field }) => field === name);
+          const given = checked.kind === "summary" ? checked.groupBy : [];
+          // A month that has become one of two periods has no reason any more.
+          const own = reasons.filter((_, index) => isDivision(given[index]?.field));
+          const { unsaid, understood } = checkDivisions(wanted, own, grounds);
+          const rank = rankLeftOut(wanted, conversation);
           const lacking = lacksAll([
+            ...(rank === null ? [] : [NOT_RANKED]),
             ...(unsaid ? [undivided(unsaid, language)] : []),
             ...lackingIn(wanted, asides, grounds, language, isHidden),
             ...notReal(wanted, asked, grounds, language, (name) => momentsFor(reading, name)),
@@ -609,6 +734,7 @@ export async function runQueryAgent(
               matched,
               understood,
               ...(spokenOfSelf().length > 0 && { besides: spokenOfSelf() }),
+              also: besidesOf([...open, ...(rank === null ? [] : [rank])]),
             },
           };
         } catch (error) {
@@ -623,6 +749,7 @@ export async function runQueryAgent(
             error: error.code,
             ...(isListed && error.field !== null && { field: error.field }),
             // What exactly cannot be done, and with which listed field. Without that, a model gives up on what it could correct.
+            ...(error.parts.length > 0 && { wrong: error.parts }),
             message:
               isListed && error.code === "not_supported"
                 ? `${error.message} ${RETRY_HINT[error.code]}`
@@ -647,6 +774,14 @@ export async function runQueryAgent(
           question: veil.reveal(proposed.question),
           choices: proposed.choices.map(veil.reveal),
         };
+        // To one short question, a question in the same words can be the right one. Beside another one it only gives it back.
+        const isSeveral = said.slice(-1).flatMap(questionsIn).length > 1;
+        const isCircular =
+          asksForAdvice(conversation) || (isSeveral && isEcho(asked.question, conversation));
+        if (isCircular && !isAskedBack) {
+          isAskedBack = true;
+          return { observe: ASKS_BACK };
+        }
         const unclear = unclearQuestion(asked.question, asked.choices, profile);
         const own = unclear && askHowToRead(unclear.name);
         const choices = unclear?.areCodes ? { choices: asked.choices } : {};
@@ -673,6 +808,17 @@ export async function runQueryAgent(
       repeatable: true,
       run: ({ parts }) => {
         told.push(...parts);
+        // The data first. How far the target is stands beside it then.
+        const isQuestion = parts.some(({ is }) => is === "question");
+        if (isQuestion && parts.every(({ is }) => MERELY_ASKS.has(is)) && !isToldToPlan) {
+          isToldToPlan = true;
+          told.length = 0;
+          return {
+            observe: asksRankToo(conversation)
+              ? { ...ASKS_DATA, message: `${ASKS_DATA.message} ${NOTICED.rank}` }
+              : ASKS_DATA,
+          };
+        }
         const { statement, left } = statementOf(told, profile, request, aboutThem);
         const finish: QueryAnswer | null = statement && { kind: "statement", statement };
         // Once, and only if something is missing. What was understood stays, and what is still missing then, the person is told.
@@ -707,11 +853,25 @@ export async function runQueryAgent(
       input: z.strictObject({
         reason: z.enum(["not_available", "not_supported", "not_understood"]),
       }),
-      run: ({ reason }) => ({ finish: { kind: "declined", reason } }),
+      run: ({ reason }) => {
+        const own = theirTarget();
+        if (own) return { finish: own };
+        if (reason === "not_supported" && asksForAdvice(conversation) && !isAskedBack) {
+          isAskedBack = true;
+          return { observe: ASKS_BACK };
+        }
+        return { finish: { kind: "declined", reason } };
+      },
     }),
   ];
 
   const period = shownPlan && shownPeriod(shownPlan, profile);
+  // What the code has heard in the question itself. Said at the start, it saves a correction.
+  const noticed = [
+    ...(asksForShare(conversation, profile) ? [NOTICED.share] : []),
+    ...(asksRankToo(conversation) ? [NOTICED.rank] : []),
+    ...(asksForAdvice(conversation) ? [NOTICED.advice] : []),
+  ];
 
   const { result, steps } = await runWorkflow({
     model: cancelled ? cancellable(model, cancelled) : model,
@@ -735,6 +895,7 @@ export async function runQueryAgent(
       }),
       ...(period && { shownPeriod: period }),
       ...personForModel(personal, profile),
+      ...(noticed.length > 0 && { noticed }),
     },
     tools,
     budget,
@@ -746,11 +907,51 @@ export async function runQueryAgent(
   return { answer, steps, language, access: readWith };
 }
 
+const NOTICED = {
+  share:
+    'They ask what part of the whole each is: {"as": "share", "op": "share", "of": {"op": "sum", "field": "..."}}, with the amount in "of". If they want the amount too, it is a measure of its own.',
+  rank: "They ask how much it was and which was the most of it. One plan answers both: group by what they mean, and sort by the amount.",
+  advice:
+    "They also ask what to do. Plan what the data can show for it, grouped and with the largest first. The code says what the data cannot tell. Do not ask them back.",
+} as const;
+const NO_AMOUNT = {
+  confirm: "amount_not_stated",
+  message:
+    'A measure does not say clearly which amount it calculates with. A "share" has it in "of" and nothing in "field" or "per". A "ratio" has "of" and "per". Everything else has "field".',
+};
+const NO_WHOLE = {
+  confirm: "whole_not_stated",
+  message:
+    'A "share" is a part of something larger. Group by the field whose parts are wanted, or keep the condition that names the part and give its field in "beyond".',
+};
+const ASKS_BACK = {
+  confirm: "asks_back",
+  message:
+    "This gives the person their own question back. Answer with plan_query what the data can show of it, such as the groups with the largest first. What to do about it, the code words itself. Only ask if no plan is possible without an answer.",
+};
+const ASKS_DATA = {
+  confirm: "asks_data",
+  message:
+    "They also ask something of the data. Call plan_query for that. How far their target is, the code adds to the answer by itself.",
+};
+/** Parts that want nothing remembered. */
+const MERELY_ASKS: ReadonlySet<string> = new Set(["question", "ask_target", "nothing"]);
+const NOT_RANKED: Lack = {
+  what: "rank",
+  isConfirmed: true,
+  asking: null,
+  observe: {
+    confirm: "part_left_out",
+    message:
+      'They also ask which one is the most or the least, and this plan has only one total. Group by what they mean and sort by the amount: the total of all groups is said as well. If no field fits, call again with the same plan and their words for it in "open".',
+  },
+};
+
 /** Something that a plan takes for granted, with what to tell the model, and what to ask the person if that does not help. */
 interface Lack {
   what: string;
   asking: Asking | null;
-  observe: Record<string, string>;
+  observe: Record<string, unknown>;
   /** Whether the model can confirm it by saying it again. Only for what no code can tell. */
   isConfirmed?: boolean;
   /** Whether only the person can say what they want, so that telling the model first helps nobody. */
@@ -1074,14 +1275,25 @@ type DraftFilter = Omit<NonNullable<Input["where"]>[number], "said" | "names">;
  * stands on the lines that somebody points at.
  */
 function toPlan(
-  { sort = [], ...input }: Omit<Input, "readAs">,
+  { sort = [], ...input }: Omit<Input, "readAs" | "open">,
   profile: DatasetProfile,
   today: string,
   /** The conditions that this one stands for, if it points at a line. */
   lookUp: (filter: DraftFilter) => object[] | null,
   /** Whether the person may have asked for a division. */
   wantsLines: boolean,
-): { draft: object; asides: Aside[]; asked: (Asked | undefined)[]; reasons: Reason[] } {
+  /** Whether the person asks what part of everything something is. */
+  wantsShare: boolean,
+): {
+  draft: object;
+  asides: Aside[];
+  asked: (Asked | undefined)[];
+  reasons: Reason[];
+  /** It asks for a part, and nothing says of what. */
+  isUnclear: boolean;
+  /** A result does not say which amount it is about. */
+  isOpen: boolean;
+} {
   const typeOf = (name: string) => profile.fields.find((field) => field.name === name)?.type;
   /** Also if there is no such column, so that the plan is refused for that. */
   const hasPeriods = (name: string) =>
@@ -1118,7 +1330,12 @@ function toPlan(
   const filled = Object.entries(input).filter(
     ([key, value]) => key !== "groupBy" && (!Array.isArray(value) || value.length > 0),
   );
-  const conditions = where.flatMap(({ said, names, ...proposed }) => {
+  const days = compare && dayFor(compare.field, profile);
+  const periods = compare && {
+    ...{ field: days ?? compare.field },
+    ...{ current: span(compare.current), previous: span(compare.previous) },
+  };
+  const stated = where.flatMap(({ said, names, ...proposed }) => {
     const filter = inOneForm(proposed);
     const pointed = lookUp(filter);
     const own = typeOf(filter.field) === "date" ? withDays(filter) : filter;
@@ -1127,10 +1344,15 @@ function toPlan(
       aside: { said, names, isPointed: pointed !== null },
     }));
   });
-  const amounts = (input.measures ?? []).map(({ asked, ...measure }) => ({ asked, measure }));
-  const days = compare && dayFor(compare.field, profile);
+  // What is left out here says only once more which days are compared.
+  const kept = new Set(
+    withoutRepeatedPeriod(
+      stated.map(({ one }) => one as DraftFilter),
+      periods as Parameters<typeof withoutRepeatedPeriod>[1],
+    ),
+  );
+  const conditions = stated.filter(({ one }) => kept.has(one as DraftFilter));
   const measures = input.measures ?? [];
-  const isMeasure = (name: string) => measures.some(({ as }) => as === name);
   /** What the answer is not divided by, although the model says so. Each of the two periods has a place of its own in it already. */
   const leftOut = new Set(
     (input.groupBy ?? [])
@@ -1144,9 +1366,33 @@ function toPlan(
       division: { ...division, ...(bucket && hasPeriods(division.field) && { bucket }) },
       reason: { said, names, orElse },
     }));
+  const meant = new Map(measures.map(({ as, asked }) => [as, asked]));
+  const {
+    measures: amounts,
+    renamed,
+    isUnclear,
+    isOpen: isAmountOpen,
+  } = withShares(
+    measures.map(({ asked, ...measure }) => {
+      void asked;
+      return measure;
+    }),
+    conditions.map(({ one }) => one as DraftFilter),
+    divisions.map(({ division }) => division),
+    wantsShare,
+    profile,
+    compare !== undefined,
+  );
+  const nameOf = (name: string) => renamed.get(name) ?? name;
+  const isMeasure = (name: string) => amounts.some(({ as }) => as === nameOf(name));
+  const askedFor = ({ as }: { as: string }) =>
+    meant.get(as) ?? [...renamed].flatMap(([was, now]) => (now === as ? [meant.get(was)] : []))[0];
+  const [largest] = amounts;
+  const isOpen = sort.length === 0 && amounts.some(({ op }) => op === "share");
+  const divided = divisions.map(({ division }) => division.field);
   const draft = {
     ...Object.fromEntries(filled),
-    ...(amounts.length > 0 && { measures: amounts.map(({ measure }) => measure) }),
+    ...(amounts.length > 0 && { measures: amounts }),
     ...(divisions.length > 0 && { groupBy: divisions.map(({ division }) => division) }),
     dataset: profile.dataset,
     where: conditions.map(({ one }) => one),
@@ -1159,16 +1405,51 @@ function toPlan(
     }),
     sort: sort
       .filter(({ by }) => isMeasure(by) || !(by === days || leftOut.has(by)))
-      .map(({ by, direction, of }) =>
-        isMeasure(by) ? { measure: by, direction, ...(of && { of }) } : { field: by, direction },
-      ),
+      .map(({ by, direction, of }) => {
+        const name = isMeasure(by) ? nameOf(by) : sortedBy(by, amounts, divided);
+        if (name === null) return { field: by, direction };
+        const part = of ?? SIDES.find((side) => side === by);
+        // Without two periods there is one value to sort by, and no change. Who wants to sort by that has left the periods out.
+        return {
+          measure: name,
+          direction,
+          ...(part && (compare || part === "change") && { of: part }),
+        };
+      }),
+    // Parts of a whole stand from the largest to the smallest, unless they are in the order of time.
+    ...(isOpen &&
+      largest &&
+      divisions.length > 0 &&
+      !divisions.some(({ division }) => division.bucket) && {
+        sort: [{ measure: largest.as, direction: "desc" }],
+      }),
   };
   return {
     draft,
     asides: conditions.map(({ aside }) => aside),
-    asked: amounts.map(({ asked }) => asked),
+    asked: amounts.map(askedFor),
     reasons: divisions.map(({ reason }) => reason),
+    isUnclear,
+    isOpen: isAmountOpen,
   };
+}
+
+const SIDES = ["current", "previous", "change"] as const;
+/**
+ * The result that lines are sorted by, where a model names it by its column or only says "change". Null if it is a division, or if several could be meant:
+ * then the plan is refused. The order never changes a value.
+ */
+function sortedBy(
+  by: string,
+  measures: readonly { as: string; op: string; field?: string | undefined }[],
+  divided: readonly string[],
+): string | null {
+  if (divided.includes(by)) return null;
+  const own = measures.filter(({ op }) => op !== "share");
+  const named = own.filter(({ field }) => field === by);
+  const fitting = named.length > 0 ? named : SIDES.some((side) => side === by) ? own : [];
+  const [only, ...others] = fitting;
+  return only && others.length === 0 ? only.as : null;
 }
 
 /**

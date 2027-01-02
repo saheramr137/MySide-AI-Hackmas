@@ -298,7 +298,7 @@ describe("numbers that are easy to get wrong", () => {
     const sum = view?.rows.reduce((all, { change }) => all + Number(change.value), 0);
     expect([view?.total.change.value, sum]).toEqual(["3", 3]);
     expect(view?.rows.find(({ label }) => label === "C")).toMatchObject({
-      ...{ previous: { value: null, reason: "no_values" }, change: { value: "7" } },
+      ...{ previous: { value: null, reason: "no_records" }, change: { value: "7" } },
     });
   });
 });

@@ -11,6 +11,8 @@ import { meaningOf, plain } from "./said.js";
 /** Lower case, one way to write a letter, and no signs that only turn the direction. */
 export const flat = (text: string) =>
   plain(text.replace(/\p{Cf}/gu, "").replace(/['’`]/g, " ")).replace(/لأ/g, "لا");
+/** The same with one letter for what people write at the end of a word in two ways, as in "علي" and "على". */
+export const even = (text: string) => flat(text).replace(/ى/g, "ي");
 export const wordsIn = (text: string): string[] => text.match(/[\p{L}\p{N}]+/gu) ?? [];
 /** These words, and not a part of longer ones. */
 export const whole = (pattern: string, flags = "u") =>

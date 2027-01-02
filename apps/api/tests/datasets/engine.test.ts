@@ -420,8 +420,11 @@ describe("answers, calculated by hand", () => {
     expect(changes).toEqual([
       ["Karim", "400", "200", "-200", "-50"],
       ["Mona", "1000", "1500", "500", "50"],
-      ["Lina", null, "700", null, null],
+      // She has no record in January, so nothing is missing: all of it is new, and a percentage of nothing is none.
+      ["Lina", null, "700", "700", null],
     ]);
+    const lina = result.groups.find(({ by }) => by[0] === "Lina")?.figures.value as Comparison;
+    expect([lina.previous.reason, lina.changePercent.reason]).toEqual(["no_records", "no_records"]);
     expect(result.evidence.rows).toMatchObject({ used: 6, excluded: { outsidePeriods: 1 } });
   });
 
@@ -573,7 +576,8 @@ describe("answers, calculated by hand", () => {
       )[0];
     expect(ratio("cost", "income")).toBe("mixed_currency");
     expect(ratio("cost", "hours")).toBe("10 EGP");
-    expect(ratio("cost", "cost")).toBe("1");
+    // One for every line, whatever the amounts are. What part of the whole something is, is another calculation.
+    expect(() => ratio("cost", "cost")).toThrow(/divides an amount by itself/);
   });
 
   describe("a ratio has a unit that there is, or it is refused", () => {

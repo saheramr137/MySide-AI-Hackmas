@@ -144,8 +144,14 @@ export function progressOf(desk: Desk, item: Of<"goal">, target?: string): GoalP
 }
 
 export function titleOf({ content }: Pick<Of<"goal">, "content">, { profile }: Desk): Phrase {
-  const { measure, every, isLimit } = content;
+  const { measure, every, isLimit, period } = content;
   const name = shortName(measure, profile);
+  // One that was set for a single month does not hold for every one.
+  if (period?.kind === "fixed")
+    return {
+      en: `Your ${goalName(name.en)} ${isLimit ? "limit" : "target"}`,
+      ar: `${isLimit ? "حدّ" : "هدف"} ${name.ar}`,
+    };
   return {
     en: `Your ${EVERY[every].adverb} ${goalName(name.en)} ${isLimit ? "limit" : "target"}`,
     ar: `${isLimit ? "حدّ" : "هدف"} ${name.ar} كل ${EVERY[every].ar}`,

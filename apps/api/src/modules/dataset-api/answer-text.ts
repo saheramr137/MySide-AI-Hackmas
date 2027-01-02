@@ -25,6 +25,7 @@ import {
   type Plan,
   type SummaryPlan,
 } from "../datasets/plan.js";
+import { scopeOf } from "../datasets/going-on.js";
 import { staysInOne } from "../datasets/levels.js";
 import type { FieldProfile } from "../datasets/profile.js";
 import { dayWords, isDay } from "../speech/wording.js";
@@ -39,6 +40,7 @@ import {
   type Label,
   type Line,
   type Mover,
+  type Span,
   type Words,
 } from "./answer-words.js";
 
@@ -61,6 +63,8 @@ export interface AnswerContext {
   understood?: readonly UnderstoodDivision[] | undefined;
   /** The answer before, if somebody went on from it in their own words. */
   previousPlan?: Plan | undefined;
+  /** They asked how much it was, and then which was the most of it. */
+  totalFirst?: boolean | undefined;
   /** How many records of each line could be over the limit that the question sets: those with a value. See `knownBehind`. */
   knownOf?: ReadonlyMap<string | boolean | null, number> | undefined;
 }
@@ -108,7 +112,7 @@ export function percentOf(part: Decimal, whole: Decimal): string | null {
 
 function tell(context: AnswerContext, say: Words): Said[] {
   const { answer, plan, fields, today, matched = [], understood = [], previousPlan } = context;
-  const { knownOf } = context;
+  const { knownOf, totalFirst = false } = context;
   const { evidence } = answer.result;
   const said: Said[] = [];
   const add = (kind: Kind, text: string) => said.push({ kind, text });
@@ -132,6 +136,15 @@ function tell(context: AnswerContext, say: Words): Said[] {
   };
   const amountOf = ({ value, unit }: DatasetFigure) =>
     value === null ? "" : isDay(value) ? day(value) : say.amount(value, unit);
+  /** A part of a whole has one digit after the point, as every other percentage in a sentence. */
+  const valueOf = (measure: Measure, figure: DatasetFigure) =>
+    measure.op === "share" && figure.value !== null ? percent(figure.value) : amountOf(figure);
+  /** What the parts of this result are parts of, in words. Null if that is not one amount. */
+  const wholeOf = ({ as }: Measure): string | null => {
+    const [whole, ...others] =
+      evidence.calculations.find((one) => one.measure === as)?.wholes ?? [];
+    return whole && others.length === 0 && whole.value !== null ? amountOf(whole) : null;
+  };
   const sized = (value: Decimal, unit: string | null) =>
     unit === "%" ? say.points(toText(absolute(value))) : say.amount(toText(absolute(value)), unit);
   /** Values that add up to something, also over all lines of the answer. */
@@ -295,7 +308,10 @@ function tell(context: AnswerContext, say: Words): Said[] {
         others.push(say.apart(what(measure), amounts));
       } else if (figure.value === null) {
         others.push(say.noValue(what(measure), say.reasons[figure.reason ?? "no_values"]));
-      } else parts.push({ what: what(measure), value: amountOf(figure) });
+      } else {
+        const [own, all] = [valueOf(measure, figure), wholeOf(measure)];
+        parts.push({ what: what(measure), value: all === null ? own : say.partOf(own, all) });
+      }
     }
     const [first] = measures;
     const measure = first && plainly(first);
@@ -343,22 +359,46 @@ function tell(context: AnswerContext, say: Words): Said[] {
   function lineOf({ label, figure }: Row): Line {
     return { name: say.label(label), at: say.at(label), value: amountOf(figure) };
   }
+  /** The same with its part of everything beside it, where that is a result as well. */
+  function withShare(line: Line, label: Label, shares: readonly Row[]): Line {
+    const key = JSON.stringify(label);
+    const own = shares.find((one) => JSON.stringify(one.label) === key)?.figure.value;
+    return own ? { ...line, value: `${line.value} (${percent(own)})` } : line;
+  }
 
   function sayGroups(summary: SummaryPlan, groups: Groups, total: number) {
     const { measures, sort, groupBy } = summary;
     const first = sort[0];
     const sorted = first && "measure" in first ? first : null;
-    const main1 = measures.find(({ as }) => as === sorted?.measure) ?? measures[0];
+    const sortedBy = measures.find(({ as }) => as === sorted?.measure) ?? measures[0];
+    // The amount comes first, with its part of everything beside it, in whichever order the lines are.
+    const isShareOf = (share: Measure, { op, ...rest }: Measure) =>
+      share.op === "share" &&
+      share.of.op === op &&
+      "field" in rest &&
+      share.of.field === rest.field;
+    const main1 =
+      (sortedBy && measures.find((one) => one !== sortedBy && isShareOf(sortedBy, one))) ??
+      sortedBy;
     if (!main1) return;
+    const beside = measures.find((one) => isShareOf(one, main1));
     const isWhole = groups.length === total;
     // "Only the second one": the condition already says which it is, and there is nothing to rank.
     const isNamed = plan.where.some(
       (filter) => filter.op === "equals" && groupBy.some(({ field }) => field === filter.field),
     );
     if (total === 1 && groupBy.length === 1 && isNamed) return sayTotals(summary, groups);
+    // December by month is December. Its name stands in the condition already.
+    const isOnlyPeriod =
+      total === 1 &&
+      groupBy.length === 1 &&
+      groupBy[0]?.bucket !== undefined &&
+      plan.where.some(({ field, op }) => field === groupBy[0]?.field && op === "between");
+    if (isOnlyPeriod) return sayTotals(summary, groups);
     const rows = rowsOf(groups, main1, summary);
     const ranked = rankedOf(rows, sorted?.direction === "asc");
-    const others = measures.filter((measure) => measure !== main1);
+    const others = measures.filter((measure) => measure !== main1 && measure !== beside);
+    const shares = beside ? rowsOf(groups, beside, summary) : [];
     const isTime = groupBy.length === 1 && groupBy[0]?.bucket !== undefined;
 
     if (ranked && isTime && !sorted && isWhole && sayTrend(main1, rows)) {
@@ -376,11 +416,18 @@ function tell(context: AnswerContext, say: Words): Said[] {
     } else if (!isWhole && !sorted) {
       main(say.someOf(digits(String(groups.length), false), digits(String(total), false)));
     } else {
-      sayRanking(main1, ranked, isWhole, sorted?.direction === "asc");
+      const isTotalSaid = sayRanking(
+        main1,
+        ranked,
+        isWhole,
+        sorted?.direction === "asc",
+        shares,
+        totalFirst && isWhole ? totalOf(main1, groups, summary) : null,
+      );
       if (isWhole) sayRate(main1, ranked, sorted?.direction === "asc");
-      if (isWhole) sayOverall(measures, groups, summary);
+      if (isWhole && !isTotalSaid) sayOverall(measures, groups, summary);
       // Beside several measures the table says it better than a row of sentences.
-      if (groupBy.length === 1 && others.length === 0) {
+      if (groupBy.length === 1 && others.length === 0 && !isTotalSaid && shares.length === 0) {
         sayDistance(main1, ranked, sorted?.direction === "asc");
       }
       if (isWhole) {
@@ -408,21 +455,30 @@ function tell(context: AnswerContext, say: Words): Said[] {
     );
   }
 
-  function sayRanking(measure: Measure, ranked: Ranked, isWhole: boolean, isLowest: boolean) {
+  /** Whether it has said what everything together is. */
+  function sayRanking(
+    measure: Measure,
+    ranked: Ranked,
+    isWhole: boolean,
+    isLowest: boolean,
+    shares: readonly Row[],
+    /** "total ⁨Amount⁩ was 9,982.10", if that was asked first. */
+    total: string | null,
+  ): boolean {
     const tied = tiedWith(ranked);
     const [first, ...rest] = ranked;
-    if (!first) return;
-    const value = amountOf(first.figure);
+    if (!first) return false;
+    const value = valueOf(measure, first.figure);
     if (tied.length === ranked.length && tied.length > 1 && isWhole) {
       main(say.allSame(what(measure), digits(String(tied.length), false), value));
-      return;
+      return false;
     }
     if (tied.length > 1) {
       const names = tied.slice(0, LISTED.all).map(({ label }) => say.label(label));
       const more = tied.length - names.length;
       const all = more > 0 ? [...names, `+${more}`] : names;
       main(say.shared(what(measure), isLowest, all, value));
-      return;
+      return false;
     }
     const count = isWhole
       ? ranked.length <= LISTED.all
@@ -431,18 +487,36 @@ function tell(context: AnswerContext, say: Words): Said[] {
       : ranked.length <= LISTED.asked
         ? LISTED.asked
         : LISTED.some;
-    const others = rest.slice(0, count - 1).map(lineOf);
+    const lineIn = (row: Row): Line => ({ ...lineOf(row), value: valueOf(measure, row.figure) });
+    const others = rest.slice(0, count - 1).map((row) => withShare(lineIn(row), row.label, shares));
     const isEnd = measure.op === "min" || measure.op === "max";
-    const share = isWhole && !isLowest ? shareOf(measure, ranked) : null;
+    const own = shares.find(({ label }) => JSON.stringify(label) === JSON.stringify(first.label));
+    const share = own?.figure.value
+      ? percent(own.figure.value)
+      : isWhole && !isLowest
+        ? shareOf(measure, ranked)
+        : null;
+    const isShare = measure.op === "share";
     main(
-      isEnd
-        ? say.topBy(what(measure), isLowest, lineOf(first), others)
-        : say.top(what(measure), isLowest, lineOf(first), others, share),
+      isShare
+        ? say.parts(
+            what(measure).replace(say.sharePrefix, ""),
+            wholeOf(measure),
+            isLowest,
+            lineIn(first),
+            others,
+          )
+        : isEnd
+          ? say.topBy(what(measure), isLowest, lineOf(first), others)
+          : total !== null
+            ? say.totalAndTop(total, isLowest, lineOf(first), others, share)
+            : say.top(what(measure), isLowest, lineOf(first), others, share),
     );
     const last = ranked.at(-1);
     if (isWhole && last && isAlone(last, ranked) && ranked.length > count) {
-      add("comparison", say.opposite(!isLowest, lineOf(last)));
+      add("comparison", say.opposite(!isLowest, lineIn(last)));
     }
+    return isShare || (total !== null && !isEnd);
   }
 
   /**
@@ -475,6 +549,15 @@ function tell(context: AnswerContext, say: Words): Said[] {
     add("comparison", text);
   }
 
+  function totalOf(measure: Measure, groups: Groups, summary: SummaryPlan): string | null {
+    const sum = isAdded(measure) ? sumOf(rowsOf(groups, measure, summary)) : null;
+    return sum && groups.length > 1
+      ? say.totals(
+          [{ what: what(measure), value: say.amount(toText(sum.total), sum.unit) }],
+          isPast,
+        )
+      : null;
+  }
   /** What all lines are together. Only where every line is there and can be added. */
   function sayOverall(measures: readonly Measure[], groups: Groups, summary: SummaryPlan) {
     const parts = measures.flatMap((measure) => {
@@ -506,6 +589,8 @@ function tell(context: AnswerContext, say: Words): Said[] {
 
   function sayDistance(measure: Measure, ranked: Ranked, isLowest: boolean) {
     const [first, second] = ranked;
+    // How far apart two parts of a whole are, anybody can see.
+    if (measure.op === "share") return;
     if (!first || !second || isLowest || tiedWith(ranked).length > 1) return;
     const { unit } = first.figure;
     const beside = asSaid(second.number);
@@ -674,7 +759,10 @@ function tell(context: AnswerContext, say: Words): Said[] {
     const sides = lines.map(({ figure }) => sidesOf(figure).map(isFull));
     const isOneUnit = new Set(sides.flat().map((one) => one?.unit)).size === 1;
     // Who asks by what something changed wants to hear which line made the difference, and not only what they come to together.
-    if (isWhole && isAdded(measure) && sayDrivers(measure, lines)) return;
+    if (isWhole && isAdded(measure) && sayDrivers(measure, lines)) {
+      sayNewAndGone(measure, lines, { current, previous });
+      return;
+    }
     if (isWhole && isAdded(measure) && isOneUnit && sides.every(([one, other]) => one && other)) {
       const sum = (index: 0 | 1) => ({
         number: sides.reduce((all, side) => plus(all, side[index]?.number ?? ZERO), ZERO),
@@ -715,6 +803,42 @@ function tell(context: AnswerContext, say: Words): Said[] {
     }
     if (said.length === 0) {
       main(say.someOf(digits(String(groups.length), false), digits(String(total), false)));
+    }
+    sayNewAndGone(measure, lines, { current, previous });
+  }
+
+  /** A line without any record in one of the periods is new or gone. One whose records have no value is neither: nobody knows. */
+  function sayNewAndGone(
+    measure: Measure,
+    lines: readonly { label: Label; figure: DatasetComparison }[],
+    periods: { current: Span; previous: Span },
+  ) {
+    const { current: now, previous: before } = {
+      current: say.period(periods.current),
+      previous: say.period(periods.previous),
+    };
+    const withValue = (isIn: (figure: DatasetComparison) => DatasetFigure | null) =>
+      lines
+        .flatMap(({ label, figure }) => {
+          const own = isIn(figure);
+          return own ? [{ name: say.label(label), at: say.at(label), value: amountOf(own) }] : [];
+        })
+        .slice(0, LISTED.all);
+    const added = withValue(({ current, previous: then }) =>
+      then.reason === "no_records" && current.value !== null ? current : null,
+    );
+    const gone = withValue(({ current, previous: then }) =>
+      current.reason === "no_records" && then.value !== null ? then : null,
+    );
+    const isUnknown = lines.filter(({ figure }) =>
+      [figure.current, figure.previous].some(({ reason }) => reason === "no_values"),
+    );
+    if (added.length > 0) add("comparison", say.isNew(added, now, before));
+    if (gone.length > 0) add("comparison", say.isGone(gone, now, before));
+    const [field] = fieldsOf(measure);
+    if (isUnknown.length > 0 && field !== undefined) {
+      const names = isUnknown.slice(0, LISTED.all).map(({ label }) => say.label(label));
+      add("note", say.changeUnknown(names, fieldOf(field)));
     }
   }
 
@@ -788,6 +912,7 @@ function tell(context: AnswerContext, say: Words): Said[] {
       add("understood", say.took(isolated(word), isolated(value)));
     }
     if (!previousPlan) return;
+    sayWidened(previousPlan);
     const isAbout = (one: Plan) =>
       one.kind === "summary"
         ? one.measures.map((measure) => `${measure.op} ${fieldsOf(measure).join(" ")}`)
@@ -804,9 +929,26 @@ function tell(context: AnswerContext, say: Words): Said[] {
         : [],
     );
     if (back.length > 0) add("understood", say.backIn(back));
-    const others = dropped.filter(({ op }) => op !== "not_equals");
+    const isDay = (name: string) => fieldNamed(name)?.type === "date";
+    const others = dropped.filter(({ op, field }) => op !== "not_equals" && !isDay(field));
     if (others.length > 0)
       add("understood", say.noLonger(conditionsOf(others).join(say === WORDS.en ? ", " : "، ")));
+  }
+
+  /** From one period to all of them is a large step, and the numbers alone do not show it. */
+  function sayWidened(before: Plan) {
+    const isOfDays_ = (name: string) => fieldNamed(name)?.type === "date";
+    const scope = scopeOf(before, isOfDays_);
+    const isTimed =
+      scopeOf(plan, isOfDays_).length > 0 ||
+      (plan.kind === "summary" && plan.groupBy.some(({ field }) => isOfDays_(field)));
+    const [only] = scope;
+    if (isTimed || !only) return;
+    if (only.op === "between") {
+      const span = { from: String(only.from), to: String(only.to) };
+      add("understood", say.widened(say.period(span)));
+    } else
+      add("understood", say.noLonger(conditionsOf(scope).join(say === WORDS.en ? ", " : "، ")));
   }
 
   function sayNotes() {

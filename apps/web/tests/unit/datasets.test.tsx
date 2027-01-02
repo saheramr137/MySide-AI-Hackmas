@@ -327,6 +327,76 @@ describe("an answer", () => {
     expect(missing.textContent).not.toMatch(/\d/);
   });
 
+  test("calls a part of a whole what it is, in percent", () => {
+    const answer = answerOf([
+      ["Home", { ...figure("78.139869", "%"), rounded: true }],
+      ["Food", { ...figure("21.860131", "%"), rounded: true }],
+    ]);
+    const [calculation] = answer.result.evidence.calculations;
+    show({
+      ...answer,
+      result: {
+        ...answer.result,
+        evidence: {
+          ...answer.result.evidence,
+          calculations: [
+            {
+              measure: calculation?.measure ?? "",
+              ...{ method: "share_of_total", fields: ["Cost (EUR)"] },
+              wholes: [{ value: "9982.1", unit: "EUR", used: 3 }],
+            },
+          ],
+        },
+      },
+    });
+    const table = within(screen.getByRole("table"));
+    // No currency above percentages, and no word about rounding beside every one.
+    expect(table.getByRole("columnheader", { name: /Share of total/ }).textContent).not.toContain(
+      "EUR",
+    );
+    expect(table.getByRole("row", { name: /^Home/ }).textContent).toBe("Home78.14%");
+    expect(document.body.textContent).toContain("9,982.10 EUR");
+  });
+
+  test("tells what is new from what has no value", () => {
+    const answer = answerOf([]);
+    const none = (reason: DatasetFigure["reason"], unit: string | null = null): DatasetFigure => ({
+      ...{ value: null, unit },
+      ...(reason && { reason }),
+    });
+    show({
+      ...answer,
+      result: {
+        ...answer.result,
+        kind: "summary",
+        total: 2,
+        groups: [
+          {
+            by: ["Fresh"],
+            figures: {
+              total_cost: {
+                ...{ current: figure("680"), previous: none("no_records") },
+                ...{ change: figure("680"), changePercent: none("no_records", "%") },
+              },
+            },
+          },
+          {
+            by: ["Open"],
+            figures: {
+              total_cost: {
+                ...{ current: none("no_values"), previous: figure("5") },
+                ...{ change: none("no_values"), changePercent: none("no_values") },
+              },
+            },
+          },
+        ],
+      },
+    });
+    const row = (name: RegExp) => screen.getByRole("row", { name }).textContent;
+    expect(row(/^Fresh/)).toMatch(/No records.*680.*New$/);
+    expect(row(/^Open/)).toMatch(/No values.*No values.*No values$/);
+  });
+
   test("shows currencies side by side", () => {
     show(
       answerOf([

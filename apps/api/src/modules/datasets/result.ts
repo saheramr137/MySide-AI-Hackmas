@@ -7,6 +7,8 @@ import type { FieldType } from "./read.js";
 export type EmptyReason =
   /** No record has a value to calculate with. This is not zero. */
   | "no_values"
+  /** There is no record at all, such as of something that is new. Nothing is missing then. */
+  | "no_records"
   | "zero_denominator"
   | "mixed_currency"
   /** Too few records, or it would show the total of too few. */
@@ -72,7 +74,15 @@ export interface Evidence {
     type: FieldType;
     usedFor: readonly ("list" | "filter" | "group" | "measure" | "period" | "sort")[];
   }[];
-  calculations: readonly { measure: string; method: Method; fields: readonly string[] }[];
+  calculations: readonly {
+    measure: string;
+    method: Method;
+    fields: readonly string[];
+    /** What the parts are parts of: for two periods that of the current one, and then that of the previous one. */
+    wholes?: readonly Figure[];
+    /** Fields whose conditions narrow the part, and not the whole. */
+    beyond?: readonly string[];
+  }[];
   rows: {
     /** Always so: how many others there may be is never said. */
     counts: "only_records_you_may_see";
@@ -90,7 +100,9 @@ export type Method =
   | "sum_divided_by_count"
   | "lowest"
   | "highest"
-  | "total_divided_by_total";
+  | "total_divided_by_total"
+  /** In percent of everything that the conditions leave, also of lines that are not shown. */
+  | "share_of_total";
 
 export type Result = { evidence: Evidence } & (
   | {

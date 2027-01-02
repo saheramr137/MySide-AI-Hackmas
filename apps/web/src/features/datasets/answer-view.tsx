@@ -11,7 +11,7 @@ import type {
   DatasetFigure,
 } from "@myside/contracts";
 import { EvidencePanel } from "./evidence-panel";
-import { CellText, FigureText, GroupText, useMeasureName } from "./figure";
+import { CellText, FigureText, GroupText, isPartOfWhole, useMeasureName } from "./figure";
 import { HeatMap } from "./heat-map";
 import { ResultChoice } from "./result-choice";
 import { chartsOf, chooseVisual, isComparison } from "./visual";
@@ -56,7 +56,11 @@ export function AnswerView({ answer, display }: AnswerViewProps) {
         <>
           {visual.kind === "bars" && (
             <div className="flex flex-col gap-4 rounded-xl border p-5 @lg:p-6">
-              <BarChart {...visual} {...chart} />
+              <BarChart
+                {...visual}
+                {...chart}
+                isPart={isPartOfWhole(result.evidence.calculations, visual.measure)}
+              />
               {isOtherOrder && (
                 <p className="text-sm text-muted-foreground">{words.orderStays(ranked)}</p>
               )}
@@ -119,7 +123,10 @@ function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }>
             <bdi>{measureName(name)}</bdi>
           </dt>
           <dd className="figure wrap-anywhere">
-            <FigureText figure={isComparison(figure) ? figure.current : figure} />
+            <FigureText
+              figure={isComparison(figure) ? figure.current : figure}
+              isPart={isPartOfWhole(result.evidence.calculations, name)}
+            />
           </dd>
           {isComparison(figure) && (
             <dd className="mt-1 flex flex-col gap-1 border-t pt-3 text-sm">
@@ -127,7 +134,7 @@ function Cards({ result }: { result: Extract<DatasetResult, { kind: "summary" }>
                 <span key={part} className="flex flex-wrap justify-between gap-x-4">
                   <span className="text-muted-foreground">{words[part]}: </span>
                   <span className="font-medium">
-                    <FigureText figure={figure[part]} />
+                    <FigureText figure={figure[part]} isChange={part === "changePercent"} />
                   </span>
                 </span>
               ))}
@@ -207,7 +214,12 @@ export function ResultTable({
         const figure = figures[name];
         return figure
           ? cells(figure).map((one, index) => (
-              <FigureText key={name + String(index)} figure={one} />
+              <FigureText
+                key={name + String(index)}
+                figure={one}
+                isChange={parts[index] === "changePercent"}
+                isPart={isPartOfWhole(result.evidence.calculations, name)}
+              />
             ))
           : [null];
       }),

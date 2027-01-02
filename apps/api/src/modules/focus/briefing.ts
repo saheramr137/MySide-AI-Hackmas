@@ -435,13 +435,19 @@ export function makeBriefing(desk: Desk): Made | null {
         [main],
         { isMore, compare: compared },
       );
+      const isNew = figure.previous.reason === "no_records";
       observe(
         {
           ...{ kind: "change", tone: judged(isMore), view: "compare" },
-          text: {
-            en: `${label.en} ${isMore ? "grew" : "fell"} most: ${shortName(main, profile).en} ${isMore ? "up" : "down"} ${size.en}${part} against ${comparedName.en}.`,
-            ar: `${label.ar} ${isMore ? "زاد" : "قلّ"} أكتر من غيره: ${shortName(main, profile).ar} ${isMore ? "أعلى" : "أقل"} بـ ${size.ar}${part} من ${comparedName.ar}.`,
-          },
+          text: isNew
+            ? {
+                en: `${label.en} is new and added most: ${shortName(main, profile).en} up ${size.en} against ${comparedName.en}, which had no record of it.`,
+                ar: `${label.ar} جديد وزاد أكتر من غيره: ${shortName(main, profile).ar} أعلى بـ ${size.ar} من ${comparedName.ar}، اللي مفيهوش أي سجل منه.`,
+              }
+            : {
+                en: `${label.en} ${isMore ? "grew" : "fell"} most: ${shortName(main, profile).en} ${isMore ? "up" : "down"} ${size.en}${part} against ${comparedName.en}.`,
+                ar: `${label.ar} ${isMore ? "زاد" : "قلّ"} أكتر من غيره: ${shortName(main, profile).ar} ${isMore ? "أعلى" : "أقل"} بـ ${size.ar}${part} من ${comparedName.ar}.`,
+              },
           reason: whyChange(change, isMore),
           weights: { relevance, evidence, size: moved === 0 ? 0 : numberOf(change) / moved },
         },

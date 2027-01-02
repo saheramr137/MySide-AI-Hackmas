@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type {
   DatasetQueryResponse,
+  Facts,
   FocusContent,
   FocusIntent,
+  FocusMeasure,
   FocusView,
+  GoalProgress,
   NextQuestion,
   Phrase,
 } from "@myside/contracts";
@@ -32,7 +35,10 @@ import {
   VIEW_NAMES,
   wishesOf,
 } from "./measures.js";
+import { isAbout, notSetFor, scopeBehind, targetsIn, wholeOf } from "./beside.js";
+import { asksOnlyForTarget, ASKS_TARGET } from "../datasets/parts.js";
 import { insightId } from "./insights.js";
+import { monthsNamed } from "../datasets/grounding.js";
 import { deskFor, exploreFocus, type Briefings } from "./pages.js";
 import { mayBePersonal, readStatement, startersFor, type Statement } from "./statement.js";
 import { reasonOf, type Fitting, type Situation } from "./situations.js";
@@ -101,13 +107,20 @@ export function answerPersonal(
       { en: "All right. Nothing has changed.", ar: "ماشي. مفيش حاجة اتغيرت." },
     ]);
   }
-  if (!mayBePersonal(text)) return null;
+  const mayBe = mayBePersonal(text);
+  // Arabic is not read by the rules for statements. What somebody has set for themselves is known here in every language.
+  const mayAsk = ASKS_TARGET.test(text);
+  if (!mayBe && !mayAsk) return null;
   const now = findDataset(db, person, conversation.datasetId);
   const { profile } = briefings.of(now);
   const contents = listFocus(db, person, conversation.datasetId).map(({ content }) => content);
   const hasAnswer = conversation.previousPlan !== null && conversation.previousPlan !== undefined;
   const known = { contents, hasAnswer, view: asking.view };
-  const statement = readStatement(text, profile, known, asking.hasModel);
+  const columns = profile.fields.map(({ name }) => name);
+  const isOnlyTarget = mayAsk && asksOnlyForTarget(text, columns);
+  const statement: Statement | null =
+    (mayBe ? readStatement(text, profile, known, asking.hasModel) : null) ??
+    (isOnlyTarget ? { kind: "show", what: "goal" } : null);
   return (
     statement && stateFocus(db, briefings, person, conversation, text, statement, "rules", asking)
   );
@@ -127,7 +140,9 @@ export function answerSituation(
     const { id: conversationId } = saveConversation(db, person, calm);
     return {
       ...{ conversationId, kind: "question" },
-      question: "You told me about two situations that could be this one. Which one is it?",
+      question: fitting.items.some(({ content }) => /\p{Script=Arabic}/u.test(content.when))
+        ? "قلتلي على موقفين ممكن يكونوا ده. أنهي واحد فيهم؟"
+        : "You told me about two situations that could be this one. Which one is it?",
       // Each is the person's own sentence, so choosing one says it in the same words.
       choices: fitting.items.map(({ content }) => content.when),
     };
@@ -259,6 +274,12 @@ export function stateFocus(
     }
   }
 
+  /** The next question goes on from what this answer is about. */
+  function about(facts: Pick<Facts, "period" | "dateField">, measure: FocusMeasure): Conversation {
+    const scope = scopeBehind(profile, facts, measure);
+    return scope ? { ...calm, scope, isLost: false } : calm;
+  }
+
   function propose(
     action: OpenProposal["action"],
     items: OpenProposal["items"],
@@ -293,7 +314,19 @@ export function stateFocus(
         option?.reason ?? { en: "That view is not possible here.", ar: "العرض ده مش ممكن هنا." },
       ]);
     }
-    return say(db, person, calm, "view", linesFor(wanted, whatIf), [], { view: wanted, whatIf });
+    const { compare: compared, goal } = page;
+    const own =
+      wanted === "compare" && compared
+        ? about(compared.facts, compared.measure)
+        : wanted === "goal" && goal
+          ? aboutGoal(goal.progress)
+          : calm;
+    return say(db, person, own, "view", linesFor(wanted, whatIf), [], { view: wanted, whatIf });
+  }
+
+  function aboutGoal({ itemId, facts }: GoalProgress): Conversation {
+    const content = known.find(({ id }) => id === itemId)?.content;
+    return content?.kind === "goal" ? about(wholeOf(facts, content), content.measure) : calm;
   }
 
   function linesFor(wanted: FocusView, whatIf: string | null): Phrase[] {
@@ -401,7 +434,15 @@ export function stateFocus(
       return say(db, person, calm, "memory", lines.length > 0 ? lines : [NOTHING_KNOWN(profile)]);
     }
     if (what === "goal") {
-      const goals = briefing?.goals ?? [];
+      const months = monthsNamed(text);
+      const asked = targetsIn(deskFor(db, found, known).desk, text);
+      const goals = (
+        asked && asked.found.length > 0 ? asked.found : (briefing?.goals ?? [])
+      ).toSorted(
+        (one, other) => Number(isAbout(other.facts, months)) - Number(isAbout(one.facts, months)),
+      );
+      const [main] = goals;
+      const item = known.find(({ id }) => id === main?.itemId)?.content;
       const lines = goals.map(({ title, reached, actual, target, text: said, facts }) => {
         const [a, t] = [figureText(actual), figureText(target)];
         const share = percent(reached.value ?? "0");
@@ -415,10 +456,10 @@ export function stateFocus(
       return say(
         db,
         person,
-        calm,
+        main && item?.kind === "goal" ? about(wholeOf(main.facts, item), item.measure) : calm,
         "goal",
         lines.length > 0
-          ? lines
+          ? [...(asked && asked.found.length === 0 ? [notSetFor(asked.period)] : []), ...lines]
           : [
               {
                 en: `You have not told me a target yet. You could say: “My monthly ${example} target is …”, with your number.`,
@@ -441,10 +482,17 @@ export function stateFocus(
       .filter(({ kind }) => kind !== "fact")
       .map((one) => one.text);
     const next = [insight, ...briefing.observations].flatMap((one) => one?.next ?? []);
+    const { content: meant } = known.find(({ id }) => id === finding.itemId) ?? {};
+    const measure: FocusMeasure | undefined =
+      meant?.kind === "goal"
+        ? meant.measure
+        : meant?.kind === "flag"
+          ? { op: "count", field: null }
+          : measuresIn(profile)[0];
     return say(
       db,
       person,
-      calm,
+      measure ? about(facts, measure) : calm,
       "attention",
       [
         // First what the page does not say by itself, and why it is worth a look. What the page begins with comes after it.
@@ -581,7 +629,9 @@ export function asTheyLike(
       isShort && first
         ? [
             first,
-            ...others.filter(({ kind }) => ["exception", "understood", "note"].includes(kind)),
+            ...others.filter(({ kind }) =>
+              ["exception", "target", "understood", "note"].includes(kind),
+            ),
           ]
         : response.told,
   };

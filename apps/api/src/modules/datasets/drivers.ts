@@ -38,15 +38,22 @@ export function driversOf<Name>(
   lines: readonly { name: Name; figure: Comparison }[],
 ): Drivers<Name> | null {
   const all: Line<Name>[] = [];
+  /** Lines with records and no value. What they have is added, and how they moved nobody knows. */
+  const unknown: Line<Name>[] = [];
   for (const { name, figure } of lines) {
+    const sides = [figure.current, figure.previous];
+    if (sides.some((side) => side.value === null && !isWithout(side))) return null;
     const [now, before] = [amountOf(figure.current), amountOf(figure.previous)];
     if (!now || !before) return null;
-    all.push({ name, now, before, change: subtract(now, before) });
+    const isKnown = sides.every(({ reason }) => reason !== "no_values");
+    (isKnown ? all : unknown).push({ name, now, before, change: subtract(now, before) });
   }
   if (all.length < 2 || all.every(({ change }) => change.units === 0n)) return null;
   const sum = (of: (line: Line<Name>) => Decimal) =>
     all.reduce((total, line) => add(total, of(line)), ZERO);
-  const [before, now] = [sum((line) => line.before), sum((line) => line.now)];
+  const every = (of: (line: Line<Name>) => Decimal) =>
+    unknown.reduce((total, line) => add(total, of(line)), sum(of));
+  const [before, now] = [every((line) => line.before), every((line) => line.now)];
   const change = subtract(now, before);
   const way = signOf(change) || 1;
   const largest = (sign: number) => {
@@ -63,15 +70,14 @@ export function driversOf<Name>(
   return {
     ...{ before, now, change, most, against },
     share:
-      against.length === 0
+      against.length === 0 && unknown.length === 0
         ? (divide({ ...first.change, units: first.change.units * 100n }, change)?.value ?? null)
         : null,
     weight: Number(weight.units) / 10 ** weight.scale,
   };
 }
 
-/** A line that had no records in one of the periods has brought nothing to a total there. */
-function amountOf({ value, reason }: Figure): Decimal | null {
-  if (value === null) return reason === "no_values" ? ZERO : null;
-  return toDecimal(value);
-}
+/** Without a record, or with none that has a value, a line has brought nothing that is known to a total. */
+const isWithout = ({ reason }: Figure) => reason === "no_records" || reason === "no_values";
+const amountOf = (figure: Figure): Decimal | null =>
+  figure.value === null ? (isWithout(figure) ? ZERO : null) : toDecimal(figure.value);

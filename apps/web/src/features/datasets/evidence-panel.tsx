@@ -6,7 +6,7 @@ import { useMeasureName } from "./figure";
 
 /** How the server calculated an answer. Every word comes from the evidence, and none from a model. */
 export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, formatDecimal } = useI18n();
   const words = t.data.evidence;
   const { evidence } = answer.result;
   const { rows, filters, calculations } = evidence;
@@ -55,10 +55,20 @@ export function EvidencePanel({ answer }: { answer: DatasetAnswer }) {
         {calculations.length > 0 && (
           <Part title={words.calculations}>
             <ul className="flex flex-col gap-1">
-              {calculations.map(({ measure, method, fields }) => (
+              {calculations.map(({ measure, method, fields, wholes, beyond }) => (
                 <li key={measure}>
                   <bdi className="font-medium">{measureName(measure)}</bdi>: {words.methods[method]}{" "}
                   <Names names={fields} />
+                  {wholes?.map((whole, index) => (
+                    <p key={index} className="text-muted-foreground">
+                      {words.whole(
+                        whole.value === null
+                          ? t.data.answer.reasons[whole.reason ?? "no_values"]
+                          : `\u2068${formatDecimal(whole.value, whole.unit !== null)}${whole.unit ? ` ${whole.unit}` : ""}\u2069`,
+                        beyond ? beyond.map((name) => `\u2068${name}\u2069`).join(", ") : null,
+                      )}
+                    </p>
+                  ))}
                 </li>
               ))}
             </ul>

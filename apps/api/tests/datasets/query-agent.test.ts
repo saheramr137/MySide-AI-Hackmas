@@ -443,7 +443,6 @@ describe("corrections and doubts", () => {
       );
     };
     for (const filter of [
-      { op: "between", from: "2026-02-01", to: "2026-02-28" },
       { op: "at_least", value: "2026-02-01" },
       { op: "more_than", value: "2026-01-01" },
       { op: "less_than", value: "2026-02-28" },
@@ -454,6 +453,8 @@ describe("corrections and doubts", () => {
       expect(await run(filter), filter.op).toEqual(["invalid_plan", "finished"]);
     }
     for (const filter of [
+      // Says once more which days are compared. Without it nothing is lost, and both periods are whole.
+      { op: "between", from: "2026-02-01", to: "2026-02-28" },
       { op: "between", from: "2026-01-01", to: "2026-02-28" },
       { op: "is_present" },
       { op: "not_equals", value: "2026-02-14" },
