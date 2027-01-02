@@ -104,6 +104,8 @@ export interface AnalysisContext {
   /** Whatever came with the last answer. Only the analysis reads it, and checks it again. */
   previousPlan: unknown;
   chosen: readonly ChosenValue[];
+  /** The question after that answer had none. */
+  isLost?: boolean | undefined;
   /** What the person has confirmed about themselves. It says what they mean where they do not, and gives no access. */
   personal?: readonly FocusContent[] | undefined;
 }
@@ -115,6 +117,8 @@ export interface Answered {
   plan: unknown;
   /** Left out where `tell` can still make it. */
   telling?: Telling | undefined;
+  /** The same text asks how this is beside a target or a limit of their own. Only what is remembered of them can tell. */
+  asksForTarget?: boolean | undefined;
 }
 
 /** What an answer says in words, and what somebody could ask next. */

@@ -100,6 +100,10 @@ export interface DatasetMessages {
     (field: string) => string
   > & {
     ratio: (of: string, per: string) => string;
+    /** A part of everything, in percent. Null for records. */
+    share: (of: string | null) => string;
+    /** The same of a column that says itself that it is a total. */
+    part: (of: string) => string;
   };
   displays: Record<DatasetDisplay | "label", string>;
   keep: Record<
@@ -172,6 +176,8 @@ export interface DatasetMessages {
     previous: string;
     change: string;
     changePercent: string;
+    /** In place of a percentage, for a line that the earlier period does not have. */
+    isNew: string;
     empty: string;
     lines: (shown: string, total: string) => string;
     rounded: string;
@@ -200,6 +206,8 @@ export interface DatasetMessages {
     and: string;
     calculations: string;
     methods: Record<DatasetEvidence["calculations"][number]["method"], string>;
+    /** What a part was divided by. `beyond` are columns whose conditions name only the part. */
+    whole: (amount: string, beyond: string | null) => string;
     periods: string;
     source: (version: string) => string;
     limits: Record<DatasetAnswer["limitations"][number], string>;
@@ -377,6 +385,8 @@ export const datasetsEn: DatasetMessages = {
     lowest: (field) => `Lowest ${field}`,
     highest: (field) => `Highest ${field}`,
     ratio: (of, per) => `${of} per ${per}`,
+    share: (of) => (of === null ? "Share of all records" : `Share of total ${of}`),
+    part: (of) => `Share of ${of}`,
   },
   displays: {
     label: "Show as",
@@ -483,6 +493,7 @@ export const datasetsEn: DatasetMessages = {
     no: "No",
     reasons: {
       no_values: "No values",
+      no_records: "No records",
       zero_denominator: "Can't divide by zero",
       mixed_currency: "Several currencies",
       withheld: "Withheld to protect individuals",
@@ -491,6 +502,7 @@ export const datasetsEn: DatasetMessages = {
     previous: "Earlier period",
     change: "Change",
     changePercent: "Change in %",
+    isNew: "New",
     empty: "No record fits your question.",
     lines: (shown, total) => `Showing ${shown} of ${total} lines`,
     rounded: "rounded",
@@ -536,7 +548,10 @@ export const datasetsEn: DatasetMessages = {
       lowest: "lowest value of",
       highest: "highest value of",
       total_divided_by_total: "one total divided by another, where a record has both:",
+      share_of_total: "the part that each line has of the whole, in percent, from",
     },
+    whole: (amount, beyond) =>
+      `Divided by ${amount}${beyond === null ? ", the total of all records that fit" : `, the total whatever ${beyond} is`}.`,
     periods: "Periods",
     source: (version) =>
       `Calculated by MySide from version ${version} of this data, not by the AI.`,
@@ -778,6 +793,8 @@ export const datasetsAr: DatasetMessages = {
     lowest: (field) => `أقل ${field}`,
     highest: (field) => `أعلى ${field}`,
     ratio: (of, per) => `${of} لكل ${per}`,
+    share: (of) => (of === null ? "النسبة من كل السجلات" : `النسبة من إجمالي ${of}`),
+    part: (of) => `النسبة من ${of}`,
   },
   displays: {
     label: "طريقة العرض",
@@ -888,6 +905,7 @@ export const datasetsAr: DatasetMessages = {
     no: "لا",
     reasons: {
       no_values: "لا توجد قيم",
+      no_records: "لا توجد سجلات",
       zero_denominator: "لا يمكن القسمة على صفر",
       mixed_currency: "عملات متعددة",
       withheld: "محجوبة لحماية الأفراد",
@@ -896,6 +914,7 @@ export const datasetsAr: DatasetMessages = {
     previous: "الفترة الأقدم",
     change: "التغيّر",
     changePercent: "التغيّر ٪",
+    isNew: "جديد",
     empty: "لا يوجد سجل يطابق سؤالك.",
     lines: (shown, total) => `يظهر ${shown} من ${total} سطرًا`,
     rounded: "مقرّب",
@@ -941,7 +960,10 @@ export const datasetsAr: DatasetMessages = {
       lowest: "أقل قيمة في",
       highest: "أعلى قيمة في",
       total_divided_by_total: "إجمالي مقسوم على آخر، حيث يحتوي السجل على الاثنين:",
+      share_of_total: "نصيب كل سطر من الإجمالي، بالنسبة المئوية، من",
     },
+    whole: (amount, beyond) =>
+      `مقسومة على ${amount}${beyond === null ? "، وهو إجمالي كل السجلات المطابقة" : `، وهو الإجمالي أيًا كانت قيمة ${beyond}`}.`,
     periods: "الفترتان",
     source: (version) =>
       `حسبها MySide من الإصدار ${version} من هذه البيانات، وليس الذكاء الاصطناعي.`,

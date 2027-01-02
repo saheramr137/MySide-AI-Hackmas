@@ -73,9 +73,11 @@ export function execute(
 
   const all = Array.from({ length: data.rowCount }, (_, index) => index);
   let rows: Rows = all;
+  const deciders: { field: string; fits: (row: number) => boolean | null }[] = [];
   const filters = plan.where.map((filter) => {
     const field = demandRead(filter.field);
     const decide = decider(filter);
+    deciders.push({ field: field.name, fits: (row) => decide(readingAt(field, row)) });
     const decided = rows.map((row) => decide(readingAt(field, row)));
     const before = rows;
     rows = before.filter((_, index) => decided[index]);
@@ -111,6 +113,7 @@ export function execute(
               measure: measure.as,
               method: methodOf(measure),
               fields: fieldsOf(measure),
+              ...wholesOf(measure, plan),
             }))
           : [],
       rows: {
@@ -181,16 +184,17 @@ export function execute(
           if (withheld.get(measure.as)?.has(index)) {
             return [measure.as, { value: null, reason: "withheld", unit: null }];
           }
-          const figure = (some: Rows) => calculate(measure, some);
-          return [
-            measure.as,
-            period
-              ? contrast(
-                  figure(members.filter(period.current)),
-                  figure(members.filter(period.previous)),
-                )
-              : figure(members),
-          ];
+          if (!period) return [measure.as, calculate(measure, members, wholeOf(measure))];
+          const [now, before] = [period.current, period.previous].map((isIn): Figure => {
+            const own = members.filter(isIn);
+            const figure = calculate(measure, own, wholeOf(measure, isIn));
+            const isNone = own.length === 0 && figure.reason === "no_values";
+            return isNone ? { ...figure, reason: "no_records" } : figure;
+          }) as [Figure, Figure];
+          // A line that is new or gone. Where one of the periods has no records at all, nobody knows whether it is.
+          const isNewOrGone =
+            groupBy.length > 0 && chosen.some(period.current) && chosen.some(period.previous);
+          return [measure.as, contrast(now, before, isNewOrGone && addsUp(measure))];
         }),
       ),
     }));
@@ -296,8 +300,61 @@ export function execute(
     return result;
   }
 
-  function calculate(measure: Measure, some: Rows): Figure {
+  /** Every record that a part is a part of. Null for what is no part. */
+  function wholeOf(measure: Measure, isIn?: (row: number) => boolean): Rows | null {
+    if (measure.op !== "share") return null;
+    const { beyond = [] } = measure;
+    const narrowing = deciders.filter(({ field }) => !beyond.includes(field));
+    return all.filter(
+      (row) => narrowing.every(({ fits }) => fits(row)) && (isIn === undefined || isIn(row)),
+    );
+  }
+  function wholesOf(
+    measure: Measure,
+    { compare }: SummaryPlan,
+  ): { wholes?: Figure[]; beyond?: readonly string[] } {
+    if (measure.op !== "share") return {};
+    const sides = compare
+      ? [compare.current, compare.previous].map((span) => within(demandRead(compare.field), span))
+      : [undefined];
+    return {
+      wholes: sides.map((isIn) =>
+        calculate({ as: measure.as, ...measure.of }, wholeOf(measure, isIn) ?? []),
+      ),
+      ...(measure.beyond && { beyond: measure.beyond }),
+    };
+  }
+
+  /** What part of the whole these records are, in percent. */
+  function shareOf({ as, of }: Extract<Measure, { op: "share" }>, some: Rows, whole: Rows): Figure {
+    const [part, total] = [some, whole].map((rows_) => calculate({ as, ...of }, rows_)) as [
+      Figure,
+      Figure,
+    ];
+    const { used = 0 } = part;
+    const none = (reason: EmptyReason): Figure => ({ value: null, reason, unit: "%", used });
+    // Amounts in several currencies have no total, so nothing is a part of it.
+    if (total.byCurrency || part.byCurrency) return none("mixed_currency");
+    const [top, bottom] = [part, total].map(({ value }) => toDecimal(value ?? ""));
+    if (!top || !bottom) return none(part.reason ?? "no_values");
+    const divided = divide({ units: top.units * 100n, scale: top.scale }, bottom);
+    if (!divided) {
+      warn({ code: "zero_denominator", measure: as });
+      return none("zero_denominator");
+    }
+    // That a part of a whole has more digits than anybody needs, is no news. The figure itself says that it is rounded.
+    return {
+      value: toText(divided.value),
+      unit: "%",
+      used,
+      ...(divided.rounded && { rounded: true as const }),
+    };
+  }
+
+  function calculate(measure: Measure, some: Rows, whole: Rows | null = null): Figure {
     switch (measure.op) {
+      case "share":
+        return shareOf(measure, some, whole ?? some);
       case "count": {
         const { field } = measure;
         const count =
@@ -455,28 +512,44 @@ function aggregate(
   return { value: toText(found.amount) };
 }
 
-/** The change is calculated from the values as they are shown. */
-function contrast(current: Figure, previous: Figure): Comparison {
+/** What a line has brought to everything together. Without a record it has brought nothing. */
+const addsUp = ({ op }: Measure) => op === "sum" || op === "count" || op === "share";
+
+/**
+ * The change is calculated from the values as they are shown. With `isNewOrGone` a line without any record in one period has brought nothing to it,
+ * which is known. A record without a value is something else: then nobody knows what it would have brought.
+ */
+function contrast(current: Figure, previous: Figure, isNewOrGone: boolean): Comparison {
   const none = (reason: EmptyReason): Figure => ({ value: null, reason, unit: null });
-  const missing = [current, previous].find(({ value }) => value === null);
+  const isNothing = ({ value, reason }: Figure) =>
+    isNewOrGone && value === null && reason === "no_records";
+  const missing = [current, previous].find((one) => one.value === null && !isNothing(one));
   const change = (): [Figure, Figure] => {
     if (missing) return [none(missing.reason ?? "no_values"), none(missing.reason ?? "no_values")];
-    if (current.unit !== previous.unit) return [none("mixed_currency"), none("mixed_currency")];
-    const [now, before] = [toDecimal(current.value ?? ""), toDecimal(previous.value ?? "")];
+    if (isNothing(current) && isNothing(previous)) return [none("no_records"), none("no_records")];
+    const isNew = isNothing(previous);
+    if (!isNew && !isNothing(current) && current.unit !== previous.unit)
+      return [none("mixed_currency"), none("mixed_currency")];
+    const [now, before] = [current, previous].map((one) =>
+      isNothing(one) ? ofInteger(0) : toDecimal(one.value ?? ""),
+    );
     // Days have no percentage.
     if (!now || !before) return [none("no_values"), none("no_values")];
     const difference = subtract(now, before);
     const size = before.units < 0n ? { ...before, units: -before.units } : before;
     const share = divide({ units: difference.units * 100n, scale: difference.scale }, size);
     return [
-      { value: toText(difference), unit: current.unit },
-      share
-        ? {
-            value: toText(share.value),
-            unit: "%",
-            ...(share.rounded && { rounded: true as const }),
-          }
-        : { ...none("zero_denominator"), unit: "%" },
+      { value: toText(difference), unit: isNothing(current) ? previous.unit : current.unit },
+      // Of something that is new, no percentage of before can be said.
+      isNew
+        ? { ...none("no_records"), unit: "%" }
+        : share
+          ? {
+              value: toText(share.value),
+              unit: "%",
+              ...(share.rounded && { rounded: true as const }),
+            }
+          : { ...none("zero_denominator"), unit: "%" },
     ];
   };
   const [difference, changePercent] = change();
@@ -497,6 +570,8 @@ function methodOf(measure: Measure): Method {
       return "highest";
     case "ratio":
       return "total_divided_by_total";
+    case "share":
+      return "share_of_total";
   }
 }
 

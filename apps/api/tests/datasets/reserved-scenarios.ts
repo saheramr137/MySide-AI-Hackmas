@@ -213,7 +213,7 @@ export const reservedScenarios: Scenario[] = [
     request: "قارنلي مصاريف البنزين في يونيو بمايو لكل عربية",
     expect: [
       {
-        groups: { "Van 1": "210|400.75", "Van 2": "?no_values|915", "Van 3": "760.5|1015" },
+        groups: { "Van 1": "210|400.75", "Van 2": "?no_records|915", "Van 3": "760.5|1015" },
       },
     ],
     right: summary({

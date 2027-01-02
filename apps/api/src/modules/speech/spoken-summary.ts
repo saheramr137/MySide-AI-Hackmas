@@ -491,6 +491,8 @@ export function spokenSummary(
         return first !== undefined && second !== undefined
           ? { kind: "ratio", of: named(first), per: named(second) }
           : { kind: "rate", field: first === undefined ? null : named(first) };
+      case "share_of_total":
+        return { kind: "share", of: first === undefined ? null : named(first) };
     }
   }
 

@@ -15,7 +15,12 @@ interface ChartProps {
 }
 
 /** One bar for each group, with its value beside it. */
-export function BarChart({ name, title, bars }: Extract<Visual, { kind: "bars" }> & ChartProps) {
+export function BarChart({
+  name,
+  title,
+  bars,
+  isPart = false,
+}: Extract<Visual, { kind: "bars" }> & ChartProps & { isPart?: boolean }) {
   const { t } = useI18n();
   const { current: now, previous: before, chart } = t.data.answer;
   const figures = bars.flatMap(({ current, previous }) =>
@@ -33,7 +38,7 @@ export function BarChart({ name, title, bars }: Extract<Visual, { kind: "bars" }
         />
       )}
       <span className={`min-w-0 text-sm ${isPrevious ? "text-muted-foreground" : "font-medium"}`}>
-        <FigureText figure={figure} />
+        <FigureText figure={figure} isPart={isPart} />
       </span>
     </span>
   );

@@ -6,6 +6,7 @@ import { isNameable } from "../datasets/phrasing.js";
 import {
   checkPlan,
   fieldsOf,
+  type Measure,
   type Plan,
   type RecordsPlan,
   type SummaryPlan,
@@ -187,7 +188,12 @@ function afterSummary(
     add(`Show all ${count}`, `وريني الـ ${count} كلهم`, { ...plan, limit: LIMITS.rows });
   }
   const sorted = sort[0] && "measure" in sort[0] ? sort[0] : null;
-  const other = sorted && measures.find(({ as }) => as !== sorted.measure);
+  const ranked = sorted && measures.find(({ as }) => as === sorted.measure);
+  // An amount and its part of everything have the same order.
+  const isSameOrder = (one: Measure) =>
+    [one, ranked].some((share) => share?.op === "share") &&
+    JSON.stringify(ranked && fieldsOf(ranked)) === JSON.stringify(fieldsOf(one));
+  const other = sorted && measures.find((one) => one.as !== sorted.measure && !isSameOrder(one));
   if (sorted && other && groupBy.length > 0) {
     const names = ([WORDS.en, WORDS.ar] as const).map((say) => say.what(other, nameOf, false));
     add(`Rank by ${names[0]} instead`, `رتبهم حسب ${names[1]}`, {

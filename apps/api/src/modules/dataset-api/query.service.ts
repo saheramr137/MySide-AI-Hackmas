@@ -2,7 +2,12 @@ import { isDeepStrictEqual } from "node:util";
 import type { Database } from "../../infrastructure/database.js";
 import { HttpError } from "../../middleware/errors.js";
 import type { AnalysisContext, DatasetAnalysis, DatasetPerson, Suggestion } from "./analysis.js";
-import type { DatasetQueryRequest, DatasetQueryResponse, FocusContent } from "@myside/contracts";
+import type {
+  AnswerText,
+  DatasetQueryRequest,
+  DatasetQueryResponse,
+  FocusContent,
+} from "@myside/contracts";
 import type { Statement } from "../focus/statement.js";
 import {
   findConversation,
@@ -119,6 +124,12 @@ export function answerFollowUp(
   return saveAnswer(db, person, withoutOpen(conversation), answered, telling, policyVersion);
 }
 
+/** After what was asked first, and before what is only said for completeness. */
+function withBeside(told: AnswerText, beside: AnswerText): AnswerText {
+  const place = told.findLastIndex(({ kind }) => kind === "answer") + 1;
+  return [...told.slice(0, place), ...beside, ...told.slice(place)];
+}
+
 /**
  * Answers a question about a dataset. Access, version and conversation are looked up again every time; the request
  * holds only words and IDs. A failure of the provider leaves the conversation as it was.
@@ -137,6 +148,8 @@ export async function answerQuery(
   focus: {
     contents: (datasetId: string) => readonly FocusContent[];
     state: (conversation: Conversation, text: string, statement: Statement) => DatasetQueryResponse;
+    /** How a result is beside the target or the limit that they have set. */
+    beside: (datasetId: string, plan: unknown) => AnswerText;
   },
 ): Promise<DatasetQueryResponse> {
   const isChoice = "choiceId" in request;
@@ -183,8 +196,9 @@ export async function answerQuery(
     timeZone: TIME_ZONE,
     heard,
     earlier: conversation.turns,
-    previousPlan: conversation.previousPlan,
+    previousPlan: conversation.scope ?? conversation.previousPlan,
     chosen: conversation.chosen,
+    isLost: conversation.isLost,
     personal: focus.contents(found.datasetId),
   };
   let analysed;
@@ -217,11 +231,23 @@ export async function answerQuery(
   if ("answer" in analysed) {
     const turns = [...conversation.turns, said];
     const telling = analysed.telling ?? tell(access, analysed, context.today, context.personal);
-    return saveAnswer(db, person, { ...conversation, turns }, analysed, telling, policyVersion);
+    const beside = analysed.asksForTarget ? focus.beside(found.datasetId, analysed.plan) : [];
+    const told = withBeside(telling.told, beside);
+    return saveAnswer(
+      db,
+      person,
+      { ...conversation, turns },
+      analysed,
+      { ...telling, told },
+      policyVersion,
+    );
   }
   switch (analysed.kind) {
     case "statement":
-      return focus.state(conversation, text, analysed.statement);
+      return {
+        ...focus.state(conversation, text, analysed.statement),
+        ...(language && { language }),
+      };
     case "question": {
       const { question, choices, hidden } = analysed;
       const asked = { from: "you" as const, text: question, ...(hidden && { hidden }) };
@@ -243,7 +269,7 @@ export async function answerQuery(
       };
     }
     case "declined":
-      saveConversation(db, person, conversation);
+      saveConversation(db, person, { ...conversation, isLost: true });
       return { ...spoken, kind: "declined", reason: analysed.reason };
   }
 }

@@ -266,7 +266,7 @@ export const scenarios: Scenario[] = [
     language: "English",
     access: selling,
     request: "Compare each rep's revenue in February with January.",
-    expect: [{ groups: { Mona: "1500|1000", Karim: "200|400", Lina: "700|?no_values" } }],
+    expect: [{ groups: { Mona: "1500|1000", Karim: "200|400", Lina: "700|?no_records" } }],
     right: plan({
       kind: "summary",
       groupBy: [{ field: "Rep" }],

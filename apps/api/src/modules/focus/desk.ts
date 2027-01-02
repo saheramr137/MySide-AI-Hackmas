@@ -211,7 +211,8 @@ export const capital = (text: string) => text.charAt(0).toUpperCase() + text.sli
 export const absolute = (value: Decimal): Decimal =>
   value.units < 0n ? { units: -value.units, scale: value.scale } : value;
 export const signed = (text: string) =>
-  text.startsWith("-") ? text.replace("-", "−") : `+${text}`;
+  // In Arabic a mark for the direction stands before the minus.
+  /^\u200e?-/.test(text) ? text.replace("-", "−") : `+${text}`;
 
 const plural = (count: number, one: string, many: string) =>
   count === 1 ? `1 ${one}` : `${WORDS.en.amount(String(count), null)} ${many}`;

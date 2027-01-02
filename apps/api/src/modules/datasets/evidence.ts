@@ -55,7 +55,11 @@ const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
  * The columns that a text names, and the text without their names. The longest name wins: "Fee total" is not "Fee". A name that
  * could itself be a part of the answer, such as "Day" or "No", stays.
  */
-function namesIn(text: string, { fields }: DatasetProfile, isWord: (word: string) => boolean) {
+function namesIn(
+  text: string,
+  { fields }: { fields: readonly Pick<FieldProfile, "name">[] },
+  isWord: (word: string) => boolean,
+) {
   // First as they are written, because "Fee ($)" and "Fee (£)" have the same letters.
   for (const form of [flat, lettersOf]) {
     const names = new Set<string>();
@@ -282,8 +286,25 @@ const ARABIZI = whole(
   "kam|eh|elly|illi|bas|mesh|msh|fel|kol|egmaly|magmoo3|aywa|\\p{L}{2,}[235789]\\p{L}+|\\p{L}[35789]\\p{L}+|[235789][aeiou]\\p{L}{2,}[\\p{L}\\p{N}]*",
 );
 
+const IN_ARABIC = whole("(?:in|using) (?:egyptian )?arabic|ب(?:ال)?عربي(?:ه)?|bel ?3arab[iy]");
+const IN_ENGLISH = whole(
+  "(?:in|using) english|ب(?:ال)?(?:انجليزي|انكليزي|انجليزيه|انجلش)|bel ?english",
+);
+const WISHED = new RegExp(`${IN_ARABIC.source}|${IN_ENGLISH.source}`, "u");
+/** The language of one text. Names of columns in it say nothing about that. */
+export const languageOf = (text: string, columns: readonly string[]): "en" | "ar" =>
+  isArabic([{ from: "person", text }], { fields: columns.map((name) => ({ name })) }) ? "ar" : "en";
+
 /** The language to ask back in. Arabic also for somebody who writes it in Latin letters. */
-export function isArabic(turns: readonly Turn[], profile: DatasetProfile): boolean {
+export function isArabic(
+  turns: readonly Turn[],
+  profile: { fields: readonly Pick<FieldProfile, "name">[] },
+): boolean {
+  const wish = openExchange(turns).findLast(
+    ({ from, text }) => from === "person" && WISHED.test(flat(text)),
+  );
+  // Whoever says which language they want gets that one, in whichever they say it.
+  if (wish) return IN_ARABIC.test(flat(wish.text));
   return openExchange(turns).some(({ from, text }) => {
     if (from === "you") return false;
     const { rest } = namesIn(text, profile, () => false);

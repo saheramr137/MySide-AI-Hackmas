@@ -65,6 +65,13 @@ export interface ConversationState {
     heard?: Heard | undefined;
   }[];
   previousPlan: unknown;
+  /**
+   * What was spoken of since that answer, as a plan: the amount and the days of a target or of the page. It is no answer and cannot be kept, but the next
+   * question goes on from it. Missing if the last thing was an answer.
+   */
+  scope?: unknown;
+  /** The last question had no answer, so that nobody can mean it with "that amount". Nor do they mean the answer before it. */
+  isLost?: boolean | undefined;
   /** The last ones. */
   answers: GivenAnswer[];
   chosen: ChosenValue[];
@@ -125,6 +132,8 @@ export function saveConversation(
     revision,
     turns,
     previousPlan,
+    scope,
+    isLost,
     answers,
     chosen,
     open,
@@ -134,6 +143,8 @@ export function saveConversation(
   const kept = {
     turns: turns.slice(-MAX_TURNS),
     previousPlan,
+    ...(scope !== undefined && { scope }),
+    ...(isLost && { isLost }),
     answers: answers.slice(-MAX_ANSWERS),
     chosen,
     open,
@@ -182,6 +193,8 @@ export function saveAnswer(
   saveConversation(db, person, {
     ...conversation,
     previousPlan: plan,
+    scope: undefined,
+    isLost: false,
     answers: [...conversation.answers, { id: answerId, plan, canKeep, given, followUps: kept }],
   });
   const { id: conversationId, language } = conversation;

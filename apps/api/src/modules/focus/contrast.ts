@@ -275,7 +275,7 @@ export function compareView(desk: Desk, scope: Scope, wish: Wish = {}): CompareV
     const labels = [...new Set([...lines, ...earlier].map(({ by: [label = null] }) => label))];
     const of = (all: typeof lines, label: string | boolean | null): Figure => {
       const figure = all.find(({ by: [one = null] }) => one === label)?.figures.m1;
-      return figure && "value" in figure ? figure : { value: null, reason: "no_values", unit };
+      return figure && "value" in figure ? figure : { value: null, reason: "no_records", unit };
     };
     const change = changeIn(before.figure, now_.figure);
     return {
@@ -295,7 +295,9 @@ export function compareView(desk: Desk, scope: Scope, wish: Wish = {}): CompareV
       (before && after) ||
       (isTotal &&
         (before || after) &&
-        [previous, current].every(({ value, reason }) => value !== null || reason === "no_values"));
+        [previous, current].every(
+          ({ value, reason }) => value !== null || reason === "no_records",
+        ));
     const difference = isKnown ? subtract(after ?? ZERO, before ?? ZERO) : null;
     return {
       previous: figureOf(previous),

@@ -10,11 +10,12 @@ import { examine, profileFor } from "../datasets/engine.js";
 import { operationOf } from "../datasets/explain.js";
 import { checkPlan, type Plan } from "../datasets/plan.js";
 import type { DatasetProfile, FieldProfile } from "../datasets/profile.js";
-import { runQueryAgent } from "../datasets/query-agent.js";
+import { runQueryAgent, type AskedBesides } from "../datasets/query-agent.js";
 import type { Result } from "../datasets/result.js";
 import { keepView, openView } from "../datasets/saved-view.js";
 import { answerText, PLAIN_TEXT } from "./answer-text.js";
-import { isolated } from "./answer-words.js";
+import { adviceOf } from "./advice.js";
+import { isolated, WORDS } from "./answer-words.js";
 import { followUpsOf } from "./follow-ups.js";
 import type {
   Analysed,
@@ -81,6 +82,7 @@ interface Asked {
   matched: readonly MatchedValue[];
   understood: readonly UnderstoodDivision[];
   previousPlan: Plan | undefined;
+  besides: AskedBesides;
 }
 
 function telling(
@@ -95,12 +97,18 @@ function telling(
     const { profile, run } = examine(access);
     const plan = checkPlan(answered.plan, profile);
     const isForThisTime = answer.limitations.includes("read_as_you_said");
+    const { besides, ...understood } = asked ?? {};
     return {
-      told: answerText({
-        ...{ answer, plan, fields: profile.fields, today },
-        knownOf: knownBehind(plan, profile, run),
-        ...asked,
-      }),
+      told: [
+        ...answerText({
+          ...{ answer, plan, fields: profile.fields, today },
+          knownOf: knownBehind(plan, profile, run),
+          totalFirst: besides?.totalFirst,
+          ...understood,
+        }),
+        ...(besides?.advice ? adviceOf(plan, profile, run) : []),
+        ...(besides?.open ?? []).map(leftOpen),
+      ],
       // Later nobody knows any more how a column was read for this one answer.
       followUps: isForThisTime
         ? []
@@ -150,15 +158,23 @@ function toAnalysed(
 ): Analysed {
   if (answer.kind !== "answer") return { ...answer, language };
   const { plan, result, limitations, matched, understood, besides = [] } = answer;
+  const { also } = answer;
   const answered = toAnswered(plan, result, [...limitations]);
-  const asked = { matched, understood, previousPlan };
+  const asked = { matched, understood, previousPlan, besides: also };
   const { told, followUps } = telling(access, answered, today, asked, personal);
   return {
     ...answered,
     language,
+    asksForTarget: also.target,
     telling: { told: [...told, ...besides.map(notKept)], followUps },
   };
 }
+
+/** What they have asked and nothing here answers. Without it they would think that everything was. */
+const leftOpen = (said: string): Telling["told"][number] => ({
+  kind: "note",
+  text: { en: WORDS.en.leftOpen(isolated(said)), ar: WORDS.ar.leftOpen(isolated(said)) },
+});
 
 /** Somebody who says what matters to them in the same breath as a question must not think that it is remembered. */
 const notKept = (said: string): Telling["told"][number] => ({

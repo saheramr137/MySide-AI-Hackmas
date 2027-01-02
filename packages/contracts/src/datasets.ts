@@ -114,7 +114,10 @@ export const DatasetFigureSchema = z
   .strictObject({
     /** An exact decimal number or a day. Text, so that no digit is lost. */
     value: z.union([DecimalSchema, DaySchema]).nullable(),
-    reason: z.enum(["no_values", "zero_denominator", "mixed_currency", "withheld"]).optional(),
+    /** `no_records` is for a line that one of two periods does not have: it is new or gone, and no value is missing. */
+    reason: z
+      .enum(["no_values", "no_records", "zero_denominator", "mixed_currency", "withheld"])
+      .optional(),
     unit: z.union([z.literal("%"), CurrencySchema]).nullable(),
     used: Count.optional(),
     rounded: z.literal(true).optional(),
@@ -148,7 +151,7 @@ export const DatasetFigureSchema = z
     message: "several currencies are not one unit",
     path: ["unit"],
   })
-  .refine(({ reason, used }) => reason !== "no_values" || !used, {
+  .refine(({ reason, used }) => !["no_values", "no_records"].includes(reason ?? "") || !used, {
     message: "values were used",
     path: ["used"],
   });
@@ -239,8 +242,14 @@ export const DatasetEvidenceSchema = z.strictObject({
         "lowest",
         "highest",
         "total_divided_by_total",
+        /** A part of everything that the conditions leave, in percent. */
+        "share_of_total",
       ]),
       fields: z.array(Name),
+      /** What the parts are parts of. For two periods that of the current one, and then that of the previous one. */
+      wholes: z.array(DatasetFigureSchema).min(1).max(2).optional(),
+      /** Fields whose conditions narrow the part, and not the whole. */
+      beyond: z.array(Name).optional(),
     }),
   ),
   rows: z.strictObject({
@@ -369,6 +378,8 @@ export const AnswerTextSchema = z.array(
       "trend",
       /** Something that stands out, such as a value below zero. */
       "exception",
+      /** How it is beside a target or a limit of their own, where they have asked for that as well. */
+      "target",
       /** How the question was understood. */
       "understood",
       /** What is missing or could mislead. */

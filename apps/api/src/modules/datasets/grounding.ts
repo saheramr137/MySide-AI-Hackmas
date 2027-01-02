@@ -218,6 +218,14 @@ function timeIn(texts: readonly string[]): TimeSaid {
   };
 }
 
+/** The months that somebody names, from 1 to 12. */
+export const monthsNamed = (text: string): number[] => timeIn([text]).months;
+/** Whether somebody names a day, a month or a year, or says when in another way. */
+export function namesTime(texts: readonly string[]): boolean {
+  const { months, years, days, isRelative } = timeIn(texts);
+  return months.length > 0 || years.length > 0 || days.size > 0 || isRelative;
+}
+
 export interface UnsaidPeriod {
   field: string;
   from: string | null;
@@ -321,7 +329,7 @@ function periodsOf(plan: Plan, isDate: (name: string) => boolean): UnsaidPeriod[
 /** Not in "more than 15 minutes", which is a limit. */
 const THAN = "than(?! (?:\\d|an? |half|one|two|three|four|five|six|seven|eight|nine|ten)\\p{L}*)";
 /** Somebody who speaks of a change, or of what something is compared with. Arabic has one word for "about" and "than". */
-const AGAINST_ANOTHER = whole(
+export const AGAINST_ANOTHER = whole(
   `chang\\p{L}*|gr(?:ow\\p{L}*|ew)|(?:in|de)creas\\p{L}*|declin\\p{L}*|ris(?:e|es|en|ing)|rose|f[ae]ll(?:s|en|ing)?|drop\\p{L}*|gain\\p{L}*|improv\\p{L}*|worse\\p{L}*|better|trends?|develop\\p{L}*|differ\\p{L}*|${THAN}|against|versus|vs|same|usual(?:ly)?|normal(?:ly)?|other|another|both|with (?:the |our |my )?(?:average|mean|rest|target|goal|plan|budget)|` +
     "\\p{L}{0,4}(?:تغ[يى]ر|زاد|زياد|نقص|نمو|فرق|ارتفع|انخفض|تحسن)\\p{L}*|كبرت?|قلت?|نزلت?|طلعت?|عن(?! \\d)|مقابل|ب(?:شهر|سنه)|المعتاد|العادي|نفس|" +
     "etghay\\p{L}*|zad(?:et)?|2all?(?:et)?|na2as\\p{L}*|far2|3an|mo2abel",
@@ -504,6 +512,7 @@ export function priceLeftOut(
 export const summedIn = (measures: readonly Measure[]): string[] =>
   measures.flatMap((measure) => {
     if (measure.op === "sum") return [measure.field];
+    if (measure.op === "share") return measure.of.op === "sum" ? [measure.of.field] : [];
     if (measure.op !== "ratio" || measure.per.op !== "sum") return [];
     return [measure.of, measure.per].flatMap((part) => (part.op === "sum" ? [part.field] : []));
   });
@@ -560,7 +569,7 @@ export const isNamed = (column: string, turns: readonly Turn[]) =>
 export function otherAmount(plan: Plan, { profile, turns }: Grounds): FieldProfile | null {
   if (plan.kind !== "summary") return null;
   const main = plan.measures.map((measure) =>
-    measure.op === "ratio" ? measure.of.field : measure.field,
+    measure.op === "ratio" || measure.op === "share" ? measure.of.field : measure.field,
   );
   // "How many sales" counts records, whatever the column "Sales" holds.
   if (main.length === 0 || main.some((name) => name === undefined)) return null;

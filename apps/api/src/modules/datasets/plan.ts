@@ -72,6 +72,16 @@ const MeasureSchema = z.discriminatedUnion("op", [
   z.strictObject({ as, op: z.enum(["avg", "min", "max"]), field: Field }),
   /** One total divided by another, over the records that have both. */
   z.strictObject({ as, op: z.literal("ratio"), of: PartSchema, per: PartSchema }),
+  /**
+   * What part of the whole each line is, in percent. The whole is the same total of every record that the conditions leave, whatever the limit
+   * is. `beyond` names fields whose conditions narrow only the part: Home, of everything that was spent in December.
+   */
+  z.strictObject({
+    as,
+    op: z.literal("share"),
+    of: PartSchema,
+    beyond: z.array(Field).min(1).max(PLAN_LIMITS.filters).optional(),
+  }),
 ]);
 export type Measure = z.infer<typeof MeasureSchema>;
 
@@ -150,14 +160,34 @@ const refuse = (...reason: ConstructorParameters<typeof DatasetError>) =>
 
 /** The fields that a measure calculates with. */
 export const fieldsOf = (measure: Measure): string[] =>
-  (measure.op === "ratio" ? [measure.of.field, measure.per.field] : [measure.field]).filter(
-    (field) => field !== undefined,
-  );
+  partsOf(measure).flatMap(({ field }) => (field === undefined ? [] : [field]));
+
+/** What a measure takes from the records, before it divides anything. */
+const partsOf = (
+  measure: Measure,
+): { op: "count" | "sum" | "avg" | "min" | "max"; field?: string | undefined }[] =>
+  measure.op === "ratio"
+    ? [measure.of, measure.per]
+    : measure.op === "share"
+      ? [measure.of]
+      : [measure];
+
+/** An amount divided by itself is one for every line, and never what somebody wants to know. */
+export const isSelfDivision = (measure: Measure): boolean =>
+  measure.op === "ratio" &&
+  measure.of.op === measure.per.op &&
+  measure.of.field === measure.per.field;
 
 /** Validates untrusted input and everything it wants to do. Throws a `DatasetError` that says what is wrong. */
 export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
   const { data: plan, error } = PlanSchema.safeParse(input);
-  if (!plan) throw refuse("invalid_plan", z.prettifyError(error));
+  if (!plan) {
+    const parts = error.issues.slice(0, 4).map(({ path, code }) => {
+      const place = path.filter((part) => typeof part !== "symbol").join(".") || "plan";
+      return `${place}: ${code === "unrecognized_keys" ? "has something that does not belong there" : "is missing or has another form"}`;
+    });
+    throw refuse("invalid_plan", z.prettifyError(error), null, parts);
+  }
   if (plan.dataset.id !== profile.dataset.id) {
     throw refuse("invalid_plan", "The plan is for another dataset.");
   }
@@ -219,11 +249,11 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
     if (bucket) demand(field.can.buckets.includes(bucket), field, `groups by ${bucket}`);
   }
   for (const measure of plan.measures) {
-    const parts = measure.op === "ratio" ? [measure.of, measure.per] : [measure];
-    for (const { op, field: name } of parts) {
+    for (const { op, field: name } of partsOf(measure)) {
       if (name === undefined) continue;
       demand(find(name).can.measure.includes(op), find(name), op);
     }
+    checkWhole(measure, plan);
   }
   if (plan.compare) {
     const field = find(plan.compare.field);
@@ -254,6 +284,27 @@ export function checkPlan(input: unknown, profile: DatasetProfile): Plan {
     }
   }
   return plan;
+}
+
+/** A part needs a whole that is larger than it can be itself. */
+function checkWhole(measure: Measure, { where, groupBy }: SummaryPlan): void {
+  if (isSelfDivision(measure)) {
+    throw refuse(
+      "invalid_plan",
+      `"${measure.as}" divides an amount by itself. What part of the whole something is, is op "share".`,
+    );
+  }
+  if (measure.op !== "share") return;
+  const { beyond = [] } = measure;
+  if (beyond.some((name) => !where.some(({ field }) => field === name))) {
+    throw refuse("invalid_plan", `"beyond" of "${measure.as}" names a field without a condition.`);
+  }
+  if (groupBy.length === 0 && beyond.length === 0) {
+    throw refuse(
+      "invalid_plan",
+      `"${measure.as}" is a part of everything, so it needs "groupBy", or in "beyond" the field whose condition says which part is meant.`,
+    );
+  }
 }
 
 /** "Leads for each EGP" has no unit that an answer can name. It is refused for all groups, whichever have amounts. */
@@ -370,6 +421,7 @@ function checkTotalsOnly(plan: SummaryPlan, find: (name: string) => FieldProfile
         plan.groupBy.length === 1 && plan.groupBy[0]?.field === by && !plan.groupBy[0].bucket;
       if (
         measure.op === "ratio" ||
+        measure.op === "share" ||
         plan.where.length > 0 ||
         plan.compare ||
         (isDivided && !isAllowedDivision)

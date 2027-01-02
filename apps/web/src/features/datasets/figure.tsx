@@ -16,6 +16,10 @@ const SAYS_ITSELF: Partial<Record<Calculations[number]["method"], RegExp>> = {
   sum_divided_by_count: /(?<!\p{L})(?:average|avg|mean|متوسط)(?!\p{L})/iu,
 };
 
+/** Whether a result is a part of a whole. */
+export const isPartOfWhole = (calculations: Calculations, name: string) =>
+  calculations.some(({ measure, method }) => measure === name && method === "share_of_total");
+
 /**
  * The name of a result, such as "Total Cost", from how the server calculated it. The names in a plan are by the model, such as
  * "total_cost", in one language only. They are used if nothing better is known, and are only text.
@@ -35,6 +39,14 @@ export function useMeasureName(calculations: Calculations): (name: string) => st
     const { method, fields } = calculation;
     const [first, second] = fields;
     if (method === "count_of_records") return measures.records;
+    if (method === "share_of_total") {
+      // Beside percentages, the currency in "Amount (EGP)" would say something wrong.
+      const unit = calculation.wholes?.[0]?.unit;
+      const bare = unit ? first?.replace(`(${unit})`, "").trim() : first;
+      return bare && SAYS_ITSELF.sum?.test(bare)
+        ? measureOf.part(own(bare))
+        : measureOf.share(bare ? own(bare) : null);
+    }
     if (first === undefined) return plain;
     if (method === "total_divided_by_total") {
       // With one name it could be either part.
@@ -55,7 +67,17 @@ export function shortened(value: string): string {
 }
 
 /** An exact value with its unit. A missing one says why, and is never shown as zero. */
-export function FigureText({ figure }: { figure: DatasetFigure }) {
+export function FigureText({
+  figure,
+  isChange = false,
+  isPart = false,
+}: {
+  figure: DatasetFigure;
+  /** Whether it is a change in percent. Of something new there is none, and nothing is missing. */
+  isChange?: boolean;
+  /** Whether it is a part of a whole. That it has no more than two digits after the point is no news then. */
+  isPart?: boolean;
+}) {
   const { t, formatDecimal, formatDay } = useI18n();
   const { value, unit, reason, byCurrency, rounded } = figure;
   const amount = (text: string, of: string | null): ReactNode => {
@@ -89,14 +111,16 @@ export function FigureText({ figure }: { figure: DatasetFigure }) {
   if (value === null) {
     return (
       <span className="text-sm font-normal text-muted-foreground">
-        {t.data.answer.reasons[reason ?? "no_values"]}
+        {isChange && reason === "no_records"
+          ? t.data.answer.isNew
+          : t.data.answer.reasons[reason ?? "no_values"]}
       </span>
     );
   }
   return (
     <span>
       {amount(value, unit)}
-      {rounded && (
+      {rounded && !isPart && (
         <span className="text-xs font-normal text-muted-foreground"> {t.data.answer.rounded}</span>
       )}
     </span>

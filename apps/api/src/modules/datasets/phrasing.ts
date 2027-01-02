@@ -381,6 +381,20 @@ export function askLevel(
   };
 }
 
+/** Asks what "that amount" or "that month" is, where no answer stands before it. */
+export function askReference(period: { from: string; to: string }, language: Language): Asking {
+  return language === "en"
+    ? {
+        question:
+          "I have no earlier answer that this could be about. Which dates should I look at?",
+        choices: [periodWords(period, "en"), "All dates"],
+      }
+    : {
+        question: "مفيش إجابة قبل كده ممكن تكون تقصدها. أبص على أنهي تواريخ؟",
+        choices: [periodWords(period, "ar-EG"), "كل التواريخ"],
+      };
+}
+
 /** Says that the person has named another column than the one that would be calculated with, and offers both. */
 export function askOther(
   name: string,
@@ -388,7 +402,9 @@ export function askOther(
   language: Language,
 ): Asking | null {
   const used = instead.flatMap((measure) =>
-    measure.op === "ratio" ? (measure.of.field ?? []) : (measure.field ?? []),
+    measure.op === "ratio" || measure.op === "share"
+      ? (measure.of.field ?? [])
+      : (measure.field ?? []),
   );
   if (![name, ...used].every(isNameable)) return null;
   const others = [...new Set(used)];

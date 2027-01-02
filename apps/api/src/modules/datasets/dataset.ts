@@ -50,6 +50,8 @@ export class DatasetError extends Error {
     message: string,
     /** The column that somebody has to say something about, for "interpretation_needed". */
     readonly field: string | null = null,
+    /** Which parts of a plan are not as they have to be. Only names of the form itself, and nothing that somebody has written into it. */
+    readonly parts: readonly string[] = [],
   ) {
     super(message);
   }

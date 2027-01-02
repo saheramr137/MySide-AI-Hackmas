@@ -12,11 +12,13 @@ export type Metric =
   | { kind: "present"; field: string }
   | { kind: "sum" | "average" | "lowest" | "highest"; field: string }
   | { kind: "ratio"; of: string; per: string }
+  /** A part of everything. Null for records. */
+  | { kind: "share"; of: string | null }
   /** A division of which the evidence names one part only. */
   | { kind: "rate"; field: string | null };
 
 export interface Empty {
-  reason: "no_values" | "zero_denominator" | "mixed_currency" | "withheld";
+  reason: "no_values" | "no_records" | "zero_denominator" | "mixed_currency" | "withheld";
   /** One for each currency. */
   amounts: readonly string[];
 }
@@ -152,6 +154,8 @@ const inEnglish = (metric: Metric): string => {
       return `the highest ${metric.field}`;
     case "ratio":
       return `${metric.of} divided by ${metric.per}`;
+    case "share":
+      return metric.of === null ? "the share of all records" : `the share of total ${metric.of}`;
     case "rate":
       return metric.field === null ? "the calculated rate" : `the rate from ${metric.field}`;
   }
@@ -164,6 +168,8 @@ const englishEmpty = ({ reason, amounts }: Empty): string => {
   switch (reason) {
     case "no_values":
       return "no value";
+    case "no_records":
+      return "no record";
     case "zero_denominator":
       return "no result, because it would divide by zero";
     case "mixed_currency":
@@ -214,6 +220,7 @@ const english: Phrases = {
     const what = `${upper(inEnglish(metric))}${where}`;
     switch (empty.reason) {
       case "no_values":
+      case "no_records":
         return `${what} has no value, because no record has one to use. That is not zero.`;
       case "zero_denominator":
         return `${what} can't be calculated, because it would divide by zero.`;
@@ -361,6 +368,8 @@ const inArabic = (metric: Metric): string => {
       return `أعلى قيمة في ${the(metric.field)}`;
     case "ratio":
       return `${the(metric.of)} مقسوم على ${the(metric.per)}`;
+    case "share":
+      return metric.of === null ? "النسبة من كل السجلات" : `النسبة من إجمالي ${the(metric.of)}`;
     case "rate":
       return metric.field === null ? "المعدل المحسوب" : `المعدل المحسوب من ${the(metric.field)}`;
   }
@@ -370,6 +379,8 @@ const arabicEmpty = ({ reason, amounts }: Empty): string => {
   switch (reason) {
     case "no_values":
       return "مفيش قيمة";
+    case "no_records":
+      return "مفيش سجلات";
     case "zero_denominator":
       return "مفيش نتيجة عشان القسمة على صفر";
     case "mixed_currency":
@@ -434,6 +445,7 @@ const arabic: Phrases = {
     const what = `${inArabic(metric)}${where}`;
     switch (empty.reason) {
       case "no_values":
+      case "no_records":
         return `${what} مالهوش قيمة، عشان مفيش سجلات فيها قيمة تتحسب. ده مش معناه صفر.`;
       case "zero_denominator":
         return `${what} مينفعش يتحسب، عشان القسمة هتبقى على صفر.`;

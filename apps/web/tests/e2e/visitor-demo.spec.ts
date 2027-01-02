@@ -3,6 +3,26 @@ import { expect, signIn, test } from "./app";
 
 test.use({ as: null, visitorDemos: true });
 
+test("a theme that a visitor has chosen stays after a refresh and on every page", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the live demo" }).first().click();
+  await expect(page).toHaveURL(/\/data$/);
+  const html = page.locator("html");
+  // The page before it has two such buttons, and can still be there for a moment.
+  await expect(page.getByRole("link", { name: "Personal expenses" })).toBeVisible();
+  await page.getByRole("button", { name: "Use dark theme" }).click();
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Personal expenses" })).toBeVisible();
+  await expect(html).toHaveClass(/dark/);
+  await page.goto("/data/example-expenses");
+  await expect(html).toHaveClass(/dark/);
+  await page.goto("/");
+  await expect(html).toHaveClass(/dark/);
+});
+
 test("one click opens a workspace, where one visitor is the owner and the team operator", async ({
   page,
   context,
